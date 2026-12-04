@@ -88,7 +88,13 @@ export function buildStateWorld(g) {
   const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)?'land':'water';
   function surface(x,z){
     if(nearbyRoad(x,z))return 'paved';
-    const t=terrain(x,z);return t==='city'?'grass':t;
+    const cover=terrain(x,z);
+    if(z>=beachZ0&&z<=beachZ1&&x>spawn.x-100&&x<spawn.x+350){
+      const p=beachPoint(z),east=p?(x-p.x)*Math.cos(p.a):Infinity;
+      if((east>=-12.5&&east<=13.8)||(east>=30&&east<=35))return 'paved';
+      if(east>35&&cover!=='water')return 'sand';
+    }
+    return cover==='city'?'grass':cover;
   }
   function paintRoad(r,offset,width,y,color,extension=0){
     const {x1,z1,x2,z2}=r;
