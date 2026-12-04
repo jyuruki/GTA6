@@ -1,3 +1,4 @@
+import {damageVehicle} from './damage.js';
 import {createCollisionWorld} from './physics.js';
 // Planar simulation. World distances are metres, speeds are metres per second.
 const TAU = Math.PI * 2;
@@ -660,7 +661,7 @@ export function createGame(world, callbacks={}) {
     const grip=surface==='sand'?.55:surface==='grass'||surface==='marsh'?.68:surface==='dirt'?.78:1;
     const limit=stats[0]*(1-v.damaged*.27)*(boat||onRoad?1:v.style==='suv'?.88:.70);
     const before=v.speed,abs=Math.abs(before);
-    if(throttle)v.speed+=dt*throttle*(before<0?15:stats[1]*(1-.55*clamp(before/limit,0,1)));
+    if(throttle)v.speed+=dt*throttle*(before<0?15:stats[1]*(1-.55*clamp(before/limit,0,1))*(1-.72*(v.crush?.[0]||0)));
     if(brake)v.speed-=dt*brake*(before>0?17*grip:4.8);
     if(!throttle&&!brake||hand){
       const drag=(boat?.78:.31)+(boat?.055:.0037)*abs+(boat?.003:.00125)*abs*abs+(hand?(boat?3.5:8.9)*grip:0)+(1-grip)*1.8;
@@ -678,7 +679,7 @@ export function createGame(world, callbacks={}) {
       // Bicycle steering with a speed-dependent lateral grip limit; releasing the
       // handbrake lets the rear tyres reacquire the road instead of snapping straight.
       const wheelbase=v.style==='van'?3.02:v.style==='suv'?2.87:2.58;
-      const steerAngle=steerNow*(.64/(1+speed*.038));
+      const steerAngle=(steerNow+((v.crush?.[3]||0)-(v.crush?.[2]||0))*.16)*(.64/(1+speed*.038));
       const yawLimit=clamp((hand?24:16)*grip/Math.max(4,speed),.24,2.15);
       const yawRate=clamp(v.speed*Math.tan(steerAngle)/wheelbase*(hand?1.5:1),-yawLimit,yawLimit);
       const yaw=yawRate*dt,priorLateral=v.lateral||0;
@@ -698,7 +699,7 @@ export function createGame(world, callbacks={}) {
       const ox=other?Math.sin(other.a)*other.speed+(other.impactX||0):0;
       const oz=other?-Math.cos(other.a)*other.speed+(other.impactZ||0):0;
       const closing=Math.max(0,-((vx-ox)*h.nx+(vz-oz)*h.nz));
-      if(closing>4.4){bump(closing);if(other?.driver==='police'&&closing>12||other?.driver==='traffic'&&closing>17)crime(1)}
+      if(closing>4.4){if(contactDelay<=0){damageVehicle(v,closing,h.nx,h.nz);if(other)damageVehicle(other,closing,-h.nx,-h.nz);}bump(closing);if(other?.driver==='police'&&closing>12||other?.driver==='traffic'&&closing>17)crime(1)}
       // Remove only the component into the contact. A scraped kerb or side mirror
       // must not reverse the car or apply head-on damage at its full road speed.
       if(other&&closing>0){
@@ -818,7 +819,7 @@ export function createGame(world, callbacks={}) {
   }
   function serviceVehicle(color){
     if(!activeCar)return false;
-    activeCar.damaged=0;if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color))activeCar.color=color;
+    activeCar.damaged=0;activeCar.crush=[0,0,0,0];if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color))activeCar.color=color;
     signal('service');save();return true;
   }
   function drawWeapon(kind='sidearm') {
@@ -963,12 +964,12 @@ export function createGame(world, callbacks={}) {
     if(action==='horn'&&activeCar){hornTimer=.9;signal('horn');}
     if(action==='repair'){
       if(s.cash<60){notify('A tune-up costs $60.');return;}
-      s.cash-=60;s.health=100;if(activeCar)activeCar.damaged=0;notify('Crew and vehicle restored · $60');save();
+      s.cash-=60;s.health=100;if(activeCar){activeCar.damaged=0;activeCar.crush=[0,0,0,0];}notify('Crew and vehicle restored · $60');save();
     }
   }
   function save(){
     if(s.status==='ready'||!active)return;
-    const data={v:3,...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,damage:activeCar?.damaged||0,
+    const data={v:3,...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,damage:activeCar?.damaged||0,crush:activeCar?.crush||null,
       fishingComplete,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,health:s.health,cash:s.cash,crew,day:s.day,story,stage,missionOn,checkpoint,cargo,side,completedSide,films:[...found],shelved,timer,heat:Math.ceil(heatMeter),elapsed:s.elapsedSeconds};
     saved=data;try{globalThis.localStorage?.setItem(saveKey,JSON.stringify(data));}catch{}
   }
@@ -985,7 +986,7 @@ export function createGame(world, callbacks={}) {
       if(!data.style)activeCar=null;
       fleet.splice(0,fleet.length,...(activeCar?[activeCar]:[]));pedTraffic.length=0;
     }
-    respawn(data);if(regional)populateRegion();if(activeCar)activeCar.damaged=clamp(data.damage||0,0,.95);
+    respawn(data);if(regional)populateRegion();if(activeCar){activeCar.damaged=clamp(data.damage||0,0,.95);activeCar.crush=Array.isArray(data.crush)?[0,1,2,3].map(i=>clamp(Number(data.crush[i])||0,0,1)):[0,0,0,0];}
     if(fishing())setupFishingPhase();
     if(step()?.mode==='van')createTransfer();
     chooseTarget();timer=step()?.mode==='timed'?Math.max(4,data.timer||45+routeLength()/8):0;

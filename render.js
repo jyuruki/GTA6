@@ -209,10 +209,15 @@ const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;
 uniform mat4 uView,uSunMat;uniform vec4 uModel;
-uniform float uWalk,uMotion,uBodyPivot;uniform vec3 uFlight;uniform vec4 uWheel;
+uniform float uWalk,uMotion,uBodyPivot;uniform vec3 uFlight;uniform vec4 uWheel,uCrush;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
 void main(){
  vec3 p=aPos,n=aNorm;
+ float front=uCrush.x*smoothstep(.65,2.4,-p.z),rear=uCrush.y*smoothstep(.65,2.4,p.z);
+ float left=uCrush.z*smoothstep(.35,1.05,-p.x),right=uCrush.w*smoothstep(.35,1.05,p.x);
+ float dent=max(max(front,rear),max(left,right));
+ if(aMat<22.5){p.z+=(front-rear)*.75;p.x+=(left-right)*.32;p.y+=dent*.16*sin(p.z*8.+p.x*5.);}
+
  if(aMat>22.5&&aMat<24.5){
   bool frontWheel=p.z<0.;
   float axle=uWheel.z*(frontWheel?-.59:.58);
@@ -244,7 +249,7 @@ void main(){
  }
  mat2 spin=mat2(cos(uModel.w),sin(uModel.w),-sin(uModel.w),cos(uModel.w));
  p.xz=spin*p.xz;n.xz=spin*n.xz;p+=uModel.xyz;
- vPos=p;vNorm=n;vColor=aColor;vMat=aMat;vShadow=uSunMat*vec4(p,1.);gl_Position=uView*vec4(p,1.);
+ vPos=p;vNorm=n;vColor=aColor*(1.-dent*.38);vMat=aMat;vShadow=uSunMat*vec4(p,1.);gl_Position=uView*vec4(p,1.);
 }`;
 const depthFrag=`precision highp float;void main(){float d=gl_FragCoord.z;vec3 e=fract(d*vec3(1.,255.,65025.));e.xy-=e.yz/255.;gl_FragColor=vec4(e,1.);}`;
 const lightCode=`
@@ -287,7 +292,7 @@ void main(){
    float vis=shadow(n),diff=max(dot(n,uSun),0.);
    vec3 sunColor=mix(vec3(1.0,.976,.905),vec3(1.,.785,.63),uDusk);
    vec3 ambience=mix(vec3(.75,.82,.88),vec3(.86,.78,.85),uDusk);
-   float hemi=.86+.14*max(0.,n.y);
+   float hemi=.70+.30*max(0.,n.y);
    c=vColor*(ambience*hemi*(.37+.63*uLight)+sunColor*diff*vis*(.16+.54*uLight));
    if(vMat>.5&&vMat<2.5){
     float fres=pow(1.-max(0.,dot(n,-ray)),3.);
@@ -297,7 +302,7 @@ void main(){
     if(vMat>1.5)c+=max(0.,reflect(ray,n).y)*vec3(.11,.15,.19);
    }
    if(vMat>.5&&vMat<1.5){
-    vec3 env=reflect(ray,n);float glaze=.055+.10*max(0.,env.y);
+    vec3 env=reflect(ray,n);float glaze=.065+.16*max(0.,env.y);
     c+=glaze*mix(horizon()*.66,zenith(),max(0.,env.y))*(.55+uLight*.45);
    }
    if((vMat>7.5&&vMat<9.5)||(vMat>15.5&&vMat<17.5)){
@@ -313,6 +318,7 @@ void main(){
       textureVal=textureVal*.24-seam*.46;
     }
     c*=1.+textureVal*(vMat<8.5?.64:.42)*close;
+    if(vMat<8.5){vec2 q=vPos.xz;float grain=noise(q*34.);float fissure=abs(noise(q*.62+vec2(noise(q*2.1)*.42))-.5);float crack=(1.-smoothstep(.008,.025,fissure))*smoothstep(.48,.72,noise(q*.13));c*=1.+(grain-.5)*.22*close-crack*.30*close;}
     if(vMat<8.5){
       float sheen=pow(1.-max(0.,dot(n,-ray)),5.)*.072;
       c=mix(c,horizon(),sheen*vis);
@@ -727,12 +733,14 @@ export function createRenderer(canvas,buildWorld){
   }
   function drawObjects(shader,planes,f,eye,markers){
     const u=shader.u;
+    gl.uniform4f(u.uCrush,0,0,0,0);
     gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);gl.uniform1f(u.uMotion,0);gl.uniform1f(u.uWalk,0);
     for(const chunk of city)if(boxVisible(planes,chunk))drawMesh(shader,chunk);
     for(const v of f.cars||[]){
       const plane=v.style==='plane'||v.style==='seaplane', boat=v.style==='boat';
       const y=(v.y||0)+(plane||boat?-.65+(v.y>1?0:.035*Math.sin((f.time||0)*1.65+v.x)):.012);
       if(!sphereVisible(planes,v.x,y+1,v.z,plane?6.5:3.3))continue;
+      gl.uniform4fv(u.uCrush,plane||boat?[0,0,0,0]:(v.crush||[0,0,0,0]));
       if(!plane&&!boat)gl.uniform4fv(u.uWheel,wheelPose(v,f.time||0));
       gl.uniform1f(u.uBodyPivot,plane?1.9:.47);
       gl.uniform3f(u.uFlight,plane?v.bank||0:-(v.roll||0),plane?v.pitch||0:v.bodyPitch||0,plane&&v.occupied?(f.time||0)*(19+Math.abs(v.speed||0)*.13):0);
@@ -740,6 +748,7 @@ export function createRenderer(canvas,buildWorld){
       if(u.uBrake)gl.uniform1f(u.uBrake,v.braking||v.brake?1:0);
       gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m);
     }
+    gl.uniform4f(u.uCrush,0,0,0,0);
     gl.uniform3f(u.uFlight,0,0,0);
     for(const p of f.people||[]){
       if(p.fallen>0||!sphereVisible(planes,p.x,(p.y||0)+.9,p.z,1.2))continue;
