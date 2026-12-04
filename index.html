@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
-<meta name="description" content="Explore a compact, playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
+<meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-1">
 <title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css">
 </head>
 <body><main id="app">
@@ -14,7 +15,7 @@
 <header class="coverhead"><span class="brandmark" aria-hidden="true">LD</span><span>GTA VI FAN GAME</span></header>
 <section class="coverbody"><p class="kicker"><i></i>VICE CITY, LEONIDA</p><h1><span>Leonida</span><strong>Drive</strong></h1>
 <p class="deck">Explore the coast as Lucia and Jason.</p>
-<div class="launch"><button id="story" class="primary"><span class="playicon"></span><span id="storyText">Play story</span></button><button id="free" class="glass">Free roam</button></div><p id="loadstatus" role="status">Loading the city…</p></section>
+<div class="launch"><button id="story" class="primary"><span class="playicon"></span><span id="storyText">Play story</span></button><button id="free" class="glass">City free roam</button><button id="state" class="glass">State drive</button></div><p id="loadstatus" role="status">Loading the city…</p></section>
 <footer class="coverfoot"><span class="line"></span><span>TOUCH CONTROLS <b>•</b> LANDSCAPE RECOMMENDED</span><span class="line"></span></footer>
 </div>
 <section id="hud" hidden aria-label="Game controls">
@@ -30,5 +31,5 @@
 </section>
 <section id="scene" class="screen" hidden><div class="letter top"></div><div class="letter low"></div><div class="dialog"><div class="fine" id="sceneTitle"></div><b id="speaker"></b><p id="line"></p><button class="primary" id="next">Continue</button></div></section>
 <section id="menu" class="screen overlay" hidden><div class="sheet"><div class="sheetTop"><span class="kicker">LEONIDA DRIVE</span><button id="closeMenu" class="iconbtn" aria-label="Resume game"></button></div><h2 id="menuTitle">Paused</h2><div id="menuStatus" class="menuStatus"></div><div class="menuitems" id="menuItems"></div></div></section>
-<section id="atlas" class="screen overlay" hidden><div class="mapSheet"><div class="mapHead"><div><span class="kicker">ROAD ATLAS</span><h2>Leonida</h2></div><button id="closeMap" class="iconbtn" aria-label="Close road map"></button></div><div class="mapBody"><canvas id="bigmap" aria-label="Interactive road map. Tap a road to set a waypoint."></canvas><div class="places"><p class="fine">DESTINATIONS</p><div id="placeList"></div></div></div><div class="mapFoot"><span id="mapInstruction">Tap a road or choose a destination.</span><button id="clearPin" class="glass">Clear pin</button></div></div></section>
+<section id="atlas" class="screen overlay" hidden><div class="mapSheet"><div class="mapHead"><div><span class="kicker">ROAD ATLAS</span><h2>Leonida</h2></div><div class="mapTools"><button id="zoomOut" class="iconbtn" aria-label="Zoom out">−</button><button id="zoomIn" class="iconbtn" aria-label="Zoom in">+</button><button id="closeMap" class="iconbtn" aria-label="Close road map"></button></div></div><div class="mapBody"><canvas id="bigmap" aria-label="Interactive road map. Tap a road to set a waypoint."></canvas><div class="places"><p class="fine">DESTINATIONS</p><div id="placeList"></div></div></div><div class="mapFoot"><span id="mapInstruction">Tap a road or choose a destination.</span><button id="visitPlace" class="glass" hidden>Travel here</button><button id="clearPin" class="glass">Clear pin</button></div></div></section>
 </main><script type="module" src="./main.js"></script></body></html>

@@ -1,5 +1,5 @@
 // The shop, ammunition and optional encounter all use the same loadout.
-const inventoryKey='leonida-drive.loadout.1';
+
 const stock={
  sidearm:{name:'Sidearm',capacity:12,price:0},
  moreland:{name:'Moreland 850',capacity:6,price:350},
@@ -8,6 +8,7 @@ const stock={
 const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const normAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function createLoadout(game,world,notice){
+ const inventoryKey=world.kind==='state'?'leonida-drive.state-loadout.1':'leonida-drive.loadout.1';
  const counter=world.places.find(p=>p.id==='tackle');let loaded={};
  try{loaded=JSON.parse(localStorage.getItem(inventoryKey)||'{}')||{}}catch{}
  const unlocked=new Set(['sidearm',...(Array.isArray(loaded.owned)?loaded.owned.filter(k=>stock[k]):[])]);
@@ -17,7 +18,7 @@ export function createLoadout(game,world,notice){
  function save(){try{localStorage.setItem(inventoryKey,JSON.stringify({owned:[...unlocked],equipped,rounds,reserve,stage,complete,remaining:enemies.filter(e=>!e.down).length}))}catch{}}
  function spawn(n=3){const ox=counter.x,oz=counter.z;truck={x:ox+11,z:oz+2.2,a:-Math.PI/2,style:'suv',color:'#464350',speed:0};enemies=Array.from({length:n},(_,i)=>({x:ox+7+i*1.4,z:oz+(i%2?2:-2),a:-Math.PI/2,color:['#e5b584','#627b77','#9896ac'][i],walk:i,hp:2,down:false}));hitTimer=1}
  if(stage==='encounter')spawn(Math.max(1,Math.min(3,Number(loaded.remaining)||3)));
- const storeRange=()=>!game.vehicle&&d(game.player,counter)<10;
+ const storeRange=()=>!!counter&&!game.vehicle&&d(game.player,counter)<10;
  const nearest=()=>enemies.filter(e=>!e.down).sort((a,b)=>d(a,game.player)-d(b,game.player))[0];
  function start(){stage='shop';if(game.protagonist!=='Jason')game.act('switch');save();notice('Meet Andrew at Chuck’s Tackle & Shot in Key Lento.')}
  function stop(){stage='';enemies=[];truck=null;save()}

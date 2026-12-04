@@ -1,1 +1,53 @@
-# GTA6
+# GTA6 · Leonida Drive
+
+[Play on GitHub Pages](https://jyuruki.github.io/GTA6/) · [Start State drive](https://jyuruki.github.io/GTA6/?map=leonida)
+
+A mobile browser driving game set in a fan recreation of Leonida. It runs directly on GitHub Pages with touch controls, WebGL graphics and a software 3D renderer for devices without WebGL. Open the play link in Safari on iPhone. Rotate to landscape for a wider road view.
+
+## Where to start
+
+| Mode | What you can do |
+| --- | --- |
+| Play story | Follow six playable episodes through a compact city as Lucia and Jason. Two episodes adapt documented missions and four are original. The episode log identifies each. |
+| City free roam | Drive, walk, switch characters, enter vehicles, collect film rolls, and take cab fares. Optional jobs include Gone Fishing, Just a Scratch and Gear Up. |
+| State drive | Explore a poster-scale reconstruction of Leonida's coastline, islands, settlements and main roads. Open the atlas, tap a named destination and follow the GPS, or choose **Travel here** to start driving there. State drive and the city campaign have separate local saves. |
+
+## Controls
+
+| Action | Phone | Keyboard |
+| --- | --- | --- |
+| Accelerate or steer | Hold the tall pedal and either steering arrow simultaneously | W / ↑ and A / D or ← / → |
+| Brake or reverse | Hold the wide pedal. Keep holding at a stop to reverse. | S / ↓ |
+| Handbrake | Hold the lever beside the pedals | Space |
+| Walk or run | Use the stick and hold Run to sprint | WASD or arrows, Space to sprint |
+| Enter, exit or interact | Stop and tap the contextual action button | E |
+| Look around | Drag the scenery | Drag with the mouse |
+| Open the atlas or pause | Tap the map or pause icon | M or Escape |
+
+The atlas supports road pins, named destinations, zoom buttons and dragging while zoomed in. On iPhone, holding a game control suppresses text selection and Safari's touch callout. Lost touches and focus changes release held controls. Save data lives in the browser at the address where you play.
+
+## Driving and rendering
+
+Cars use separate longitudinal and lateral speeds. Grip, steering response and the handbrake affect cornering. Swept vehicle footprints check the car's full width and length against buildings, posts, rails, shorelines and nearby traffic. A glancing impact preserves motion along the surface, and the chase camera shortens its distance near obstacles. Vehicle models show suspension movement and brake lights. The WebGL and software renderers share the vehicle geometry.
+
+## Map and story references
+
+State drive uses the scale printed on Rockstar's Leonida map. The playable chart covers 14.44 × 20.14 km including offshore water. It has 33 named destinations and 1,229 connected road segments with about 208.5 km of drivable centerlines. Terrain and road geometry are generalized from the chart. Ground elevation is flat. Building footprints, props, interiors and individual intersections are approximations. The compact city retains the streets and staging used by the campaign. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.
+
+- [Rockstar Games · Leonida map and cover art](https://www.rockstargames.com/VI/media)
+- [GTA Wiki · Grand Theft Auto VI](https://gta.wiki/w/Grand_Theft_Auto_VI)
+- [Rockstar Games · Grand Theft Auto VI](https://www.rockstargames.com/VI)
+
+## Run locally
+
+Serve the repository root with an HTTP server. Open the printed local address in a browser. On a phone on the same network, use the computer's LAN address and port 8000.
+
+```sh
+python3 -m http.server 8000
+```
+
+Run the regression suite with Node.js 20 or newer. It uses Node's built-in test runner and requires no package installation.
+
+```sh
+npm test
+```

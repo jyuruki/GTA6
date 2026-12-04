@@ -5,3 +5,12 @@
 .helpText{font-size:15px;line-height:1.5;grid-column:1/-1;margin:0 0 7px}.log{margin:0;background:#292b3b;padding:10px;border-radius:6px}.log b,.log small{display:block}.log b{font-size:14px}.log small{font-size:11px;color:#d4bdac;margin-top:3px}
 #navStep{color:#ffe0a6;letter-spacing:.025em;font:600 12px/1.3 ui-monospace,monospace;margin-top:4px}#navStep:empty{display:none}.coverbody #loadstatus:empty{min-height:0;margin:0}
 .menuitems a{padding:8px;background:#232738;border-radius:5px;color:var(--aqua);font-size:13px}#ammo:empty{display:none}#ammo{color:#ffe2b6;font-size:11px}
+#app,#app *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#app img,#app svg,#app canvas,#app a{-webkit-user-drag:none}
+#hud button,.control svg,#stick{touch-action:none}
+.objective{pointer-events:none}
+.launch{flex-wrap:wrap}.launch button{white-space:nowrap}
+.loadingState .launch{visibility:hidden}
+@media (orientation:portrait) and (max-width:490px){.launch{max-width:390px;gap:7px}.launch button{font-size:14px;padding:0 13px}.mapFoot{gap:7px}}
+@media (orientation:landscape) and (max-height:530px){.status{top:calc(max(var(--pad),env(safe-area-inset-top)) + 47px)}#miniBtn{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 74px)}#speedo{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 70px)}}
+.mapTools{display:flex;gap:6px}.mapTools button{font-size:1.3rem}.mapFoot>span{flex:1}

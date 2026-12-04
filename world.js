@@ -1,6 +1,6 @@
 // A condensed, hand-laid interpretation of Leonida. Coordinates are metres, north is -Z.
 export function buildWorld(g) {
-  const roads = [], blocks = [], raw = [], surfaces = [];
+  const roads = [], blocks = [], solids = [], raw = [], surfaces = [];
   const bounds = {minX:-485,maxX:385,minZ:-440,maxZ:485};
   let seed = 3762915;
   const random = () => ((seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 4294967296);
@@ -15,7 +15,7 @@ export function buildWorld(g) {
     const l=x-w/2,r=x+w/2,t=z-d/2,b=z+d/2;
     T([l,y,t],[l,y,b],[r,y,b],col); T([l,y,t],[r,y,b],[r,y,t],col);
   };
-  const footprint = (x,z,w,d) => blocks.push({x,z,w,d});
+  const footprint = (x,z,w,d,h=5) => blocks.push({x,z,w,d,h});
   const inside = (x,z,poly) => {
     let hit=false;
     for(let i=0,j=poly.length-1;i<poly.length;j=i++) {
@@ -57,17 +57,18 @@ export function buildWorld(g) {
   else B(0,-.71,0,2900,.08,2900,'#439da1');
   land(mainland,'#718865');
   land(barrier,'#9ba784');
-  land(sand,'#efcda1',-.027);
-  islands.forEach(([x,z,rx,rz])=>{land(oval(x,z,rx,rz),'#dac09b');land(oval(x,z,rx*.86,rz*.81),'#8ba480',-.031)});
+  land(sand,'#efcda1',-.027,'sand');
+  islands.forEach(([x,z,rx,rz])=>{land(oval(x,z,rx,rz),'#dac09b',-.042,'sand');land(oval(x,z,rx*.86,rz*.81),'#8ba480',-.031)});
   for(const p of [[-218,292,23,10],[-339,355,28,10],[-311,281,16,11],[185,-26,12,18],[183,-63,17,11],[-344,312,13,8]])land(oval(...p),'#95a782');
   const lake=oval(46,-230,73,53,18);
   land(lake,'#599989',-.020,'water');
   const smallMarshes=[[-261,166,27,10],[-192,166,16,14],[-162,207,14,25],[-286,198,18,15],[-202,229,15,8],[-273,102,25,8]];
   smallMarshes.forEach(p=>land(oval(...p),'#749990',-.023,'water'));
-  const dry=(x,z)=>{
-    for(let i=surfaces.length-1;i>=0;i--)if(inside(x,z,surfaces[i].poly))return surfaces[i].kind!=='water';
-    return false;
+  const terrain=(x,z)=>{
+    for(let i=surfaces.length-1;i>=0;i--)if(inside(x,z,surfaces[i].poly))return surfaces[i].kind;
+    return 'water';
   };
+  const dry=(x,z)=>terrain(x,z)!=='water';
   function road(x1,z1,x2,z2,w=12,type='urban'){
     if(x1===x2&&z1===z2)return;
     raw.push({x1:Math.min(x1,x2),z1:Math.min(z1,z2),x2:Math.max(x1,x2),z2:Math.max(z1,z2),w,type});
@@ -130,7 +131,18 @@ export function buildWorld(g) {
       const n=nodeMap.get(key);n.w=Math.max(n.w,r.w);n.edges.push(r);
     }
   }
-  const column=(x,z,r,h,col)=>C(x,h*.5,z,r,r*.8,h,col,7);
+  const column=(x,z,r,h,col)=>{
+    C(x,h*.5,z,r,r*.8,h,col,7);
+    solids.push({x,z,r,h});
+  };
+  function surface(x,z){
+    if(atRoad(x,z)){
+      const parkRoad=roads.some(r=>r.type==='park'&&x>=r.x1-r.w/2&&x<=r.x2+r.w/2&&z>=r.z1-r.w/2&&z<=r.z2+r.w/2);
+      return parkRoad?'dirt':'paved';
+    }
+    const t=terrain(x,z);
+    return t==='land'?'grass':t;
+  }
   for(const r of roads){
     const hori=r.z1===r.z2,len=(r.x2-r.x1)+(r.z2-r.z1);
     const x=(r.x2+r.x1)/2,z=(r.z2+r.z1)/2;
@@ -158,9 +170,16 @@ export function buildWorld(g) {
     if(r.type==='causeway'){
       for(let t=1;t<len;t+=5.5){
         const [cx,cz]=pos(t,0); if(dry(cx,cz))continue;
+        const crosses=(at,start)=>{
+          const n=nodeMap.get(at.x+','+at.z);
+          return n?.edges.some(e=>(e.z1===e.z2)!==hori) && start<n.w/2+3;
+        };
+        if(crosses({x:r.x1,z:r.z1},t)||crosses({x:r.x2,z:r.z2},len-t))continue;
         for(const s of [-1,1]){
           const [px,pz]=pos(t,s*(r.w/2+.4));
-          B(px,.35,pz,hori?5.9:.44,.77,hori?.44:5.9,'#c0b2a2');
+          const w=hori?5.6:.44,d=hori?.44:5.6;
+          B(px,.35,pz,w,.77,d,'#c0b2a2');
+          solids.push({x:px,z:pz,w,d,h:.74});
           if(Math.floor(t/5.5)%3===0) B(px,-2,pz,1.4,4.6,1.4,'#998f88');
         }
       }
@@ -209,6 +228,7 @@ export function buildWorld(g) {
     }
   }
   function skewTrunk(x,z,h,dx,dz,rb,rt,col){
+    solids.push({x,z,r:rb,h});
     const n=6;
     for(let i=0;i<n;i++){
       const t=i*2*Math.PI/n,u=(i+1)*2*Math.PI/n;
@@ -218,6 +238,7 @@ export function buildWorld(g) {
     }
   }
   function palm(x,z,h=9){
+    if(atRoad(x,z,-.24))return;
     const dx=range(-.095,.095)*h,dz=range(-.08,.08)*h,top=[x+dx,h,z+dz];
     skewTrunk(x,z,h,dx,dz,.25*h/8,.16*h/8,'#866d57');
     const base=random()*6.28;
@@ -252,12 +273,13 @@ export function buildWorld(g) {
     }
   }
   function lamp(x,z,side=1){
+    if(atRoad(x,z,-.14))return;
     column(x,z,.14,6.8,'#686a6d'); B(x-side*.56,6.75,z,1.28,.13,.16,'#65666b');
     B(x-side*.98,6.66,z,1.02,.15,.52,'#ead6ac');B(x-side*.98,6.57,z,.82,.035,.35,'#ffe5b4');
   }
   function deco(x,z,w,d,h,palette,title){
     const [cream,trim,glass]=palette;
-    B(x,h/2,z,w,h,d,cream);footprint(x,z,w,d);
+    B(x,h/2,z,w,h,d,cream);footprint(x,z,w,d,h);
     const face=x+w/2;
     B(x,h+.15,z,w+.5,.30,d+.4,trim);
     B(x-1.2,h+.7,z,w*.78,1.15,d*.79,cream);
@@ -330,6 +352,7 @@ export function buildWorld(g) {
   }
   rect(293.0,-.01,0,3.1,290,'#cfba9d');
   function parasol(x,z,k=1){
+    solids.push({x,z,r:.055,h:2.5*k},{x:x+1.05*k,z:z+.40,w:.68*k,d:1.85*k,a:.13,h:.28});
     C(x,1.25*k,z,.045,.045,2.5*k,'#907a60',5);
     const a=pick(['#e4867d','#61aeb0','#eab265']);
     for(let i=0;i<8;i++){
@@ -342,6 +365,7 @@ export function buildWorld(g) {
     const x=range(302,312);parasol(x,z,range(.8,1.12));if(random()<.5)parasol(x+4,z+3,.86);
   }
   function lifeguard(x,z,col){
+    solids.push({x,z,w:4.1,d:3.2,h:4.75},{x:x-2.4,z:z+3.1,w:1.12,d:1.58,h:1.6});
     for(const dx of [-1.6,1.6])for(const dz of [-1.2,1.2])B(x+dx,1.1,z+dz,.20,2.2,.20,'#a58574');
     B(x,2.08,z,6.5,.35,4.4,'#ddb19f'); B(x,3.34,z,4.1,2.35,3.2,col);
     B(x,3.74,z+1.61,3.7,.68,.14,'#415872');B(x+2.06,3.74,z,.14,.68,2.85,'#415872');
@@ -350,6 +374,7 @@ export function buildWorld(g) {
   }
   // Beach showers, blue bins and slatted benches lend the public promenade street scale.
   for(let z=-131;z<154;z+=37){
+    solids.push({x:295.3,z,w:.97,d:.99,h:1.49},{x:294.4,z:z+2.3,w:.67,d:2,h:1.14});
     B(295.3,.72,z,.86,1.38,.87,'#68938e');B(295.3,1.43,z,.97,.12,.99,'#94b6a1');
     for(const zz of [-.64,.64])B(294.4,.28,z+2.3+zz,.44,.52,.18,'#79897c');
     for(const dx of [-.23,0,.23])B(294.4+dx,.60,z+2.3,.20,.11,2,'#b49779');
@@ -358,7 +383,7 @@ export function buildWorld(g) {
   lifeguard(306,76,'#ed928a');lifeguard(303,-68,'#76b8ab');
   function tower(x,z,w,d,h,pal,style=0){
     const [body,glass,trim]=pal;
-    B(x,1.50,z,w+1,3,d+1,body);footprint(x,z,w+1,d+1);
+    B(x,1.50,z,w+1,3,d+1,body);footprint(x,z,w+1,d+1,h+1);
     B(x,h*.5+1,z,w,h-1,d,body);
     B(x,h+.22,z,w+.4,.42,d+.4,trim);
     const floors=Math.max(3,Math.round((h-3)/3));
@@ -435,12 +460,12 @@ export function buildWorld(g) {
   for(const z of [-100,108]){
     for(let x=150;x<235;x+=18){
       lamp(x,z-7.2); if(!dry(x,z)){
-        B(x,-.02,z,1.9,1.75,15,'#a3a19a');
+        B(x,-1.02,z,1.9,1.75,15,'#a3a19a');
       }
     }
   }
   function shed(x,z,w,d,h,color,roof='#b3b0a5'){
-    B(x,h*.5,z,w,h,d,color);footprint(x,z,w,d);
+    B(x,h*.5,z,w,h,d,color);footprint(x,z,w,d,h);
     B(x,h+.09,z,w+.56,.28,d+.56,roof);
     const front=z+d/2;
     B(x-w*.19,1.1,front+.04,w*.31,2.2,.12,'#637779');
@@ -448,7 +473,7 @@ export function buildWorld(g) {
   }
   function crane(x,z,col){
     for(const offset of [-3.4,3.4]){
-      B(x+offset,7.3,z,.76,14.6,.93,col);
+      B(x+offset,7.3,z,.76,14.6,.93,col);solids.push({x:x+offset,z,w:.76,d:.93,h:14.6});
       B(x+offset,15.1,z+1.6,.8,.9,10.8,col);
     }
     B(x,14.9,z+1.4,7.5,.78,1.1,col);
@@ -456,7 +481,7 @@ export function buildWorld(g) {
     B(x+1.8,16.6,z-2.72,3.2,.8,.1,'#5b8494');
     B(x,17.2,z-8,1.05,.85,19,col);
     B(x,13.4,z-16,.1,7.5,.1,'#636d72');
-    B(x,9.4,z-16,3.8,.45,.6,col);footprint(x,z,7,2);
+    B(x,9.4,z-16,3.8,.45,.6,col);
   }
   for(let i=0;i<3;i++)crane(153,119+i*34,'#db9777');
   for(let i=0;i<6;i++)for(let j=0;j<3;j++){
@@ -466,6 +491,7 @@ export function buildWorld(g) {
   }
   shed(111,178,29,21,7,'#b1b4a4','#c7b7ae'); sign(111,6.1,188.7,'VC PORT',.40,'#456f80','#efe0bd');
   // Passenger ship on the other side of the cargo wharf.
+  solids.push({x:185,z:183,w:10,d:39,h:9.6});
   B(185,1.25,183,10,3,39,'#6a7580');B(185,3.83,183,9.6,2.3,38,'#e5dbcb');
   for(let i=0;i<3;i++){
     B(185,5.38+i*1.35,182,8.4-i*.9,1.32,33-i*4,'#eee0cd');
@@ -473,6 +499,7 @@ export function buildWorld(g) {
   }
   C(185,9.7,188,1.15,.84,2.9,'#cc8b7f',8);
   rect(-120,-.012,91,40,48,'#939397');shed(-119,70,30,10,4.5,'#bccbc5','#92acad');
+  solids.push({x:-101,z:80,r:1.5,h:17});
   C(-101,7.1,80,1.5,1.42,14.2,'#a4a19c',8);C(-101,15.3,80,2.8,2.45,2.3,'#69939c',8);C(-101,16.70,80,2.6,0,0.74,'#b3b4ae',8);
   rect(-79,-.012,88,12,65,'#737985');
   for(let z=64;z<117;z+=8)rect(-79,.008,z,.34,2.5,'#dadecf');
@@ -480,7 +507,7 @@ export function buildWorld(g) {
     B(-79,1.13,z,1.30,1.12,7,'#e5ddc9');B(-79,1,z,8,.20,1.45,'#cdd9cc');B(-79,1.6,z+2.7,.16,1.5,1.8,'#829fac');
   }
   function cottage(x,z,w,d,col,roof){
-    B(x,1.5,z,w,3,d,col);footprint(x,z,w,d);
+    B(x,1.5,z,w,3,d,col);footprint(x,z,w,d,4.2);
     const x0=x-w*.56,x1=x+w*.56,z0=z-d*.56,z1=z+d*.56,y=3,top=4.25;
     const a=[x0,y,z0],b=[x1,y,z0],c=[x1,y,z1],e=[x0,y,z1],p=[x,top,z0],q=[x,top,z1];
     T(a,e,q,roof);T(a,q,p,roof);T(q,c,b,roof);T(q,b,p,roof);T(a,p,b,col);T(e,c,q,col);
@@ -572,7 +599,7 @@ export function buildWorld(g) {
       T(a,c,b,pick(colors));T(a,d,c,pick(colors));
     }
     for(let i=0;i<n;i++)T(rings[2][i],[x+3,h,z-2],rings[2][(i+1)%n],pick(colors));
-    footprint(x,z,rx*1.38,rz*1.38);
+    footprint(x,z,rx*1.38,rz*1.38,h);
   }
   for(const p of [[-271,-401,62,33,49],[-207,-414,70,28,66],[-117,-399,55,30,46],[-27,-401,54,28,62],[63,-376,51,33,47],[-388,-358,49,39,35],[-215,-322,55,21,24],[-282,-246,27,26,18],[122,-267,24,52,26]])hill(...p);
   for(let j=0;j<155;j++){
@@ -604,5 +631,5 @@ export function buildWorld(g) {
     ['marina','Key Lento Marina',-28,326],['tackle','Chuck’s Tackle & Shot',-57,331],['garage','Coastal Auto Care',-50,308],['marsh','Grassrivers',-210,172],['gellhorn','Port Gellhorn',-373,-123],
     ['motel','Starlet Motel',-340,-170],['sugar','Ambrosia',-167,-170],['park','Mount Kalaga National Park',-98,-353]
   ].map(([id,name,x,z])=>({id,name,x,z}));
-  return {roads,blocks,places,spawn:{x:285,z:90,a:0},bounds,ground};
+  return {kind:'campaign',roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface};
 }

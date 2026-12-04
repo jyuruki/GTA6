@@ -1,4 +1,4 @@
-import {getSoftwareVehicleGeometry} from './render.js';
+import {addStreetDetails,createSurfaceTexture,createVehicleTrails,createWheelAnimation,getSoftwareVehicleGeometry,surfaceMaterial} from './render.js';
 // Canvas raster path for mobile and embedded browsers that disable GPU contexts.
 // The flat world is sampled in perspective. True 3D polygons carry the rest of the scene.
 const TAU=Math.PI*2, CELL=38;
@@ -28,12 +28,28 @@ function makeBuilder(){
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),zs=points.map(p=>p[2]),sx=Math.max(...xs)-Math.min(...xs),sy=Math.max(...ys)-Math.min(...ys),sz=Math.max(...zs)-Math.min(...zs);
   const rad=.5*Math.hypot(sx,sy,sz),area=Math.hypot(...cross(minus(points[1],points[0]),minus(points[2],points[0])))*(points.length===3?.5:1);
   if(area<.005 || cy<-.3)return;
-  const id=(Math.floor(cx/CELL)+30)*100+Math.floor(cz/CELL)+30;
+  const id=Math.floor(cx/CELL)+","+Math.floor(cz/CELL);
   if(!tiles.has(id))tiles.set(id,{x:(Math.floor(cx/CELL)+.5)*CELL,z:(Math.floor(cz/CELL)+.5)*CELL,faces:[]});
-  const f={points,cx,cy,cz,n,id:colorIndex(col),mat,rad,area,solid};
+  let material=surfaceMaterial(col,mat);
+  if(material===14&&cy>1.3){
+   const seed=Math.sin(Math.floor(cx*.52)*13.19+Math.floor(cy*.82)*7.23+Math.floor(cz*.52)*31.71)*23457.32;
+   if(seed-Math.floor(seed)>.70)material=18;
+  }
+  const f={points,cx,cy,cz,n,id:colorIndex(col),mat:material,rad,area,solid};
   tiles.get(id).faces.push(f);
  }
- const quad=(a,b,c,d,col,m=0)=>add([a,b,c,d],col,m,true);
+ function quad(a,b,c,d,col,m=0){
+  // Individual window bays let rooms switch on separately after sunset.
+  const span=m===2&&b[1]-a[1]>.45?Math.hypot(c[0]-b[0],c[2]-b[2]):0;
+  if(span<5.7){add([a,b,c,d],col,m,true);return;}
+  const bays=Math.min(10,Math.round(span/2.25));
+  const lerp=(p,q,t)=>p.map((value,i)=>value+(q[i]-value)*t);
+  let base=a,upper=b;
+  for(let i=1;i<=bays;i++){
+   const nextBase=lerp(a,d,i/bays),nextUpper=lerp(b,c,i/bays);
+   add([base,upper,nextUpper,nextBase],col,m,true);base=nextBase;upper=nextUpper;
+  }
+ }
  function box(x,y,z,w,h,d,col,a=0,mat=0){
   if(h<.04 && y<.09)return;
   const co=Math.cos(a),si=Math.sin(a),p=(i,j,k)=>[x+i*w*.5*co-k*d*.5*si,y+j*h*.5,z+i*w*.5*si+k*d*.5*co];
@@ -55,14 +71,16 @@ function makeBuilder(){
  return {ground,tiles,shadows,box,cyl,quad,tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
 }
 function groundTexture(builder,world){
- const b=world.bounds,s=2.1,w=Math.ceil((b.maxX-b.minX)*s),h=Math.ceil((b.maxZ-b.minZ)*s);
+ const b=world.bounds,spanX=b.maxX-b.minX,spanZ=b.maxZ-b.minZ;
+ const s=Math.min(2.1,3100/Math.max(spanX,spanZ),Math.sqrt(3900000/(spanX*spanZ)));
+ const w=Math.ceil(spanX*s),h=Math.ceil(spanZ*s);
  const sheet=document.createElement('canvas');sheet.width=w;sheet.height=h;const ctx=sheet.getContext('2d',{willReadFrequently:true});
  const water='#5d9fa2',sea=colorIndex(water);ctx.fillStyle=water;ctx.fillRect(0,0,w,h);ctx.setTransform(s,0,0,s,-b.minX*s,-b.minZ*s);
  for(const f of builder.ground.sort((a,b)=>a.cy-b.cy)){
-  if(f.cy>.048&&f.cy<.075&&f.col!=='#565967')continue;
+  if(f.cy>.048&&f.cy<.082&&f.col!=='#565967')continue;
   colorIndex(f.col);ctx.fillStyle=f.col;ctx.beginPath();f.points.forEach((p,i)=>i?ctx.lineTo(p[0],p[2]):ctx.moveTo(p[0],p[2]));ctx.closePath();ctx.fill();
   // Close antialias seams between triangles cut from the same large surface.
-  ctx.lineWidth=.60;ctx.strokeStyle=f.col;ctx.stroke();
+  ctx.lineWidth=Math.min(.60,1/s);ctx.strokeStyle=f.col;ctx.stroke();
  }
  // Contact shadows are baked after linework, so tall structures ground the view.
  ctx.fillStyle='rgba(58,52,73,.16)';
@@ -77,8 +95,19 @@ function groundTexture(builder,world){
   const r=bytes[i],g=bytes[i+1],b=bytes[i+2],k=(r>>3)*1024+(g>>3)*32+(b>>3);
   let id=cache.get(k);if(id===undefined){id=colorIndex('#'+((r<<16)+(g<<8)+b).toString(16).padStart(6,'0'));cache.set(k,id)}indices[j]=id;
  }
+ const known=Array.from(new Set(builder.ground.map(f=>f.col))).filter(c=>typeof c==='string').map(c=>({color:rgb(c),mat:surfaceMaterial(c)}));
+ known.push({color:rgb(water),mat:3},{color:rgb('#439da1'),mat:3});
+ const types=new Uint8Array(materials.length);
+ for(const id of cache.values()){
+  const sample=materials[id];let best=Infinity;
+  for(const v of known){
+   const error=v.color.reduce((d,c,k)=>d+(c-sample[k])**2,0);
+   if(error<best){best=error;types[id]=v.mat;}
+  }
+ }
+ types[sea]=3;
  const seaKey=(93>>3)*1024+(159>>3)*32+(162>>3);
- return {indices,w,h,s,x:b.minX,z:b.minZ,sea:cache.get(seaKey)??sea};
+ return {indices,types,w,h,s,x:b.minX,z:b.minZ,sea:cache.get(seaKey)??sea};
 }
 function vehicleMesh(car,time){
  const faces=[],a=car.a||0,co=Math.cos(a),si=Math.sin(a),x=car.x,y=car.y||0,z=car.z;
@@ -130,13 +159,42 @@ function vehicleMesh(car,time){
 }
 export function createSoftwareRenderer(canvas,buildWorld){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
- const stage=makeBuilder(),world=buildWorld(stage),atlas=groundTexture(stage,world);
- const stripes=stage.ground.filter(f=>f.cy>=.005&&f.cy<.075).map(f=>{
+ const stage=makeBuilder(),world=buildWorld(stage);addStreetDetails(stage,world);
+ const atlas=groundTexture(stage,world);
+ const materialTile=createSurfaceTexture(),trails=createVehicleTrails(),wheelPose=createWheelAnimation();
+ const broad=atlas.s<1;
+ const localSources=broad?stage.ground.map(f=>{
+  const x=f.points.map(p=>p[0]),z=f.points.map(p=>p[2]);
+  return {f,minX:Math.min(...x),maxX:Math.max(...x),minZ:Math.min(...z),maxZ:Math.max(...z)};
+ }):null;
+ const localShadows=broad?stage.shadows.slice():null;
+ let localAtlas=null,localX=Infinity,localZ=Infinity;
+ function refreshLocalGround(x,z){
+  if(!broad||Math.abs(x-localX)<48&&Math.abs(z-localZ)<48)return;
+  localX=x;localZ=z;
+  const radius=150,minX=x-radius,maxX=x+radius,minZ=z-radius,maxZ=z+radius;
+  const ground=localSources.filter(f=>f.maxX>=minX&&f.minX<=maxX&&f.maxZ>=minZ&&f.minZ<=maxZ).map(s=>s.f);
+  const shadows=localShadows.filter(p=>Math.abs(p.x-x)<radius+p.w/2+14&&Math.abs(p.z-z)<radius+p.d/2+14);
+  localAtlas=groundTexture({ground,shadows},{bounds:{minX,maxX,minZ,maxZ}});
+ }
+ const stripes=stage.ground.filter(f=>f.cy>=.048&&f.cy<.082 || f.col==='#958d8e').map(f=>{
   const mid=f.points.reduce((v,p)=>[v[0]+p[0]/f.points.length,v[1]+p[2]/f.points.length],[0,0]);
   return {...f,x:mid[0],z:mid[1],radius:Math.max(...f.points.map(p=>Math.hypot(p[0]-mid[0],p[2]-mid[1])))};
  });
  stage.ground.length=0;stage.shadows.length=0;
- const tiles=[...stage.tiles.values()],near=.24, queue=[],timeNow=()=>performance.now(),vehicles=new Map();
+ let nearbyCells=[],nearbyMarks=[],previousCell='';
+ const markTiles=new Map(),markCell=128;
+ for(const mark of stripes){
+  const xs=mark.points.map(p=>p[0]),zs=mark.points.map(p=>p[2]);
+  for(let x=Math.floor(Math.min(...xs)/markCell);x<=Math.floor(Math.max(...xs)/markCell);x++){
+   for(let z=Math.floor(Math.min(...zs)/markCell);z<=Math.floor(Math.max(...zs)/markCell);z++){
+    const key=x+','+z;
+    if(!markTiles.has(key))markTiles.set(key,[]);
+    markTiles.get(key).push(mark);
+   }
+  }
+ }
+ const near=.24,queue=[],timeNow=()=>performance.now(),vehicles=new Map();
  function detailedVehicle(style,color){
   const key=style+color;if(vehicles.has(key))return vehicles.get(key);
   const raw=getSoftwareVehicleGeometry(style,color||'#ab7972'),vertices=[],faces=[],ids=new Map();
@@ -145,13 +203,32 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if(!ids.has(key)){ids.set(key,vertices.length);vertices.push([raw[i],raw[i+1],raw[i+2],prop]);}return ids.get(key);
   };
   for(let i=0;i<raw.length;i+=30){
-   const mat=raw[i+9],prop=mat===20, col='#'+[6,7,8].map(j=>clamp(Math.round(raw[i+j]*255),0,255).toString(16).padStart(2,'0')).join('');
+   const mat=raw[i+9],prop=mat===20?1:mat>=23?2:0, col='#'+[6,7,8].map(j=>clamp(Math.round(raw[i+j]*255),0,255).toString(16).padStart(2,'0')).join('');
    faces.push({idx:[vertex(i,prop),vertex(i+10,prop),vertex(i+20,prop)],n:[raw[i+3],raw[i+4],raw[i+5]],mat,id:colorIndex(col)});
   }
   const mesh={faces,vertices};vehicles.set(key,mesh);return mesh;
  }
+ const cloudLayer=docCanvas(768,144),cloudCtx=cloudLayer.getContext('2d');
+ const cloudImage=cloudCtx.createImageData(cloudLayer.width,cloudLayer.height);
+ const texture=materialTile.data;
+ for(let y=0;y<144;y++)for(let x=0;x<768;x++){
+  const u=x/768,alt=y/144;
+  const fetch=(dx,dy,channel)=>texture[(((Math.floor(dy)&127)*128+(Math.floor(dx)&127))*4)+channel]/255;
+  const stretch=fetch(u*256,alt*82,2),coarse=fetch(u*512,alt*165,2),grain=fetch(u*1024,alt*395,0);
+  const density=clamp((stretch*.50+coarse*.32+grain*.18-.47)*3.5,0,1);
+  const edge=clamp(alt*7,0,1)*clamp((1-alt)*9,0,1);
+  const depth=clamp(.29+coarse*.49+alt*.19,0,1),j=(y*768+x)*4;
+  cloudImage.data[j]=184+depth*70;cloudImage.data[j+1]=163+depth*79;cloudImage.data[j+2]=177+depth*55;
+  cloudImage.data[j+3]=Math.round(156*density*density*edge);
+ }
+ cloudCtx.putImageData(cloudImage,0,0);
  const shot=docCanvas(1,1),groundCtx=shot.getContext('2d',{alpha:true}),objects=docCanvas(1,1),objectCtx=objects.getContext('2d');
- let objectImage,zBuffer,colorBuffer;const packedColours=new Map();
+ let objectImage,zBuffer,colorBuffer;const strokeColors=new Map();
+ function strokeCss(packed){
+  let color=strokeColors.get(packed);
+  if(!color){color='rgb('+(packed&255)+','+((packed>>8)&255)+','+((packed>>16)&255)+')';strokeColors.set(packed,color);}
+  return color;
+ }
  let lowRes=null,packed=null,dayBin=-999,lighting={},shades=[],paletteLength=0,performanceScale=1,average=19,frames=0;
  let lastTime=-1,disposed=false;
  function docCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
@@ -160,17 +237,17 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(bin===dayBin&&paletteLength===materials.length)return;
   dayBin=bin;paletteLength=materials.length;
   const el=-Math.cos(day*TAU),light=clamp((el+.26)/.42,0,1),dusk=(1-clamp(Math.abs(el)/.70,0,1))*light;
-  const horizon=mix(mix([77,80,107],[196,214,217],light),[255,179,145],dusk);
-  const zenith=mix(mix([24,33,55],[94,166,201],light),[168,143,184],dusk*.91);
+  const horizon=mix(mix([66,74,100],[194,217,224],light),[251,185,156],dusk);
+  const zenith=mix(mix([19,26,46],[62,150,194],light),[112,126,173],dusk*.91);
   const sea=mix(mix([37,64,77],[73,150,151],light),[126,152,156],dusk*.38);
   const sun=[-Math.sin((day-.5)*TAU)*.6,Math.max(.27,el),-.60];
   lighting={el,light,dusk,horizon,zenith,sea,sun:unit(sun)};
-  shades=new Array(12*materials.length);
+  shades=new Uint32Array(12*materials.length);
   for(let n=0;n<12;n++){
    const fog=n/11*.70;
    for(let i=0;i<materials.length;i++){
     const base=materials[i].map((v,k)=>v*(.40+.64*light)*(1+([.06,.01,-.03][k])*dusk));
-    shades[n*materials.length+i]=px(mix(i===atlas.sea?sea:base,horizon,fog));
+    shades[n*materials.length+i]=px(mix((i===atlas.sea||i===localAtlas?.sea)?sea:base,horizon,fog));
    }
   }
  }
@@ -185,15 +262,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   // Thin bands of maritime cumulus drift across a panorama tied to compass direction.
   ctx.save();ctx.beginPath();ctx.rect(0,0,w,Math.max(1,horizonY));ctx.clip();
-  for(let i=0;i<14;i++){
-   const u=wrap(i*.618033+Math.sin(i*2.7)*.19-az+time*.00022),x=u*w*2-w*.5;
-   const y=horizonY-h*(.035+.29*wrap(i*.4837)),s=w*(.06+.085*wrap(i*.716));
-   if(x<-s||x>w+s)continue;
-   ctx.fillStyle='rgba(255,239,227,'+((.04+.12*light)*(i%3===0?1:.7))+')';ctx.beginPath();
-   ctx.moveTo(x-s,y);ctx.bezierCurveTo(x-s*.72,y-.09*s,x-s*.5,y-.09*s,x-s*.41,y-.07*s);
-   ctx.bezierCurveTo(x-s*.23,y-.23*s,x+.02*s,y-.24*s,x+.20*s,y-.11*s);
-   ctx.bezierCurveTo(x+.39*s,y-.15*s,x+.63*s,y-.08*s,x+s,y);ctx.bezierCurveTo(x+.44*s,y+.037*s,x-.50*s,y+.02*s,x-s,y);ctx.fill();
+  const panorama=w*3,cloudX=wrap(-az+time*.00008)*panorama,cloudH=Math.max(h*.65,horizonY);
+  ctx.globalAlpha=.19+.68*light;
+  for(let k=-1;k<=1;k++){
+   const x=cloudX+k*panorama;
+   if(x<w&&x+panorama>0)ctx.drawImage(cloudLayer,x,horizonY-cloudH,panorama,cloudH);
   }
+  ctx.globalAlpha=1;
   const sunYaw=Math.atan2(lighting.sun[0],-lighting.sun[2]),rel=Math.atan2(Math.sin(sunYaw-yaw),Math.cos(sunYaw-yaw));
   const sx=w*.50+rel*w*.92,sy=horizonY-(.12+.65*Math.max(0,lighting.el))*h;
   if(light>.18 && sx>-90&&sx<w+90){
@@ -214,19 +289,39 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const fov=clamp(cam.fov||64,32,100),lens=h/(2*Math.tan(fov*Math.PI/360)),xlim=w/(2*lens),ylim=h/(2*lens);
   const horizonY=h*.5+lens*forward[1]/Math.max(.08,up[1]);
-  const day=Number.isFinite(frame.day)?frame.day:.72;lightingFor(day);sky(w,h,horizonY,Math.atan2(forward[0],-forward[2]),frame.time||0,day);
+  const day=Number.isFinite(frame.day)?frame.day:.72;refreshLocalGround(cam.x,cam.z);lightingFor(day);sky(w,h,horizonY,Math.atan2(forward[0],-forward[2]),frame.time||0,day);
   const gw=Math.max(4,Math.round(w*.83)),gh=Math.max(4,Math.round(h*.83));
   if(!lowRes||lowRes.width!==gw||lowRes.height!==gh){shot.width=gw;shot.height=gh;lowRes=groundCtx.createImageData(gw,gh);packed=new Uint32Array(lowRes.data.buffer)}
-  const minRow=clamp(Math.floor(horizonY*gh/h),0,gh),scalePer=2*xlim/gw,sharp=materials.length,sea=atlas.sea;
-  const ti=atlas.indices,tw=atlas.w,th=atlas.h,sc=atlas.s;
+  const minRow=clamp(Math.floor(horizonY*gh/h),0,gh),scalePer=2*xlim/gw,sharp=materials.length;
+  const tile=materialTile.data,waterClock=Math.floor((frame.time||0)*5);
+  const localReach=98/Math.sqrt(1+xlim*xlim);
   for(let row=minRow;row<gh;row++){
    const ny=(.5-(row+.5)/gh)*ylim*2,ry=forward[1]+up[1]*ny;
    const t=(-.04-cam.y)/Math.min(-.00001,ry),fog=clamp(Math.floor((t-25)/32),0,11),base=fog*sharp,start=row*gw;
+   const current=localAtlas&&t<localReach?localAtlas:atlas;
+   const {indices:ti,types,w:tw,h:th,s:sc,sea}=current,texScale=8/sc;
    const dx=t*right[0]*scalePer*sc,dz=t*right[2]*scalePer*sc;
-   let xx=(cam.x-atlas.x+t*(forward[0]-right[0]*xlim+up[0]*ny))*sc,zz=(cam.z-atlas.z+t*(forward[2]-right[2]*xlim+up[2]*ny))*sc;
+   let xx=(cam.x-current.x+t*(forward[0]-right[0]*xlim+up[0]*ny))*sc,zz=(cam.z-current.z+t*(forward[2]-right[2]*xlim+up[2]*ny))*sc;
+   const nearTexture=clamp((90-t)/68,0,1),seaDepth=clamp((t-4)/240,0,1);
    for(let j=0;j<gw;j++,xx+=dx,zz+=dz){
     const ix=Math.floor(xx),iz=Math.floor(zz);const idx=ix>=0&&iz>=0&&ix<tw&&iz<th?ti[iz*tw+ix]:sea;
-    packed[start+j]=shades[base+idx];
+    let packedColor=shades[base+idx];
+    const mat=types[idx];
+    if(mat===3||nearTexture>0&&mat){
+     const u=Math.floor(xx*texScale+current.x*8),v=Math.floor(zz*texScale+current.z*8);
+     const sample=4*((v&127)*128+(u&127));
+     let offset=0;
+     if(mat===3){
+      const a=tile[(((v+waterClock)&127)*128+((u+waterClock)&127))*4+2]-128;
+      const b=tile[(((v>>1)&127)*128+(((u>>1)-waterClock)&127))*4+2]-128;
+      offset=(a*.13+b*.10+Math.max(0,a+b-115)*.39)*(1-seaDepth);
+     }else if(mat===8)offset=(tile[sample]-128)*.16*nearTexture;
+     else if(mat===9||mat===16)offset=(tile[sample+1]-128)*.16*nearTexture;
+     else if(mat===17)offset=((tile[sample]-128)*.048-((u%22===0||v%22===0)?12:0))*nearTexture;
+     let r=(packedColor&255)+offset,g=(packedColor>>8&255)+offset,b=(packedColor>>16&255)+offset;
+     packedColor=0xff000000|(clamp(b,0,255)<<16)|(clamp(g,0,255)<<8)|clamp(r,0,255);
+    }
+    packed[start+j]=packedColor;
    }
   }
   if(minRow<gh){groundCtx.putImageData(lowRes,0,0,0,minRow,gw,gh-minRow);ctx.drawImage(shot,0,minRow,gw,gh-minRow,0,minRow*h/gh,w,(gh-minRow)*h/gh)}
@@ -234,13 +329,21 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const far=performanceScale<.79?140:200,cut=performanceScale<.79?2.0:.65;
   const shadeCache=new Map(),{horizon,sun,light,dusk}=lighting;
   const shade=(id,shadeBin,fog,mat)=>{
-   const index=((id*24+shadeBin)*13+fog)*9+mat;
+   const index=((id*24+shadeBin)*13+fog)*32+mat;
    let c=shadeCache.get(index);if(c)return c;
    const source=materials[id],scatter=shadeBin/15,exposure=(.67+.39*scatter)*(.39+.63*light);
    let base=source.map((v,i)=>v*exposure*(1+[.08,.010,-.035][i]*dusk));
-   if(mat===2)base=mix(base,mix(lighting.zenith,horizon,.62),.22);
+   if(mat===1||mat===24)base=mix(base,mix(lighting.zenith,horizon,.3),.03+.055*scatter);
+   if(mat===2)base=mix(base,mix(lighting.zenith,horizon,.33+.30*scatter),.19+.15*scatter);
+   if(mat===14||mat===18){
+    base=mix(base,mix(lighting.zenith,horizon,.59),.14+.22*scatter);
+    if(mat===18)base=mix(base,[233,187,125],Math.max(0,.78-light)*.91);
+   }
+   if(mat===15)base=mix(base,source,.35+.45*(1-light));
+   if(mat===19)base=source.map(v=>v*.85);
+   if(mat===22)base=source.map(v=>Math.min(255,v*1.55+13));
    if(mat===4)base=mix(base,source,.77);
-   c=css(mix(base,horizon,fog*.043));shadeCache.set(index,c);return c;
+   c=px(mix(base,horizon,fog*.043));shadeCache.set(index,c);return c;
   };
   const cameraPoint=p=>{const x=p[0]-cam.x,y=p[1]-cam.y,z=p[2]-cam.z;return [x*right[0]+z*right[2],x*up[0]+y*up[1]+z*up[2],x*forward[0]+y*forward[1]+z*forward[2]]};
   const nearClip=verts=>{
@@ -264,17 +367,43 @@ export function createSoftwareRenderer(canvas,buildWorld){
    queue.push({xy,iz,depth:depth/points3.length+depthBias,color});
   }
   // Project roads and their paint at screen resolution. Stripes are thinner than a texel.
-  for(const mark of stripes){
+  const cellX=Math.floor(cam.x/CELL),cellZ=Math.floor(cam.z/CELL),currentCell=cellX+','+cellZ;
+  if(currentCell!==previousCell){
+   previousCell=currentCell;nearbyCells=[];
+   for(let x=cellX-8;x<=cellX+8;x++)for(let z=cellZ-8;z<=cellZ+8;z++){
+    const tile=stage.tiles.get(x+','+z);
+    if(tile)nearbyCells.push(tile);
+   }
+   const marks=new Set();
+   const mx=Math.floor(cam.x/markCell),mz=Math.floor(cam.z/markCell);
+   for(let x=mx-2;x<=mx+2;x++)for(let z=mz-2;z<=mz+2;z++){
+    const section=markTiles.get(x+','+z);
+    if(section)for(const mark of section)marks.add(mark);
+   }
+   nearbyMarks=[...marks].sort((a,b)=>a.cy-b.cy);
+  }
+  for(const mark of nearbyMarks){
    const dx=mark.x-cam.x,dz=mark.z-cam.z;
-   const reach=mark.cy>.048?135:52;
+   const reach=mark.cy>=.075?23:mark.cy>.048?135:52;
    if(Math.abs(dx)>reach+mark.radius||Math.abs(dz)>reach+mark.radius)continue;
    const d=dx*forward[0]+dz*forward[2];if(d+mark.radius<near||d-mark.radius>reach)continue;
    const count=queue.length;emit(mark.points,colorIndex(mark.col),[0,1,0],0,Math.max(near,d),1,false);
    if(queue.length===count)continue;
    const poly=queue.pop(),xy=poly.xy;
-   ctx.fillStyle=poly.color;ctx.beginPath();ctx.moveTo(xy[0],xy[1]);for(let j=2;j<xy.length;j+=2)ctx.lineTo(xy[j],xy[j+1]);ctx.closePath();ctx.fill();if(mark.cy<.049||mark.col==='#565967'){ctx.lineWidth=.60;ctx.strokeStyle=poly.color;ctx.stroke()}
+   ctx.fillStyle=strokeCss(poly.color);ctx.beginPath();ctx.moveTo(xy[0],xy[1]);for(let j=2;j<xy.length;j+=2)ctx.lineTo(xy[j],xy[j+1]);ctx.closePath();ctx.fill();if(mark.cy<.049||mark.col==='#565967'){ctx.lineWidth=.60;ctx.strokeStyle=ctx.fillStyle;ctx.stroke()}
   }
-  for(const tile of tiles){
+  trails.update(frame);
+  trails.visit((a,b,c,d,opacity,wet)=>{
+   const poly=nearClip([a,b,c,d].map(cameraPoint));
+   if(poly.length<3)return;
+   ctx.fillStyle=(wet?'rgba(188,222,219,':'rgba(26,30,35,')+opacity+')';ctx.beginPath();
+   for(let i=0;i<poly.length;i++){
+    const q=poly[i],x=w*.5+q[0]*lens/q[2],y=h*.5-q[1]*lens/q[2];
+    if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+   }
+   ctx.closePath();ctx.fill();
+  });
+  for(const tile of nearbyCells){
    const xx=tile.x-cam.x,zz=tile.z-cam.z,zFlat=xx*forward[0]+zz*forward[2],side=xx*right[0]+zz*right[2];
    if(zFlat< -44||zFlat>far+47||Math.abs(side)>Math.max(0,zFlat)*xlim+47)continue;
    for(const p of tile.faces){
@@ -289,29 +418,42 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const n=unit(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0]))),c=cameraPoint(pts[0]);
    emit(pts,colorIndex(col),n,mat,c[2],2,false,bias);
   }
-  function shadow(x,z,radX,radZ,a=0){
+  function shadow(x,z,radX,radZ,a=0,opacity=.30){
    const p=[];for(let i=0;i<12;i++){const ang=TAU*i/12,u=Math.cos(ang)*radX,v=Math.sin(ang)*radZ;p.push([x+Math.cos(a)*u-Math.sin(a)*v,.065,z+Math.sin(a)*u+Math.cos(a)*v])}
    const v=p.map(cameraPoint);if(v.some(q=>q[2]<near))return;
-   ctx.fillStyle='rgba(36,31,46,.31)';ctx.beginPath();v.forEach((q,i)=>{const sx=w/2+q[0]*lens/q[2],sy=h/2-q[1]*lens/q[2];if(i)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy)});ctx.closePath();ctx.fill();
+   ctx.fillStyle='rgba(28,28,39,'+opacity+')';ctx.beginPath();v.forEach((q,i)=>{const sx=w/2+q[0]*lens/q[2],sy=h/2-q[1]*lens/q[2];if(i)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy)});ctx.closePath();ctx.fill();
   }
   for(const v of frame.cars||[]){
    const pc=cameraPoint([v.x,v.y||0,v.z]);if(pc[2]<-8||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+6)continue;
-   shadow(v.x+.31,v.z+.21,1.23,2.37,v.a||0);
+   if(v.style!=='boat'&&(v.y||0)<2){
+    shadow(v.x-sun[0]*.38,v.z-sun[2]*.38,1.23,2.43,v.a||0,.14+.08*light);
+    shadow(v.x,v.z,1.01,2.16,v.a||0,.28);
+   }
    if(Math.hypot(cam.x-v.x,cam.z-v.z)<(v.occupied?35:17)){
     const model=detailedVehicle(v.style,v.color),a=v.a||0,co=Math.cos(a),si=Math.sin(a);
     const plane=v.style==='seaplane'||v.style==='plane',af=plane&&v.occupied?(frame.time||0)*(19+Math.abs(v.speed||0)*.13):0,cf=Math.cos(af),sf=Math.sin(af);
-    const bank=plane?(v.bank||0):0,pitch=plane?(v.pitch||0):0,cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const bank=plane?(v.bank||0):-(v.roll||0),pitch=plane?(v.pitch||0):(v.bodyPitch||0),cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch);
     const yy=(v.y||0)+(plane||v.style==='boat'?-.38:.014);
+    const wheel=wheelPose(v,frame.time||0),cw=Math.cos(wheel[0]),sw=Math.sin(wheel[0]),ct=Math.cos(wheel[1]),st=Math.sin(wheel[1]);
     const pts=model.vertices.map(([u,h,z,prop])=>{
-     if(prop){h-=2.16;[u,h]=[cf*u-sf*h,sf*u+cf*h];h+=2.16}
-     if(bank||pitch){h-=1.9;[u,h]=[cb*u+sb*h,-sb*u+cb*h];[h,z]=[cp*h-sp*z,sp*h+cp*z];h+=1.9}
+     if(prop===2){
+      const front=z<0,axle=wheel[2]*(front?-.59:.58),height=h-wheel[3],depth=z-axle;
+      h=height*cw-depth*sw+wheel[3];z=height*sw+depth*cw+axle;
+      if(front){
+       const hub=Math.sign(u)*.98,side=u-hub,offset=z-axle;
+       u=side*ct-offset*st+hub;z=side*st+offset*ct+axle;
+      }
+     }
+     if(prop===1){h-=2.16;[u,h]=[cf*u-sf*h,sf*u+cf*h];h+=2.16}
+     if(prop!==2&&(bank||pitch)){const pivot=plane?1.9:.47;h-=pivot;[u,h]=[cb*u+sb*h,-sb*u+cb*h];[h,z]=[cp*h-sp*z,sp*h+cp*z];h+=pivot}
      return [v.x+u*co-z*si,yy+h,v.z+u*si+z*co];
     });
     for(const f of model.faces){
      const p=f.idx.map(i=>pts[i]),nn=f.n,n=[nn[0]*co-nn[2]*si,nn[1],nn[0]*si+nn[2]*co];
-     const back=n[0]*(p[0][0]-cam.x)+n[1]*(p[0][1]-cam.y)+n[2]*(p[0][2]-cam.z);
-     if(back>0)continue;
-     emit(p,f.id,n,f.mat===2?2:f.mat===4||f.mat===6||f.mat===7?4:0,pc[2],1,false);
+     // The mesh includes two-sided glazing, wing plates, spokes and coachwork.
+     // Per-pixel depth selects their visible side, as in the GPU path.
+     const mat=f.mat===19&&v.braking?22:(f.mat===6||f.mat===7)?4:f.mat;
+     emit(p,f.id,n,mat,pc[2],1,false);
     }
    }else for(const t of vehicleMesh(v,frame.time||0))dynamic(t.pts,t.col,0);
   }
@@ -359,7 +501,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   for(const poly of queue){
-   const {xy,iz,color}=poly;let colour=packedColours.get(color);if(colour===undefined){colour=px(color.slice(4,-1).split(',').map(Number));packedColours.set(color,colour)}
+   const {xy,iz,color:colour}=poly;
    for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour);
   }
   objectCtx.putImageData(objectImage,0,0);ctx.drawImage(objects,0,0);
