@@ -182,6 +182,115 @@ export function buildStateWorld(g) {
       g.tri(top,left,mid,'#609257');g.tri(top,mid,right,'#417454');g.tri(mid,left,tip,'#619354');g.tri(mid,tip,right,'#467953');
     }
   }
+  // Build Ocean Beach along the surveyed boulevard alignment. The chart places
+  // the strand roughly 200 metres beyond the roadway at this point.
+  const beachZ0=spawn.z-520,beachZ1=spawn.z+390;
+  const boulevard=roads.filter(r=>r.type==='regional'&&Math.min(r.x1,r.x2)>spawn.x-20
+    &&Math.max(r.x1,r.x2)<spawn.x+80&&Math.min(r.z1,r.z2)<beachZ1&&Math.max(r.z1,r.z2)>beachZ0);
+  function beachPoint(z,east=0){
+    const r=boulevard.find(e=>z>=Math.min(e.z1,e.z2)-.001&&z<=Math.max(e.z1,e.z2)+.001);
+    if(!r)return null;
+    const f=(z-r.z1)/(r.z2-r.z1),slope=(r.x2-r.x1)/(r.z2-r.z1);
+    const a=-Math.atan(slope);
+    return {x:r.x1+(r.x2-r.x1)*f+east*Math.cos(a),z:z+east*Math.sin(a),a};
+  }
+  function strip(z0,z1,o1,o2,height,c){
+    const a=beachPoint(z0,o1),b=beachPoint(z1,o1),c1=beachPoint(z1,o2),d=beachPoint(z0,o2);
+    if(a&&b&&c1&&d)quad([a.x,height,a.z],[b.x,height,b.z],[c1.x,height,c1.z],[d.x,height,d.z],c);
+  }
+  function shoreWidth(z){
+    const p=beachPoint(z);if(!p)return 0;
+    let east=52;
+    while(east<320){
+      const q=beachPoint(z,east+3);
+      if(terrain(q.x,q.z)==='water')break;
+      east+=3;
+    }
+    return east;
+  }
+  const frontageColors=[
+    ['#f1c5ad','#77b9af','#416d81'],['#eaa3aa','#f9ddbb','#537980'],
+    ['#acd2c6','#f3c08d','#507883'],['#c1bed3','#f6d7ba','#67678a'],['#efc398','#92c8b2','#4d7081']
+  ];
+  const glyph={
+    A:['010','101','111','101','101'],C:['111','100','100','100','111'],L:['100','100','100','100','111'],
+    M:['10001','11011','10101','10001','10001'],N:['1001','1101','1011','1001','1001'],
+    O:['010','101','101','101','010'],P:['110','101','110','100','100'],R:['110','101','110','101','101'],
+    S:['111','100','111','001','111'],U:['101','101','101','101','111'],F:['111','100','110','100','100']
+  };
+  // Frontage follows the local heading, so window ribbons, awnings, signs and physics rotate together.
+  function hotel(z,idx){
+    const [shell,trim,glass]=frontageColors[idx%frontageColors.length],w=10.5+idx%3,d=17.3+idx%4*1.6,h=6.8+(idx*7%5)*2.9;
+    const p=beachPoint(z,-(12+w/2)),rad=Math.hypot(w,d)/2;
+    if(!p||!clearSite(p.x,p.z,rad))return;
+    markSite(p.x,p.z,rad);blocks.push({x:p.x,z:p.z,w,d,h:h+1.3,a:p.a});
+    const co=Math.cos(p.a),si=Math.sin(p.a);
+    const box=(u,y,v,sx,sy,sz,c,mat=0)=>g.box(p.x+u*co-v*si,y,p.z+u*si+v*co,sx,sy,sz,c,p.a,mat);
+    box(0,h/2,0,w,h,d,shell);
+    box(0,h+.15,0,w+.6,.30,d+.5,trim);
+    box(-.55,h+.7,0,w*.74,1.1,d*.76,shell);
+    for(let y=2.2;y<h-.45;y+=3.05){
+      box(w/2+.06,y,0,.13,1.29,d*.82,glass,2);
+      for(const v of [-d*.26,-d*.07,d*.19,d*.34])box(w/2+.15,y,v,.16,1.44,.19,shell);
+      box(w/2+.34,y-.80,0,.69,.17,d*.89,trim);
+      box(0,y,-d/2-.04,w*.72,1.14,.12,glass,2);
+      box(0,y,d/2+.04,w*.72,1.14,.12,glass,2);
+    }
+    box(w/2+.61,h*.51,d*.27,.86,h*1.08,.83,trim);box(w/2+1.08,h*.56,d*.27,.1,h*.99,.23,'#ffdfae',4);
+    box(w/2+.09,1.18,.04,.19,2.28,1.45,'#364b5d');
+    box(w/2+1.25,2.92,0,2.8,.29,d*.62,trim);
+    const name=['PALM','SURF','LUNA','CORAL','SOL'][idx%5],px=.205;
+    const letters=Array.from(name,k=>glyph[k]),length=(letters.reduce((s,v)=>s+v[0].length+1,0)-1)*px;
+    box(w/2+1.0,4.17,-d*.19,.36,1.55,length+.85,'#585a68');
+    let left=-length/2;
+    for(const letter of letters){
+      for(let row=0;row<letter.length;row++)for(let column=0;column<letter[row].length;column++){
+        if(letter[row][column]==='1')box(w/2+1.21,4.17+(2-row)*px,-d*.19-left-column*px,.05,.17,.17,'#ffe5be',4);
+      }
+      left+=(letter[0].length+1)*px;
+    }
+  }
+  const palmAt=(z,offset)=>{
+    const p=beachPoint(z,offset);if(!p||!clearSite(p.x,p.z,.65))return;
+    const h=7.6+random()*2.5;
+    markSite(p.x,p.z,.65);solids.push({x:p.x,z:p.z,r:.25,h});
+    g.cyl(p.x,h*.5,p.z,.26,.15,h,'#96795e',7);
+    const rot=random()*6;
+    for(let k=0;k<9;k++){
+      const a=rot+k*2.4,dx=Math.cos(a),dz=Math.sin(a);
+      const at=(t,off,level)=>[p.x+h*t*dx-off*dz,h*level,p.z+h*t*dz+off*dx];
+      const top=at(0,0,1),mid=at(.27,0,1.12),l=at(.30,.51,1.04),r=at(.30,-.51,1.04),tip=at(.62,0,.81);
+      g.tri(top,l,mid,'#548653');g.tri(mid,r,top,'#3b7155');g.tri(mid,l,tip,'#679451');g.tri(r,mid,tip,'#457851');
+      for(let j=0;j<4;j++){const t=.18+.086*j,lv=1.09-.48*Math.max(0,t-.27);
+        for(const s of [-1,1])g.tri(at(t,0,lv),at(t+.09,0,lv-.04),at(t+.17,s*(.67-j*.06),lv-.14),s<0?'#477951':'#649452');}
+    }
+  };
+  for(let z=beachZ0;z<beachZ1;z+=12){
+    const end=Math.min(z+12,beachZ1),l=beachPoint(z),r=beachPoint(end);
+    if(!l||!r)continue;
+    strip(z,end,-12.5,-4.7,.045,'#bcada5');strip(z,end,4.7,13.8,.045,'#bcada5');
+    strip(z,end,-5.05,-4.71,.048,'#e5cdba');strip(z,end,4.71,5.05,.048,'#e5cdba');
+    strip(z,end,13.8,30,-.010,'#8ba480');strip(z,end,30,35,.007,'#cfba9d');
+    const a=beachPoint(z,35),b=beachPoint(end,35),c=beachPoint(end,shoreWidth(end)),d=beachPoint(z,shoreWidth(z));
+    quad([a.x,-.013,a.z],[b.x,-.013,b.z],[c.x,-.013,c.z],[d.x,-.013,d.z],'#efcda1');
+  }
+  for(let z=beachZ0+12,i=0;z<beachZ1-10;z+=26,i++){
+    hotel(z,i);palmAt(z+1,10.5);if(i%2===0)palmAt(z+7,23.5);
+    const lamp=beachPoint(z+9,8.2);
+    if(i%2===0&&lamp&&clearSite(lamp.x,lamp.z,.32)){
+      markSite(lamp.x,lamp.z,.32);solids.push({x:lamp.x,z:lamp.z,r:.14,h:5.6});
+      g.cyl(lamp.x,2.75,lamp.z,.14,.09,5.5,'#66837c',7);
+      g.box(lamp.x-.55,5.52,lamp.z,1.23,.11,.13,'#66837c');
+      g.box(lamp.x-.94,5.47,lamp.z,.67,.14,.42,'#ffe5be',0,4);
+    }
+    if(i%2===0){
+      const sun=beachPoint(z+4,39+i%4*3);if(!sun)continue;
+      const {x,z:sz}=sun;solids.push({x,z:sz,r:.075,h:2.62});
+      g.cyl(x,1.28,sz,.06,.05,2.56,'#aea18a',5);
+      const top=[x,2.75,sz],shade=i%4===0?'#ed9b84':'#7bb8b0';
+      for(let k=0;k<8;k++){const a=k*Math.PI/4,b=(k+1)*Math.PI/4;g.tri(top,[x+1.92*Math.cos(b),2.1,sz+1.92*Math.sin(b)],[x+1.92*Math.cos(a),2.1,sz+1.92*Math.sin(a)],k%2?shade:'#f4dcc2');}
+    }
+  }
   for(const r of roads){
     const dx=r.x2-r.x1,dz=r.z2-r.z1,len=Math.hypot(dx,dz);if(len<12)continue;
     const ux=dx/len,uz=dz/len;
@@ -189,6 +298,8 @@ export function buildStateWorld(g) {
       const cx=r.x1+ux*t,cz=r.z1+uz*t;
       for(const side of [-1,1]){
         const off=r.w/2+10+random()*21,x=cx-uz*off*side,z=cz+ux*off*side;
+        const entry=cz>=beachZ0&&cz<=beachZ1?beachPoint(cz):null;
+        if(entry&&x>entry.x-31&&x<entry.x+160)continue;
         const town=terrain(x,z)==='city',beach=x>wx(492)&&z>wz(345)&&z<wz(475);
         const center=x>wx(396)&&x<wx(449)&&z>wz(397)&&z<wz(468);
         if((town&&random()<.7)||random()<.047){

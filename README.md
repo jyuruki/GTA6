@@ -32,7 +32,7 @@ Cars use separate longitudinal and lateral speeds. Grip, steering response and t
 
 ## Map and story references
 
-State drive uses the scale printed on Rockstar's Leonida map. The playable chart covers 14.44 × 20.14 km including offshore water. It has 33 named destinations and 1,229 connected road segments with about 208.5 km of drivable centerlines. Terrain and road geometry are generalized from the chart. Ground elevation is flat. Building footprints, props, interiors and individual intersections are approximations. The compact city retains the streets and staging used by the campaign. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.
+State drive uses the scale printed on Rockstar's Leonida map. The playable chart covers 14.44 × 20.14 km including offshore water. It has 33 named destinations and 1,229 connected road segments with about 208.5 km of drivable centerlines. Terrain and road geometry are generalized from the chart. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture. Ground elevation is flat. Building footprints, props, interiors and individual intersections are approximations. The compact city retains the streets and staging used by the campaign. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.
 
 - [Rockstar Games · Leonida map and cover art](https://www.rockstargames.com/VI/media)
 - [GTA Wiki · Grand Theft Auto VI](https://gta.wiki/w/Grand_Theft_Auto_VI)
