@@ -1,0 +1,39 @@
+const stations=['Radio off','Keys FM','Vice Pulse','Gulf Nights'];
+export function createSound(){
+ let ac,master,engine,bass,siren,sirenVolume,noiseBuffer,radio=0,mute=false,next=0,step=0,nextFoot=0;
+ try{mute=localStorage.getItem('ld-muted')==='1';radio=Number(localStorage.getItem('ld-radio'))||0}catch{}
+ function unlock(){
+  const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
+  if(!ac){ac=new Audio();master=ac.createGain();master.gain.value=mute?0:.42;master.connect(ac.destination);
+   engine=ac.createOscillator();engine.type='sawtooth';const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=192;bass=ac.createGain();bass.gain.value=.0001;engine.connect(filter);filter.connect(bass);bass.connect(master);engine.start();
+   siren=ac.createOscillator();siren.type='triangle';sirenVolume=ac.createGain();sirenVolume.gain.value=.0001;siren.connect(sirenVolume);sirenVolume.connect(master);siren.start();
+   noiseBuffer=ac.createBuffer(1,Math.round(ac.sampleRate*.32),ac.sampleRate);const samples=noiseBuffer.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1}
+  if(ac.state==='suspended')ac.resume().catch(()=>{})
+ }
+ function tone(f,t,d,vol,type='sine'){if(!ac||!f)return;const osc=ac.createOscillator(),gain=ac.createGain();osc.type=type;osc.frequency.value=f;gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(vol,t+.015);gain.gain.exponentialRampToValueAtTime(.0001,t+d);osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+d+.02)}
+ function noise(t,d,vol,frequency,type='lowpass'){
+  if(!ac||!noiseBuffer)return;const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),g=ac.createGain();src.buffer=noiseBuffer;filter.type=type;filter.frequency.value=frequency;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);src.connect(filter);filter.connect(g);g.connect(master);src.start(t);src.stop(t+d)}
+ function effect(name){
+  if(!ac||ac.state!=='running')return;const t=ac.currentTime;
+  if(name==='fire'){noise(t,.14,.42,1650);tone(91,t,.13,.23,'triangle')}
+  else if(name==='bump'){noise(t,.18,.27,790);tone(49,t,.22,.19)}
+  else if(name==='enter'||name==='exit'){noise(t,.08,.12,570);tone(84,t,.09,.08)}
+  else if(name==='reward'||name==='collect'){for(let i=0;i<3;i++)tone([330,415,554][i],t+i*.07,.17,.075)}
+  else if(name==='checkpoint')tone(410,t,.12,.045)
+ }
+ const notes=[[0,4,7,11,9,7,4,2,0,7,12,14,11,7,4,2],[0,0,7,3,0,10,7,5,0,3,7,12,10,7,3,5],[0,7,10,14,12,10,7,3,5,12,15,19,15,12,10,7]];
+ return {unlock,effect,get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
+ cycle(){unlock();radio=(radio+1)%4;step=0;next=0;try{localStorage.setItem('ld-radio',radio)}catch{}},horn(){unlock();if(!ac)return;tone(255,ac.currentTime,.22,.13,'sawtooth');tone(321,ac.currentTime,.25,.085,'triangle')},
+ update(game,throttle){if(!ac||ac.state!=='running')return;const now=ac.currentTime,driving=!!game.vehicle&&game.status==='play'&&!document.hidden;
+ const s=Math.abs(game.player.speed)||0,air=game.vehicle?.style==='seaplane',boat=game.vehicle?.style==='boat';
+ engine.frequency.setTargetAtTime((air?58:boat?43:32)+s*(air?.69:1.2)+throttle*7,now,.09);bass.gain.setTargetAtTime(driving?.024+throttle*.024:.0001,now,.1);
+ const hasPolice=game.heat>0&&game.status==='play'&&!document.hidden;
+ let nearest=Infinity;if(hasPolice){for(const c of game.cars||[])if(c.style==='police')nearest=Math.min(nearest,Math.hypot(c.x-game.player.x,c.z-game.player.z))}
+ const loud=Math.max(0,1-nearest/125);sirenVolume.gain.setTargetAtTime(loud*.044+.0001,now,.10);if(loud)siren.frequency.setTargetAtTime(520+300*(.5+.5*Math.sin(now*3.3)),now,.03);
+ if(!game.vehicle&&game.status==='play'&&s>.5&&now>nextFoot){nextFoot=now+(s>6?.28:.39);noise(now,.063,.064,350);tone(75,now,.06,.033)}
+ if(!driving||!radio||mute){next=0;return}if(!next||next<now-.1)next=now+.02;
+ if(next<now+.09){const beat=[.26,.215,.32][radio-1],seq=notes[radio-1],root=[146.83,130.81,110][radio-1];const f=root*2**(seq[step%16]/12);
+ tone(f*(radio===2?2:1),next,beat*1.45,.072,radio===3?'sine':'triangle');
+ if(step%4===0){tone(root/2*2**([0,0,5,7][(step>>2)%4]/12),next,.44,.13,'sine');tone(54,next,.11,.2)}
+ if(step%4===2)tone(135,next,.06,.075,'triangle');if(step%2===1)tone(2600,next,.032,.012,'square');step++;next+=beat}}
+ }}

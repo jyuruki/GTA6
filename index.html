@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
+<meta name="description" content="Explore a compact, playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css">
+</head>
+<body><main id="app">
+<canvas id="world" aria-label="Game world"></canvas>
+<div id="home" class="screen">
+<div class="art"></div><div class="coverwash"></div>
+<header class="coverhead"><span class="brandmark" aria-hidden="true">LD</span><span>GTA VI FAN GAME</span></header>
+<section class="coverbody"><p class="kicker"><i></i>VICE CITY, LEONIDA</p><h1><span>Leonida</span><strong>Drive</strong></h1>
+<p class="deck">Explore the coast as Lucia and Jason.</p>
+<div class="launch"><button id="story" class="primary"><span class="playicon"></span><span id="storyText">Play story</span></button><button id="free" class="glass">Free roam</button></div><p id="loadstatus" role="status">Loading the city…</p></section>
+<footer class="coverfoot"><span class="line"></span><span>TOUCH CONTROLS <b>•</b> LANDSCAPE RECOMMENDED</span><span class="line"></span></footer>
+</div>
+<section id="hud" hidden aria-label="Game controls">
+<div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div></div></div>
+<div class="hudtop"><button id="mapBtn" class="iconbtn" aria-label="Open map"></button><button id="pauseBtn" class="iconbtn" aria-label="Pause"></button></div>
+<div class="status"><span id="protag"></span><span id="cash"></span><span id="ammo"></span><span id="heat" aria-label="Wanted level"></span><span class="hp"><i id="health"></i></span></div>
+<button id="miniBtn" aria-label="Open road map"><canvas id="mini"></canvas><span id="region"></span></button>
+<div id="speedo"><b id="speed">0</b><span id="speedUnit">MPH</span><small id="carname"></small></div>
+<div id="context"><button id="action" class="control ctx"></button><button id="aux" class="control small" aria-label="Sound horn"></button></div>
+<div class="driving touch"><div id="steering"><button id="left" class="control" aria-label="Steer left"></button><button id="right" class="control" aria-label="Steer right"></button></div><div id="pedals"><button id="hand" class="control minor" aria-label="Handbrake"></button><button id="brake" class="control brake" aria-label="Brake or reverse"></button><button id="gas" class="control gas" aria-label="Accelerate"></button></div></div>
+<div class="walking touch"><div id="stick" aria-label="Move"><i></i></div><button id="run" class="control gas">Run</button></div>
+<p id="toast" aria-live="polite"></p><div id="keyboard"></div>
+</section>
+<section id="scene" class="screen" hidden><div class="letter top"></div><div class="letter low"></div><div class="dialog"><div class="fine" id="sceneTitle"></div><b id="speaker"></b><p id="line"></p><button class="primary" id="next">Continue</button></div></section>
+<section id="menu" class="screen overlay" hidden><div class="sheet"><div class="sheetTop"><span class="kicker">LEONIDA DRIVE</span><button id="closeMenu" class="iconbtn" aria-label="Resume game"></button></div><h2 id="menuTitle">Paused</h2><div id="menuStatus" class="menuStatus"></div><div class="menuitems" id="menuItems"></div></div></section>
+<section id="atlas" class="screen overlay" hidden><div class="mapSheet"><div class="mapHead"><div><span class="kicker">ROAD ATLAS</span><h2>Leonida</h2></div><button id="closeMap" class="iconbtn" aria-label="Close road map"></button></div><div class="mapBody"><canvas id="bigmap" aria-label="Interactive road map. Tap a road to set a waypoint."></canvas><div class="places"><p class="fine">DESTINATIONS</p><div id="placeList"></div></div></div><div class="mapFoot"><span id="mapInstruction">Tap a road or choose a destination.</span><button id="clearPin" class="glass">Clear pin</button></div></div></section>
+</main><script type="module" src="./main.js"></script></body></html>

@@ -1,0 +1,828 @@
+// Planar simulation. World distances are metres, speeds are metres per second.
+const TAU = Math.PI * 2;
+const STORE = 'leonida-drive.campaign.3';
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const angleTo = (from, to) => Math.atan2(to.x - from.x, from.z - to.z);
+const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const point = (p) => ({x:p.x, z:p.z});
+const forward = (p, a, n) => ({x:p.x + Math.sin(a)*n, z:p.z - Math.cos(a)*n});
+const beside = (p, a, n) => ({x:p.x + Math.cos(a)*n, z:p.z + Math.sin(a)*n});
+const palette = ['#f0b45b','#c0555e','#497b93','#62a7a4','#ded6bd','#495570','#849483','#833f61'];
+const shirts = ['#396e7c','#e87672','#cbaf71','#657e51','#ad6c96','#7a9aa6','#4d5671'];
+const crewColors = {Lucia:'#cb5369',Jason:'#667950'};
+const names = {sport:'Paloma GT',coupe:'Pelican coupe',sedan:'Palm sedan',suv:'Mangrove 4×4',van:'Delivery van',police:'Patrol cruiser',taxi:'City cab',boat:'Runabout',seaplane:'Marlin floatplane'};
+const handling = {
+  sport:[43,9.6,1.88], coupe:[37,8.6,1.82], sedan:[32,7.2,1.70],
+  suv:[30,7.5,1.47], van:[28,6.2,1.45], police:[39,8.8,1.79], taxi:[33,7.4,1.76], boat:[20,3.9,1.5]
+};
+
+const campaigns = [
+  {title:'Welcome to Vice City', kind:'Adapted episode',reward:300,
+    intro:[['Lucia','First night back and you already have us on a guest list?'],['Jason','Dre’Quan said to come around the front. Look for the club lights.']],
+    steps:[
+      {id:'hearts',mode:'drive',text:'Drive to the Jack of Hearts club.'},
+      {id:'hearts',mode:'foot',text:'Park, get out, and meet Dre’Quan at the club marker.',label:'Meet Dre’Quan',talk:[['Dre’Quan','There you are. Boobie held the apartment for you.'],['Boobie','Bayside, on the water. Here’s where you park.']]},
+      {id:'bayside',mode:'park',text:'Drive to Bayside Apartments and stop in the marker.'},
+      {id:'bayside',mode:'foot',text:'Get out and pick up the keys at the marker.',label:'Take keys'}],
+    outro:[['Lucia','You can hear the ocean through the window. I’m keeping this key.']]},
+  {title:'Getaway Driver',kind:'Adapted episode',reward:700,
+    intro:[['Raul','My ride left early. I’m by the beach. You still have wheels?'],['Jason','Stay where we can see you.']],
+    steps:[
+      {id:'beach',mode:'park',text:'Pick up Raul on Vice Beach. Stop in the marker.',talk:[['Raul','The transfer van is at Rialto. We’ve got company.']]},
+      {id:'rialto',mode:'pursuit',text:'Take Raul to the Rialto transfer lot.',heat:2},
+      {id:'rialto',mode:'van',text:'Get out, walk to the marked van, and board it.',label:'Board van'},
+      {id:'downtown',mode:'park',requires:'van',text:'Bring the transfer van downtown and stop for the payout.'}],
+    outro:[['Raul','That’s the last handoff. Your share is in the envelope.']]},
+  {title:'Dead Air',kind:'Original episode',reward:520,
+    intro:[['Lucia','A station in Little Cuba lost its signal right before tonight’s set.'],['Jason','I know where they keep their spare radio.']],
+    steps:[
+      {id:'cuba',mode:'foot',text:'Meet the radio host on foot in Little Cuba.',label:'Meet host',talk:[['Host','Bring me the portable receiver from the terminal. I’ll save you a dedication.']]},
+      {id:'airport',mode:'foot',text:'Drive to the airport, get out, and collect the receiver.',label:'Take receiver'},
+      {id:'cuba',mode:'park',text:'Return the receiver to Little Cuba.'}],
+    outro:[['Host','Leonida, we’re back on air. This next one goes out to two strangers with a fast car.']]},
+  {title:'High Water',kind:'Original episode',reward:850,
+    intro:[['Jason','High tide cut off the supply dock up in the Grassrivers.'],['Lucia','We can beat the next tide if we leave the marina now.']],
+    steps:[
+      {id:'marina',mode:'park',text:'Stop at Key Lento Marina for the supply crate.'},
+      {id:'keys',mode:'timed',text:'Pass the Leonida Keys checkpoint before the tide turns.'},
+      {id:'marsh',mode:'timed',text:'Take the supplies to the Grassrivers checkpoint.'},
+      {id:'marsh',mode:'foot',text:'Get out and hand the crate to the dockhand.',label:'Unload crate'}],
+    outro:[['Dockhand','Fresh water, dry batteries. You’ve bought us another night out here.']]},
+  {title:'Sugar Glass',kind:'Original episode',reward:950,
+    intro:[['Lucia','A glassmaker in Port Gellhorn has a whole storefront riding on one delivery.'],['Jason','No dents, no shortcuts. I can do that.']],
+    steps:[
+      {id:'gellhorn',mode:'park',text:'Pick up the glass shipment in Port Gellhorn.'},
+      {id:'motel',mode:'fragile',text:'Drive carefully to the Starlet Motel. Protect the glass.'},
+      {id:'sugar',mode:'fragile',text:'Deliver the surviving glass to Ambrosia.'}],
+    outro:[['Glassmaker','You got the big pane here in one piece. Watch that window catch the morning sun.']]},
+  {title:'Last Light',kind:'Original episode',reward:1250,
+    intro:[['Jason','The last ferry captain keeps a photo of this coast from before the towers went up.'],['Lucia','Let’s get him a new one. Same mountain, last light.']],
+    steps:[
+      {id:'port',mode:'foot',text:'Pick up the captain’s camera at VC Port.',label:'Borrow camera'},
+      {id:'gellhorn',mode:'timed',text:'Cross Port Gellhorn while the light holds.'},
+      {id:'park',mode:'timed',text:'Reach Mount Kalaga National Park before the last light.'},
+      {id:'park',mode:'foot',text:'Walk into the overlook marker to take the photograph.',label:'Take photo'}],
+    outro:[['Lucia','Hold still. The whole coast fits from here.'],['Jason','One for the captain. Take another one for us.']]}
+];
+
+function closestPoint(p, road) {
+  const dx = road.x2 - road.x1, dz = road.z2 - road.z1;
+  const t = clamp(((p.x-road.x1)*dx+(p.z-road.z1)*dz)/(dx*dx+dz*dz||1),0,1);
+  return {x:road.x1+t*dx,z:road.z1+t*dz};
+}
+
+function buildNetwork(world) {
+  const nodes = [], byKey = new Map(), edges = [];
+  function node(x,z) {
+    const key = Math.round(x*10)+','+Math.round(z*10);
+    if (!byKey.has(key)) {byKey.set(key,nodes.length); nodes.push({x,z,i:nodes.length,neighbors:[]});}
+    return nodes[byKey.get(key)];
+  }
+  for (const r of world.roads) {
+    const a = node(r.x1,r.z1), b = node(r.x2,r.z2), length=distance(a,b);
+    if (!length) continue;
+    const e = {...r,a,b,length}; edges.push(e);
+    a.neighbors.push({node:b,edge:e}); b.neighbors.push({node:a,edge:e});
+  }
+  function nearestEdge(p) {
+    let best = null, d = Infinity, pos = null;
+    for (const e of edges) {
+      const q = closestPoint(p,e);
+      const s = (q.x-p.x)**2+(q.z-p.z)**2;
+      if (s < d) {d=s;best=e;pos=q;}
+    }
+    return {edge:best,point:pos||point(p),d:Math.sqrt(d)};
+  }
+  function route(from, to) {
+    const first=nearestEdge(from), last=nearestEdge(to);
+    if (!first.edge||!last.edge) return [point(from),point(to)];
+    if(first.edge===last.edge) return [point(from),first.point,last.point,point(to)];
+    const costs=new Float64Array(nodes.length).fill(Infinity),prev=new Int32Array(nodes.length).fill(-1), heap=[];
+    const push=(n,c)=>{heap.push([n,c]);let i=heap.length-1;while(i>0){const j=(i-1)>>1;if(heap[j][1]<=c)break;heap[i]=heap[j];i=j;}heap[i]=[n,c];};
+    const pop=()=>{const top=heap[0],end=heap.pop();if(heap.length){let i=0;while(2*i+1<heap.length){let j=i*2+1;if(j+1<heap.length&&heap[j+1][1]<heap[j][1])j++;if(end[1]<=heap[j][1])break;heap[i]=heap[j];i=j;}heap[i]=end;}return top;};
+    for(const n of [first.edge.a,first.edge.b]){const c=distance(first.point,n);costs[n.i]=c;push(n,c);}
+    let finish=-1,bestScore=Infinity;
+    while(heap.length){const [n,c]=pop();if(c!==costs[n.i])continue;if(c>=bestScore)break;
+      if(n===last.edge.a||n===last.edge.b){const s=c+distance(n,last.point);if(s<bestScore){bestScore=s;finish=n.i;}}
+      for(const {node:next,edge} of n.neighbors){const nc=c+edge.length;if(nc<costs[next.i]){costs[next.i]=nc;prev[next.i]=n.i;push(next,nc);}}
+    }
+    if(finish<0)return [point(from),first.point,last.point,point(to)];
+    const path=[];for(let i=finish;i!==-1;i=prev[i])path.push(point(nodes[i]));
+    return [point(from),first.point,...path.reverse(),last.point,point(to)].filter((p,i,a)=>!i||distance(p,a[i-1])>0.3);
+  }
+  return {nodes,edges,nearestEdge,route};
+}
+
+function makeSpatialIndex(blocks) {
+  const cells = new Map(), size=38;
+  for(const b of blocks) {
+    for(let x=Math.floor((b.x-b.w/2)/size);x<=Math.floor((b.x+b.w/2)/size);x++)
+      for(let z=Math.floor((b.z-b.d/2)/size);z<=Math.floor((b.z+b.d/2)/size);z++){
+        const k=x+','+z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(b);
+      }
+  }
+  function hit(p,r) {
+    for(let x=Math.floor((p.x-r)/size);x<=Math.floor((p.x+r)/size);x++)
+      for(let z=Math.floor((p.z-r)/size);z<=Math.floor((p.z+r)/size);z++)
+        for(const b of cells.get(x+','+z)||[])
+          if(Math.abs(p.x-b.x)<b.w/2+r && Math.abs(p.z-b.z)<b.d/2+r) return true;
+    return false;
+  }
+  return {hit};
+}
+
+export function createGame(world, callbacks={}) {
+  const graph=buildNetwork(world), spatial=makeSpatialIndex(world.blocks), origin=world.spawn;
+  const locations=new Map(world.places.map(p=>[p.id,p]));
+  const getPlace=id=>locations.get(id)||origin;
+  let seed=0x6ad359, serial=0;
+  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const choice=a=>a[Math.min(a.length-1,Math.floor(rand()*a.length))];
+  const pedTraffic=[], fleet=[], fx=[], found=new Set(), films=[];
+  let encounterActors=[],activeCar,partner,footPerson, story=0, stage=0, missionOn=false, side=null, preScene, lines=[], lineIndex=0, afterScene=()=>{}, currentSceneTitle='';
+  let checkpoint=null, missionVan=null, eventMessage='', messageTimer=0, timer=0, cargo=100, heatMeter=0, copTimer=0, unseen=0, crimeDelay=0, contactDelay=0, shotDelay=0, feet=0, partnerDistance=0;
+  let steerNow=0, skidAngle=0, mapTimer=0, route=[], autoSaveTimer=0, hornTimer=0, invisibleGrace=0;
+  let district='',target=null,targetName='',nearestRoad={d:0,edge:null}, nearestCar=null, currentAction='', active=true, saved;
+  let lastDay=.738, completedSide=0;
+  let crew='Lucia';
+  function load(){try{return JSON.parse(globalThis.localStorage?.getItem(STORE)||'null');}catch{return null;}}
+  saved=load();
+  const validSave=()=>saved?.v===3 && Number.isFinite(saved.x)&&Number.isFinite(saved.z);
+  const car=(style,p,a,color)=>({id:++serial,x:p.x,z:p.z,a,color:color||choice(palette),style,speed:0,occupied:false,damaged:0,braking:false,driver:null});
+  // Water and air routes use charted coordinates independently of the road GPS.
+  const fishingSteps=[
+    {x:-112,z:311,name:'First airdrop',text:'Follow Donnie’s plane and slow by the first floating package.'},
+    {x:-151,z:298,name:'Second airdrop',text:'Collect the second floating package with Cal.'},
+    {x:-188,z:272,name:'Third airdrop',text:'Collect the final package before heading for the camp.'},
+    {x:-192,z:250,name:'Pelican Valley landing',text:'Take the boat to the camp landing. Stop and go ashore.'},
+    {x:-204,z:223,name:'Donnie’s camp',text:'Search the camp on foot and free Donnie at the marker.'},
+    {x:-207,z:252,name:'Donnie’s seaplane',text:'Walk or swim to Donnie’s seaplane. Board it at the marker.'},
+    {x:-231,z:386,name:'Keys flight corridor',text:'Hold gas to take off. Fly through the marker over the Keys.'},
+    {x:-83,z:313,name:'Brian’s marina',text:'Fly to Brian’s marina. Hold brake over the water to land, then stop.'}
+  ];
+  const fishingStart={x:-87,z:315}, campLanding={x:-192,z:241};
+  let missionPlane=null,packageDrop=null,dropTime=0,landedTime=0,fishingComplete=false;
+  const fishing=()=>side?.kind==='fishing';
+  function planeAt(p,a){const v=car('seaplane',p,a,'#d8cdb1');v.y=0;v.bank=0;v.pitch=0;return v;}
+  function cleanupFishing(){
+    if(missionPlane&&missionPlane!==activeCar&&missionPlane.driver==='display'){
+      const idx=fleet.indexOf(missionPlane);if(idx!==-1)fleet.splice(idx,1);
+    }
+    missionPlane=null;packageDrop=null;landedTime=0;
+    encounterActors=[];makePartner();refreshPeople();
+  }
+  function setFishingTarget(){
+    const st=fishingSteps[side.phase];side.text=st.text;
+    target=st;targetName=st.name;mapTimer=0;routeTo(st);
+    if(side.phase===4)encounterActors=[{x:st.x,z:st.z,a:.7,color:'#bac9aa',walk:0,contact:true}];else encounterActors=[];
+    makePartner();refreshPeople();
+  }
+  function setupFishingPhase(){
+    packageDrop=null;landedTime=0;dropTime=0;
+    const phase=side.phase,st=fishingSteps[phase];
+    if(phase<3){
+      const last=phase?fishingSteps[phase-1]:fishingStart,a=angleTo(last,st);
+      if(!missionPlane){missionPlane=planeAt(st,a);fleet.push(missionPlane);}
+      const q=forward(st,a,-30);Object.assign(missionPlane,{...q,a,y:14,driver:'display',speed:22,pitch:0,bank:0});
+    }else if(phase<=5){
+      const p=fishingSteps[5];if(!missionPlane){missionPlane=planeAt(p,Math.PI);fleet.push(missionPlane);}
+      Object.assign(missionPlane,{x:p.x,z:p.z,a:Math.PI,y:0,driver:null,speed:0,bank:0,pitch:0});
+    }else if(activeCar?.style==='seaplane'){missionPlane=activeCar;}
+    setFishingTarget();
+  }
+  function startFishing(){
+    if(missionOn||side||!['play','pause'].includes(s.status))return;
+    s.status='play';crew='Jason';setHeat(0);
+    side={kind:'fishing',title:'Gone Fishing',phase:0,id:'marina',mode:'fishing',text:''};
+    const boat=fleet.find(v=>v.style==='boat'&&distance(v,fishingStart)<60)||car('boat',fishingStart,0,'#a4b9ad');
+    if(!fleet.includes(boat))fleet.push(boat);
+    Object.assign(boat,point(fishingStart),{a:angleTo(fishingStart,fishingSteps[0]),speed:0});sit(boat);
+    setupFishingPhase();markCheckpoint();save();
+    makeScene('Gone Fishing',[['Cal','Look up. Donnie is lining up the first drop.'],['Jason','I’ll bring us alongside. You take the rope.']],()=>notify(s.objective,4));
+  }
+  function nextFishing(talk=null){
+    if(!fishing())return;
+    const phase=side.phase;
+    if(phase===7){
+      const title=side.title;side=null;checkpoint=null;fishingComplete=true;cleanupFishing();chooseTarget();
+      signal('reward');save();makeScene(title,[['Brian','That landing was loud enough to wake the whole marina. Good to see you both.'],['Jason','Save me a key, Brian. I think I’m staying in Key Lento tonight.']],()=>notify('Gone Fishing complete · Key Lento safehouse unlocked',4));
+      return;
+    }
+    side.phase++;setupFishingPhase();markCheckpoint();save();signal('checkpoint');
+    if(talk)makeScene('Gone Fishing',talk,()=>notify(s.objective,4));else notify(s.objective,3);
+  }
+  function tickFishing(dt){
+    const phase=side.phase,st=fishingSteps[phase],d=distance(player,st);
+    if(phase<3){
+      dropTime+=dt;const plane=missionPlane;if(!plane)return;
+      const prev=phase?fishingSteps[phase-1]:fishingStart,a=angleTo(prev,st);
+      // A single approach, release, then a sustained orbit until the boat arrives.
+      const travel=22*dropTime-30;
+      if(travel<20){const q=forward(st,a,travel);Object.assign(plane,q,{a,y:14,bank:0});}
+      else{const arc=(travel-20)/31,start=forward(st,a,20),center=beside(start,a,31);
+        plane.x=center.x-31*Math.cos(a+arc);plane.z=center.z-31*Math.sin(a+arc);plane.a=turn(a+arc);plane.y=14;plane.bank=.23;}
+      if(travel>=0&&!packageDrop){packageDrop={...point(st),type:'package',y:13.7};signal('drop');}
+      if(packageDrop)packageDrop.y=Math.max(0,packageDrop.y-dt*9);
+      if(packageDrop?.y===0&&activeCar?.style==='boat'&&d<8&&Math.abs(player.speed)<5){
+        landedTime+=dt;if(landedTime>.65){nextFishing(phase===2?[['Cal','That’s all three. The plane is down by the camp. I don’t see Donnie.']]:null);}
+      }else landedTime=0;
+      return;
+    }
+    if(phase===6&&activeCar?.style==='seaplane'&&activeCar.y>=7&&d<25)nextFishing();
+    else if(phase===7&&activeCar?.style==='seaplane'&&d<14&&activeCar.y<1&&Math.abs(player.speed)<4)nextFishing();
+  }
+  function fishingInteraction(){
+    const phase=side.phase,d=distance(player,target);
+    if(phase<3&&activeCar?.style==='boat'&&d<10&&packageDrop?.y===0){
+      anchor();if(Math.abs(player.speed)<1)nextFishing(phase===2?[['Cal','The last package is here. Take us to the camp.']]:null);return true;
+    }
+    if(phase===3&&activeCar?.style==='boat'&&d<11){
+      anchor();const boat=activeCar;activeCar=null;boat.occupied=false;setPlayer(campLanding,angleTo(campLanding,fishingSteps[4]));makePartner();refreshPeople();
+      nextFishing([['Cal','I’ll stay with the boat. That’s his jacket by the camp.']]);return true;
+    }
+    if(phase===4&&!activeCar&&d<7){
+      nextFishing([['Donnie','Thought I’d spend the night tied to that post. My plane is still in the inlet.'],['Jason','I’ll fly. Stay close.']]);return true;
+    }
+    if(phase===5&&!activeCar&&d<7.5&&missionPlane){sit(missionPlane);signal('enter');nextFishing();return true;}
+    return false;
+  }
+  function anchor(){
+    if(!activeCar||!(activeCar.style==='boat'||(activeCar.style==='seaplane'&&(activeCar.y||0)<1)))return false;
+    activeCar.speed=0;player.speed=0;activeCar.braking=true;return true;
+  }
+  function fly(dt,input){
+    const v=activeCar,t=clamp(input.throttle||0,0,1),b=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1);
+    const altitude=v.y||0,air=altitude>1,wet=isWater(v);
+    v.speed=clamp(v.speed+(t*10.3-b*(air?14:17)-(t<.02?1:0))*dt,(air&&!wet?9:air?0:-3),42);
+    const climbing=v.speed>13,desired=climbing?clamp((v.speed-13)*1.75,0,47):0;
+    // The pontoons settle on water; low speed over land holds a shallow approach.
+    const level=wet?desired:Math.max(air?7:0,desired);
+    v.y=altitude+clamp(level-altitude,-dt*8.8,dt*8.4);
+    const rotation=steer*(air?1.13:1.55)*clamp(Math.abs(v.speed)/4,0,1)*(v.speed<0?-1:1);
+    v.a=turn(v.a+rotation*dt);v.bank=(v.bank||0)+(steer*(air?.48:.035)-(v.bank||0))*Math.min(1,dt*3.2);
+    v.pitch=(v.pitch||0)+(clamp((level-v.y)*.012,-.10,.15)-(v.pitch||0))*Math.min(1,dt*2.8);
+    const q=forward(v,v.a,v.speed*dt);
+    if(inBounds(q,2)&&(v.y>1.8||(isWater(q)&&safe(q,1.1)))){v.x=q.x;v.z=q.z;}
+    else{v.speed*=1-Math.min(1,dt*9);if(v.y>2)notify('Edge of the chart · turn back',1);}
+    v.braking=b>.05;player.x=v.x;player.z=v.z;player.a=v.a;player.speed=v.speed;
+  }
+
+  const player={...point(origin),a:origin.a||0,speed:0};
+  const s={
+    player,cars:fleet,people:[],fx,get items(){return packageDrop?films.concat(packageDrop):films;},status:'ready',health:100,cash:180,day:lastDay,time:0,elapsedSeconds:0,
+    get vehicle(){return activeCar;},get protagonist(){return crew;},get role(){return crew==='Lucia'?'Driver':'Partner';},
+    get speedKmh(){return Math.round(Math.abs(player.speed)*3.6);},get district(){return district||'Vice City';},
+    get heat(){return Math.ceil(heatMeter);},get heatEscape(){return Math.min(1,unseen/12);},
+    get wantedState(){return heatMeter>0?(unseen>1?'SEARCH':'PURSUIT'):'';},
+    get missionIndex(){return story;},get completed(){return story;},get sideCount(){return completedSide;},get filmsFound(){return found.size;},
+    get progress(){if(fishing())return (side.phase+1)+' / '+fishingSteps.length;return missionOn?(stage+1)+' / '+campaigns[story].steps.length:'';},
+    get missionTitle(){return side?side.title:missionOn?campaigns[story].title:'Free roam';},
+    get episodeType(){if(fishing())return 'Adapted episode';return missionOn?campaigns[story].kind:'Free roam';},get stageIndex(){return stage;},get missionActive(){return missionOn;},
+    get objective(){if(side)return side.text;if(missionOn)return campaigns[story].steps[stage].text;return story<campaigns.length?'Explore Leonida or start '+campaigns[story].title+'.':'Explore Leonida, collect film rolls, or take a side job.';},
+    get nextMission(){return campaigns[story]?.title||'';},get target(){return target;},get targetName(){return targetName;},get route(){return route;},
+    get vehicleLabel(){return activeCar?names[activeCar.style]:(world.ground(player.x,player.z)==='water'?'Swimming':'On foot');},
+    get scene(){return s.status==='scene'?{speaker:lines[lineIndex][0],text:lines[lineIndex][1],title:currentSceneTitle,index:lineIndex+1,count:lines.length}:null;},
+    get actionLabel(){return currentAction;},get toast(){return eventMessage;},get remainingTime(){return Math.max(0,Math.ceil(timer));},get cargo(){return missionOn&&step()?.mode==='fragile'?Math.round(cargo):null;},
+    get canContinue(){return !!validSave();},get sideActive(){return !!side;},get fishingDone(){return fishingComplete;},get fishingActive(){return fishing();},get fishingProgress(){return fishing()?side.phase:-1;},get routeMode(){return fishing()?'direct':'road';},get safehouse(){return fishingComplete?getPlace('marina'):null;},get vehicleHealth(){return activeCar?Math.round((1-activeCar.damaged)*100):null;},
+    get availableEpisodes(){return campaigns.map((c,i)=>({title:c.title,type:c.kind,completed:i<story}));},
+    update,act,start,resume,reset,save,destroy,serviceVehicle,fireWeapon:drawWeapon,anchor
+  };
+  const notify=(msg,sec=3)=>{eventMessage=msg;messageTimer=sec;callbacks.toast?.(msg);};
+  const signal=name=>callbacks.event?.(name);
+  const isWater=p=>world.ground(p.x,p.z)==='water';
+  const inBounds=(p,r=1)=>p.x>=world.bounds.minX+r&&p.x<=world.bounds.maxX-r&&p.z>=world.bounds.minZ+r&&p.z<=world.bounds.maxZ-r;
+  const safe=(p,r=.4)=>inBounds(p,r)&&!spatial.hit(p,r);
+  const step=()=>missionOn?campaigns[story]?.steps[stage]:null;
+  const currentStep=()=>side||step();
+  function setPlayer(p,a){player.x=p.x;player.z=p.z;player.a=a;player.speed=0;feet=0;mapTimer=0;}
+  function makePartner(){footPerson={...point(player),a:player.a,lead:crew,color:crewColors[crew],walk:0};const other=crew==='Lucia'?'Jason':'Lucia';
+    partner={...beside(player,player.a,-1),a:player.a,lead:other,color:crewColors[other],walk:0};}
+  function sit(c){if(activeCar)activeCar.occupied=false;activeCar=c;c.driver=null;c.occupied=true;c.route=null;setPlayer(c,c.a);player.speed=c.speed;skidAngle=c.a;steerNow=0;makePartner();refreshPeople();}
+  function stand(){
+    if(!activeCar)return;
+    if(activeCar.style==='seaplane'&&(activeCar.y||0)>.9){notify('Land on the water before getting out.');return;}
+    if(Math.abs(activeCar.speed)>4){notify('Slow down to get out.');return;}
+    const v=activeCar;let pos;
+    for(const offset of [2.3,-2.3,3.8,-3.8]){const q=beside(v,v.a,offset);if(safe(q)&&(!isWater(q)||v.style==='boat'||v.style==='seaplane')){pos=q;break;}}
+    if(!pos){const q=forward(v,v.a,-3.6);if(safe(q))pos=q;}
+    if(!pos){notify('Find a clear spot to get out.');return;}
+    activeCar=null;v.occupied=false;v.speed=0;v.driver=null;v.braking=false;setPlayer(pos,v.a);makePartner();refreshPeople();notify('On foot · '+crew,1.4);signal('exit');}
+  function refreshPeople(){
+    if(partner){
+      const other=crew==='Lucia'?'Jason':'Lucia';
+      partner.lead=fishing()?null:other;partner.color=fishing()?(side.phase>=5?'#bac9aa':'#b9a06f'):crewColors[other];
+    }
+    const walkers=activeCar?[]:fishing()&&(side.phase===3||side.phase===4)?[footPerson]:[partner,footPerson];
+    s.people=pedTraffic.concat(encounterActors,walkers);
+  }
+  function contacts(id,colors,reference=null){
+    const location=reference||getPlace(id),n=graph.nearestEdge(location);
+    if(!n.edge)return [];
+    const a=angleTo(n.edge.a,n.edge.b),from=reference||n.point;
+    return colors.map((color,i)=>{
+      const center=forward(from,a,i*1.7-1.1),options=reference
+        ?[beside(center,a,2.3),beside(center,a,-2.3),center]
+        :[beside(center,a,n.edge.w*.42),beside(center,a,-n.edge.w*.42),center];
+      const p=options.find(q=>safe(q,.32)&&!isWater(q))||center;
+      return {...p,a:angleTo(p,location),color,walk:0,contact:true};
+    });
+  }
+  function refreshEncounters(){
+    const st=currentStep();encounterActors=[];
+    if(missionOn&&story===0&&st.id==='hearts')encounterActors=contacts('hearts',['#773397','#c86c38']);
+    if(missionOn&&story===1&&stage===0)encounterActors=contacts('beach',['#879252']);
+    if(missionOn&&story===2&&st.id==='cuba')encounterActors=contacts('cuba',['#e3b653']);
+    if(missionOn&&story===3&&st.id==='marsh')encounterActors=contacts('marsh',['#7e664d']);
+    if(missionOn&&story===4&&stage===0)encounterActors=contacts('gellhorn',['#536b78']);
+    if(missionOn&&story===5&&stage===0)encounterActors=contacts('port',['#476a86']);
+    refreshPeople();
+  }
+  function baseCar(){const v=car('sport',origin,origin.a||0,'#b52a42');fleet.push(v);sit(v);return v;}
+  function addTraffic(e,t,parked=false) {
+    if(!e)return;
+    const reverse=rand()<.5,from=reverse?e.b:e.a,to=reverse?e.a:e.b,a=angleTo(from,to);
+    const p={x:from.x+(to.x-from.x)*t,z:from.z+(to.z-from.z)*t}, q=beside(p,a,parked?e.w*.38:e.w*.21);
+    if(distance(origin,q)<13||fleet.some(c=>distance(c,q)<11)||!safe(q,1)||isWater(q))return;
+    const v=car(choice(['coupe','sedan','taxi','suv','van','sport']),q,a);
+    if(!parked){v.driver='traffic';v.nav={from,to,edge:e,t:t*e.length};v.cruise=8+rand()*6;v.speed=v.cruise;}
+    fleet.push(v);
+  }
+  function moorBoats() {
+    // Put the hull just offshore, facing out into open water. The crew can board
+    // from the shallows and swim back to either bank after leaving the boat.
+    for(const [id,color] of [['marina','#d2bd9a'],['beach','#efc9b9'],['keys','#85b0a7']]){
+      const base=locations.get(id);if(!base)continue;
+      let closest=null;
+      for(let i=0;i<24;i++){
+        const a=i*TAU/24;
+        for(let d=7;d<85;d+=2){
+          const q=forward(base,a,d);
+          if(!inBounds(q,5))break;
+          if(isWater(q)&&isWater(forward(q,a,4))&&isWater(forward(q,a,9))&&safe(q,1.5)){
+            if(!closest||d<closest.d)closest={q,a,d};break;
+          }
+        }
+      }
+      if(closest)fleet.push(car('boat',closest.q,closest.a,color));
+    }
+  }
+  function populate(){
+    const near=graph.edges.filter(e=>distance(closestPoint(origin,e),origin)<210);
+    for(let i=0;i<18;i++)addTraffic(choice(near),.12+rand()*.75,i%3===0);
+    for(let i=0;i<66;i++)addTraffic(choice(graph.edges),.10+rand()*.80,i%4===0);
+    for(let i=0;i<58;i++){
+      const e=choice(i<17&&near.length?near:graph.edges);if(!e)continue;
+      const a=angleTo(e.a,e.b), t=.12+rand()*.75, side=rand()<.5?-1:1,
+        p={x:e.x1+(e.x2-e.x1)*t,z:e.z1+(e.z2-e.z1)*t}, q=beside(p,a,side*(e.w/2+1.25));
+      if(!safe(q)||isWater(q))continue;
+      pedTraffic.push({...q,a,walk:0,color:choice(shirts),path:{anchor:q,dir:a,t:0,max:3+rand()*6,sign:rand()<.5?-1:1},pace:.45+rand()*.7});
+    }
+    films.length=0;
+    for(const id of ['beach','marina','park','motel','sugar','airport','cuba','port']){
+      const p=locations.get(id);if(!p||found.has(id))continue;
+      const n=graph.nearestEdge(p),e=n.edge;if(!e)continue;
+      const a=angleTo(e.a,e.b);
+      const candidates=[beside(forward(n.point,a,8),a,e.w/2+1),beside(n.point,a,-e.w/2-1),n.point];
+      const q=candidates.find(q=>safe(q)&&!isWater(q));if(q)films.push({...q,id,type:'film'});
+    }
+    moorBoats();fleet.push(planeAt({x:-79,z:309},-1.1));refreshPeople();
+  }
+  function chooseNext(nav) {
+    const choices=nav.to.neighbors.filter(n=>n.node!==nav.from), next=choice(choices.length?choices:nav.to.neighbors);
+    if(!next)return false;
+    nav.from=nav.to;nav.to=next.node;nav.edge=next.edge;nav.t=0;return true;
+  }
+  function trafficTick(v,dt) {
+    const nav=v.nav;if(!nav)return;
+    const near=distance(v,player)<20;let wanted=v.cruise;
+    if(near&&v!==activeCar){
+      const delta=turn(angleTo(v,player)-v.a),d=distance(v,player);
+      if(Math.abs(delta)<.65&&d<10)wanted=d<4?0:Math.min(wanted,(d-3)*1.3);
+      if(hornTimer>0&&d<14)wanted=0;
+    }
+    v.speed+=clamp(wanted-v.speed,-6*dt,2*dt);nav.t+=v.speed*dt;
+    if(nav.t>nav.edge.length){const overflow=nav.t-nav.edge.length;if(!chooseNext(nav))return;nav.t=overflow;}
+    const t=clamp(nav.t/nav.edge.length,0,1), a=angleTo(nav.from,nav.to),center={x:nav.from.x+(nav.to.x-nav.from.x)*t,z:nav.from.z+(nav.to.z-nav.from.z)*t};
+    const pos=beside(center,a,nav.edge.w*.21);
+    // Interpolate lanes at junctions rather than snapping through a right angle.
+    const blend=1-Math.exp(-dt*6);v.x+= (pos.x-v.x)*blend;v.z+=(pos.z-v.z)*blend;
+    v.a=turn(v.a+turn(a-v.a)*Math.min(1,dt*5));v.braking=wanted<v.cruise-1;
+  }
+  function citizens(dt){
+    for(const p of pedTraffic){
+      if(distance(p,player)>218)continue;
+      if(p.fallen>0){p.fallen-=dt;p.walk=0;continue;}
+      const path=p.path,alarm=(heatMeter>0||hornTimer>0)&&distance(p,player)<19,
+        t=path.t+path.sign*dt*p.pace*(alarm?2.7:1), q=forward(path.anchor,path.dir,t);
+      if(Math.abs(t)>path.max||!safe(q,.3)||isWater(q)){path.sign*=-1;continue;}
+      path.t=t;p.x=q.x;p.z=q.z;p.a=turn(path.dir+(path.sign<0?Math.PI:0));p.walk+=dt*(alarm?10:5);
+    }
+  }
+  function makeScene(title,dialogue,next) {
+    if(!dialogue?.length){next();return;}
+    lines=dialogue;lineIndex=0;currentSceneTitle=title;afterScene=next;s.status='scene';signal('scene');
+  }
+  function advanceScene(skip=false){if(s.status!=='scene')return;
+    if(!skip&&lineIndex+1<lines.length){lineIndex++;return;}
+    const next=afterScene;afterScene=()=>{};lines=[];s.status='play';next();refreshContext();}
+  function routeTo(p){if(!p){route=[];return;}route=fishing()?[point(player),point(p)]:graph.route(player,p);}
+  function chooseTarget(){
+    if(fishing()){setFishingTarget();return;}
+    const st=currentStep();refreshEncounters();target=st?(st.mode==='van'&&missionVan?missionVan:getPlace(st.id)):null;
+    targetName=target?(getPlace(st.id).name||'Destination'):'';mapTimer=0;routeTo(target);
+  }
+  function createTransfer(){
+    if(missionVan&&fleet.includes(missionVan))return;
+    const p=getPlace('rialto'),n=graph.nearestEdge(p),a=n.edge?angleTo(n.edge.a,n.edge.b):0;
+    const candidates=[beside(forward(n.point,a,9),a,-(n.edge?.w||10)*.26),forward(n.point,a,12),forward(n.point,a,-10),n.point];
+    const q=candidates.find(k=>safe(k,1.1)&&!isWater(k)&&(!activeCar||distance(k,activeCar)>4))||n.point;
+    missionVan=car('van',q,a,'#ded4ad');fleet.push(missionVan);
+  }
+  function routeLength(){let n=0;for(let i=1;i<route.length;i++)n+=distance(route[i-1],route[i]);return n;}
+  function markCheckpoint(){checkpoint={...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,cargo,crew};}
+  function enterStage(retry=false){
+    if(fishing()){setupFishingPhase();if(!retry)markCheckpoint();refreshContext();save();return;}
+    const st=currentStep();if(!st){chooseTarget();return;}
+    if(st.mode==='van')createTransfer();
+    chooseTarget();
+    if(!retry)markCheckpoint();
+    if(st.mode==='timed')timer=Math.round(45+routeLength()/8);else timer=0;
+    if(st.heat){setHeat(st.heat);invisibleGrace=3;}
+    if(st.mode==='fragile'&&stage===1)cargo=100;
+    refreshContext();save();
+  }
+  function launch(){
+    if(story>=campaigns.length){notify('All six episodes completed. Side jobs are available.');return;}
+    if(side){notify('Finish the current side job first.');return;}
+    if(missionOn){notify(s.objective,4);return;}
+    missionOn=true;stage=0;cargo=100;s.status='play';enterStage();makeScene(campaigns[story].title,campaigns[story].intro,()=>{notify(s.objective,3);});
+  }
+  function completeStep() {
+    const st=currentStep();if(!st)return;
+    if(side){s.cash+=side.reward;completedSide++;notify('Fare complete · +$'+side.reward,4);side=null;chooseTarget();signal('reward');save();return;}
+    const camp=campaigns[story],previousContacts=encounterActors;
+    if(stage+1===camp.steps.length){
+      missionOn=false;story++;stage=0;timer=0;checkpoint=null;cargo=100;missionVan=null;s.cash+=camp.reward;
+      chooseTarget();signal('reward');save();
+      makeScene(camp.title,camp.outro,()=>{notify('Episode complete · +$'+camp.reward,4);});
+    }else{
+      stage++;enterStage();signal('checkpoint');
+      if(st.talk){
+        encounterActors=previousContacts;refreshPeople();
+        makeScene(camp.title,st.talk,()=>{refreshEncounters();notify(s.objective,3);});
+      }else notify(s.objective,3);
+    }
+  }
+  function startJob(){
+    if(missionOn){notify('Finish the episode or select Free roam first.');return;}
+    if(side){notify(side.text);return;}
+    const pool=world.places.filter(p=>distance(p,player)>80);
+    const dest=choice(pool)||world.places[0];if(!dest)return;
+    const km=graph.route(player,dest);let meters=0;for(let i=1;i<km.length;i++)meters+=distance(km[i],km[i-1]);
+    const reward=100+Math.round(meters*.18/5)*5;
+    side={id:dest.id,title:'Coast Cab',text:'Take the passenger to '+dest.name+' and stop in the marker.',mode:'park',reward};
+    enterStage();notify('Passenger aboard · Fare $'+reward,3);signal('checkpoint');
+  }
+  function setHeat(level){if(level<=0){heatMeter=0;unseen=0;for(let i=fleet.length-1;i>=0;i--)if(fleet[i].driver==='police')fleet.splice(i,1);return;}
+    const next=Math.min(5,Math.max(Math.ceil(heatMeter),level));if(next>Math.ceil(heatMeter))signal('wanted');
+    heatMeter=next;unseen=0;copTimer=Math.min(copTimer,1.2);
+  }
+  function crime(severity=1){if(crimeDelay>0)return;crimeDelay=3.5;setHeat(Math.min(5,Math.ceil(heatMeter)+severity));}
+  function spawnPolice(){
+    const options=graph.edges.map(e=>({e,p:closestPoint(player,e)})).filter(({e})=>distance(e.a,player)>42&&distance(e.a,player)<115);
+    const edge=choice(options)?.e;
+    let p=edge?.a;
+    if(!p){const q=forward(player,player.a,-68),node=graph.nearestEdge(q);p=node.point;}
+    if(!p||distance(p,player)<26)return;
+    const v=car('police',p,angleTo(p,player),'#344957');v.driver='police';v.wait=0;v.waypoints=[];v.speed=8;fleet.push(v);
+  }
+  function pursue(v,dt){
+    const d=distance(v,player);
+    v.wait-=dt;
+    if(v.wait<=0||!v.waypoints.length){v.waypoints=graph.route(v,player).slice(1);v.wait=2.6+rand()*.5;}
+    while(v.waypoints.length>1&&distance(v,v.waypoints[0])<6)v.waypoints.shift();
+    let dest=v.waypoints[0]||player;
+    if(d<24&&!spatial.hit({x:(v.x+player.x)/2,z:(v.z+player.z)/2},.5))dest=player;
+    const heading=angleTo(v,dest),delta=turn(heading-v.a);
+    v.a=turn(v.a+clamp(delta,-dt*2.4,dt*2.4));
+    const wanted=d<5?2:Math.min(15+heatMeter*1.1,d*.7+4)*(1-Math.min(.67,Math.abs(delta)*.35));
+    v.speed+=clamp(wanted-v.speed,-dt*13,dt*4.5);
+    const q=forward(v,v.a,v.speed*dt);
+    if(safe(q,.85)&&!isWater(q)){v.x=q.x;v.z=q.z;}else{v.wait=0;v.speed*=.93;}
+    if(d<4.7&&(activeCar?.y||0)<3&&invisibleGrace<=0){
+      if(Math.abs(player.speed)<4){s.health=Math.max(0,s.health-dt*(activeCar?4.4:7));}
+      if(activeCar&&contactDelay<=0&&Math.abs(v.speed-player.speed)>5){bump(4);v.speed*=.35;}
+    }
+  }
+  function tickHeat(dt){
+    if(heatMeter<=0)return;invisibleGrace=Math.max(0,invisibleGrace-dt);copTimer-=dt;
+    let cops=fleet.filter(v=>v.driver==='police');
+    for(const c of cops)if(distance(c,player)>310){fleet.splice(fleet.indexOf(c),1);}
+    cops=fleet.filter(v=>v.driver==='police');
+    if(copTimer<=0&&cops.length<Math.min(4,Math.ceil(heatMeter))){spawnPolice();copTimer=7;}
+    let spotted=false;
+    for(const v of cops){pursue(v,dt);const d=distance(v,player);if(d<43){
+      const mid={x:(v.x+player.x)/2,z:(v.z+player.z)/2};
+      if(!spatial.hit(mid,.4))spotted=true;
+    }}
+    if(spotted)unseen=Math.max(0,unseen-dt*1.1);else unseen+=dt;
+    if(unseen>=12&&invisibleGrace<=0){setHeat(0);notify('Pursuit lost',2.4);signal('clear');}
+  }
+  function bump(power){
+    if(contactDelay>0||!activeCar)return;
+    contactDelay=.68;const impact=Math.max(0,power-3.8);
+    if(impact<.6)return;
+    activeCar.damaged=clamp(activeCar.damaged+impact*.004,0,.99);
+    s.health=Math.max(0,s.health-impact*.28);
+    if(step()?.mode==='fragile')cargo=Math.max(0,cargo-impact*1.2);
+    fx.push({type:'spark',x:player.x,z:player.z,life:.3});signal('bump');
+    if(step()?.mode==='fragile'&&impact>6)notify('Glass condition '+Math.round(cargo)+'%',1.8);
+  }
+  function tickCar(dt,input) {
+    if(activeCar.style==='seaplane'){fly(dt,input);return;}
+    const v=activeCar,stats=handling[v.style]||handling.sedan;
+    const throttle=clamp(Number(input.throttle)||0,0,1),brake=clamp(Number(input.brake)||0,0,1);
+    steerNow+=(clamp(input.steer||0,-1,1)-steerNow)*Math.min(1,dt*7.2);
+    const offRoad=nearestRoad.d>(nearestRoad.edge?.w||10)/2+.8;
+    const limit=stats[0]*(1-v.damaged*.25)*(offRoad&&v.style!=='boat'?(v.style==='suv'?.82:.65):1);
+    if(throttle>0){v.speed+=dt*throttle*(v.speed<0?15:stats[1]*(1-.48*clamp(v.speed/limit,0,1)));}
+    if(brake>0){v.speed-=dt*brake*(v.speed>1?18:5);}
+    if(!throttle&&!brake){const drag=(.6+.036*Math.abs(v.speed))*(offRoad?1.8:1);v.speed=Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-drag*dt);}
+    if(v.speed>limit)v.speed=Math.max(limit,v.speed-dt*5.5);
+    if(input.handbrake){v.speed=Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-(3.1+.15*Math.abs(v.speed))*dt);}
+    v.speed=clamp(v.speed,-8.7,stats[0]);
+    const speed=Math.abs(v.speed),wheels=clamp(speed/3.4,0,1),grip=1/(1+speed*.033);
+    v.a=turn(v.a+steerNow*stats[2]*wheels*grip*(input.handbrake?1.85:1)*Math.sign(v.speed)*dt);
+    skidAngle=turn(skidAngle+turn(v.a-skidAngle)*Math.min(1,dt*(input.handbrake?2.3:9.5)));
+    const q=forward(v,skidAngle,v.speed*dt),r=1.12;
+    const water=isWater(q);
+    if(!safe(q,r)||(v.style==='boat'?!water:water)){
+      const pre=Math.abs(v.speed);
+      const xSlide={x:q.x,z:v.z},zSlide={x:v.x,z:q.z},okay=p=>safe(p,r)&&(v.style==='boat'?isWater(p):!isWater(p));
+      const options=[xSlide,zSlide].sort((a,b)=>distance(b,v)-distance(a,v));
+      const slide=options.find(p=>distance(p,v)>.1&&okay(p));
+      if(slide&&distance(v,slide)>distance(v,q)*.5){v.x=slide.x;v.z=slide.z;v.speed*=Math.exp(-dt*2.9);}
+      else v.speed*=-.18;
+      bump(pre);
+      if(water&&v.style!=='boat'&&pre>7)notify('Deep water · reverse to the road',2);
+    }else{v.x=q.x;v.z=q.z;}
+    for(const o of fleet){
+      if(o===v||(o.y||0)>2.5||Math.abs(o.x-v.x)>4.2||Math.abs(o.z-v.z)>4.2)continue;
+      const dx=v.x-o.x,dz=v.z-o.z,d=Math.hypot(dx,dz);
+      // Two-disc footprints retain space for side-by-side driving and enter/exit.
+      const alongV=Math.abs(dx*Math.sin(v.a)-dz*Math.cos(v.a))/(d||1);
+      const alongO=Math.abs(dx*Math.sin(o.a)-dz*Math.cos(o.a))/(d||1);
+      const gap=2.1+.82*(alongV+alongO);
+      if(d>=gap)continue;
+      const q={x:v.x+dx/(d||1)*(gap-d+.04),z:v.z+dz/(d||1)*(gap-d+.04)};
+      if(safe(q,r)&&!isWater(q)){v.x=q.x;v.z=q.z;}
+      if(contactDelay>0)continue;
+      const relative=Math.abs(v.speed-o.speed*Math.cos(v.a-o.a));bump(relative);
+      if(relative>13&&o.driver==='police')crime(1);
+      else if(relative>18&&o.driver==='traffic')crime(1);
+      if(relative>3){v.speed*=.48;if(o.driver==='traffic')o.speed*=.6;}
+    }
+    if(Math.abs(v.speed)>8&&contactDelay<=0){
+      for(const n of pedTraffic)if(!n.fallen&&Math.abs(n.x-v.x)<1.4&&Math.abs(n.z-v.z)<1.6){n.fallen=3;n.walk=0;v.speed*=.9;crime();contactDelay=.8;break;}
+    }
+    player.x=v.x;player.z=v.z;player.a=v.a;player.speed=v.speed;v.braking=brake>.1||!!input.handbrake;
+  }
+  function tickFoot(dt,input) {
+    const mx=clamp(input.moveX||0,-1,1),my=clamp(input.moveY||0,-1,1);
+    const magnitude=Math.hypot(mx,my),view=Number.isFinite(input.viewAngle)?input.viewAngle:player.a;
+    if(magnitude>.05){
+      const a=view+Math.atan2(mx,my),speed=(isWater(player)?2.3:input.sprint?8:5.7)*Math.min(1,magnitude),q=forward(player,a,speed*dt);
+      if(safe({x:q.x,z:player.z},.42))player.x=q.x;
+      if(safe({x:player.x,z:q.z},.42))player.z=q.z;
+      player.a=turn(player.a+turn(a-player.a)*Math.min(1,dt*12));feet+=dt*speed*1.4;
+      player.speed=speed;
+    }else player.speed=0;
+    footPerson.x=player.x;footPerson.z=player.z;footPerson.a=player.a;footPerson.walk=player.speed?feet:0;footPerson.swimming=isWater(player);
+    const behind=beside(forward(player,player.a,-1.15),player.a,-1.25),d=distance(partner,behind);
+    if(d>1.2){
+      const a=angleTo(partner,behind),q=forward(partner,a,Math.min(d,dt*6));
+      if(safe(q,.4)){partner.x=q.x;partner.z=q.z;partner.a=a;partner.walk+=dt*7;partnerDistance=0;}
+      else partnerDistance+=dt;
+      if(d>16||partnerDistance>4){const p=safe(behind,.4)?behind:point(player);partner.x=p.x;partner.z=p.z;partnerDistance=0;}
+    }else partner.walk=0;
+    for(let i=films.length-1;i>=0;i--){
+      const item=films[i];if(distance(player,item)<2.9){found.add(item.id);films.splice(i,1);s.cash+=50;s.health=Math.min(100,s.health+10);notify('Film roll '+found.size+' / 8 · +$50',3);signal('collect');save();}
+    }
+  }
+  function tickMission(dt){
+    if(fishing()){tickFishing(dt);return;}
+    const st=currentStep();if(!st||s.status!=='play')return;
+    if(st.mode==='timed'){
+      timer=Math.max(0,timer-dt);if(timer===0){fail('The time window closed.');return;}
+    }
+    if(st.mode==='fragile'&&cargo<=0){fail('The glass shipment broke.');return;}
+    if(!target||st.mode==='foot'||st.mode==='van')return;
+    const d=distance(target,player),requiresCar=!!activeCar&&(!st.requires||activeCar.style===st.requires);
+    if(!requiresCar)return;
+    if(st.mode==='park'){if(d<10.5&&Math.abs(player.speed)<2.4)completeStep();}
+    else if(d<(st.mode==='timed'?14:11.5))completeStep();
+  }
+  function refreshContext() {
+    nearestCar=null;
+    if(!activeCar){
+      let best=7.4;
+      for(const c of fleet){
+        const d=distance(player,c);
+        if(d<best&&Math.abs(c.speed)<16){best=d;nearestCar=c;}
+      }
+    }
+    const st=currentStep(),near=target&&distance(player,target)<11.5;
+    if(fishing()&&target&&distance(player,target)<8&&side.phase<3&&activeCar?.style==='boat'&&packageDrop?.y===0)currentAction='Lift package';
+    else if(fishing()&&near&&distance(player,target)<11&&side.phase===3&&activeCar?.style==='boat')currentAction='Go ashore';
+    else if(fishing()&&near&&side.phase===4&&!activeCar&&distance(player,target)<7)currentAction='Free Donnie';
+    else if(fishing()&&near&&side.phase===5&&!activeCar&&distance(player,target)<7.5)currentAction='Board plane';
+    else if(fishingComplete&&!missionOn&&!side&&!activeCar&&distance(player,getPlace('marina'))<8)currentAction='Rest at home';
+    else if(!activeCar&&near&&st?.mode==='foot')currentAction=st.label;
+    else if(!activeCar&&st?.mode==='van'&&missionVan&&distance(player,missionVan)<7.4)currentAction='Board van';
+    else if(activeCar?.style==='seaplane'&&(activeCar.y||0)>1)currentAction='';
+    else if(activeCar)currentAction='Exit';
+    else if(nearestCar)currentAction='Enter';
+    else currentAction='';
+  }
+  function tick(dt,input){
+    s.time+=dt;s.elapsedSeconds+=dt;s.day=(s.day+dt/1060)%1;
+    crimeDelay=Math.max(0,crimeDelay-dt);contactDelay=Math.max(0,contactDelay-dt);shotDelay=Math.max(0,shotDelay-dt);hornTimer=Math.max(0,hornTimer-dt);
+    messageTimer-=dt;if(messageTimer<=0)eventMessage='';
+    for(let i=fx.length-1;i>=0;i--){fx[i].life-=dt;if(fx[i].life<=0)fx.splice(i,1);}
+    mapTimer-=dt;
+    if(mapTimer<=0){
+      mapTimer=1;nearestRoad=graph.nearestEdge(player);routeTo(target);
+      let closest=null,d=Infinity;for(const p of world.places){const nd=distance(player,p);if(nd<d){d=nd;closest=p;}}district=closest?.name||'Vice City';
+    }
+    for(const c of fleet)if(c.driver==='traffic')trafficTick(c,dt);
+    if(activeCar)tickCar(dt,input);else tickFoot(dt,input);
+    citizens(dt);tickHeat(dt);
+    if(s.health<=0){fail(heatMeter?'Busted. The patrol caught the crew.':'The crew needs a fresh start.');return;}
+    tickMission(dt);refreshContext();
+    autoSaveTimer+=dt;if(autoSaveTimer>=5){autoSaveTimer=0;save();}
+  }
+  function update(dt,input={}) {
+    if(!active||!Number.isFinite(dt)||dt<=0)return;
+    if(s.status!=='play')return;
+    let left=Math.min(.16,dt);
+    while(left>.00001&&s.status==='play'){const h=Math.min(left,.035);tick(h,input);left-=h;}
+  }
+  function serviceVehicle(color){
+    if(!activeCar)return false;
+    activeCar.damaged=0;if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color))activeCar.color=color;
+    signal('service');save();return true;
+  }
+  function drawWeapon(kind='sidearm') {
+    if(shotDelay>0||s.status!=='play')return false;
+    const spread=kind==='moreland'?.36:.18;
+    const reach=kind==='mediator'?38:kind==='moreland'?16:22;
+    shotDelay=kind==='moreland'?.72:kind==='mediator'?.22:.4;
+    const at=forward(player,player.a,activeCar?2.5:1.1);
+    fx.push({type:'flash',x:at.x,z:at.z,life:.15});crime();signal('fire');
+    for(const p of pedTraffic){const d=distance(p,at);if(!p.fallen&&d<reach&&Math.abs(turn(angleTo(at,p)-player.a))<spread){p.fallen=4;p.walk=0;break;}}
+    return true;
+  }
+  function interact() {
+    refreshContext();const st=currentStep();
+    if(fishing()&&fishingInteraction()){refreshContext();return;}
+    if(currentAction==='Rest at home'){s.health=100;s.day=.30;setHeat(0);notify('Key Lento · rested and saved',3);save();return;}
+    if(activeCar){stand();refreshContext();save();return;}
+    if(st?.mode==='foot'&&target&&distance(player,target)<11.5){completeStep();return;}
+    const boardTransfer=st?.mode==='van'&&missionVan&&distance(player,missionVan)<7.4;
+    const v=boardTransfer?missionVan:nearestCar;
+    if(!v){notify('Move alongside a vehicle to enter.',2);return;}
+    if(fishing()&&v===missionPlane&&side.phase<5){notify('Find Donnie before taking the plane.',2);return;}
+    if(!boardTransfer&&(v.driver==='police'||v.driver==='traffic'))crime(v.driver==='police'?2:1);
+    if(v.driver==='traffic'||v.driver==='police')v.speed*=.25;
+    sit(v);refreshContext();signal('enter');
+    if(boardTransfer){setHeat(0);completeStep();}
+    else notify(names[v.style],1.5);
+    save();
+  }
+  function switchCrew(){
+    if(fishing()){notify('Jason is leading this episode.',2);return;}
+    const last=crew;crew=last==='Lucia'?'Jason':'Lucia';
+    if(!activeCar&&partner){
+      const old=point(player),a=player.a;
+      setPlayer(partner,partner.a);footPerson={...point(player),a:player.a,color:crewColors[crew],lead:crew,walk:0};
+      partner={...old,a,color:crewColors[last],lead:last,walk:0};
+    }else makePartner();
+    refreshPeople();notify('Playing as '+crew,2);signal('switch');save();
+  }
+  function recover() {
+    const n=graph.nearestEdge(player);if(!n.edge)return;
+    const a=angleTo(n.edge.a,n.edge.b), q=beside(n.point,a,n.edge.w*.23);
+    const p=safe(q,1)&&!isWater(q)?q:n.point;
+    if(fishing()){retry();return;}
+    if(activeCar?.style==='boat'||activeCar?.style==='seaplane'){activeCar.occupied=false;activeCar.speed=0;activeCar.y=0;activeCar=null;}
+    if(activeCar){activeCar.x=p.x;activeCar.z=p.z;activeCar.a=a;activeCar.speed=0;skidAngle=a;activeCar.damaged=Math.min(activeCar.damaged,.45);}
+    setPlayer(p,a);makePartner();refreshPeople();notify('Back on the road.',2);signal('recover');save();
+  }
+  function fail(reason){
+    s.status='failed';s.failureReason=reason;notify(reason,6);signal('failed');
+  }
+  function respawn(cp) {
+    const p=cp&&Number.isFinite(cp.x)?cp:origin;
+    const current=activeCar;if(current){current.occupied=false;current.speed=0;current.driver=null;}
+    if(cp?.style||!cp){
+      const style=cp?.style||'sport';let v;
+      if(current?.style===style){v=current;v.x=p.x;v.z=p.z;v.a=p.a||0;}
+      else{v=car(style,p,p.a||0,cp?.color||'#b52a42');fleet.push(v);}
+      v.damaged=0;sit(v);
+      if(style==='seaplane'){v.y=cp?.y||0;v.speed=cp?.flightSpeed||0;v.pitch=0;v.bank=0;player.speed=v.speed;}
+    }else{
+      activeCar=null;setPlayer(p,p.a||0);makePartner();refreshPeople();
+      if(!fleet.some(c=>distance(c,p)<18)){
+        const n=graph.nearestEdge(p),e=n.edge,a=e?angleTo(e.a,e.b):0,q=beside(forward(n.point,a,5),a,(e?.w||10)*.24);
+        const v=car('coupe',q,a,'#a83242');fleet.push(v);
+      }
+    }
+  }
+  function retry(){
+    s.status='play';s.health=100;setHeat(0);cargo=checkpoint?.cargo??100;
+    respawn(checkpoint);contactDelay=1;shotDelay=0;enterStage(true);notify('Checkpoint restored.',2);
+  }
+  let shelved=null;
+  function leaveStory(){
+    if(fishing())cleanupFishing();
+    if(missionOn)shelved={index:story,stage,checkpoint,cargo};
+    missionOn=false;stage=0;checkpoint=null;missionVan=null;side=null;timer=0;target=null;route=[];setHeat(0);s.status='play';refreshEncounters();notify('Free roam',2);refreshContext();save();
+  }
+  function openStory(){
+    if(side){if(fishing())cleanupFishing();side=null;checkpoint=null;}
+    if(shelved&&shelved.index===story){
+      const h=shelved;shelved=null;missionOn=true;stage=clamp(h.stage,0,campaigns[story].steps.length-1);checkpoint=h.checkpoint;cargo=h.cargo??100;
+      respawn(checkpoint);s.status='play';enterStage(true);notify('Episode resumed · '+campaigns[story].title,3);return;
+    }
+    launch();
+  }
+  function act(action){
+    if(action==='goneFishing'){startFishing();return;}
+    if(action==='anchor'){anchor();return;}
+    if(action==='pause'&&['play','scene'].includes(s.status)){preScene=s.status;s.status='pause';save();return;}
+    if(action==='resume'){resume();return;}
+    if(action==='scene'||action==='next'||action==='skip'){advanceScene(action==='skip');return;}
+    if(action==='retry'&&s.status==='failed'){retry();return;}
+    if(action==='roam'||action==='freeroam'){if(s.status==='ready')start('free');else leaveStory();return;}
+    if(s.status==='pause'&&['mission','job','recover','switch','repair'].includes(action))s.status='play';
+    if(s.status!=='play')return;
+    if(action==='interact')interact();
+    if(action==='switch')switchCrew();
+    if(action==='recover')recover();
+    if(action==='mission')openStory();
+    if(action==='job')startJob();
+    if(action==='fire')drawWeapon();
+    if(action==='horn'&&activeCar){hornTimer=.9;signal('horn');}
+    if(action==='repair'){
+      if(s.cash<60){notify('A tune-up costs $60.');return;}
+      s.cash-=60;s.health=100;if(activeCar)activeCar.damaged=0;notify('Crew and vehicle restored · $60');save();
+    }
+  }
+  function save(){
+    if(s.status==='ready'||!active)return;
+    const data={v:3,...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,damage:activeCar?.damaged||0,
+      fishingComplete,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,health:s.health,cash:s.cash,crew,day:s.day,story,stage,missionOn,checkpoint,cargo,side,completedSide,films:[...found],shelved,timer,heat:Math.ceil(heatMeter),elapsed:s.elapsedSeconds};
+    saved=data;try{globalThis.localStorage?.setItem(STORE,JSON.stringify(data));}catch{}
+  }
+  function restore(data){
+    crew=data.crew==='Jason'?'Jason':'Lucia';s.cash=Math.max(0,Number(data.cash)||0);s.health=clamp(data.health||100,1,100);
+    s.elapsedSeconds=Math.max(0,data.elapsed||0);s.day=Number.isFinite(data.day)?data.day:lastDay;
+    story=clamp(Math.floor(data.story)||0,0,campaigns.length);missionOn=!!data.missionOn&&story<campaigns.length;
+    stage=missionOn?clamp(Math.floor(data.stage)||0,0,campaigns[story].steps.length-1):0;
+    fishingComplete=!!data.fishingComplete;checkpoint=data.checkpoint||null;shelved=data.shelved||null;side=data.side||null;cargo=data.cargo??100;completedSide=data.completedSide||0;
+    for(const id of data.films||[])found.add(id);
+    for(let i=films.length-1;i>=0;i--)if(found.has(films[i].id))films.splice(i,1);
+    respawn(data);if(activeCar)activeCar.damaged=clamp(data.damage||0,0,.95);
+    if(fishing())setupFishingPhase();
+    if(step()?.mode==='van')createTransfer();
+    chooseTarget();timer=step()?.mode==='timed'?Math.max(4,data.timer||45+routeLength()/8):0;
+    setHeat(data.heat||0);s.status='play';refreshContext();
+  }
+  function start(mode='story'){
+    if(s.status!=='ready'){
+      if(mode==='free'){leaveStory();return;}
+      if(s.status==='pause')resume();
+      if(s.status==='play'&&!missionOn&&story<campaigns.length)openStory();
+      return;
+    }
+    const prior=validSave()?saved:null;
+    if(prior){restore(prior);if(mode==='free')leaveStory();else if(!missionOn&&!side&&story<campaigns.length)openStory();return;}
+    s.status='play';refreshContext();if(mode==='free')leaveStory();else openStory();
+  }
+  function resume(){
+    if(s.status==='pause'){s.status=preScene==='scene'&&lines.length?'scene':'play';preScene=null;return;}
+    if(s.status==='ready'){if(validSave())restore(saved);else start();return;}
+  }
+  function reset(){
+    try{globalThis.localStorage?.removeItem(STORE);}catch{}
+    saved=null;missionPlane=null;packageDrop=null;fishingComplete=false;encounterActors=[];found.clear();fleet.length=0;pedTraffic.length=0;fx.length=0;films.length=0;missionVan=null;activeCar=null;
+    story=0;stage=0;side=null;missionOn=false;checkpoint=null;shelved=null;heatMeter=0;unseen=0;crew='Lucia';cargo=100;
+    lines=[];preScene=null;timer=0;completedSide=0;contactDelay=0;autoSaveTimer=0;eventMessage='';messageTimer=0;
+    s.cash=180;s.health=100;s.day=lastDay;s.time=0;s.elapsedSeconds=0;s.status='ready';target=null;route=[];baseCar();populate();refreshContext();
+  }
+  function destroy(){save();active=false;globalThis.removeEventListener?.('pagehide',save);}
+  baseCar();populate();nearestRoad=graph.nearestEdge(player);district=getPlace('beach').name||'Vice City';refreshContext();
+  globalThis.addEventListener?.('pagehide',save);
+  return s;
+}
