@@ -1,3 +1,5 @@
+import {campusPassage,campusPlacement} from '../world-campus.js';
+import {measurePassage} from '../campus-passage.js';
 // Reproduce the same section order, passages, and collision-checked directions as the playable tour.
 import {writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -20,7 +22,7 @@ for(const v of venues.filter(v=>!requested.length||requested.includes(v.id)||req
     for(const n of [spawn,...gates,...tour])assert(openFloor(room,n.x,n.z),v.name+' / '+s.id+' / occupied '+JSON.stringify(n));
     rooms.set(s.id,{bounds,obstacles,spawn,nodes,gates,tour,walkPaths});
   }
-  let id=campus.sections[0].id,p=rooms.get(id).spawn,length=0,stops=0;
+  let id=campus.sections[0].id,p=v.entryLocal||rooms.get(id).spawn,length=0,stops=0;
   function leg(n){
     const scene=rooms.get(id),route=routeToNode(scene,p,n);
     assert(route,v.name+' / '+id+' / no route from '+JSON.stringify(p)+' to '+JSON.stringify(n));
@@ -34,7 +36,10 @@ for(const v of venues.filter(v=>!requested.length||requested.includes(v.id)||req
       const next=viaSection(campus,id,s.id);
       assert(next,'Missing link '+id+' / '+s.id);
       const gate=rooms.get(id).gates.find(g=>g.to===next),back=rooms.get(next).gates.find(g=>g.to===id);
-      assert(gate&&back,'Missing gate '+id+' / '+next);leg(gate);id=next;p=back;
+      assert(gate&&back,'Missing gate '+id+' / '+next);leg(gate);
+      const connecting=campusPassage(v,id,gate,next,back);
+      length+=measurePassage([campusPlacement(v,id).toWorld(p),...connecting]).length;
+      id=next;p=back;
     }
     for(const stop of rooms.get(id).tour){leg(stop);stops++}
   }

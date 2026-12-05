@@ -1,4 +1,5 @@
 import {buildWildlifeVenue,guest} from './wildlife-venues.js';
+import {aquariumWalk,galleryCorridor,galleryFeature} from './aquarium-galleries.js';
 import {placeAnimal} from './wildlife-models.js';
 import {regionList,speciesGuide} from './wildlife-regions.js';
 import {planTrail,reserveTrails,segmentDistance} from './wildlife-trails.js';
@@ -14,9 +15,11 @@ function localGates(plan,section,index,sections,links){
   let extra=0;
   return visitorGates.map(to=>{
     const line=plan.tour;
-    const k=to===previous?0:to===next?line.length-1:Math.round((.26+.29*extra++)*(line.length-1));
+    const extraIndex=to===previous||to===next?-1:extra++;
+    const oldGate=plan.extraGates[extraIndex];
+    const k=oldGate?line.findIndex(p=>dist(p,oldGate)<.00001):to===previous?0:to===next?line.length-1:Math.round((.26+.29*extraIndex)*(line.length-1));
     const p=line[k],inward=line[k===line.length-1?k-1:k+1];
-    return {to,x:p.x,z:p.z,a:angle(p,inward),label:sections.find(s=>s.id===to).name};
+    return {to,x:p.x,z:p.z,a:oldGate?.a??angle(p,inward),label:sections.find(s=>s.id===to).name};
   });
 }
 function entryHall(g,atlas,venue,sections,links){
@@ -31,10 +34,13 @@ function entryHall(g,atlas,venue,sections,links){
     if(i===0){
       const f=basis(p,{x:p.x,z:p.z+1});arch(g,atlas,f,label,sea,biome,true);
     }else{
-      const f=basis(p,{x:p.x,z:p.z-1});publicSign(g,atlas,f,label,'CONNECTING WALK',sea,settings(biome)[3],i===1?2.4:-2.4,0,2.13,3.2);
+      const f=basis(p,{x:p.x,z:p.z-1}),u=i===1?2.4:-2.4;
+      publicSign(g,atlas,f,label,'CONNECTING WALK',sea,settings(biome)[3],u,0,sea?3.01:2.13,3.2);
+      if(sea){for(const dx of [-1.12,1.12]){const q=f.at(u+dx,0);g.box(q.x,7.32,q.z,.040,7.38,.040,'#688381');}}
     }
     return {...p,to,label};
   });
+  if(sea){aquariumWalk(scene);return scene}
   const [a,b,c,d,e,f]=scene.nodes;
   const far=scene.gates.find(gate=>gate.to===first);
   scene.tour=[{...scene.spawn,name:'Main entrance'},a,b,d,c,e,f,{x:0,z:far.z+2.0}, {...far,name:far.label}].map(p=>({x:p.x,z:p.z,...(p.name||p.zone?{name:p.name||p.zone}:{})}));
@@ -124,7 +130,8 @@ function spatialView(list,size){
 }
 function district(g,atlas,venue,region,sections,index,links){
   const sea=venue.type==='aquarium',pal=settings(region.biome),width=sea?5.6:5.9;
-  const plan=planTrail(region.shape,index,{sea,stretch:1+(index%3)*.025});
+  const degree=links.filter(l=>targetOf(l,region.id)).length;
+  const plan=planTrail(region.shape,index,{sea,stretch:1+(index%3)*.025,extraCount:degree-2});
   const gates=localGates(plan,region,index,sections,links);
   const presentations=new Map(),groups=[],people=[],landmarks=[];
   paths(g,plan,region.biome,sea,width);environment(g,plan,region.biome,sea);
@@ -146,6 +153,7 @@ function district(g,atlas,venue,region,sections,index,links){
       groups.push(cue);presentations.set(n,cue);
     }else{
       const name=region.features[(k-1)/2];pavilion(g,atlas,f,name,region.biome,sea,k);attractionDetails(g,f,name,region.biome,sea,people);
+      if(sea)galleryFeature(g,atlas,f,region.biome,region.id,k);
       if(sea&&/Ocean Tunnel|Kelp Vault|Mangrove Root Tunnel|Glass Arch/.test(name)){
         const high=region.biome==='ocean'?'ray':'sardine';
         for(let i=0;i<3;i++){
@@ -168,7 +176,9 @@ function district(g,atlas,venue,region,sections,index,links){
       for(const sign of [-1,1]){
         const p=f.at(sign*7.65,0);
         const crosses=plan.paths.some((path,idx)=>idx!==j&&path.some((v,k)=>k&&segmentDistance(p.x,p.z,path[k-1],v)<width+1));
-        if(!crosses)trailEdge(g,f,sign,region.biome,sea,i+j*5+(sign>0?2:0),(i+index)%3===0);
+        if(crosses)continue;
+        if(sea)galleryCorridor(g,atlas,walk,i,sign,width-(j?1.1:0),region.biome,index+j+(sign>0?2:0));
+        else trailEdge(g,f,sign,region.biome,i+j*5+(sign>0?2:0),(i+index)%3===0);
       }
     }
   }

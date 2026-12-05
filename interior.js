@@ -1,4 +1,7 @@
-import {horizontalLook} from './look-controls.js';
+import {attachRoomView,doorCorners,doorDepth,frontDoorWall} from './room-street.js';
+import {legacyPlacement} from './legacy-sites.js';
+import {routeToNode,openFloor} from './venue-routes.js';
+import {verticalLook,horizontalLook} from './look-controls.js';
 import {buildHotelLobby} from './hotel-lobby.js';
 import {buildMarinaOffice,drawChannelChart,keysWindow} from './marina-office.js';
 // Hand-built walkable locations. The canvas renderer also works in WebViews without WebGL.
@@ -111,7 +114,7 @@ function clubScene(){
   const g=geometry(true),{box:B,block:C,wall:W,floor:F,tube:T,plaque:P,plant,person,node}=g;
   const neon={emit:true},shell={shell:true};
   F(0,0,16,22,0,'#382d46',shell);F(0,0,16,22,5.52,'#241e33',shell);
-  W(-8,2.76,0,.12,5.52,22,'#684363');W(8,2.76,0,.12,5.52,22,'#584064');W(0,2.76,-10.95,16,5.52,.12,'#74405e');W(0,2.76,10.95,16,5.52,.12,'#593b55');
+  W(-8,2.76,0,.12,5.52,22,'#684363');W(8,2.76,0,.12,5.52,22,'#584064');W(0,2.76,-10.95,16,5.52,.12,'#74405e');frontDoorWall(W,10.95,16,5.52,.12,0,2.80,2.88,'#593b55');
   for(let i=-7;i<=7;i+=2){B(i,5.22,0,.12,.15,21.6,'#644364');if(i%3===0)B(i,5.12,0,.045,.035,20.8,'#986b9f',neon);}
   for(const side of [-1,1]){B(side*7.87,.25,0,.045,.09,21.6,'#fb80b1',neon);B(side*7.88,4.69,0,.05,.08,21.6,'#da83a9',neon);}
   // Mirrored bar with backlit, color-coded bottles and club stools.
@@ -156,7 +159,7 @@ function clubScene(){
 function apartmentScene(){
   const g=geometry(false),{box:B,block:C,wall:W,floor:F,tube:T,plaque:P,plant,node}=g,neon={emit:true},shell={shell:true};
   F(0,.05,13.6,10.8,0,'#bf937a',shell);F(0,.05,13.6,10.8,3.28,'#ffe4bf',shell);
-  W(-6.83,1.64,.05,.11,3.28,10.8,'#d7c9ab');W(6.83,1.64,.05,.11,3.28,10.8,'#d9b59f');W(0,1.64,5.49,13.66,3.28,.12,'#e3c4a5');
+  W(-6.83,1.64,.05,.11,3.28,10.8,'#d7c9ab');W(6.83,1.64,.05,.11,3.28,10.8,'#d9b59f');frontDoorWall(W,5.49,13.66,3.28,.12,.09,1.68,2.46,'#e3c4a5');
   for(let j=0;j<19;j++)F(0,-5.14+j*.57,13.47,.015,.009,'#aa8674');
   // A continuous sliding doorway opens onto the real, walkable bay-facing balcony.
   F(0,-6.64,13.6,2.66,-.012,'#d1b094',shell);W(-6.78,.54,-6.62,.16,1.09,2.67,'#d5bca3');W(6.78,.54,-6.62,.16,1.09,2.67,'#d5bca3');
@@ -195,10 +198,8 @@ function apartmentScene(){
 
 function stateFor(scene){return {...scene.spawn,pitch:-.045,step:0,walking:false};}
 function move(scene,p,dx,dz){
-  const [l,r,n,s]=scene.bounds,rad=.21;
-  const free=(x,z)=>!scene.obstacles.some(b=>x+rad>b.l&&x-rad<b.r&&z+rad>b.n&&z-rad<b.s);
-  const x=clamp(p.x+dx,l,r),z=clamp(p.z+dz,n,s);
-  if(free(x,p.z))p.x=x;if(free(p.x,z))p.z=z;
+  const [l,r,n,s]=scene.bounds,x=clamp(p.x+dx,l,r),z=clamp(p.z+dz,n,s);
+  if(openFloor(scene,x,p.z))p.x=x;if(openFloor(scene,p.x,z))p.z=z;
 }
 function nearest(scene,p){
   let result=null,limit=2.04;
@@ -213,17 +214,17 @@ function imageTri(c,img,p,q,r){
   c.save();c.beginPath();c.moveTo(p.sx,p.sy);c.lineTo(q.sx,q.sy);c.lineTo(r.sx,r.sy);c.closePath();c.clip();
   c.transform(xx,yx,xy,yy,x0-xx*u1-xy*v1,y0-yx*u1-yy*v1);c.drawImage(img,0,0);c.restore();
 }
-function renderer(canvas,scene){
-  const c=canvas.getContext('2d',{alpha:false});
-  function draw(p,t,playing){
+function renderer(canvas,scene,{preview=false}={}){
+  const c=canvas.getContext('2d',{alpha:preview});
+  function draw(p,t,playing,camera=null){
     const rect=canvas.getBoundingClientRect(),w=Math.round(rect.width),h=Math.round(rect.height);
     if(!w||!h)return;
     const k=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(850000/(w*h)));
     if(canvas.width!==Math.round(w*k)||canvas.height!==Math.round(h*k)){canvas.width=Math.round(w*k);canvas.height=Math.round(h*k);}
     c.setTransform(k,0,0,k,0,0);
     const baselineFocal=h/(2*Math.tan((h>w?75:64)*Math.PI/360));
-    const focal=scene.venueScene?Math.min(baselineFocal,w*.84):baselineFocal,cx=w/2,cy=h*.51;
-    const cs=Math.cos(p.a),sn=Math.sin(p.a),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch),eye=1.59+(p.walking?.025*Math.sin(p.step):0);
+    const focal=camera?.fov?h/(2*Math.tan(camera.fov*Math.PI/360)):scene.venueScene?Math.max(h/(2*Math.tan(49*Math.PI/180)),Math.min(baselineFocal,w*.84)):baselineFocal,cx=w/2,cy=h*.5;
+    const cs=Math.cos(p.a),sn=Math.sin(p.a),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch),eye=camera?.eye??(1.59+(p.floorY||0)+(p.walking?.025*Math.sin(p.step):0));
     const project=(a,uv)=>{
       const dx=a[0]-p.x,dz=a[2]-p.z,dy=a[1]-eye,forward=sn*dx-cs*dz;
       return {x:cs*dx+sn*dz,y:dy*cp-forward*sp,z:forward*cp+dy*sp,u:uv?uv[0]:0,v:uv?uv[1]:0};
@@ -238,10 +239,27 @@ function renderer(canvas,scene){
         if(curr.z>.13)out.push(curr);prev=curr;
       }return out;
     }
+    function projected(points){
+      let arr=points.map(v=>project(v));if(arr.every(v=>v.z<=.13))return null;
+      if(arr.some(v=>v.z<=.13))arr=clip(arr);if(arr.length<3)return null;
+      arr.forEach(screen);
+      return arr.every(v=>v.sx<0)||arr.every(v=>v.sx>w)||arr.every(v=>v.sy<0)||arr.every(v=>v.sy>h)?null:arr;
+    }
+    function outline(arr){
+      c.beginPath();c.moveTo(arr[0].sx,arr[0].sy);for(let i=1;i<arr.length;i++)c.lineTo(arr[i].sx,arr[i].sy);c.closePath();
+    }
+    let aperture=null;
+    if(preview){
+      c.clearRect(0,0,w,h);if(!camera?.door)return false;
+      aperture=projected(doorCorners(camera.door));if(!aperture)return false;
+      c.save();outline(aperture);c.clip();
+    }
     const expansive=!!scene.walkPaths?.length;
     function paint(list,shell=false){
       const queue=[];
       for(const s of list){
+        if(preview&&s.pts.every(v=>doorDepth(camera.door,{x:v[0],z:v[2]})<.54))continue;
+        if(s.opening&&doorDepth(s.opening,p)<-.24)continue;
         if(scene.viewDistance){
           const dx=s.ctr[0]-p.x,dz=s.ctr[2]-p.z,r=s.radius||0;
           // Keep distant structure in view along a concourse or trail. Small fittings
@@ -262,13 +280,19 @@ function renderer(canvas,scene){
       }
       queue.sort((a,b)=>b.depth-a.depth);
       for(const {s,arr} of queue){
+        if(s.opening){
+          const image=scene.streetView(p,{eye,fov:2*Math.atan(h/(2*focal))*180/Math.PI,opening:s.opening});
+          if(image){c.save();outline(arr);c.clip();c.drawImage(image,0,0,w,h);c.restore()}
+          continue;
+        }
         if(s.tex){for(let i=1;i<arr.length-1;i++)imageTri(c,s.tex,arr[0],arr[i],arr[i+1]);continue;}
         c.fillStyle=s.col;c.beginPath();c.moveTo(arr[0].sx,arr[0].sy);for(let i=1;i<arr.length;i++)c.lineTo(arr[i].sx,arr[i].sy);c.closePath();c.fill();
       }
     }
     const club=scene.club;
-    if(club){const base=c.createLinearGradient(0,0,0,h);base.addColorStop(0,'#33223e');base.addColorStop(1,'#543548');c.fillStyle=base;c.fillRect(0,0,w,h);}
-    else if(!scene.panorama){c.fillStyle=scene.sky==='aquarium'?'#193e50':scene.sky==='zoo'?'#b8d5d6':'#777e79';c.fillRect(0,0,w,h)}
+    if(preview){c.fillStyle=scene.sky==='aquarium'?'#22495a':club?'#38293b':'#646964';c.fillRect(0,0,w,h);}
+    else if(club){const base=c.createLinearGradient(0,0,0,h);base.addColorStop(0,'#33223e');base.addColorStop(1,'#543548');c.fillStyle=base;c.fillRect(0,0,w,h);}
+    else if(!scene.panorama){c.fillStyle=scene.skyColor||(scene.sky==='aquarium'?'#193e50':scene.sky==='zoo'?'#b8d5d6':scene.passage?'#8599a1':'#777e79');c.fillRect(0,0,w,h)}
     else{
       const pano=scene.panorama,horizon=cy+Math.tan(p.pitch)*focal,ph=Math.max(h*1.11,focal*.83),pw=ph*pano.width/pano.height;
       c.fillStyle=scene.sky==='zoo'?'#77aeba':scene.sky==='aquarium'?'#254456':'#b2b5af';c.fillRect(0,0,w,h);
@@ -276,7 +300,13 @@ function renderer(canvas,scene){
       const y=horizon-ph*230/pano.height;
       for(let x=off;x<w;x+=pw)c.drawImage(pano,x,y,pw+.5,ph);
     }
-    scene.animate?.(t,p);paint(scene.walls,true);paint(scene.faces);
+    if(!preview&&scene.worldBackdrop){
+      const image=scene.worldBackdrop(p,{eye:eye-(p.floorY||0),fov:2*Math.atan(h/(2*focal))*180/Math.PI});
+      if(image)c.drawImage(image,0,0,w,h);
+    }
+    scene.animate?.(t,p);paint(scene.walls,true);
+    paint(scene.streetOpenings&&!preview?[...scene.faces,...scene.streetOpenings]:scene.faces);
+    if(preview){c.restore();return true}
     if(club){
       for(const side of [-1,1]){
         const apex=project([side*4.14,4.57,-7.9]),foot=project([side*(1.75+.48*Math.sin(t*(playing?1.2:.48)+side)),.02,-3.6]);
@@ -300,6 +330,7 @@ function renderer(canvas,scene){
 }
 const style=`
 .ld-room{position:absolute;inset:0;z-index:50;overflow:hidden;background:#302a3b;color:#fff2de;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+.ld-room[hidden]{display:none!important}.ld-room .room-tools{display:flex;gap:6px;flex-shrink:0}
 .ld-room canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .ld-room .room-top{position:absolute;left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
 .ld-room .room-title{padding:10px 14px 11px;border-radius:10px;background:rgba(27,23,37,.83);border:1px solid #efc8c32e;max-width:min(72vw,375px);box-shadow:0 4px 18px #10081726}
@@ -318,14 +349,34 @@ const style=`
 @media(max-width:520px){.ld-room .room-pad{width:82px;height:82px;left:16px;bottom:max(18px,env(safe-area-inset-bottom))}.ld-room .room-hint{bottom:max(112px,calc(env(safe-area-inset-bottom) + 89px));max-width:90%;white-space:nowrap}}
 `;
 
+export function buildLegacyScene(kind,options={}){
+  if(kind==='hotel'){
+    const scene=buildHotelLobby(geometry(false),atlas,options.day);
+    scene.streetWindows=[{x:7.80,z:0,y:1.07,width:10.85,height:2.21,a:-Math.PI/2}];
+    return scene;
+  }
+  if(kind==='marina'){
+    const scene=buildMarinaOffice(geometry(false),atlas(640,320,drawChannelChart),atlas(1600,490,(c,w,h)=>keysWindow(c,w,h,options.day)),options.phase===5);
+    // A real window in the harbour-facing rear wall.
+    scene.streetWindows=[{x:0,z:-4.44,y:1.17,width:8.71,height:1.46,a:Math.PI}];
+    return scene;
+  }
+  if(kind==='club')return clubScene();
+  const scene=apartmentScene();
+  scene.streetWindows=[{x:0,z:-7.98,y:1.06,width:13.35,height:4.5,a:Math.PI}];return scene;
+}
 export function enterInterior(kind,onClose,options={}){
   const club=kind==='club',marina=kind==='marina',hotel=kind==='hotel',returning=options.phase===5;
-  const scene=hotel?buildHotelLobby(geometry(false),atlas,options.day):marina?buildMarinaOffice(geometry(false),atlas(640,320,drawChannelChart),atlas(1600,490,(c,w,h)=>keysWindow(c,w,h,options.day)),returning):club?clubScene():apartmentScene();
+  const scene=buildLegacyScene(kind,options),bridge=options.bridge,site=options.world&&legacyPlacement(options.world,kind);
+  if(site&&bridge)attachRoomView(scene,site.entryLocal,site.toWorld,site.threshold,bridge);
   const app=document.getElementById('app'),overlay=document.createElement('section');overlay.className='ld-room';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
   const title=hotel?'Palm Court Hotel':marina?'Key Lento Marina Office':club?'Jack of Hearts':'Bayside Apartment',goal=scene.nodes[0];
   overlay.setAttribute('aria-label',title);
   overlay.innerHTML='<style>'+style+'</style><canvas aria-label="First-person interior view"></canvas><div class="room-top"><div class="room-title"><small>Vice City</small><b></b><span></span></div><button class="room-exit" type="button">Exit</button></div><div class="room-pad" role="application" aria-label="Movement pad"><i></i></div><span class="room-hint"></span><button class="room-use" hidden type="button"></button><div class="room-msg" role="status" hidden></div>';
   const q=s=>overlay.querySelector(s),canvas=q('canvas'),subtitle=q('.room-title span'),hint=q('.room-hint'),use=q('.room-use'),pad=q('.room-pad'),knob=q('.room-pad i'),msg=q('.room-msg'),exit=q('.room-exit');
+  if(bridge?.map){
+    const tools=document.createElement('div'),map=document.createElement('button');tools.className='room-tools';map.className='room-exit room-world-map';map.type='button';map.textContent='Map';exit.replaceWith(tools);tools.append(map,exit);map.onclick=showWorldMap;
+  }
   if(marina&&options.canFish){
     const fish=document.createElement('button');fish.className='room-fishing';fish.textContent='Meet Cal · Gone Fishing';fish.hidden=true;
     fish.onclick=()=>close('goneFishing');overlay.append(fish);
@@ -337,9 +388,44 @@ export function enterInterior(kind,onClose,options={}){
   try{mute=localStorage.getItem('ld-muted')==='1';}catch{}
   let chatting=false;
   const held=new Set(),p=stateFor(scene),paint=renderer(canvas,scene);
-  const prefix=hotel?'Meet Inez at the front desk':marina?'Find Mara at the counter':club?'Meet Dre’Quan':'Collect the keys';
+  let departing=null,saveAt=0;
+  if(site&&bridge){
+    const saved=options.resume,entry=site.entryLocal;
+    if(saved?.id===kind&&Number.isFinite(saved.x)&&Number.isFinite(saved.z)&&openFloor(scene,saved.x,saved.z)){
+      Object.assign(p,{x:saved.x,z:saved.z,a:Number.isFinite(saved.a)?saved.a:entry.a,pitch:clamp(saved.pitch||0,-.68,.75)});
+    }else{
+      const from=site.toLocal(options.entryWorld||site.threshold),r=entry.width*.5-.17;
+      Object.assign(p,{x:clamp(from.x,entry.x-r,entry.x+r),z:clamp(from.z,entry.z-.35,entry.z),a:from.a,pitch:options.entryWorld?.pitch??p.pitch});
+    }
+  }
+  function sync(persist=false){
+    if(!site||!bridge)return;
+    const record={id:kind,legacy:true,section:'entry',x:p.x,z:p.z,a:p.a,pitch:p.pitch};
+    const pose={...site.toWorld(p),pitch:p.pitch};
+    if(persist)bridge.enter(pose,record);else bridge.sync(pose,record);
+  }
+  function save(){if(!closed)sync(true)}
+  sync(true);window.addEventListener('pagehide',save);
+  if(club&&options.objective===false)goal.label='Talk to Dre’Quan';
+  if(!hotel&&!marina&&!club&&options.objective===false)goal.label=options.canRest?'Rest at home':'Check the key tray';
+  const prefix=hotel?'Meet Inez at the front desk':marina?'Find Mara at the counter':club?(options.objective===false?'Jack of Hearts · Dance floor':'Meet Dre’Quan'):(options.objective===false?'Bayside Apartment':'Collect the keys');
   function close(done){
-    if(closed)return;closed=true;cancelAnimationFrame(id);
+    if(closed||departing)return;
+    if(!site||!bridge){finishClose(done);return}
+    const dest=site.entryLocal;
+    if(Math.hypot(p.x-dest.x,p.z-dest.z)<.15){finishClose(done);return}
+    const path=routeToNode(scene,p,dest);
+    if(!path||!path.length||Math.hypot(path.at(-1).x-dest.x,path.at(-1).z-dest.z)>.10){announce('Walk to the front door to return to the street.');return}
+    departing={done,path,i:0};chatting=false;clear();use.hidden=true;msg.hidden=true;exit.disabled=true;
+    subtitle.textContent='Walking to the street entrance';
+    const fish=q('.room-fishing');if(fish)fish.hidden=true;
+  }
+  function finishClose(done){
+    if(closed)return;closed=true;cancelAnimationFrame(id);window.removeEventListener('pagehide',save);
+    if(site&&bridge){
+      const d=site.entryLocal,r=d.width*.5-.16;
+      const feet=site.toWorld({x:clamp(p.x,d.x-r,d.x+r),z:d.z+.12,a:p.a});bridge.leave({...feet,pitch:p.pitch});
+    }
     window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',clear);
     if(tone)tone.close().catch(()=>{});overlay.remove();onClose?.(done);
   }
@@ -354,6 +440,7 @@ export function enterInterior(kind,onClose,options={}){
     }catch{}
   }
   function interact(){
+    if(departing)return;
     const n=nearest(scene,p);
     if(hotel&&n?.kind==='ferry'){announce('Pelican Pier · The passenger ferry boards beside the terminal clock.');return}
     if(hotel&&n?.kind==='terrace'){announce('Guest · I always ask for the terrace. You can watch the ferry come in from this table.');return}
@@ -371,6 +458,7 @@ export function enterInterior(kind,onClose,options={}){
     }
     if(marina&&n?.kind==='chart'){announce('Follow the marked channel from the pier to the sample buoy.');return}
     if(marina&&n?.kind==='goal'){
+      if(options.available===false){announce('Mara · Come back when you’ve finished your current job.');return}
       if(chatting){close(true);return}
       chatting=true;clear();const fish=q('.room-fishing');if(fish)fish.hidden=true;
       const onJob=options.phase>0&&!returning;
@@ -381,32 +469,57 @@ export function enterInterior(kind,onClose,options={}){
       if(!onJob)options.speak?.(returning?'office-return':'office-outbound');
       return;
     }
-    if(n?.kind==='goal')close(true);else if(n?.kind==='music')cue();else announce(prefix+' · follow the gold diamond');}
+    if(n?.kind==='goal'){
+      if(club&&options.objective===false){announce('Dre’Quan · Enjoy the music.');return}
+      if(!club&&options.objective===false&&!options.canRest){announce('Your spare keys are on the kitchen counter.');return}
+      close(true);
+    }else if(n?.kind==='music')cue();else announce(prefix+' · follow the gold diamond');}
   function key(e){
-    if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
+    if(bridge?.active?.()===false||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
     if((k==='tab'||k==='enter'||k===' ')&&document.activeElement?.tagName==='BUTTON')return;
     if(k==='tab')return;e.stopImmediatePropagation();e.preventDefault();
     if(e.type==='keyup'){held.delete(k);return;}held.add(k);if(e.repeat)return;
+    if(k==='m'&&bridge?.map){showWorldMap();return}
     if(k==='escape')close(false);if(k==='e'||k===' ')interact();
   }
-  function clear(){held.clear();look=null;padId=null;ax=ay=0;knob.style.transform='';}
+  function showWorldMap(){clear();bridge.map();overlay.hidden=bridge.active?.()===false;}
+  function clear(){bridge?.arrival?.input.clear();held.clear();look=null;padId=null;ax=ay=0;knob.style.transform='';}
   function padMove(e){
     if(e.pointerId!==padId)return;const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.38),y=(r.top+r.height/2-e.clientY)/(r.height*.38),m=Math.max(1,Math.hypot(x,y));
     ax=x/m;ay=y/m;knob.style.transform='translate('+ax*23+'px,'+(-ay*23)+'px)';
   }
-  pad.onpointerdown=e=>{if(padId!==null||chatting)return;e.preventDefault();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e);};pad.onpointermove=padMove;
+  pad.onpointerdown=e=>{if(padId!==null||chatting||departing)return;e.preventDefault();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e);};pad.onpointermove=padMove;
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId!==padId)return;padId=null;ax=ay=0;knob.style.transform='';};
   canvas.onpointerdown=e=>{if(look||chatting)return;e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);};
-  canvas.onpointermove=e=>{if(!look||look.id!==e.pointerId)return;const scale=Math.min(.009,4.5/Math.max(360,canvas.clientWidth));p.a+=horizontalLook(e.clientX-look.x,scale);p.pitch=clamp(p.pitch+(e.clientY-look.y)*scale*.79,-.68,.75);look.x=e.clientX;look.y=e.clientY;};
+  canvas.onpointermove=e=>{if(!look||look.id!==e.pointerId)return;const scale=Math.min(.009,4.5/Math.max(360,canvas.clientWidth));p.a+=horizontalLook(e.clientX-look.x,scale);p.pitch=clamp(p.pitch+verticalLook(e.clientY-look.y,scale*.79),-.68,.75);look.x=e.clientX;look.y=e.clientY;};
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(look?.id===e.pointerId)look=null;};
   exit.onclick=()=>close(false);use.onclick=interact;
   window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);window.addEventListener('blur',clear);
   function frame(now){
-    if(closed)return;if(chatting){if(now-lastDraw>=40){paint(p,(now-start)/1000,song);lastDraw=now}id=requestAnimationFrame(frame);return}if(!start)start=now;const dt=Math.min(.055,(now-(last||now))/1000);last=now;
-    const f=ay+Number(held.has('w')||held.has('arrowup'))-Number(held.has('s')||held.has('arrowdown')),s=ax+Number(held.has('d'))-Number(held.has('a')),m=Math.max(1,Math.hypot(f,s));
+    if(closed)return;
+    if(bridge?.active?.()===false){clear();overlay.hidden=true;last=now;id=requestAnimationFrame(frame);return}
+    overlay.hidden=false;
+    if(chatting){if(now-lastDraw>=40){paint(p,(now-start)/1000,song);lastDraw=now}id=requestAnimationFrame(frame);return}if(!start)start=now;const dt=Math.min(.055,(now-(last||now))/1000);last=now;
+    const arrival=bridge?.arrival?.input.read();
+    const f=(arrival?.y||0)+ay+Number(held.has('w')||held.has('arrowup'))-Number(held.has('s')||held.has('arrowdown')),s=(arrival?.x||0)+ax+Number(held.has('d'))-Number(held.has('a')),m=Math.max(1,Math.hypot(f,s));
     p.a+=(Number(held.has('arrowright'))-Number(held.has('arrowleft')))*dt*1.79;p.a=Math.atan2(Math.sin(p.a),Math.cos(p.a));
-    const v=dt*(held.has('shift')?4.9:3.48)/m,cs=Math.cos(p.a),sn=Math.sin(p.a);
-    move(scene,p,(sn*f+cs*s)*v,(-cs*f+sn*s)*v);p.walking=!!(Math.abs(f)+Math.abs(s)>.04);if(p.walking)p.step+=dt*8.6;
+    const v=dt*(held.has('shift')||arrival?.run?4.9:3.48)/m,cs=Math.cos(p.a),sn=Math.sin(p.a);
+    if(departing){
+      const target=departing.path[departing.i],dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz),travel=Math.min(dt*4.25,d);
+      if(d>.001){
+        const angle=Math.atan2(dx,-dz),turn=Math.atan2(Math.sin(angle-p.a),Math.cos(angle-p.a));
+        p.a+=turn*Math.min(1,dt*8);move(scene,p,dx*travel/d,dz*travel/d);p.step+=dt*10;
+      }
+      p.walking=true;
+      if(Math.hypot(target.x-p.x,target.z-p.z)<.055){departing.i++;if(departing.i>=departing.path.length){finishClose(departing.done);return}}
+      sync(now>=saveAt);if(now>=saveAt)saveAt=now+8000;
+      if(now-lastDraw>=29){paint(p,(now-start)/1000,song);lastDraw=now}
+      id=requestAnimationFrame(frame);return;
+    }
+    const dz=(-cs*f+sn*s)*v;
+    move(scene,p,(sn*f+cs*s)*v,dz);p.walking=!!(Math.abs(f)+Math.abs(s)>.04);if(p.walking)p.step+=dt*8.6;
+    if(site&&bridge&&dz>0&&p.z>=site.entryLocal.z-.009&&Math.abs(p.x-site.entryLocal.x)<site.portalWidth*.5-.16){bridge.captureExit?.(held,padId,pad,ax,ay);finishClose(false);return}
+    sync(now>=saveAt);if(now>=saveAt)saveAt=now+8000;
     const d=Math.hypot(goal.x-p.x,goal.z-p.z),n=nearest(scene,p);
     subtitle.textContent=prefix+' · '+Math.max(1,Math.ceil(d))+' m';
     if(n!==lastNear){lastNear=n;const fish=q('.room-fishing');if(fish)fish.hidden=n?.kind!=='goal';use.hidden=!n;if(n)use.textContent=n.label;}

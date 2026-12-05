@@ -1,3 +1,4 @@
+import {frontDoorWall} from './room-street.js';
 import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 
@@ -61,7 +62,7 @@ export function buildHotelLobby(g,texture,day=.5){
   const height=4.1;
   floor(0,0,16,12,0,'#e0c5aa',shell);floor(-2,0,12,12,height,'#eacfb1',shell);
   wall(-8,height*.5,0,.14,height,12,'#dfa99a');
-  wall(0,height*.5,6,16,height,.14,'#d5ad96');
+  frontDoorWall(wall,6,16,height,.14,-.91,2.85,2.75,'#d5ad96');
   wall(-1.85,height*.5,-6,12.3,height,.14,'#e1bca7');
   // An open arcade connects the check-in hall directly to the covered beach terrace.
   for(const z of [-5.75,-.37,5.70]){

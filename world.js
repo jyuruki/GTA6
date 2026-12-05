@@ -318,9 +318,34 @@ export function buildWorld(g) {
     column(x,z,.14,6.8,'#686a6d'); B(x-side*.56,6.75,z,1.28,.13,.16,'#65666b');
     B(x-side*.98,6.66,z,1.02,.15,.52,'#ead6ac');B(x-side*.98,6.57,z,.82,.035,.35,'#ffe5b4');
   }
+  function streetRoomShell(x,z,w,d,h,color,doorW,doorH){
+    // Perimeter walls leave the actual ground-floor entrance and room clear.
+    const facade=z+d*.5,side=(w-doorW)*.5;
+    for(const sign of [-1,1]){
+      const xx=x+sign*(doorW*.5+side*.5);
+      B(xx,doorH*.5,facade,side,doorH,.24,color);footprint(xx,facade,side,.24,h);
+      B(x+sign*w*.5,doorH*.5,z,.24,doorH,d,color);footprint(x+sign*w*.5,z,.24,d,h);
+    }
+    B(x,doorH*.5,z-d*.5,w,doorH,.24,color);footprint(x,z-d*.5,w,.24,h);
+    if(h>doorH)B(x,(h+doorH)*.5,z,w,h-doorH,d,color);
+  }
+  function vestibule(x,face,front,width,opening,height,trim,wall){
+    const mid=(face+front)*.5,d=front-face,panel=(width-opening)/2;
+    for(const side of [-1,1]){
+      const edge=x+side*width/2,center=x+side*(width+opening)/4;
+      B(edge,height/2,mid,.14,height,d,wall);footprint(edge,mid,.14,d,height);
+      B(center,height/2,front,panel,height,.16,wall);footprint(center,front,panel,.16,height);
+      B(x+side*opening/2,height/2,front,.14,height,.18,trim);
+      B(center,1.63,front+.1,panel-.32,1.13,.09,'#687d86');
+    }
+    B(x,height+.09,mid,width+.38,.18,d+.40,trim);
+    rect(x,.033,mid,width,d+.15,wall);
+  }
   function deco(x,z,w,d,h,palette,title){
     const [cream,trim,glass]=palette;
-    B(x,h/2,z,w,h,d,cream);footprint(x,z,w,d,h);
+    const club=title==='HEARTS';
+    if(club)streetRoomShell(x,z,w,d,h,cream,16.8,5.58);
+    else{B(x,h/2,z,w,h,d,cream);footprint(x,z,w,d,h)}
     const face=x+w/2;
     B(x,h+.15,z,w+.5,.30,d+.4,trim);
     B(x-1.2,h+.7,z,w*.78,1.15,d*.79,cream);
@@ -347,11 +372,12 @@ export function buildWorld(g) {
     for(let j=0;j<floors;j++){
       const y=1.8+j*(h-1.6)/floors;
       B(face+.04,y,z,.15,1.02,d*.82,glass);
-      B(x,y,z+d*.5+.02,w*.80,1.10,.09,glass);
+      if(club&&j===0){for(const side of [-1,1])B(x+side*11.4,y,z+d*.5+.02,4.7,1.10,.09,glass)}
+      else B(x,y,z+d*.5+.02,w*.80,1.10,.09,glass);
       if(j>=1 && (Math.round(z)+j*3)%4===0)B(face+.135,y,z-d*.26,.03,.84,1.16,'#ffe5b4');
       if(j===0||j===floors-1||j%2===1){
         B(face+.20,y-.65,z,.50,.22,d+.14,trim);
-        B(x,y-.65,z+d*.5+.11,w+.2,.22,.32,trim);
+        if(!club||j>0)B(x,y-.65,z+d*.5+.11,w+.2,.22,.32,trim);
       }
       for(const s of [-1,1]) B(face+.13,y,z+s*d*.20,.20,1.22,.26,cream);
     }
@@ -422,10 +448,13 @@ export function buildWorld(g) {
     B(294.08,.95,z+2.3,.11,.38,2,'#b99a7b');
   }
   lifeguard(306,76,'#ed928a');lifeguard(303,-68,'#76b8ab');
-  function tower(x,z,w,d,h,pal,style=0){
+  function tower(x,z,w,d,h,pal,style=0,apartment=false){
     const [body,glass,trim]=pal;
-    B(x,1.50,z,w+1,3,d+1,body);footprint(x,z,w+1,d+1,h+1);
-    B(x,h*.5+1,z,w,h-1,d,body);
+    if(apartment)streetRoomShell(x,z,w+1,d+1,h,body,14.0,3.28);
+    else{
+      B(x,1.50,z,w+1,3,d+1,body);footprint(x,z,w+1,d+1,h+1);
+      B(x,h*.5+1,z,w,h-1,d,body);
+    }
     B(x,h+.22,z,w+.4,.42,d+.4,trim);
     const floors=Math.max(3,Math.round((h-3)/3));
     for(let i=0;i<floors;i++){
@@ -461,9 +490,10 @@ export function buildWorld(g) {
     }else if(i===1 && j===2){
       deco(x,z,31,26,8,['#c59aaf','#f6b8a5','#625971'],'HEARTS');
       sign(x,7,z+13.50,'JACK OF HEARTS',.43,'#484359','#ffbbc6');
+      vestibule(x,z+13,45.60,16.8,3.06,5.50,'#e896ae','#b08996');
       B(x,3.2,z+14,13,.55,3.4,'#e896ae');B(x,2.3,z+15.4,10,.18,.2,'#fed3c1');
     }else if(i===2 && j===0){
-      tower(x,z,28,28,32,cityPal[1],2);sign(x,9.0,z+14.30,'BAYSIDE',.45,'#3e6773','#e7dfba');
+      tower(x,z,28,28,32,cityPal[1],2,true);vestibule(x,z+14.5,-57.75,14.0,1.94,3.20,'#d6c8b6','#a9b9ac');sign(x,9.0,z+14.30,'BAYSIDE',.45,'#3e6773','#e7dfba');
     }else if(i===2 && j===3){
       rect(x,-.005,z,36,40,'#94a179');
       for(const dx of [-11,0,11])for(const dz of [-10,9])palm(x+dx,z+dz,range(7,11));
@@ -667,7 +697,7 @@ export function buildWorld(g) {
     ['marina','Key Lento Marina',-28,326],['tackle','Chuck’s Tackle & Shot',-57,331],['garage','Coastal Auto Care',-50,308],['marsh','Grassrivers',-210,172],['gellhorn','Port Gellhorn',-373,-123],
     ['motel','Starlet Motel',-340,-170],['sugar','Ambrosia',-167,-170],['park','Mount Kalaga National Park',-98,-353]
   ].map(([id,name,x,z])=>({id,name,x,z}));
-  const world=installRoadside(g,{kind:'campaign',roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
+  const world=installRoadside(g,{kind:'campaign',storyDoors:{club:{x:56,z:45.60,y:.043,a:0},apartment:{x:112,z:-57.75,y:.043,a:0}},roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
   for(const {n,r,hor,dis} of crossings){
     if(r.x1===n.x&&r.z1===n.z?r.signalAtStart:r.signalAtEnd)continue;
     for(let i=-r.w/2+1;i<r.w/2-.55;i+=1.35){

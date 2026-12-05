@@ -1,3 +1,4 @@
+import {galleryBank} from './aquarium-galleries.js';
 import {segmentDistance} from './wildlife-trails.js';
 import {tree,rock,sprig,coral,signage,tankLandscape,waterLight,wildlifeTextures,rememberTexture} from './wildlife-venues.js';
 
@@ -85,6 +86,11 @@ export function publicSign(g,atlas,f,name,sub,sea,accent,u=0,v=0,y=2.54,w=5.3){
 }
 export function arch(g,atlas,f,name,sea,biome,small=false){
   const p=settings(biome),w=small?3.65:4.15,h=small?3.9:5.85;
+  if(sea){
+    for(const s of [-1,1]){box(g,f,s*(w+.3),h+1.72,0,.085,3.4,.085,'#707f83');box(g,f,s*(w+.3),h-.14,0,.13,.76,.37,p[3]);}
+    box(g,f,0,h+.035,0,w*2+1.08,.21,.44,p[2]);publicSign(g,atlas,f,name,'BLUE CURRENT AQUARIUM',true,p[3],0,0,h-.48,w*1.64);
+    return;
+  }
   for(const s of [-1,1]){const pos=f.at(s*(w+.7),0);g.block(pos.x,pos.z,.71,.71);box(g,f,s*(w+.7),h/2,0,.60,h,.71,p[2]);box(g,f,s*(w+.7),.51,0,1.03,1.02,1.06,p[0]);}
   box(g,f,0,h+.035,0,w*2+2.17,.31,.98,p[3]);publicSign(g,atlas,f,name,sea?'BLUE CURRENT AQUARIUM':'SUNDOWN WILDLIFE PARK',sea,p[3],0,0,h-.49,w*1.60);
 }
@@ -104,24 +110,13 @@ function sculptureTree(g,x,z,size,biome){
       g.face([[x,h,z],[x+dx*r*.47-dz*.27,h+.32*size,z+dz*r*.47+dx*.27],[x+dx*r,h-.53*size,z+dz*r],[x+dx*r*.45+dz*.29,h+.23*size,z+dz*r*.45-dx*.29]],forest[i%3]);}
   }else tree(g,x,z,size,['plain','kopje'].includes(biome)?grass:forest,['plain','kopje'].includes(biome));
 }
-export function trailEdge(g,f,side,biome,sea,i,dense){
+export function trailEdge(g,f,side,biome,i,dense){
   const p=settings(biome),edge=side*(dense?7.15:8.25),at=f.at(edge,0);
-  if(sea){
-    const h=biome==='kelp'||biome==='ocean'?8.65:6.12;
-    if(i%3===1){
-      box(g,f,edge,h*.49,0,.57,h,1.04,p[2]);
-      box(g,f,edge-side*.32,1.43,0,.11,1.83,.17,p[3],{emit:true});
-    }else{
-      if(i%4===0){const q=f.at(edge+side*3,0);rock(g,q.x,q.z,2.1,biome==='polar'?2.7:1.3,2,biome==='polar'?'#b8d3d4':p[2]);}
-      box(g,f,edge,.48,0,.56,.87,5.4,p[2]);box(g,f,edge-side*.13,.94,0,.42,.12,5.62,p[3]);
-    }
-  }else{
-    if(i%3===0||dense)sculptureTree(g,at.x,at.z,1.58+.18*(i%5),biome);
+  if(i%3===0||dense)sculptureTree(g,at.x,at.z,1.58+.18*(i%5),biome);
     else if(i%3===1)rock(g,at.x,at.z,1.4+.24*(i%4),.85+.22*(i%3),1.56,p[2]);
     else sprig(g,at.x,at.z,1.5+(i%3)*.19);
     if(i%6===1){box(g,f,side*5.90,.44,0,.64,.19,2.8,'#a28869');for(const v of [-.97,.97])box(g,f,side*5.90,.23,v,.42,.44,.18,'#716a53');}
     if(i%5===2){const q=f.at(side*9.3,5.4);sculptureTree(g,q.x,q.z,2.35,biome);}
-  }
 }
 function barrier(g,f,u1,v1,u2,v2,thickness){
   const a=f.at(u1,v1),b=f.at(u2,v2),len=Math.hypot(b.x-a.x,b.z-a.z);
@@ -182,6 +177,18 @@ export function habitat(g,atlas,f,sign,side,biome,sea,index){
     for(let i=0;i<4;i++){
       const a=i/4,b=(i+1)/4,v=(t)=>(t*2-1)*wide*.87;
       face(g,f,[[u,height+.38,v(a)],[u,height+.38,v(b)],[u,.14,v(b)],[u,.14,v(a)]],'#ffffff',{shell:true,tex:img,emit:true,order:-4,uv:[[a,0],[b,0],[b,1],[a,1]]});
+    }
+    for(const sign of [-1,1]){
+      const v=sign*wide*.89;
+      for(let j=0;j<4;j++){
+        const a=j/4,b=(j+1)/4,x=side*(edge+a*depth),xx=side*(edge+b*depth);
+        face(g,f,[[x,height,v],[xx,height,v],[xx,.14,v],[x,.14,v]],'#ffffff',{tex:img,emit:true,uv:[[1-a,0],[1-b,0],[1-b,1],[1-a,1]]});
+      }
+    }
+    const bed=waterLight(atlas,false);
+    for(let j=0;j<4;j++){
+      const a=j/4,b=(j+1)/4,x=side*(edge+a*depth),xx=side*(edge+b*depth);
+      face(g,f,[[x,.11,-wide],[x,.11,wide],[xx,.11,wide],[xx,.11,-wide]],'#ffffff',{shell:true,tex:bed,order:-2,uv:[[a,0],[a,1],[b,1],[b,0]]});
     }
     const ceiling=waterLight(atlas,true);
     face(g,f,[[side*edge,height,-wide],[side*edge,height,wide],[u,height,wide],[u,height,-wide]],'#ffffff',
@@ -247,10 +254,7 @@ export function environment(g,plan,biome,sea){
         sculptureTree(g,xx+Math.cos(a)*rad,zz+Math.sin(a)*rad,1.70+next()*2.15,biome);
       }
     }else{
-      const tall=biome==='ocean'||biome==='kelp'?10:7.5;
-      g.box(xx,tall/2,zz,8+sz*5,tall,6+sz*4,pal[0]);
-      g.box(xx,tall*.75,zz,8.2+sz*5,.17,6.2+sz*4,pal[3]);
-      if(biome==='polar'||biome==='deep')polygonIsland(g,xx+2.7,zz,radius*.55,2+sz*2.5,radius*.42,biome==='polar'?'#aec6c8':pal[2],true);
+      galleryBank(g,xx,zz,radius,sz,biome);
     }
   }
 }

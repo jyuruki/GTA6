@@ -116,6 +116,33 @@ export function createMaps(world, mini, big){
       }
     }
     function line(points,col,width){if(points.length<2)return;ctx.beginPath();ctx.moveTo(px(points[0].x),pz(points[0].z));for(const q of points.slice(1))ctx.lineTo(px(q.x),pz(q.z));ctx.strokeStyle=col;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke()}
+    if(streetDetail){
+      const visit=game.interior,site=visit&&venues.find(v=>v.id===visit.id),here=site?.sectionsById?.get(visit.section);
+      ctx.save();
+      for(const venue of venues)for(const room of venue.footprints||[]){
+        const activeSite=site===venue&&!visit.passage;
+        if(room.floor!==(activeSite?here?.floor:0))continue;
+        const x=px(room.center.x),z=pz(room.center.z),r=(room.w+room.d)*k*.5;
+        if(x+r<0||x-r>w||z+r<0||z-r>h)continue;
+        ctx.beginPath();room.outline.forEach((p,i)=>i?ctx.lineTo(px(p.x),pz(p.z)):ctx.moveTo(px(p.x),pz(p.z)));ctx.closePath();
+        ctx.fillStyle=room===here?'rgba(84,159,151,.74)':venue.type==='zoo'?'rgba(98,131,85,.51)':'rgba(100,124,130,.55)';
+        ctx.fill();ctx.strokeStyle=room===here?'#b2ebd9':'#b0b8aa';ctx.lineWidth=room===here?1.9:.8;ctx.stroke();
+        if(wide&&k*Math.min(room.w,room.d)>88){
+          ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.lineWidth=2.8;ctx.strokeStyle='#405453';ctx.fillStyle='#e7e8cf';
+          ctx.strokeText(room.name,x,z,room.w*k*.84);ctx.fillText(room.name,x,z,room.w*k*.84);
+        }
+      }
+      if(site&&visit.passage){
+        const l=site.links.find(l=>l.a===visit.section&&l.b===visit.passage.to||l.b===visit.section&&l.a===visit.passage.to);
+        if(l){line(l.points,'#375d60',4);line(l.points,'#a4dfce',1.8)}
+      }
+      if(wide&&site){
+        const label=visit.passage?'Connecting passage':here?.levelName;
+        if(label){ctx.font='bold 11px sans-serif';ctx.textAlign='left';const width=ctx.measureText(label).width+14;
+          ctx.fillStyle='#2e4549';ctx.fillRect(9,h-27,width,19);ctx.fillStyle='#e4ead7';ctx.fillText(label,16,h-14);}
+      }
+      ctx.restore();
+    }
     if(wide)trailMarkers=[];
     if(world.trails&&(streetMini||wide&&(venueFilter==='trails'||venueFilter==='all'))){
       ctx.save();

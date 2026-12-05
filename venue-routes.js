@@ -5,6 +5,20 @@ export function openFloor(scene,x,z){
   const [l,r,n,s]=scene.bounds;
   return x>=l&&x<=r&&z>=n&&z<=s&&!scene.obstacles.some(b=>x+radius>b.l&&x-radius<b.r&&z+radius>b.n&&z-radius<b.s);
 }
+// A renovation can put a new tank or fixture where a visitor previously stood.
+// For an old save, recover onto the closest marked walkway in the same section.
+export function restoreWalkPosition(scene,saved){
+  if(!Number.isFinite(saved?.x)||!Number.isFinite(saved.z))return null;
+  if(openFloor(scene,saved.x,saved.z))return saved;
+  let best=null,near=Infinity;
+  for(const line of scene.walkPaths||[])for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z;
+    const t=Math.max(0,Math.min(1,((saved.x-a.x)*dx+(saved.z-a.z)*dz)/(dx*dx+dz*dz||1)));
+    const x=a.x+t*dx,z=a.z+t*dz,d=Math.hypot(x-saved.x,z-saved.z);
+    if(d<near&&openFloor(scene,x,z)){near=d;best={x,z}}
+  }
+  return best;
+}
 // Clip the segment against each furniture footprint expanded by the pedestrian radius.
 export function clearLeg(scene,a,b){
   if(!openFloor(scene,b.x,b.z))return false;

@@ -287,7 +287,7 @@ vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,u
 const mainFrag=`
 precision highp float;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
-uniform vec3 uEye,uSun;uniform vec4 uHead,uStreet[4];uniform float uSignalTime;uniform float uHazards;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
+uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4];uniform float uSignalTime;uniform float uHazards;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
 `+lightCode+`
 float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
 float shadow(vec3 n){
@@ -305,6 +305,7 @@ float shadow(vec3 n){
  float edge=smoothstep(0.,.055,min(min(q.x,1.-q.x),min(q.y,1.-q.y)));return mix(1.,vis,edge);
 }
 void main(){
+ if(dot(vec3(vPos.xz,1.),uExteriorPlane)>0.)discard;
  vec3 n=normalize(gl_FrontFacing?vNorm:-vNorm),ray=normalize(vPos-uEye);
  float dist=distance(vPos,uEye);vec3 c;
  if(vMat>2.5&&vMat<3.5){
@@ -1171,6 +1172,9 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform4f(s.uWeather,cloud,rain,wet,flash);gl.uniform1f(s.uDusk,dusk);gl.uniform1f(s.uLight,light);gl.uniform1f(s.uTime,time);
     gl.bindBuffer(gl.ARRAY_BUFFER,fullscreen);gl.vertexAttribPointer(sky.a.aScreen,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);bindProgram(solid);const u=solid.u;
+    const clip=cam.streetClip;
+    if(clip){const nx=Math.sin(clip.a),nz=-Math.cos(clip.a);gl.uniform3f(u.uExteriorPlane,nx,nz,-nx*clip.x-nz*clip.z+.09);}
+    else gl.uniform3f(u.uExteriorPlane,0,0,-1);
     matrix(u.uView,view);matrix(u.uSunMat,sunMatrix);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uSun,sun);gl.uniform1f(u.uDusk,dusk);gl.uniform1f(u.uLight,light);gl.uniform1f(u.uTime,time);
     gl.uniform4f(u.uWeather,cloud,rain,wet,flash);gl.uniform1f(u.uSignalTime,(f.simTime??time)%44);
     streetPositions.fill(0);

@@ -1,3 +1,4 @@
+import {frontDoorWall} from './room-street.js';
 import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 // First-person Key Lento harbor office. Furniture and interaction points share room coordinates.
 export function buildMarinaOffice(g, chart, panorama, returning) {
@@ -5,7 +6,7 @@ export function buildMarinaOffice(g, chart, panorama, returning) {
   const shell = {shell:true};
   floor(0, 0, 9, 9, 0, '#aa8060', shell);
   floor(0, 0, 9, 9, 3.3, '#dbceb1', shell);
-  wall(0, 1.65, 4.5, 9.05, 3.3, .13, '#91ada4');
+  frontDoorWall(wall,4.5,9.05,3.3,.13,0,1.18,2.40,'#91ada4');
   wall(-4.5, 1.65, 0, .13, 3.3, 9.05, '#879e91');
   wall(4.5, 1.65, 0, .13, 3.3, 9.05, '#d6c8a7');
   wall(0, .55, -4.5, 9, 1.1, .13, '#78938b');

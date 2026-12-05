@@ -234,6 +234,8 @@ export function buildStateWorld(geometry) {
     for(const start of [10,len-40])for(const side of [-1,1])for(let i=0;i<4;i++)
       stripe(start,start+22,side*(3+i*2.7),1.6,.026,'#e6e4d6');
   }
+  // Reserve campuses before placing town buildings and trees.
+  venueSites=buildVenueSites(g,blocks,solids,nearbyRoad);
   function clearSite(x,z,radius){
     if(wilderness.near(x,z,radius+2)||venueSites?.reserved(x,z,radius)||oceanHotel?.reserved(x,z,radius)||harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
     const corners=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -504,8 +506,6 @@ export function buildStateWorld(geometry) {
       }
     }
   }
-  // These surveyed parcels are clear of the original town and harbor geometry.
-  venueSites=buildVenueSites(g,blocks,solids);
   for(const venue of venueSites.venues)places.push({...venue.road,id:venue.id,name:venue.name,grid:venue.grid});
   const scenery=createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ,mapCoverAt});
   const drawSceneryTile=(mesh,i,j,lod)=>{

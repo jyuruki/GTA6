@@ -1,11 +1,12 @@
 import {displayMetres,routeMetres,walkTime} from './campus-network.js';
 import {routeToNode} from './venue-routes.js';
 import {campusDistances} from './campus-distances.js';
-export const planMarkup='<section class="floorSheet" hidden><header><div><small></small><h2>Floor plan</h2></div><button class="floorClose">Back</button></header><div class="campusBrowse"><label>Wing or floor <select class="wingSelect"></select></label><button class="connections">Wing map</button><button class="wingGo" hidden>Go now</button><button class="wingWalk" hidden>Follow signs</button></div><div class="floorBody"><canvas class="floorMap" aria-label="Floor plan with paths and entrances"></canvas><div class="floorList"></div></div><footer><span class="floorCaption"></span><button class="walkTo" disabled>Walk there</button></footer><div class="tourBar"><button class="tourToggle"></button><span class="tourStats"></span></div></section>';
+export const planMarkup='<section class="floorSheet" hidden><header><div><small></small><h2>Floor plan</h2></div><button class="streetMap">World map</button><button class="floorClose">Back</button></header><div class="campusBrowse"><label>Wing or floor <select class="wingSelect"></select></label><button class="connections">Wing map</button><button class="wingWalk" hidden>Follow signs</button></div><div class="floorBody"><canvas class="floorMap" aria-label="Floor plan with paths and entrances"></canvas><div class="floorList"></div></div><footer><span class="floorCaption"></span><button class="walkTo" disabled>Walk there</button></footer><div class="tourBar"><button class="tourToggle"></button><span class="tourStats"></span></div></section>';
 export function bindCampusPlan(root,api){
-  const el=s=>root.querySelector(s),sheet=el('.floorSheet'),picker=el('.wingSelect'),go=el('.wingGo'),follow=el('.wingWalk'),map=el('.floorMap'),list=el('.floorList'),walk=el('.walkTo'),caption=el('.floorCaption'),tourButton=el('.tourToggle'),stats=el('.tourStats');
+  const el=s=>root.querySelector(s),sheet=el('.floorSheet'),picker=el('.wingSelect'),follow=el('.wingWalk'),map=el('.floorMap'),list=el('.floorList'),walk=el('.walkTo'),caption=el('.floorCaption'),tourButton=el('.tourToggle'),stats=el('.tourStats');
   const {campus,venue}=api,multi=campus.sections.length>1;
   let preview=null,chosen=null,viewScene=null,viewId=null,dots=[],overview=false;
+  const levelOf=s=>venue.sectionsById?.get(s.id)?.levelName||s.level||'Ground level';
   const names=new Map(campus.sections.map(s=>[s.id,s.name]));
   const text=n=>n.to?('Passage to '+names.get(n.to)):(n.zone?n.zone+' · ':'')+n.label;
   function select(n){
@@ -69,10 +70,10 @@ export function bindCampusPlan(root,api){
     };
   }
   function overviewMap(){
-    overview=true;chosen=preview=null;go.hidden=follow.hidden=true;walk.disabled=true;
+    overview=true;chosen=preview=null;follow.hidden=true;walk.disabled=true;
     el('.connections').textContent='Local plan';sheet.querySelector('h2').textContent='Wing map';sheet.querySelector('small').textContent=venue.name;
     const here=api.current().section.id;list.replaceChildren();
-    campus.sections.forEach((s,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' · '+s.name+' · '+s.level+(s.id===here?' · You are here':'');b.onclick=()=>show(s.id);list.append(b)});
+    campus.sections.forEach((s,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' · '+s.name+' · '+levelOf(s)+(s.id===here?' · You are here':'');b.onclick=()=>show(s.id);list.append(b)});
     caption.textContent='Lines show connecting passages. Select a wing to open its floor plan.';paint();
   }
   el('.connections').onclick=()=>overview?show(picker.value):overviewMap();
@@ -80,9 +81,9 @@ export function bindCampusPlan(root,api){
     const {section,scene}=api.current();viewId=id;picker.value=id;overview=false;el('.connections').textContent='Wing map';sheet.querySelector('h2').textContent='Floor plan';chosen=preview=null;
     viewScene=id===section.id?scene:api.preview(id);
     dots=[...viewScene.nodes,...(viewScene.gates||[])];
-    const local=id===section.id;go.hidden=follow.hidden=local;list.replaceChildren();
+    const local=id===section.id;follow.hidden=local;list.replaceChildren();
     sheet.querySelector('small').textContent=venue.name+' · '+names.get(id);
-    caption.textContent=local?'Choose a stop or a passage.':'Choose a stop, follow signs, or go directly to this wing.';
+    caption.textContent=local?'Choose a stop or a passage.':'Choose a stop or follow the signs to this wing.';
     dots.forEach((n,i)=>{const b=document.createElement('button');b.dataset.index=i;b.textContent=(api.visited(id,n)?'✓ ':'')+text(n);b.onclick=()=>select(n);list.append(b)});
     walk.disabled=true;walk.textContent='Walk there';paint();
   }
@@ -90,7 +91,7 @@ export function bindCampusPlan(root,api){
     const {section}=api.current();api.pauseWalk();sheet.hidden=false;picker.replaceChildren();
     const groups=new Map();
     for(const sec of campus.sections){
-      const level=String(sec.level??'Ground');let group=groups.get(level);
+      const level=levelOf(sec);let group=groups.get(level);
       if(!group){group=document.createElement('optgroup');group.label=level;picker.append(group);groups.set(level,group)}
       const o=document.createElement('option');o.value=sec.id;o.textContent=sec.name+(sec.id===section.id?' · You are here':'');group.append(o);
     }
@@ -101,7 +102,7 @@ export function bindCampusPlan(root,api){
   }
   function close(){sheet.hidden=true;viewScene=null;preview=chosen=null;dots=[];root.focus({preventScroll:true})}
   picker.onchange=()=>show(picker.value);
-  go.onclick=()=>{const id=viewId;close();api.jump(id)};
+  el('.streetMap').onclick=()=>api.worldMap();
   follow.onclick=()=>{const id=viewId;close();api.navigate(id)};
   walk.onclick=()=>{if(!chosen)return;const id=viewId,n=chosen;close();api.navigate(id,n)};
   tourButton.onclick=()=>{close();api.toggleTour()};

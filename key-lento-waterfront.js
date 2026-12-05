@@ -90,10 +90,10 @@ export function buildKeyLentoWaterfront(g,dock,{blocks,solids,index}){
 
   // Open door in the clapboard office. Its original interior remains visible
   // from the porch, as do its shelves, the counter and the posted tide chart.
-  const ou=-9.4,ov=-16,front=-19.8,back=-12.2;
-  box(ou,.08,ov,11,.15,7.6,'#9a8971');
+  const ou=-9.4,front=-19.8,back=-10.80,depth=back-front,ov=(front+back)/2;
+  box(ou,.08,ov,11,.15,depth,'#9a8971');
   for(const s of [-1,1]){
-    box(ou+s*5.4,1.69,ov,.23,3.25,7.6,'#81afa4');solid(ou+s*5.4,ov,.23,7.6,3.25);
+    box(ou+s*5.4,1.69,ov,.23,3.25,depth,'#81afa4');solid(ou+s*5.4,ov,.23,depth,3.25);
   }
   box(ou,1.69,back,10.85,3.25,.23,'#81afa4');solid(ou,back,10.85,.23,3.25);
   for(const [u,w] of [[-12.42,4.75],[-6.36,4.72]]){
@@ -114,14 +114,15 @@ export function buildKeyLentoWaterfront(g,dock,{blocks,solids,index}){
     leg(u,front-2.62,2.77,.11,'#e0d7b3');
     box(u,1.08,front-1.2,.10,.11,2.65,'#e8dfbc');
   }
-  roof(ou,ov,11.89,8.69,3.48,1.57,'#538985');
+  roof(ou,ov,11.89,depth+1.09,3.48,1.57,'#538985');
   board(ou,3.49,front-.87,8.8,1.08,'#335b61','HARBOR OFFICE',.103);
   // Header letters are lit at night. Two warm lamps also light the ground.
   for(const u of [ou-3.8,ou+3.8]){
     cylinder(u,2.68,front-1.9,.19,.09,.18,'#f3ddaf',8,4);light(u,2.7,front-1.9);
   }
-  box(ou+2.2,.64,ov+.82,3.45,1.16,1.13,'#687f70');box(ou+2.2,1.28,ov+.82,3.56,.11,1.24,'#b18b68');
-  solid(ou+2.2,ov+.82,3.43,1.12,1.34);
+  const counter=front+4.27+1.45;
+  box(ou+.55,.65,counter,4.00,.98,.91,'#507a76');box(ou+.55,1.18,counter,4.13,.11,1.04,'#d3b58c');
+  solid(ou+.55,counter,4.15,1.06,1.25);
   box(ou-2.4,1.82,back-.19,2.68,1.62,.11,'#805f4a');
   box(ou-2.4,1.82,back-.27,2.42,1.37,.07,'#e4d4a4');
   for(let i=0;i<7;i++)box(ou-3.38+i*.33,1.77+.21*Math.sin(i),back-.32,.30,.055,.035,'#548486');
@@ -292,7 +293,7 @@ export function buildKeyLentoWaterfront(g,dock,{blocks,solids,index}){
     }
     return people;
   }
-  return {fishingRoute,office,slipSign,door:office,owner:at(-7.35,-21.26),parking:at(9.1,-30),
+  return {fishingRoute,office,slipSign,threshold:{...at(ou,front),y:.16},door:office,owner:at(-7.35,-21.26),parking:at(9.1,-30),
     boardwalk:at(0,2),officeWalk:[at(ou,-23.8),at(-1.55,-23.8),at(-1.55,-5.3),at(0,2)],berth,boarding,pickup,channel:[berth,at(6.4,77),at(9.5,135),pickup],
     plane:at(-24.1,37),planeBoarding:at(-16.9,37),lights,isReserved,peopleAt};
 }

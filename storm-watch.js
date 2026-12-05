@@ -1,4 +1,4 @@
-import {horizontalLook} from './look-controls.js';
+import {verticalLook,horizontalLook} from './look-controls.js';
 // The camera measures the same world-space subjects that the renderer draws.
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -116,7 +116,7 @@ export function createStormWatch(world,game,ui){
   }
   const pad=$('viewfinder');
   pad.onpointerdown=e=>{if(e.target!==pad||drag)return;pad.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};};
-  pad.onpointermove=e=>{if(drag?.id!==e.pointerId)return;fresh=false;heading+=horizontalLook(e.clientX-drag.x,.0055/zoom);pitch=clamp(pitch+(e.clientY-drag.y)*.004/zoom,-.97,.97);drag.x=e.clientX;drag.y=e.clientY;updateControls();};
+  pad.onpointermove=e=>{if(drag?.id!==e.pointerId)return;fresh=false;heading+=horizontalLook(e.clientX-drag.x,.0055/zoom);pitch=clamp(pitch+verticalLook(e.clientY-drag.y,.004/zoom),-.97,.97);drag.x=e.clientX;drag.y=e.clientY;updateControls();};
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
   $('photoClose').onclick=()=>journal(subject?.id);
   $('photoZoom').onclick=()=>{zoom=zoom===1?1.5:1;fresh=false;updateControls()};

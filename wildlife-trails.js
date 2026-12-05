@@ -34,6 +34,34 @@ function leg(a,b,curved,i,radius){
     out.push(point(a.x+(b.x-a.x)*t-bulge*(b.z-a.z)/d,a.z+(b.z-a.z)*t+bulge*(b.x-a.x)/d));
   }out.push(b);return out;
 }
+// Ease the public promenade around each turning basin. Shared corner points
+// still carry the cross-aisles and every legacy gate remains a surveyed anchor.
+function oceanLeg(corners,i){
+  const a=corners[i],b=corners[i+1],len=length(a,b);
+  function tangent(j){
+    const p=corners[j],before=corners[Math.max(0,j-1)],after=corners[Math.min(corners.length-1,j+1)];
+    const d1=length(before,p)||1,d2=length(p,after)||1;
+    const x=(p.x-before.x)/d1+(after.x-p.x)/d2,z=(p.z-before.z)/d1+(after.z-p.z)/d2,d=Math.hypot(x,z)||1;
+    return point(x/d,z/d);
+  }
+  const l=tangent(i),r=tangent(i+1),reach=Math.min(22,len*.39);
+  const ca=point(a.x+l.x*reach,a.z+l.z*reach),cb=point(b.x-r.x*reach,b.z-r.z*reach);
+  const n=Math.max(4,Math.ceil(len/12)),path=[a];
+  for(let j=1;j<n;j++){
+    const t=j/n,u=1-t;
+    path.push(point(u**3*a.x+3*u*u*t*ca.x+3*u*t*t*cb.x+t**3*b.x,u**3*a.z+3*u*u*t*ca.z+3*u*t*t*cb.z+t**3*b.z));
+  }
+  path.push(b);return path;
+}
+function preserveGate(legs,gate){
+  let nearest=[0,0,Infinity];
+  for(const [i,leg] of legs.entries())for(let j=1;j<leg.length;j++){
+    if(length(leg[j-1],gate)<.00001||length(leg[j],gate)<.00001)return;
+    const d=segmentDistance(gate.x,gate.z,leg[j-1],leg[j]);
+    if(d<nearest[2])nearest=[i,j,d];
+  }
+  legs[nearest[0]].splice(nearest[1],0,gate);
+}
 function joinCrossings(paths){
   const segments=[];
   for(let route=0;route<paths.length;route++)for(let i=1;i<paths[route].length;i++){
@@ -65,11 +93,21 @@ export function planTrail(shape,index,settings={}){
     const x=xx*mirror*stretch,z=zz*stretch;
     return [point(x,z),point(-z,x),point(-x,-z),point(z,-x)][turn];});
   const curved=!sea||['oxbow','island','sound'].includes(shape);
-  const legs=corners.slice(1).map((p,i)=>leg(corners[i],p,curved,i,sea?1.85:4.6));
-  const tour=legs.flatMap((l,i)=>i?l.slice(1):l);
+  const baseline=corners.slice(1).map((p,i)=>leg(corners[i],p,curved,i,sea?1.85:4.6));
+  const flatten=legs=>legs.flatMap((l,i)=>i?l.slice(1):l);
   const cuts=layout.cuts.map(([a,b],i)=>leg(corners[a],corners[b],false,i,0));
-  const paths=joinCrossings([tour,...cuts]);
-  return {corners,legs,cuts:paths.slice(1),tour:paths[0],paths,bounds:[
+  const survey=joinCrossings([flatten(baseline),...cuts]);
+  const legs=sea?corners.slice(1).map((_,i)=>oceanLeg(corners,i)):baseline;
+  const extraGates=[];
+  if(sea){
+    for(let n=0;n<(settings.extraCount||0);n++){
+      const line=survey[0],k=Math.round((.26+.29*n)*(line.length-1));
+      const p=line[k],aim=line[k+1]||line[k-1];
+      extraGates.push({...p,a:Math.atan2(aim.x-p.x,p.z-aim.z)});preserveGate(legs,p);
+    }
+  }
+  const paths=sea?joinCrossings([flatten(legs),...cuts]):survey;
+  return {corners,legs,extraGates,cuts:paths.slice(1),tour:paths[0],paths,bounds:[
     Math.min(...corners.map(p=>p.x))-26,Math.max(...corners.map(p=>p.x))+26,
     Math.min(...corners.map(p=>p.z))-26,Math.max(...corners.map(p=>p.z))+26]};
 }

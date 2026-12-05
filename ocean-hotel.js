@@ -60,8 +60,12 @@ function hotelBuilding(f){
   // Flanking suites step back around the central lantern. Wraparound bands are visible from the roadway.
   for(const side of [-1,1]){
     const v=side*11.4;
-    box(-33.15,7.55,v,18.4,15.09,11.1,coral);
-    solid(-33.15,v,18.4,11.1,15.45);
+    box(-33.15,9.74,v,18.4,10.71,11.1,coral);
+    for(const u of [-42.24,-24.06]){
+      box(u,2.2,v,.22,4.4,11.1,coral);solid(u,v,.22,11.1,15.45);
+    }
+    box(-33.15,2.2,v+side*5.44,18.4,4.4,.22,coral);
+    solid(-33.15,v+side*5.44,18.4,.22,15.45);
     box(-34,16.15,v,16.4,2.2,9.5,'#e8c0a2');
     box(-34.2,17.47,v,16.9,.46,9.92,trim);
     // Ground-floor lounge windows face the pavement beneath a shallow cream hood.
@@ -80,7 +84,14 @@ function hotelBuilding(f){
       box(-23.58,y-.94,v,.15,.075,11.40,trim);
     }
   }
-  box(-34.75,9.28,0,18.02,18.55,12.5,ivory);solid(-34.75,0,18.02,12.5,18.6);
+  box(-34.75,11.36,0,18.02,14.40,12.5,ivory);
+  box(-42.12,2.08,0,3.28,4.16,12.5,ivory);solid(-42.12,0,3.28,12.5,18.6);
+  // Ground-floor suites flank the lobby and terrace; only their outer
+  // walls form barriers at pedestrian height.
+  for(const side of [-1,1]){
+    box(-34.75,2.08,side*9.1,18.02,4.16,.22,ivory);solid(-34.75,side*9.1,18.02,.22,18.6);
+    box(-25.24,1.85,side*4.52,.20,3.70,2.74,ivory);solid(-25.24,side*4.52,.20,2.74,3.70);
+  }
   box(-31.8,19.43,0,13.5,1.82,10.42,coral);box(-31.6,20.56,0,13.97,.46,10.89,trim);
   for(const s of [-1,1]){
     box(-24.80,13.4,s*3.20,.89,12.06,.78,trim);
@@ -92,9 +103,9 @@ function hotelBuilding(f){
   box(-26.26,21.58,0,3.1,.47,3.2,trim);
   pipe(-26.26,23.2,0,.095,.052,3.05,brass,7);pipe(-26.26,24.79,0,.15,.015,.28,'#ffda9c',8,4);
   // A recessed, open portal with opaque walls only to its left and right.
-  box(-25.24,1.86,0,.16,3.7,6.03,glass,2);
-  for(const v of [-2.95,-1.49,0,1.49,2.95])box(-25.1,1.87,v,.14,3.57,.078,brass);
-  for(const v of [-.24,.24])box(-24.97,1.19,v,.09,.61,.07,'#f1d3a3');
+  for(const side of [-1,1])box(-25.24,1.86,side*2.24,.16,3.7,1.52,glass,2);
+  for(const v of [-2.95,-1.49,1.49,2.95])box(-25.1,1.87,v,.14,3.57,.078,brass);
+  for(const v of [-1.59,1.59])box(-24.97,1.19,v,.09,.61,.07,'#f1d3a3');
   for(const v of [-3.13,3.13]){box(-25.28,1.96,v,1.19,3.89,.22,trim);solid(-25.28,v,1.19,.22,3.89);}
   // A slender cantilevered canopy clears the entire marked parking bay.
   box(-19.14,4.22,0,11.3,.38,16.1,'#a87d77');
@@ -248,7 +259,7 @@ export function buildOceanHotel(g,{hotel,ferry,blocks,solids,terrain}){
       const [u,v]=f.local(x,z);return near(u,v,-35,-8,-23,23,0)||near(u,v,9,shore+21,13.50,18.50,0);
     }return false;
   }
-  return {name:'Palm Court Hotel',destination:'Pelican Pier Ferry',door,curb,cart,garage,guest,dropoff,
+  return {name:'Palm Court Hotel',destination:'Pelican Pier Ferry',threshold:{...h.at(-25.2,0,h.a-Math.PI/2),y:.13},door,curb,cart,garage,guest,dropoff,
     cases:{...h.at(-21.68,-4.12,h.a+Math.PI/2),y:.36},ferryDoor:f.at(-20.57,-4.65),
     lobbyWalk:[h.at(-17.5,.30)],
     garageWalk:[h.at(-18.55,-5.45),h.at(-18.55,-20.2),h.at(-23,-27),h.at(-30,-33.5)],

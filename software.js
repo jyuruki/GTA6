@@ -1,3 +1,4 @@
+import {exteriorHalfSpace} from './room-street.js';
 import {drawWildlife} from './wildlife-draw.js';
 import {captureRainRoofs,cloudCover,createWeatherEffects,skyFlash} from './weather-effects.js';
 import {createStormPanorama} from './storm-sky.js';
@@ -462,7 +463,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
     if(ok)out.push(v);last=v;lastOk=ok;
    }return out;
   };
+  const door=cam.streetClip;
+  const clip=door?{x:door.x-.09*Math.sin(door.a),z:door.z+.09*Math.cos(door.a),nx:Math.sin(door.a),nz:-Math.cos(door.a)}:null;
   function emit(points,id,n,mat,cz,area,solid=false,depthBias=0){
+   if(clip){points=exteriorHalfSpace(points,clip);if(points.length<3)return}
    let points3=points.map(cameraPoint);
    if(points3.every(p=>p[2]<near)||points3.every(p=>p[0]<-p[2]*xlim)||points3.every(p=>p[0]>p[2]*xlim)||points3.every(p=>p[1]<-p[2]*ylim)||points3.every(p=>p[1]>p[2]*ylim))return;
    if(points3.some(p=>p[2]<near)){points3=nearClip(points3);if(points3.length<3)return}
