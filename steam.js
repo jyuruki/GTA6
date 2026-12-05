@@ -1,13 +1,18 @@
+import {vehicleDamageProfile,panelDepth,impactFocus} from './bodywork.js';
 // Coolant escapes from the damaged radiator. The lower wisps stay in the nose
 // and the older ones rise above the roof or trail behind a moving vehicle.
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const tau = Math.PI * 2;
-export function visitRadiatorSteam(cars, time, eye, visit) {
+export function visitRadiatorSteam(cars, time, eye, visit, heightAt) {
   for (const car of cars || []) {
-    const front = car.crush?.[0] || 0;
-    if (front <= .45 || ['boat', 'plane', 'seaplane'].includes(car.style)) continue;
+    if ((car.crush?.[0]||0) <= .45 || ['boat', 'plane', 'seaplane'].includes(car.style)) continue;
     if ((car.x-eye[0])**2 + (car.z-eye[2])**2 > 55**2) continue;
-    const heat = clamp((front-.45)/.4, 0, 1);
+    const profile=vehicleDamageProfile(car);
+    const radiator=Math.max(panelDepth(profile,0,-.4),panelDepth(profile,0,0),panelDepth(profile,0,.4));
+    const heat=clamp((radiator-.45)/.4,0,1);
+    if(!heat)continue;
+    const sourceX=-.16+.58*impactFocus(profile,0);
+    const baseY=(heightAt?.(car.x,car.z)||0)+(car.y||0);
     const phase = ((car.id || 0) * .173) % 1;
     const sin = Math.sin(car.a || 0), cos = Math.cos(car.a || 0);
     const wind = clamp(car.speed || 0, -5, 16);
@@ -15,10 +20,10 @@ export function visitRadiatorSteam(cars, time, eye, visit) {
     for (let i=0; i<10; i++) {
       const age = ((time || 0)*.69 + phase + i/10) % 1;
       const twist = tau*(age*1.12 + phase + (i%3)*.21);
-      const side = -.39 + age*(.46 + .30*Math.sin(twist));
+      const side = sourceX + age*(.46 + .30*Math.sin(twist));
       const forward = 1.72 - .38*age - wind*age*age*.55;
       const x = car.x + side*cos + forward*sin;
-      const y = (car.y || 0) + (truck ? 1.05 : .85) + age*(1.65 + .78*heat);
+      const y = baseY + (truck ? 1.05 : .85) + age*(1.65 + .78*heat);
       const z = car.z + side*sin - forward*cos;
       const radius = .105 + age*(.33 + .26*heat);
       const opacity = (.10 + .21*heat)*Math.sin(Math.PI*age)*heat;
@@ -69,7 +74,7 @@ export function createSteamRenderer(gl) {
 
   // This translucent pass runs last. Every scene pass selects its own program
   // and binds its vertex streams again at the start of the next frame.
-  function draw(cars,time,view,right,up,eye) {
+  function draw(cars,time,view,right,up,eye,heightAt) {
     let count = 0;
     visitRadiatorSteam(cars,time,eye,(x,y,z,r,opacity) => {
       if (count + 36 > vertices.length) {
@@ -83,7 +88,7 @@ export function createSteamRenderer(gl) {
         }
         vertices[count++] = u; vertices[count++] = v; vertices[count++] = opacity;
       }
-    });
+    },heightAt);
     if (!count) return;
     gl.useProgram(program); gl.uniformMatrix4fv(viewUniform,false,view);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);

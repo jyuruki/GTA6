@@ -69,7 +69,7 @@ function openMenu(){if(!active||game.status==='scene')return;pauseAction();overl
 function openMap(){if(!active||game.status==='scene')return;returnTo=overlay==='menu'?'menu':'';pauseAction();overlay='atlas';refresh();mapPaint()}
 function closeMap(){if(returnTo==='menu'){returnTo='';overlay='menu';menu();refresh()}else closeAll()}
 function choosePin(p,name){pin={x:p.x,z:p.z,name:name||'Dropped pin',place:world.places.includes(p)?p:null,color:'#7aefd9'};routeAt=0;mapPaint();setText('mapInstruction','GPS set · '+pin.name);listPlaces()}
-function listPlaces(){const b=$('placeList');b.replaceChildren();for(const q of world.places){const el=document.createElement('button');el.textContent=q.grid?q.grid+' · '+q.name:q.name;el.classList.toggle('selected',pin?.name===q.name);el.onclick=()=>choosePin(q,q.name);b.append(el)}}
+function listPlaces(){const b=$('placeList');b.replaceChildren();for(const q of world.places){const el=document.createElement('button');el.textContent=q.grid?q.grid+' · '+q.name:q.name;el.classList.toggle('selected',pin?.name===q.name);el.onclick=()=>{maps.focusPlace(q);choosePin(q,q.name)};b.append(el)}}
 function travelPath(target){if(!target)return [];if(game.routeMode==='direct'||['boat','seaplane'].includes(game.vehicle?.style))return [game.player,target];return game.roadRoute(game.player,target)}
 function navigation(){if(path.length<2)return '';const p=game.player;let total=0;for(let i=1;i<path.length;i++)total+=dist(path[i-1],path[i]);
  const range=total>999?(total/1000).toFixed(1)+' km':Math.round(total)+' m';
@@ -159,7 +159,7 @@ function menu(){const row=$('menuItems');row.replaceChildren();setText('menuTitl
  button(row,'Controls',showHelp);if(!statewide)button(row,'Episode log',showLog);button(row,'Recover to road',()=>{closeAll();game.act('recover');cam=null;refresh()});button(row,'Title screen',home);
 }
 function showHelp(){overlay='sub';setText('menuTitle','Controls');setText('menuStatus','Hold the tall pedal for gas. Hold the wide pedal to brake, then keep holding to reverse. Drag the scenery to look around. When parked, the camera holds that angle so you can inspect the car.');const r=$('menuItems');r.replaceChildren();const d=document.createElement('p');d.className='helpText';d.textContent='Use the left and right arrows to steer. The lever beside the pedals is the handbrake. When stopped, tap the action button to get out. On foot, use the left stick to move and hold Run to sprint. The gold marker is your objective. Open the map to set a personal GPS pin. On a keyboard use WASD or arrows, Space for handbrake or sprint, E to interact, F for horn or fire, M for map and Esc to pause.';r.append(d);button(r,'Back',()=>{overlay='menu';menu()});refresh()}
-function sources(){overlay='sub';setText('menuTitle','About this build');setText('menuStatus','An unofficial mobile interpretation of GTA VI’s Leonida.');const r=$('menuItems');r.replaceChildren();const notes=document.createElement('p');notes.className='helpText';notes.textContent='Leonida’s regions and characters follow Rockstar’s descriptions. The campaign has a condensed street layout. State drive follows the scale and regional layout of the printed Leonida map. The episode log labels the adapted sequences and original stories.';r.append(notes);
+function sources(){overlay='sub';setText('menuTitle','About this build');setText('menuStatus','An unofficial mobile interpretation of GTA VI’s Leonida.');const r=$('menuItems');r.replaceChildren();const notes=document.createElement('p');notes.className='helpText';notes.textContent='Leonida’s regions and characters follow Rockstar’s descriptions. The campaign has a condensed street layout. Explore Leonida follows the charted coast, cities and island chain. Elevation and individual buildings are reconstructed. The episode log labels the adapted sequences and original stories.';r.append(notes);
  for(const [label,url] of [['GTA Wiki · Grand Theft Auto VI','https://gta.wiki/w/Grand_Theft_Auto_VI'],['Rockstar Games · Leonida','https://www.rockstargames.com/VI'],['GTA Wiki · An Extended Look','https://gta.wiki/w/Grand_Theft_Auto_VI:_An_Extended_Look'],['PowerPyx · Welcome to Vice City','https://www.powerpyx.com/gta-6-welcome-to-vice-city-walkthrough/'],['PowerPyx · Gone Fishing','https://www.powerpyx.com/gta-6-gone-fishing-walkthrough/'],['PowerPyx · Just a Scratch','https://www.powerpyx.com/gta-6-just-a-scratch-fix-your-car-walkthrough/'],['PowerPyx · Gear Up','https://www.powerpyx.com/gta-6-gear-up-pick-up-another-gun-walkthrough/']]){const a=document.createElement('a');a.textContent=label;a.href=url;a.rel='noopener';a.target='_blank';r.append(a)}
  button(r,'Back',showLog);refresh()}
 function showLog(){overlay='sub';setText('menuTitle','Episode log');setText('menuStatus',game.completed+' / '+game.availableEpisodes.length+' story episodes · '+game.filmsFound+' / 8 film rolls · '+game.sideCount+' cab fares');const r=$('menuItems');r.replaceChildren();for(const q of [...game.availableEpisodes,{title:'Just a Scratch',type:'Garage adaptation',completed:garageDone},{title:'Gone Fishing',type:'Water & air adaptation',completed:game.fishingDone},{title:'Gear Up',type:'Shop & encounter adaptation',completed:gear.complete}]){const el=document.createElement('p');el.className='log';const title=document.createElement('b'),sub=document.createElement('small');title.textContent=q.title;sub.textContent=(q.completed?'Completed · ':'')+q.type;el.append(title,sub);r.append(el)}button(r,'About this build',sources);button(r,'Back',()=>{overlay='menu';menu()});refresh()}
@@ -214,7 +214,9 @@ function refresh(){
 }
 function camera(dt,scene){
  const p=game.player,v=Math.abs(p.speed),isCar=!!game.vehicle;
- const plane=game.vehicle?.style==='seaplane',alt=plane?Math.max(0,game.vehicle.y||0):0;
+ const plane=game.vehicle?.style==='seaplane',land=world.heightAt&&!plane&&game.vehicle?.style!=='boat';
+ const floor=(x,z)=>land?world.heightAt(x,z):plane?Math.max(0,game.vehicle.y||0):0;
+ const alt=floor(p.x,p.z);
  const damp=1-Math.exp(-dt*5);
  if(!cam)yaw=p.a;
  if(isCar)yaw+=dir(yaw,p.a)*damp;else if(!drag&&Math.abs(joyX)<.01&&Math.abs(joyY)<.01&&!keys.size&&orbitGrace<0){yaw+=dir(yaw,p.a)*Math.min(1,dt*1.7)}
@@ -230,8 +232,9 @@ function camera(dt,scene){
  const pitch=scene?0:orbitPitch,forward={x:Math.sin(a),z:-Math.cos(a)},tx=p.x+forward.x*lead,tz=p.z+forward.z*lead;
  let bx=p.x-forward.x*back,bz=p.z-forward.z*back,cy=height+pitch;
  const fov=scene?53:(innerHeight>innerWidth?77:66)+Math.min(7,v*.16);
- const wanted={x:bx,y:cy+alt,z:bz,tx,ty:ty+alt,tz,fov};
+ const wanted={x:bx,y:cy+floor(bx,bz),z:bz,tx,ty:ty+floor(tx,tz),tz,fov};
  if(!cam||dist({x:cam.x,z:cam.z},p)>36)cam=wanted;else{const k=camMode===1&&!scene?1:1-Math.exp(-dt*(scene?4:12));for(const key of Object.keys(wanted))cam[key]+=(wanted[key]-cam[key])*k}
+ if(land)cam.y=Math.max(cam.y,world.heightAt(cam.x,cam.z)+.35);
  if(back>0&&clipCamera)clipCamera(p,ty+alt,cam);
  return cam
 }
@@ -254,14 +257,22 @@ async function initialize(){
   if(statewide){$('home').classList.add('loadingState');setText('loadstatus','Loading the state map…');garage=false}
   const buildWorld=statewide?(await import('./state-world.js')).buildStateWorld:buildCampaign;
   try{renderer=createRenderer(canvas,buildWorld);world=renderer.world}
-  catch(err){console.info('Using the software 3D renderer');const c=document.createElement('canvas');c.id='world';canvas.replaceWith(c);try{renderer=createSoftwareRenderer(c,buildWorld);world=renderer.world}catch(e){console.warn('Using the overhead renderer',e);fallback=true;world=buildWorld({box(){},tri(){},cyl(){},water(){},material(){}})}}
+  catch(err){console.info('Using the software 3D renderer');const c=document.createElement('canvas');c.id='world';canvas.replaceWith(c);try{renderer=createSoftwareRenderer(c,buildWorld);world=renderer.world}catch(e){console.warn('Using the overhead renderer',e);fallback=true;world=buildWorld({box(){},tri(){},quad(){},cyl(){},water(){},material(){}})}}
   clipCamera=createCameraClip(world);
 
   game=createGame(world,{event:name=>audio.effect(name)});maps=createMaps(world,$('mini'),$('bigmap'),point=>game.snapToRoad(point));gear=createLoadout(game,world,info);
   if(fallback){const c=document.createElement('canvas');c.id='world';$('world').replaceWith(c);aerial=createAerial(c,world,maps)}
   garagePlace=world.places.find(p=>p.id==='garage')||world.places.find(p=>p.id==='marina');
   listPlaces();setText('loadstatus','');setText('storyText',game.canContinue?'Continue':'Play story');$('story').disabled=$('free').disabled=false;
-  if(statewide)start('free');
+  if(statewide){
+    start('free');
+    const url=new URL(location.href),destination=url.searchParams.get('place');
+    const place=destination&&world.places.find(p=>p.id===destination);
+    if(place&&game.travelTo(place)){cam=null;yaw=game.player.a;refresh();info(place.name)}
+    const atlas=url.searchParams.get('atlas')==='1';
+    if(atlas)openMap();
+    if(destination||atlas){url.searchParams.delete('place');url.searchParams.delete('atlas');history.replaceState(null,'',url)}
+  }
   nextFrame(drawFrame)
  }catch(err){console.error(err);setText('loadstatus','The city could not start. Tap here to reload.');$('loadstatus').onclick=()=>location.reload()}
 }

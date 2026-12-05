@@ -15,7 +15,7 @@
 <header class="coverhead"><span class="brandmark" aria-hidden="true">LD</span><span>GTA VI FAN GAME</span></header>
 <section class="coverbody"><p class="kicker"><i></i>VICE CITY, LEONIDA</p><h1><span>Leonida</span><strong>Drive</strong></h1>
 <p class="deck">Explore the coast as Lucia and Jason.</p>
-<div class="launch"><button id="story" class="primary"><span class="playicon"></span><span id="storyText">Play story</span></button><button id="free" class="glass">City free roam</button><button id="state" class="glass">State drive</button></div><p id="loadstatus" role="status">Loading the city…</p></section>
+<div class="launch"><button id="state" class="primary"><span class="playicon"></span>Explore Leonida</button><button id="story" class="glass"><span id="storyText">Play story</span></button><button id="free" class="glass">City free roam</button></div><p id="loadstatus" role="status">Loading the city…</p></section>
 <footer class="coverfoot"><span class="line"></span><span>TOUCH CONTROLS <b>•</b> LANDSCAPE RECOMMENDED</span><span class="line"></span></footer>
 </div>
 <section id="hud" hidden aria-label="Game controls">
@@ -34,13 +34,34 @@
 <section id="atlas" class="screen overlay" hidden><div class="mapSheet"><div class="mapHead"><div><span class="kicker">ROAD ATLAS</span><h2>Leonida</h2></div><div class="mapTools"><button id="zoomOut" class="iconbtn" aria-label="Zoom out">−</button><button id="zoomIn" class="iconbtn" aria-label="Zoom in">+</button><button id="closeMap" class="iconbtn" aria-label="Close road map"></button></div></div><div class="mapBody"><canvas id="bigmap" aria-label="Interactive road map. Tap a road to set a waypoint."></canvas><div class="places"><p class="fine">DESTINATIONS</p><div id="placeList"></div></div></div><div class="mapFoot"><span id="mapInstruction">Tap a road or choose a destination.</span><button id="visitPlace" class="glass" hidden>Travel here</button><button id="clearPin" class="glass">Clear pin</button></div></div></section>
 </main>
 <script type="importmap">
-{"imports":{
-  "./main.js":"./main.js?v=bodywork-1",
-  "./maps.js":"./maps.js?v=bodywork-1",
-  "./sim.js":"./sim.js?v=bodywork-1",
-  "./damage.js":"./damage.js?v=bodywork-1",
-  "./render.js":"./render.js?v=bodywork-1",
-  "./software.js":"./software.js?v=bodywork-1"
-}}
+{
+  "imports": {
+    "./bodywork.js": "./bodywork.js?v=21ebdb872f3f",
+    "./camera.js": "./camera.js?v=f50b4300e89f",
+    "./collision-fragments.js": "./collision-fragments.js?v=c52eb51e1b82",
+    "./damage.js": "./damage.js?v=54c4018bfb3d",
+    "./interior.js": "./interior.js?v=2073ea6aae30",
+    "./loadout.js": "./loadout.js?v=420a2041f4d2",
+    "./main.js": "./main.js?v=b566ad2c3e65",
+    "./maps.js": "./maps.js?v=c582048ce880",
+    "./physics.js": "./physics.js?v=890eee47810f",
+    "./render.js": "./render.js?v=4c84689952ea",
+    "./sim.js": "./sim.js?v=15a0e3967539",
+    "./software.js": "./software.js?v=4e27ff09e3a7",
+    "./sound.js": "./sound.js?v=ff8a58e3a5c8",
+    "./state-architecture.js": "./state-architecture.js?v=e404a00da84d",
+    "./state-bridges.js": "./state-bridges.js?v=e81b0109d47a",
+    "./state-geography.js": "./state-geography.js?v=4e19c1649f64",
+    "./state-harbors.js": "./state-harbors.js?v=69f6c75c2d5a",
+    "./state-relief.js": "./state-relief.js?v=3fceda078332",
+    "./state-roadbed.js": "./state-roadbed.js?v=c4c71f926b4c",
+    "./state-scenery.js": "./state-scenery.js?v=bc8697a88d4f",
+    "./state-world.js": "./state-world.js?v=cb3a4e10d1f2",
+    "./steam.js": "./steam.js?v=92f9daafa560",
+    "./surface-pose.js": "./surface-pose.js?v=84bb7049f846",
+    "./vehicle-hull.js": "./vehicle-hull.js?v=8d6562fab887",
+    "./world.js": "./world.js?v=015bd6110f80"
+  }
+}
 </script>
-<script type="module" src="./main.js?v=bodywork-1"></script></body></html>
+<script type="module" src="./main.js?v=b566ad2c3e65"></script></body></html>

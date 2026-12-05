@@ -1,3 +1,4 @@
+import {vehicleShape,shapedContact,shapedTouches,contactPoint} from './vehicle-hull.js';
 // Positions and velocities are in metres and seconds. Heading zero points north (-z).
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const epsilon = 1e-7;
@@ -10,9 +11,11 @@ const halfSize = {
 function rect(x,z,w,d,a=0) {
   return {x,z,w,d,c:Math.cos(a),s:Math.sin(a)};
 }
-function hull(v,a=v.a) {
+function hull(v,a=v.a||0) {
   const [w,d]=halfSize[v.style]||halfSize.sedan;
-  return rect(v.x,v.z,w,d,a);
+  const body=rect(v.x,v.z,w,d,a);
+  body.shape=vehicleShape(v,w,d,a);
+  return body;
 }
 function projection(b,x,z) {
   return b.w*Math.abs(x*b.c+z*b.s)+b.d*Math.abs(x*b.s-z*b.c);
@@ -70,10 +73,12 @@ function roundContact(m,b,dx,dz){
 }
 
 function contact(body,obstacle,dx,dz){
+  if(body.shape||obstacle.shape)return shapedContact(body,obstacle,dx,dz);
   return obstacle.r?roundContact(body,obstacle,dx,dz):rectangleContact(body,obstacle,dx,dz);
 }
 const circleTouches=(x,z,r,b)=>{
   const dx=x-b.x,dz=z-b.z;
+  if(b.shape)return shapedTouches(b,x,z,r);
   if(b.r)return dx*dx+dz*dz<(r+b.r)**2;
   const ex=Math.max(Math.abs(dx*b.c+dz*b.s)-b.w,0),ez=Math.max(Math.abs(dx*b.s-dz*b.c)-b.d,0);
   return ex*ex+ez*ez<r*r;
@@ -83,7 +88,7 @@ export function createCollisionWorld(world){
   const cells=new Map(),cell=24,{bounds}=world;
   for(const raw of [...world.blocks,...(world.solids||[])]){
     const b=raw.r?{x:raw.x,z:raw.z,r:raw.r}:rect(raw.x,raw.z,raw.w/2,raw.d/2,raw.a||0);
-    b.h=raw.h;
+    b.h=raw.h;b.baseY=raw.baseY||0;
     const w=b.r||projection(b,1,0),d=b.r||projection(b,0,1);
     for(let i=Math.floor((b.x-w)/cell);i<=Math.floor((b.x+w)/cell);i++)for(let j=Math.floor((b.z-d)/cell);j<=Math.floor((b.z+d)/cell);j++){
       const key=i+','+j;if(!cells.has(key))cells.set(key,[]);cells.get(key).push(b);
@@ -93,7 +98,7 @@ export function createCollisionWorld(world){
     for(let i=Math.floor(x0/cell);i<=Math.floor(x1/cell);i++)for(let j=Math.floor(z0/cell);j<=Math.floor(z1/cell);j++){
       for(const b of cells.get(i+','+j)||[])if(callback(b))return true;
     }
-    return false;
+    return world.visitScenerySolids?.(x0,z0,x1,z1,callback)||false;
   }
   const hit=(p,r)=>each(p.x-r,p.z-r,p.x+r,p.z+r,b=>circleTouches(p.x,p.z,r,b));
   function nearby(v,dx,dz,vehicles,ignore){
@@ -101,17 +106,23 @@ export function createCollisionWorld(world){
     const x0=v.x+Math.min(0,dx)-pad,x1=v.x+Math.max(0,dx)+pad;
     const z0=v.z+Math.min(0,dz)-pad,z1=v.z+Math.max(0,dz)+pad;
     const out=new Set(),alt=v.style==='seaplane'?v.y||0:0;
-    each(x0,z0,x1,z1,b=>{if(alt<=1.7||Number.isFinite(b.h)&&b.h+.2>=alt)out.add(b)});
+    each(x0,z0,x1,z1,b=>{if(alt<=1.7||Number.isFinite(b.h)&&(b.baseY||0)+b.h+.2>=alt)out.add(b)});
     for(const other of vehicles){
-      if(other===v||other===ignore||other.x<x0-5||other.x>x1+5||other.z<z0-5||other.z>z1+5||Math.abs((other.y||0)-alt)>2.5)continue;
+      if(other===v||other===ignore||other.x<x0-6||other.x>x1+6||other.z<z0-6||other.z>z1+6)continue;
+      if(other.style==='seaplane'||v.style==='seaplane'){
+        const otherY=other.style==='seaplane'?other.y||0:world.heightAt?.(other.x,other.z)||0;
+        const actorY=v.style==='seaplane'?alt:world.heightAt?.(v.x,v.z)||0;
+        if(Math.abs(otherY-actorY)>2.5)continue;
+      }
       const o=hull(other);o.actor=other;out.add(o);
     }
     return out;
   }
   function probe(body,medium){
     const {x,z,w,d,c,s}=body;
-    for(const [i,j] of [[-1,1],[1,1],[-1,-1],[1,-1],[0,0]]){
-      const px=x+c*i*w+s*j*d,pz=z+s*i*w-c*j*d;
+    const samples=body.shape?body.shape.probes:[[ -c*w+s*d,-s*w-c*d],[c*w+s*d,s*w-c*d],[-c*w-s*d,-s*w+c*d],[c*w-s*d,s*w+c*d]];
+    for(let i=-1;i<samples.length;i++){
+      const px=i<0?x:x+samples[i][0],pz=i<0?z:z+samples[i][1];
       if(px<bounds.minX||px>bounds.maxX||pz<bounds.minZ||pz>bounds.maxZ)return {x:px,z:pz,edge:true};
       if(medium&&((world.ground(px,pz)==='water')!==(medium==='water')))return {x:px,z:pz};
     }
@@ -138,7 +149,7 @@ export function createCollisionWorld(world){
       let nz=Number(good(p.x,p.z+.4))-Number(good(p.x,p.z-.4));
       let mag=Math.hypot(nx,nz);
       if(mag<.1||nx*dx+nz*dz>=0){mag=Math.hypot(dx,dz)||1;nx=-dx;nz=-dz}
-      return {t:lo,nx:nx/mag,nz:nz/mag,depth:0,obstacle:null,surface:true};
+      return {t:lo,nx:nx/mag,nz:nz/mag,depth:0,obstacle:null,surface:true,point:{x:p.x,z:p.z}};
     }
     return null;
   }
@@ -168,6 +179,7 @@ export function createCollisionWorld(world){
       }
       if(!first){body.x+=dx;body.z+=dz;break}
       const {t,nx,nz,depth}=first;
+      if(!first.point)first.point=contactPoint(body,first.obstacle,dx,dz,first);
       body.x+=dx*t+nx*(depth+.0015);body.z+=dz*t+nz*(depth+.0015);
       dx*=1-t;dz*=1-t;
       const normalSpeed=Math.min(0,dx*nx+dz*nz);dx-=normalSpeed*nx;dz-=normalSpeed*nz;

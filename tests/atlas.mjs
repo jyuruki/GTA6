@@ -38,3 +38,47 @@ test('all named destinations allow fast travel and acceleration from a standstil
     }
   } finally {game.destroy()}
 });
+
+test('the Keys route crosses open channels on drivable decks and returns to inhabited islands',()=>{
+  const game=createGame(world);
+  try{
+    const place=id=>world.places.find(p=>p.id===id);
+    const causeway=place('keybridge');
+    assert.equal(world.terrain(causeway.x,causeway.z),'water');
+    assert.equal(world.ground(causeway.x,causeway.z),'land');
+    assert.ok(world.heightAt(causeway.x,causeway.z)>4,'causeway must have a raised deck');
+    const route=game.roadRoute(place('marina'),place('milezeroapron'));
+    let waterMetres=0,channels=0,wasWater=false;
+    for(let i=1;i<route.length;i++){
+      const a=route[i-1],b=route[i],length=Math.hypot(b.x-a.x,b.z-a.z);
+      const count=Math.max(1,Math.ceil(length/15));
+      for(let j=0;j<count;j++){
+        const t=j/count,x=a.x+t*(b.x-a.x),z=a.z+t*(b.z-a.z);
+        const overWater=world.terrain(x,z)==='water';
+        if(overWater&&!wasWater)channels++;
+        if(overWater){
+          assert.equal(world.ground(x,z),'land');
+          waterMetres+=length/count;
+        }
+        wasWater=overWater;
+      }
+    }
+    assert.ok(channels>=3 && waterMetres>1000,'the offshore route must cross multiple channels');
+    assert.equal(world.terrain(place('milezeroapron').x,place('milezeroapron').z),'city');
+    const quay=place('gellhornquay');
+    let coastAhead=false;
+    for(let m=0;m<55;m+=3){
+      if(world.terrain(quay.x+m*Math.sin(quay.a),quay.z-m*Math.cos(quay.a))==='water')coastAhead=true;
+    }
+    assert.ok(coastAhead,'the west-coast waterfront approach must terminate on the shore');
+  }finally{game.destroy();}
+});
+
+test('a street shared by multiple routes has one physical road surface',()=>{
+  const seen=new Set();
+  for(const road of world.roads){
+    const key=[road.x1+','+road.z1,road.x2+','+road.z2].sort().join('|');
+    assert.ok(!seen.has(key),'duplicated street surface at '+key);
+    seen.add(key);
+  }
+});

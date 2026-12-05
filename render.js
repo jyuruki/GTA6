@@ -1,3 +1,8 @@
+import {fragments} from './collision-fragments.js';
+import {createSceneryStream} from './state-scenery.js';
+import {createRoadPose} from './surface-pose.js';
+import {deformVehiclePoint, vehicleDamageProfile, panelDepth, impactFocus} from './bodywork.js';
+export {deformVehiclePoint} from './bodywork.js';
 import {createSteamRenderer} from './steam.js';
 
 // Buildless WebGL renderer. Static geometry is partitioned for view and sun-frustum culling.
@@ -85,7 +90,7 @@ export function surfaceMaterial(col,tag=0){
 }
 // Keep short sections of both tracks so a handbrake turn follows the rear axle,
 // and a boat's wake keeps spreading behind the hull after it has moved on.
-export function createVehicleTrails(){
+export function createVehicleTrails(heightAt){
   let last=null,segments=[],time=0;
   function update(frame){
     time=frame.time||0;
@@ -115,7 +120,7 @@ export function createVehicleTrails(){
           const free=time-p.time;
           const center=side*(s.wet?.73+free*1.7:.86),half=s.wet?.10+free*.11:.082;
           for(const offset of [center-half,center+half])
-            ends.push([p.x+p.dx*offset,s.wet?-.60:.080,p.z+p.dz*offset]);
+            {const x=p.x+p.dx*offset,z=p.z+p.dz*offset;ends.push([x,s.wet?-.60:(heightAt?.(x,z)||0)+.080,z]);}
         }
         fn(ends[0],ends[1],ends[3],ends[2],opacity,s.wet);
       }
@@ -154,7 +159,7 @@ export function addStreetDetails(g,world){
     if(length<22||length>180)continue;
     const dx=vx/length,dz=vz/length,rx=-dz,rz=dx;
     const phase=Math.abs(Math.floor(r.x1*.16+r.z1*.35))%8;
-    const point=(along,side,h)=>[r.x1+along*dx+side*rx,h,r.z1+along*dz+side*rz];
+    const point=(along,side,h)=>{const x=r.x1+along*dx+side*rx,z=r.z1+along*dz+side*rz;return [x,h+(world.heightAt?.(x,z)||0),z]};
     const rect=(along,side,l,w,h,c)=>g.quad(point(along-l/2,side-w/2,h),point(along-l/2,side+w/2,h),point(along+l/2,side+w/2,h),point(along+l/2,side-w/2,h),c);
     const along=length*.49+phase-4,side=r.w*.24;
     const disc=(radius,h,color)=>{
@@ -201,7 +206,7 @@ function builder(tiled=false) {
       if(rt)triangle([x,y+h/2,z],s,r,col,tag);if(rb)triangle([x,y-h/2,z],q,p,col,tag);
     }
   }
-  return {map,tri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
+  return {map,tri:triangle,terrainTri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
     // A state-sized world benefits from larger street chunks to keep GPU calls bounded.
     if(tiled&&Math.max(w,d)>8000)nearTile=320;
     quad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],color,3);}};
@@ -211,7 +216,7 @@ const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;
 uniform mat4 uView,uSunMat;uniform vec4 uModel;
-uniform float uWalk,uMotion,uBodyPivot;uniform vec3 uFlight;uniform vec4 uWheel;
+uniform float uWalk,uMotion,uBodyPivot;uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
 void main(){
  vec3 p=aPos,n=aNorm;
@@ -244,6 +249,11 @@ void main(){
   mat2 pitch=mat2(cos(uFlight.y),sin(uFlight.y),-sin(uFlight.y),cos(uFlight.y));
   p.y-=uBodyPivot;p.xy=roll*p.xy;p.yz=pitch*p.yz;p.y+=uBodyPivot;n.xy=roll*n.xy;n.yz=pitch*n.yz;
  }
+ if(abs(uSlope.x)+abs(uSlope.y)>.00001){
+  mat2 bank=mat2(cos(uSlope.x),-sin(uSlope.x),sin(uSlope.x),cos(uSlope.x));
+  mat2 rake=mat2(cos(uSlope.y),sin(uSlope.y),-sin(uSlope.y),cos(uSlope.y));
+  p.xy=bank*p.xy;p.yz=rake*p.yz;n.xy=bank*n.xy;n.yz=rake*n.yz;
+ }
  mat2 spin=mat2(cos(uModel.w),sin(uModel.w),-sin(uModel.w),cos(uModel.w));
  p.xz=spin*p.xz;n.xz=spin*n.xz;p+=uModel.xyz;
  vPos=p;vNorm=n;vColor=aColor;vMat=aMat;vShadow=uSunMat*vec4(p,1.);gl_Position=uView*vec4(p,1.);
@@ -258,13 +268,19 @@ vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,u
 const mainFrag=`
 precision highp float;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
-uniform vec3 uEye,uSun;uniform vec4 uHead;uniform float uLight,uDusk,uTime,uShadows,uBrake;uniform sampler2D uDepth,uSurface;
+uniform vec3 uEye,uSun;uniform vec4 uHead;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
 `+lightCode+`
 float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
 float shadow(vec3 n){
  if(uShadows<.5)return 1.;vec3 q=vShadow.xyz/vShadow.w*.5+.5;
  if(q.x<.002||q.x>.998||q.y<.002||q.y>.998||q.z<.001||q.z>.999)return 1.;
- float bias=.00024+.0006*(1.-max(0.,dot(n,uSun)));
+ // A shadow texel spans 138/768 metres across the sun camera. Depth changes
+ // rapidly between the four taps on faces nearly parallel to the shadow rays.
+ // Match the pitch clamp used to build the atlas, including at sunset.
+ vec3 shadowLight=normalize(vec3(uSun.x,max(.22,uSun.y),uSun.z));
+ float incidence=abs(dot(n,shadowLight));
+ float depthSlope=sqrt(max(0.,1.-incidence*incidence))/max(.02,incidence);
+ float bias=clamp(.00030+.00043*depthSlope,.00036,.006);
  float d=q.z-bias,s=.00069;
  float vis=(step(d,depthRead(q.xy+vec2(s,s)))+step(d,depthRead(q.xy+vec2(-s,s)))+step(d,depthRead(q.xy+vec2(s,-s)))+step(d,depthRead(q.xy-vec2(s,s))))*.25;
  float edge=smoothstep(0.,.055,min(min(q.x,1.-q.x),min(q.y,1.-q.y)));return mix(1.,vis,edge);
@@ -341,13 +357,13 @@ void main(){
     vec2 d=vPos.xz-uHead.xy,dir=vec2(sin(uHead.z),-cos(uHead.z));
     float ahead=dot(d,dir),side=abs(dot(d,vec2(-dir.y,dir.x)));
     float cone=(1.-smoothstep(.85+ahead*.11,1.8+ahead*.29,side))*smoothstep(1.2,2.5,ahead)*(1.-smoothstep(6.,28.,ahead));
-    c+=vColor*vec3(.52,.47,.35)*cone*uHead.w*(1.-smoothstep(1.1,3.3,vPos.y));
+    c+=vColor*vec3(.52,.47,.35)*cone*uHead.w*(1.-smoothstep(1.1,3.3,vPos.y-uHeadY));
    }
    if(vMat>3.5&&vMat<4.5){c=mix(c,vColor*1.18,.76);}
    if(vMat>5.5&&vMat<6.5){c=mix(vColor*.22,vColor*1.65,step(.52,fract(uTime*2.85)));}
    if(vMat>6.5&&vMat<7.5){c=mix(vColor*.22,vColor*1.65,step(fract(uTime*2.85),.52));}
  }
- float fog=(1.-exp(-dist*(.00086+.00036*uDusk)))*.91;
+ float fog=(1.-exp(-dist*uFogDensity*(1.+.42*uDusk)))*.91;
  c=mix(c,fogCol(ray),fog);
  float alpha=1.;
  if(vMat>24.5){c=vMat<25.9?vec3(.105,.116,.134):mix(vec3(.58,.77,.78),horizon(),.38);alpha=fract(vMat);}
@@ -608,37 +624,13 @@ function makeVehicle(style,color,crush) {
   return g;
 }
 
-// Impact energy is stored in vehicle space, with the nose toward negative Z.
-// Apply the same displacement to the shell, its trim and the surface details
-// so buckles and stress marks stay attached when the vehicle turns or rolls.
-export function deformVehiclePoint([x,y,z], crush){
-  if(!crush)return [x,y,z];
-  const end=z<0?0:1,side=x<0?2:3,az=Math.abs(z),ax=Math.abs(x);
-  const endForce=Math.sqrt(crush[end]||0),sideForce=Math.sqrt(crush[side]||0);
-  const endWeight=ease(.48,2.30,az),sideWeight=ease(.26,1.00,ax);
-  const endDent=endForce*endWeight;
-  // The leading edge concertinas around the axle while the upper sheet
-  // folds upward into a broken ridge. The reinforced floor travels less.
-  const upper=ease(.47,.77,y),offCentre=.84+.14*x*(end===0?-1:1);
-  const ridge=Math.max(0,1-Math.abs(az-(1.63+.23*x))/.48);
-  const hood=ease(1.06,1.40,az)*(1-ease(1.98,2.17,az));
-  const across=Math.max(0,1-ax*.56);
-  const fold=endForce*upper*hood*(.08+ridge*(.27+.41*across))*offCentre;
-  const flank=ease(.08,.60,y)*(1-ease(1.07,1.76,y));
-  const doorBend=1-.60*ease(.20,1.78,Math.abs(z-.06));
-  const sideDent=sideForce*sideWeight*flank*doorBend;
-  const sway=endDent*(.10*x+.045)*(end===0?1:-1);
-  const buckle=sideDent*(.23-.45*ease(.26,.84,Math.abs(z+.48)));
-  return [x-Math.sign(x)*sideDent*.58+sway,
-    y+fold+buckle-endDent*(.035+.070*ease(.50,1,ax)),
-    z-Math.sign(z)*endDent*(.77+.045*upper)*offCentre];
-}
-
 // Each end lamp fails as a unit, including the beam it casts. Broad frontal
 // or rear hits reach both sockets; side damage only reaches the nearer lamp.
 function lampBroken(crush,x,z){
   if(!crush)return false;
-  const end=crush[z<0?0:1]||0,corner=Math.abs(x)>.25?(crush[x<0?2:3]||0)*.53:0;
+  const zone=z<0?0:1;
+  const sampleX=Math.abs(x)>.25?Math.sign(x)*.78:0;
+  const end=panelDepth(crush,zone,sampleX),corner=Math.abs(x)>.25?panelDepth(crush,x<0?2:3,z<0?-.92:.92)*.53:0;
   const threshold=(x<0)===(z<0)?.26:.48;
   return Math.max(end,corner)>threshold;
 }
@@ -651,9 +643,9 @@ function damageVehicleMesh(mesh,style,crush){
   const front=tall?-1.38:-1.13,frontRoof=sport?-.40:tall?-.81:-.54;
   const rear=tall?1.96:sport?1.46:1.45,rearRoof=style==='van'?1.8:tall?1.52:sport?.46:.76;
   const roofW=w*(tall?.79:.69),lowW=w*.86;
-  const surfaceFaces=[[],[],[],[]],scrapeFaces=[[],[],[],[]];
-  const lengthDamage=(x,z)=>Math.max(crush[z<0?0:1]*ease(.69,half*.90,Math.abs(z)),
-    crush[x<0?2:3]*ease(.46,w,Math.abs(x))*(1-.45*ease(.75,half,Math.abs(z))));
+  const surfaceFaces=[[],[],[],[]],scrapeFaces=[[],[],[],[]],deckFaces=[[],[]];
+  const lengthDamage=(x,z)=>Math.max(panelDepth(crush,z<0?0:1,x)*ease(.69,half*.90,Math.abs(z)),
+    panelDepth(crush,x<0?2:3,z/1.8)*ease(.46,w,Math.abs(x))*(1-.45*ease(.75,half,Math.abs(z))));
 
   for(let i=0;i<raw.length;i+=30){
     let mat=raw[i+9];
@@ -668,6 +660,8 @@ function damageVehicleMesh(mesh,style,crush){
       if(zoneIndex>=0)panel=surfaceFaces[zoneIndex];
     }else if(mat===1&&nx>.76&&Math.abs(x)>.84*w&&y>.4&&y<belt&&Math.abs(z)<1.2){
       zoneIndex=x<0?2:3;panel=scrapeFaces[zoneIndex];
+    }else if(mat===1&&Math.abs(raw[i+4])>.63&&Math.abs(z)>1.25&&y>belt-.16&&y<belt+.16){
+      panel=deckFaces[z<0?0:1];
     }
     const old=panel?[0,10,20].map(j=>[raw[i+j],raw[i+j+1],raw[i+j+2]]):null;
     const zone=lengthDamage(x,z);
@@ -682,7 +676,7 @@ function damageVehicleMesh(mesh,style,crush){
       const p=deformVehiclePoint([px,py,pz],crush);
       // Pull one end of the lower fascia from its mounts after harder hits.
       if(mat===0&&Math.abs(pz)>half-.15&&py<=.511){
-        const end=crush[pz<0?0:1];
+        const end=panelDepth(crush,pz<0?0:1,px);
         const drop=ease(.22,.94,end)*(.015+.14*ease(-.77,.77,px));
         p[1]=Math.max(.085,p[1]-drop);
         p[2]+=Math.sign(pz)*drop*.29;
@@ -703,9 +697,9 @@ function damageVehicleMesh(mesh,style,crush){
   // Clip each mark to the original triangles of its panel. Barycentric
   // coordinates carry it onto the actual folded surface, including where
   // sharp creases split a formerly flat pane or door into angled facets.
-  function stamp(points,faces,index,color){
-    const axis=index<2?0:2,depth=index<2?2:0,sign=index%2?1:-1;
-    const uv=p=>[p[axis],p[1]];
+  function stamp(points,faces,index,color,top=false){
+    const axis=index<2?0:2,depth=top?1:index<2?2:0,sign=top||index%2?1:-1;
+    const uv=p=>[p[axis],p[top?2:1]];
     const cross2=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
     const source=points.map(uv);
     for(const f of faces){
@@ -764,7 +758,16 @@ function damageVehicleMesh(mesh,style,crush){
     const pane=(u,t)=>[u*(lowW+(roofW-lowW)*t),
       belt+.02+(roof-belt-.02)*t+(1-Math.abs(u))*(.05+.03*t)+.014,
       lower+(upper-lower)*t+sign*.018];
-    fracture(pane,end,crush[end],end===0?-.32:.31,.43);
+    const focus=impactFocus(crush,end);
+    fracture(pane,end,crush[end],clamp(focus*.72+(end===0?-.15:.15),-.74,.74),.43);
+    // Flaked paint follows the real metal at the crest of a compressed fold.
+    if(crush[end]>.28){
+      const span=.24+.47*crush[end],center=focus*.53,sign=end===0?-1:1;
+      const scratch=(points,color)=>stamp(points.map(([u,v])=>[center+u*span,0,sign*(1.64+v)]),deckFaces[end],end,color,true);
+      scratch([[-1,-.14],[-.47,-.055],[-.14,-.035],[.18,.045],[.66,.12],[1,.20],[.59,.10],[.20,.021],[-.10,-.055],[-.48,-.074]],'#776e68');
+      scratch([[-.78,-.093],[-.43,-.044],[-.13,-.023],[.18,.046],[-.11,-.038],[-.45,-.060]],'#c0b9aa');
+      if(crush[end]>.61)scratch([[.03,-.04],[.39,.074],[.56,.064],[.84,.14],[.55,.081],[.37,.084]],'#b5b8b4');
+    }
   }
   for(const index of [2,3]){
     const side=index===2?-1:1,force=crush[index];
@@ -774,10 +777,11 @@ function damageVehicleMesh(mesh,style,crush){
         head+(tail-head)*(u*.5+.5)];
     };
     // The cargo van's rear wall is sheet metal; its door glass is forward.
-    fracture(sidePane,index,force,style==='van'?-.61:-.34,.49);
+    const focus=impactFocus(crush,index);
+    fracture(sidePane,index,force,style==='van'?-.61:clamp(-.22+.55*focus,-.75,.62),.49);
     if(force>.08){
       const surface=scrapeFaces[index],reach=.30+.81*force;
-      const scuff=(profile,color)=>stamp(profile.map(([z,h])=>[0,belt-.12+h,z*reach]),surface,index,color);
+      const scuff=(profile,color)=>stamp(profile.map(([z,h])=>[0,belt-.12+h,.58*focus+z*reach]),surface,index,color);
       scuff([[-1,-.06],[-.61,.022],[.10,-.017],[.85,-.065],[.51,-.055],[-.23,-.036]],'#726e6b');
       scuff([[-.85,-.083],[-.26,-.046],[.12,-.047],[.93,-.084],[.15,-.058],[-.35,-.057]],'#bac1bb');
       scuff([[-.64,-.14],[-.28,-.11],[.47,-.14],[-.19,-.12]],'#a5aca7');
@@ -873,17 +877,21 @@ export function createRenderer(canvas,buildWorld){
   const solid=createProgram(gl,vert,mainFrag),depth=createProgram(gl,vert,depthFrag),sky=createProgram(gl,skyVert,skyFrag);
   programs.push(solid,depth,sky);
   const steam=createSteamRenderer(gl);
-  function upload(g){
+  function upload(g,own=true){
     const result=[];
     for(const part of g.map.values()){
-      const buffer=gl.createBuffer();allBuffers.push(buffer);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      const buffer=gl.createBuffer();if(own)allBuffers.push(buffer);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(part.v),gl.STATIC_DRAW);
       result.push({buffer,count:part.v.length/10,min:part.min,max:part.max});part.v=null;
     }
     g.map.clear();return result;
   }
   const city=upload(stage);
-  const wheelPose=createWheelAnimation(),trails=createVehicleTrails(),trailBuffer=gl.createBuffer(),trailVertices=new Float32Array(132*2*6*10);
+  const foliage=createSceneryStream(world,(x,z,lod)=>{
+    const tile=builder();world.drawSceneryTile(tile,x,z,lod);return upload(tile,false);
+  },chunks=>{for(const m of chunks)gl.deleteBuffer(m.buffer);},4);
+  const roadPose=createRoadPose(world),heightAt=world.heightAt||(()=>0);
+  const wheelPose=createWheelAnimation(),trails=createVehicleTrails(world.heightAt),trailBuffer=gl.createBuffer(),trailVertices=new Float32Array(132*2*6*10);
   allBuffers.push(trailBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,trailBuffer);
   gl.bufferData(gl.ARRAY_BUFFER,trailVertices.byteLength,gl.DYNAMIC_DRAW);
   const surface=gl.createTexture(),materialTile=createSurfaceTexture();
@@ -928,7 +936,7 @@ export function createRenderer(canvas,buildWorld){
   const damagedModels=new Map();
   function vehicleModel(v){
     const key='v:'+v.style+v.color;
-    const d=v.crush;
+    const d=vehicleDamageProfile(v);
     if(!hasPanelDamage(d)||v.style==='boat'||v.style==='plane'||v.style==='seaplane')
       return cached(key,()=>makeVehicle(v.style,v.color||'#9c6f69'));
     let entry=damagedModels.get(v);
@@ -945,12 +953,15 @@ export function createRenderer(canvas,buildWorld){
   }
   function drawObjects(shader,planes,f,eye,markers){
     const u=shader.u;
+    gl.uniform2f(u.uSlope,0,0);
     gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);gl.uniform1f(u.uMotion,0);gl.uniform1f(u.uWalk,0);
     for(const chunk of city)if(boxVisible(planes,chunk))drawMesh(shader,chunk);
+    foliage?.forEach(chunks=>{for(const chunk of chunks)if(boxVisible(planes,chunk))drawMesh(shader,chunk);});
     for(const v of f.cars||[]){
       const plane=v.style==='plane'||v.style==='seaplane', boat=v.style==='boat';
-      const y=(v.y||0)+(plane||boat?-.65+(v.y>1?0:.035*Math.sin((f.time||0)*1.65+v.x)):.012);
+      const pose=roadPose(v),y=pose.height+(v.y||0)+(plane||boat?-.65+(v.y>1?0:.035*Math.sin((f.time||0)*1.65+v.x)):.012);
       if(!sphereVisible(planes,v.x,y+1,v.z,plane?6.5:3.3))continue;
+      gl.uniform2f(u.uSlope,pose.bank,pose.pitch);
       if(!plane&&!boat)gl.uniform4fv(u.uWheel,wheelPose(v,f.time||0));
       gl.uniform1f(u.uBodyPivot,plane?1.9:.47);
       gl.uniform3f(u.uFlight,plane?v.bank||0:-(v.roll||0),plane?v.pitch||0:v.bodyPitch||0,plane&&v.occupied?(f.time||0)*(19+Math.abs(v.speed||0)*.13):0);
@@ -958,29 +969,36 @@ export function createRenderer(canvas,buildWorld){
       if(u.uBrake)gl.uniform1f(u.uBrake,v.braking||v.brake?1:0);
       gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m);
     }
-    gl.uniform3f(u.uFlight,0,0,0);
+    gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
     for(const p of f.people||[]){
-      if(p.fallen>0||!sphereVisible(planes,p.x,(p.y||0)+.9,p.z,1.2))continue;
+      const floor=p.swimming?0:heightAt(p.x,p.z);
+      if(p.fallen>0||!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
       if(Math.hypot(p.x-eye[0],p.z-eye[2])>230)continue;
       const m=cached('p:'+(p.lead||'')+(p.officer||'')+p.color,()=>makePerson(p));
       const py=Number.isFinite(p.y)?p.y:p.swimming?-1.96+.065*Math.sin((f.time||0)*2.7):0;
-      gl.uniform4f(u.uModel,p.x,py,p.z,p.a||0);gl.uniform1f(u.uMotion,p.walk?1:0);
+      gl.uniform4f(u.uModel,p.x,floor+py,p.z,p.a||0);gl.uniform1f(u.uMotion,p.walk?1:0);
       gl.uniform1f(u.uWalk,typeof p.walk==='number'?p.walk:(f.time||0)*6);drawMesh(shader,m);
     }
     if(!markers)return;
     gl.uniform1f(u.uMotion,0);
     function marker(p,isItem){
-      if(!p||!Number.isFinite(p.x)||!sphereVisible(planes,p.x,(p.y||0)+1.4,p.z,4.1))return;
+      if(!p||!Number.isFinite(p.x))return;
+      const floor=heightAt(p.x,p.z);if(!sphereVisible(planes,p.x,floor+(p.y||0)+1.4,p.z,4.1))return;
       const pkg=isItem&&p.type==='package',falling=pkg&&p.y>1;
       const col=p.color||(isItem?'#95fff0':'#ffcb73'),m=pkg?cached('package:'+falling,()=>makePackage(falling)):cached('m:'+col+isItem,()=>makeMarker(col,isItem));
-      const y=(p.y||0)+(pkg&&world.ground(p.x,p.z)==='water'?-.61:0);
+      const y=floor+(p.y||0)+(pkg&&world.ground(p.x,p.z)==='water'?-.61:0);
       gl.uniform4f(u.uModel,p.x,y,p.z,(f.time||0)*(pkg?.21:isItem?1.25:.60));drawMesh(shader,m);
     }
     marker(f.target,false);for(const p of f.items||[])marker(p,true);
     for(const p of f.fx||[]){
-      if(!sphereVisible(planes,p.x,.8,p.z,1))continue;
+      if(p.type==='fragment'){
+        if(!sphereVisible(planes,p.x,p.y,p.z,.28))continue;
+        const part=cached('fragment:'+p.kind+p.color,()=>{const g=builder();g.quad(...fragments[p.kind].points,p.color);return g});
+        gl.uniform4f(u.uModel,p.x,p.y,p.z,p.yaw);drawMesh(shader,part);continue;
+      }
+      const floor=heightAt(p.x,p.z);if(!sphereVisible(planes,p.x,floor+.8,p.z,1))continue;
       const m=cached('spark',()=>{const g=builder();for(let i=0;i<4;i++){const a=i*TAU/4;g.tri([0,.6,0],[Math.sin(a)*.20,.91,Math.cos(a)*.20],[Math.sin(a+.33)*.46,1.34,Math.cos(a+.33)*.46],'#ffcb85',4);}return g;});
-      gl.uniform4f(u.uModel,p.x,p.y||0,p.z,f.time||0);drawMesh(shader,m);
+      gl.uniform4f(u.uModel,p.x,floor+(p.y||0),p.z,f.time||0);drawMesh(shader,m);
     }
   }
   function draw(f){
@@ -997,10 +1015,11 @@ export function createRenderer(canvas,buildWorld){
     const size=Math.min(dpr,Math.sqrt(1100000/Math.max(1,rect.width*rect.height)));
     const width=Math.max(1,Math.round(rect.width*size)),height=Math.max(1,Math.round(rect.height*size));
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+    foliage?.update(f.cam.x,f.cam.z);
     const {cam}=f,eye=[cam.x,cam.y,cam.z],target=[cam.tx,cam.ty,cam.tz],forward=unit(sub(target,eye));
     const right=unit(cross(forward,[0,1,0])),up=cross(right,forward);
     const fov=clamp(cam.fov||61,32,100),aspect=width/height;
-    const view=multiply(perspective(fov,aspect,.24,2700),lookAt(eye,target)),planes=clipPlanes(view);
+    const view=multiply(perspective(fov,aspect,.24,world.kind==='state'?6500:2700),lookAt(eye,target)),planes=clipPlanes(view);
     const day=Number.isFinite(f.day)?f.day:.72;
     const elevation=-Math.cos(day*TAU),angle=(day-.5)*TAU;
     const sun=unit([-Math.sin(angle)*.53,elevation*.97,-.78]);
@@ -1008,7 +1027,7 @@ export function createRenderer(canvas,buildWorld){
     const time=(f.time||0)%36000,shadows=canShadow&&light>.13;
     if(shadows&&(now-lastShadow>(scale<.83?.17:.095)||lastShadow===-Infinity)){
       const sunDir=unit([sun[0],Math.max(.22,sun[1]),sun[2]]);
-      const center=[Math.round((target[0]+forward[0]*18)*4)/4,4,Math.round((target[2]+forward[2]*18)*4)/4];
+      const center=[Math.round((target[0]+forward[0]*18)*4)/4,4+heightAt(target[0],target[2]),Math.round((target[2]+forward[2]*18)*4)/4];
       const lightEye=center.map((v,i)=>v+sunDir[i]*325);
       sunMatrix=multiply(ortho(69,650),lookAt(lightEye,center));
       gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,shadowSize,shadowSize);gl.clearColor(1,1,1,1);
@@ -1024,8 +1043,10 @@ export function createRenderer(canvas,buildWorld){
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);bindProgram(solid);const u=solid.u;
     matrix(u.uView,view);matrix(u.uSunMat,sunMatrix);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uSun,sun);gl.uniform1f(u.uDusk,dusk);gl.uniform1f(u.uLight,light);gl.uniform1f(u.uTime,time);
     const playerCar=(f.cars||[]).find(v=>v.occupied);
+    gl.uniform1f(u.uFogDensity,world.kind==='state'?.00032:.00086);
+    gl.uniform1f(u.uHeadY,playerCar?roadPose(playerCar).height:0);
     if(playerCar){
-      const angle=playerCar.a||0,d=playerCar.crush;
+      const angle=playerCar.a||0,d=vehicleDamageProfile(playerCar);
       const roadCar=playerCar.style!=='boat'&&playerCar.style!=='plane'&&playerCar.style!=='seaplane';
       const left=Number(!roadCar||!lampBroken(d,-1,-1)),rightLamp=Number(!roadCar||!lampBroken(d,1,-1));
       const side=(rightLamp-left)*.72,brightness=clamp(1.-light+.19*dusk,0,1)*(left+rightLamp)*.5;
@@ -1048,10 +1069,10 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
       drawMesh(solid,{buffer:trailBuffer,count:offset/10});gl.depthMask(true);gl.disable(gl.BLEND);
     }
-    steam.draw(f.cars,f.time||0,view,right,up,eye);
+    steam.draw(f.cars,f.time||0,view,right,up,eye,heightAt);
   }
   function dispose(){
-    steam.dispose();
+    foliage?.dispose();steam.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())gl.deleteBuffer(model.buffer);
     damagedModels.clear();

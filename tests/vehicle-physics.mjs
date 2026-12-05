@@ -66,7 +66,8 @@ const wall={x:0,z:-10,w:100,d:.10};
   game.cars.splice(0,game.cars.length,car,parked);car.speed=16;
   for(let i=0;i<36;i++)game.update(1/60,{});
   assert(parked.z<-4,'a rear-end strike transfers momentum to the parked car');
-  assert(car.z-parked.z>=4.46,'both vehicles keep separate collision bodies during the push');
+  assert(car.z-parked.z<4.46,'crushed ends close part of the old bumper gap');
+  assert(createCollisionWorld(world).canPlace(car,[parked]),'actual deformed collision bodies remain separate during the push');
   assert(car.speed>0&&car.speed<12,'the striking vehicle loses speed from the shared impulse');
 }
 console.log('Vehicle collision and handling regressions passed.');

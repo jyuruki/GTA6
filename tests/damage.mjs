@@ -63,7 +63,7 @@ test('rear-ending a parked car damages the facing panels on both vehicles',()=>{
   const car=game.vehicle,parked={id:300,style:'sedan',x:0,z:0,a:0,speed:0,damaged:0};
   game.cars.push(parked);
   car.speed=16;
-  drive(game,45,{});
+  for(let i=0;i<45&&!car.crush?.[0];i++)game.update(dt,{});
   assert.ok(car.crush[0]>.48&&car.crush[0]<.6);
   assert.ok(Math.abs(car.crush[0]-parked.crush[1])<.001);
   assert.deepEqual(car.crush.slice(1),[0,0,0]);

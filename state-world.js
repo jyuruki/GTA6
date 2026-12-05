@@ -1,5 +1,11 @@
+import {buildRoadbeds,roadbedHeight,paintRoadShoulders} from './state-roadbed.js';
 // The chart’s scale bar is 2 inches per mile at 300 dpi. Geometry is measured in metres.
-import {landContours, cityContours, sandContours, roadChains} from './state-geography.js';
+import {createStateRelief} from './state-relief.js';
+import {createStateScenery} from './state-scenery.js';
+import {buildHarbors} from './state-harbors.js';
+import {townStyle,drawTownBuilding,drawRegionalLandmark} from './state-architecture.js';
+import {buildBridgeProfiles,deckLift,paintBridge} from './state-bridges.js';
+import {landContours, cityContours, sandContours, roadChains, supplementalPlaces, mapCoverAt} from './state-geography.js';
 
 const metresPerPixel=1609.344/600;
 const scaleX=5775/621*metresPerPixel,scaleZ=7900/850*metresPerPixel;
@@ -19,7 +25,7 @@ const towns=[
   ['park','Mount Kalaga National Park',307,205],['bonanza','Bonanza',315,121],['raceway','Ambrosia Raceway Park',346,262],
   ['marsh','Grassrivers',283,560],['watson','Watson Bay',269,599],['hamlet','Hamlet',347,581],
   ['bigpine','Big Pine',249,520],['marina','Key Lento',354,708],['keys','Southwind',193,726],
-  ['milezero','Mile Zero Air Station',164,740],['abisso','Abismo Key',279,748],['portline','Tequesta',411,493]
+  ['milezero','Mile Zero Air Station',164,740],['abisso','Abismo Key',279,748],['portline','Tequesta',411,493], ...supplementalPlaces
 ];
 
 function ribbons(contours,visit) {
@@ -53,7 +59,9 @@ function project(p,r) {
   return {x,z,dist:(x-p.x)**2+(z-p.z)**2};
 }
 
-export function buildStateWorld(g) {
+export function buildStateWorld(geometry) {
+  const g=geometry.quad?geometry:{...geometry,quad(a,b,c,d,col,mat){geometry.tri(a,b,c,col,mat);geometry.tri(a,c,d,col,mat);}};
+  const facades=new Map();
   const blocks=[],solids=[],roads=[],roadCells=new Map(),buildingCells=new Map();
   const groundRaster=new Uint8Array(mapWidth*mapHeight);
   const cell=100,bin=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
@@ -77,6 +85,24 @@ export function buildStateWorld(g) {
     const u=Math.floor((x-bounds.minX)/(scaleX*pixelStep)),v=Math.floor((z-bounds.minZ)/(scaleZ*pixelStep));
     return u>=0&&u<mapWidth&&v>=0&&v<mapHeight?mapColor[groundRaster[u+v*mapWidth]]:'water';
   }
+  const relief=createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains);
+  const landHeightAt=relief.heightAt;
+  // Lay coloured forest floor, peat and fields only inside the registered
+  // grass footprint, preserving the thin channel and shore boundaries.
+  for(let v=125;v<640;v+=4){
+    let first=null,previous='';
+    for(let u=98;u<=476;u+=4){
+      const kind=mapCoverAt(u+2,v+2);
+      const cover=kind&&[[-2,-2],[2,-2],[-2,2],[2,2],[0,0]].every(([a,b])=>terrain(wx(u+2+a),wz(v+2+b))==='grass')?kind:'';
+      if(cover!==previous||u>=474){
+        if(first!==null){
+          const color=previous==='forest'?'#647d58':previous==='marsh'?'#7a9272':v%12===1?'#c6b782':'#bcad7d';
+          relief.drape([[wx(first),-.014,wz(v)],[wx(first),-.014,wz(v+4)],[wx(u),-.014,wz(v+4)],[wx(u),-.014,wz(v)]],color);
+        }
+        first=cover?u:null;previous=cover;
+      }
+    }
+  }
   function occupy(grid,v,minX,minZ,maxX,maxZ){
     for(let x=Math.floor(minX/cell);x<=Math.floor(maxX/cell);x++){
       for(let z=Math.floor(minZ/cell);z<=Math.floor(maxZ/cell);z++){
@@ -85,9 +111,20 @@ export function buildStateWorld(g) {
     }
   }
   const nearbyRoad=(x,z,margin=0)=>(roadCells.get(bin(x,z))||[]).find(r=>project({x,z},r).dist<=(r.w/2+margin)**2);
-  const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)?'land':'water';
+  function heightAt(x,z){
+    const base=landHeightAt(x,z);
+    let top=base;
+    for(const r of roadCells.get(bin(x,z))||[]){
+      if(!r.bed&&!r.deck)continue;
+      const dist=project({x,z},r).dist;
+      if(r.deck&&dist<=(r.w/2+1.2)**2)top=Math.max(top,base+deckLift(r,x,z));
+      if(r.bed&&dist<=(r.bed.radius+4.8)**2)top=Math.max(top,roadbedHeight(r,x,z,base));
+    }
+    return top;
+  }
+  const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)||harbors.support(x,z)>0?'land':'water';
   function surface(x,z){
-    if(nearbyRoad(x,z))return 'paved';
+    if(nearbyRoad(x,z)||airstripAt(x,z,0))return 'paved';
     const cover=terrain(x,z);
     if(z>=beachZ0&&z<=beachZ1&&x>spawn.x-100&&x<spawn.x+350){
       const p=beachPoint(z),east=p?(x-p.x)*Math.cos(p.a):Infinity;
@@ -97,17 +134,26 @@ export function buildStateWorld(g) {
     return cover==='city'?'grass':cover;
   }
   function paintRoad(r,offset,width,y,color,extension=0){
-    const {x1,z1,x2,z2}=r;
-    const length=Math.hypot(x2-x1,z2-z1),dx=(x2-x1)/length,dz=(z2-z1)/length;
+    const length=r.lengthMetres,dx=(r.x2-r.x1)/length,dz=(r.z2-r.z1)/length;
     const point=(x,z,side,end)=>[x-dz*(offset+side*width/2)+end*dx*extension,y,z+dx*(offset+side*width/2)+end*dz*extension];
-    quad(point(x1,z1,1,-1),point(x2,z2,1,1),point(x2,z2,-1,1),point(x1,z1,-1,-1),color);
+    const sample=r.bed?.points||r.deck||[{x:r.x1,z:r.z1},{x:r.x2,z:r.z2}];
+    const surfaceHeight=r.deck?(x,z)=>landHeightAt(x,z)+deckLift(r,x,z):landHeightAt;
+    for(let i=1;i<sample.length;i++){
+      const a=sample[i-1],b=sample[i];
+      const corners=[point(a.x,a.z,1,-1),point(b.x,b.z,1,1),point(b.x,b.z,-1,1),point(a.x,a.z,-1,-1)];
+      if(r.bed){
+        for(const v of corners)v[1]+=heightAt(v[0],v[2]);
+        const tri=g.terrainTri||g.tri;
+        tri(corners[0],corners[1],corners[2],color);tri(corners[0],corners[2],corners[3],color);
+      }else relief.drape(corners,color,surfaceHeight);
+    }
   }
   const joints=new Map();
   for(const [rank,...coords] of roadChains){
     for(let i=2;i<coords.length;i+=2){
       const x1=wx(coords[i-2]/80),z1=wz(coords[i-1]/80),x2=wx(coords[i]/80),z2=wz(coords[i+1]/80);
       const w=[8.1,9.2,11.5,18][rank+1],type=['urban','regional','route','highway'][rank+1];
-      const road={x1,z1,x2,z2,w,type};
+      const road={x1,z1,x2,z2,w,type,rank};
       roads.push(road);
       const pad=w/2+49;
       occupy(roadCells,road,Math.min(x1,x2)-pad,Math.min(z1,z2)-pad,Math.max(x1,x2)+pad,Math.max(z1,z2)+pad);
@@ -116,12 +162,19 @@ export function buildStateWorld(g) {
         const joint=joints.get(key)||{x:wx(coords[j]/80),z:wz(coords[j+1]/80),w:0,count:0};
         joint.w=Math.max(joint.w,w);joint.count++;joints.set(key,joint);
       }
-      paintRoad(road,0,w+1.8,.005,'#a89e84');paintRoad(road,0,w,.035,'#545767');
-      if(rank>=0){
-        paintRoad(road,0,.17,.052,'#efc778');
-        for(const side of [-1,1])paintRoad(road,side*(w/2-.39),.13,.051,'#cecac0');
-      }
     }
+  }
+  const bridgeSections=buildBridgeProfiles(roads,terrain),piers=new Set();
+  buildRoadbeds(roads,landHeightAt);
+  for(const road of roads){
+    if(road.bed)paintRoadShoulders(g,road,landHeightAt);
+    const {w,rank}=road;
+    paintRoad(road,0,w+1.8,.005,'#a89e84');paintRoad(road,0,w,.035,'#545767');
+    if(rank>=0){
+      paintRoad(road,0,.17,.052,'#efc778');
+      for(const side of [-1,1])paintRoad(road,side*(w/2-.39),.13,.051,'#cecac0');
+    }
+    paintBridge(g,road,solids,landHeightAt,piers);
   }
   // A short evenly sided junction patch connects lane surfaces at road bends.
   for(const j of joints.values()){
@@ -129,7 +182,7 @@ export function buildStateWorld(g) {
     const rad=j.w/2+.05;
     for(let k=0;k<8;k++){
       const a=k*Math.PI/4,b=(k+1)*Math.PI/4;
-      g.tri([j.x,.056,j.z],[j.x+Math.cos(b)*rad,.056,j.z+Math.sin(b)*rad],[j.x+Math.cos(a)*rad,.056,j.z+Math.sin(a)*rad],'#565967');
+      relief.drape([[j.x,.056,j.z],[j.x+Math.cos(b)*rad,.056,j.z+Math.sin(b)*rad],[j.x+Math.cos(a)*rad,.056,j.z+Math.sin(a)*rad]],'#565967',heightAt);
     }
   }
   const places=towns.map(([id,name,u,v])=>{
@@ -139,14 +192,39 @@ export function buildStateWorld(g) {
     const row=Math.max(0,Math.min(12,Math.floor((v-69.4)/64.46)+1));
     return {id,name,x:best.x,z:best.z,a:Math.atan2(edge.x2-edge.x1,edge.z1-edge.z2),grid:String.fromCharCode(65+row)+(1+Math.floor((u-21)/64.46))};
   });
+  const harbors=buildHarbors(g,{places,terrain,nearbyRoad,landHeightAt,blocks,solids});
   const origin=places.find(p=>p.id==='beach');
   const spawn={x:origin.x+Math.cos(origin.a)*2,z:origin.z+Math.sin(origin.a)*2,a:origin.a};
   // Original scenery around charted roads. Only place a structure if its entire footprint fits off the carriageway.
   let seed=312468;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const pick=choices=>choices[Math.floor(random()*choices.length)];
+  const runwayDefs=[
+    [149,741,182,705,31],[162,697,176,740,25],
+    [310,463,377,463,42],[313,474,376,512,39],[327,475,380,507,29]
+  ];
+  const runways=runwayDefs.map(([a,b,c,d,width])=>({x1:wx(a),z1:wz(b),x2:wx(c),z2:wz(d),w:width}));
+  function airstripAt(x,z,margin){
+    return runways.some(r=>x>=Math.min(r.x1,r.x2)-r.w/2-margin&&x<=Math.max(r.x1,r.x2)+r.w/2+margin&&z>=Math.min(r.z1,r.z2)-r.w/2-margin&&z<=Math.max(r.z1,r.z2)+r.w/2+margin&&project({x,z},r).dist<=(r.w/2+margin)**2);
+  }
+  for(const r of runways){
+    const len=Math.hypot(r.x2-r.x1,r.z2-r.z1),dx=(r.x2-r.x1)/len,dz=(r.z2-r.z1)/len;
+    function stripe(t0,t1,off,width,y,color){
+      const point=(t,s)=>[r.x1+t*dx-(off+s)*dz,y,r.z1+t*dz+(off+s)*dx];
+      const mid=point((t0+t1)/2,0);if(terrain(mid[0],mid[2])==='water')return;
+      quad(point(t0,width/2),point(t1,width/2),point(t1,-width/2),point(t0,-width/2),color);
+    }
+    for(let t=0;t<len;t+=30){
+      const end=Math.min(len,t+30);
+      stripe(t,end,0,r.w,.009,'#646a6e');
+      if(t%60===0)stripe(t,Math.min(end,t+17),0,.52,.023,'#ecebdc');
+      for(const side of [-1,1])stripe(t,end,side*(r.w/2-1),.42,.022,'#e3e0cf');
+    }
+    for(const start of [10,len-40])for(const side of [-1,1])for(let i=0;i<4;i++)
+      stripe(start,start+22,side*(3+i*2.7),1.6,.026,'#e6e4d6');
+  }
   function clearSite(x,z,radius){
-    if(terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
+    if(harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
     const corners=[[1,0],[-1,0],[0,1],[0,-1]];
     if(corners.some(([dx,dz])=>terrain(x+dx*radius,z+dz*radius)==='water'))return false;
     return !(buildingCells.get(bin(x,z))||[]).some(b=>(x-b.x)**2+(z-b.z)**2<(b.r+radius+3)**2);
@@ -154,38 +232,47 @@ export function buildStateWorld(g) {
   function markSite(x,z,r){
     const pad=r+39;occupy(buildingCells,{x,z,r},x-pad,z-pad,x+pad,z+pad);
   }
-  const hues=['#e8c4b2','#7c9da0','#aeb8b4','#d9c0a6','#d5a9ad','#a7beb4'];
-  function building(x,z,w,d,h){
+  function building(x,z,w,d,h,a=0){
+    const district=townStyle(x/scaleX+310,z/scaleZ+425);
+    if(district==='airfield'){w=Math.max(13,w);d=Math.max(15,d);h=Math.min(7,Math.max(4.5,h));}
     const radius=Math.hypot(w,d)/2;
     if(!clearSite(x,z,radius))return;
-    markSite(x,z,radius);blocks.push({x,z,w,d,h});
-    const shell=pick(hues),glass=pick(['#507883','#416d81','#67678a']);
-    g.box(x,h/2,z,w,h,d,shell);
-    g.box(x,h+.22,z,w+.6,.45,d+.6,'#c5c6b4');
-    if(h>13){
-      g.box(x,h*.56,z+d/2+.06,w*.78,h*.68,.14,glass,0,2);
-      g.box(x+w/2+.06,h*.55,z,.14,h*.72,d*.73,glass,0,2);
-      for(let floor=6;floor<h-2;floor+=9)g.box(x,floor,z+d*.503,w*.9,.45,.38,'#bac6bd');
-    }else{
-      g.box(x,1.7,z+d/2+.06,w*.70,1.7,.13,glass,0,2);
-      g.box(x,2.9,z+d/2+.67,w*.85,.23,1.45,'#83999a');
+    const variant=Math.floor(random()*15),baseY=landHeightAt(x,z);
+    if(district==='keys'||district==='marsh')h=Math.min(h,5.6);
+    if(district==='gellhorn'||district==='ambrosia')h=Math.min(h,11.8);
+    const skirt=baseY?Math.max(0,...[[-1,-1],[-1,1],[1,-1],[1,1]].map(([i,j])=>baseY-landHeightAt(x+i*radius,z+j*radius))):0;
+    const house={x,z,w,d,h,baseY,skirt,a,district,variant};
+    markSite(x,z,radius);blocks.push({...house,h:h+(district==='keys'||district==='marsh'?3.4:1.4)});
+    if(district==='airfield'){
+      const co=Math.cos(a),si=Math.sin(a);
+      const q=(u,t)=>[x+u*co-t*si,-.015,z+u*si+t*co];
+      quad(q(-w*.63,-d*.58),q(-w*.63,d*.78),q(w*.63,d*.78),q(w*.63,-d*.58),'#b2b0a3');
     }
+    drawTownBuilding(g,house);
+    const key=Math.floor(x/192)+','+Math.floor(z/192);
+    if(!facades.has(key))facades.set(key,[]);facades.get(key).push(house);
+  }
+  function elevatedGeometry(x,z){
+    const y=landHeightAt(x,z);if(!y)return g;
+    const up=p=>[p[0],p[1]+y,p[2]];
+    return {box:(x,h,z,...rest)=>g.box(x,y+h,z,...rest),cyl:(x,h,z,...rest)=>g.cyl(x,y+h,z,...rest),
+      tri:(a,b,c,col)=>g.tri(up(a),up(b),up(c),col)};
   }
   function tree(x,z,palm){
     if(!clearSite(x,z,2.6))return;
     markSite(x,z,2.6);
-    const h=4+random()*5.4;solids.push({x,z,r:.26,h});
-    g.cyl(x,h*.42,z,.28,.17,h*.84,'#856f5a',5);
+    const treeGeo=elevatedGeometry(x,z),h=4+random()*5.4;solids.push({x,z,r:.26,h,baseY:landHeightAt(x,z)});
+    treeGeo.cyl(x,h*.42,z,.28,.17,h*.84,'#856f5a',5);
     if(!palm){
-      g.cyl(x,h*.77,z,h*.31,h*.13,h*.55,'#59805b',5);
-      g.cyl(x,h,z,h*.2,.04,h*.34,'#75925c',5);return;
+      treeGeo.cyl(x,h*.77,z,h*.31,h*.13,h*.55,'#59805b',5);
+      treeGeo.cyl(x,h,z,h*.2,.04,h*.34,'#75925c',5);return;
     }
     for(let i=0;i<7;i++){
       const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a);
       const point=(t,side,up)=>[x+dx*t*h-dz*side,up*h,z+dz*t*h+dx*side];
       const tip=point(.53,0,.67),mid=point(.26,0,1.03),top=point(0,0,.84);
       const left=point(.30,.52,.96),right=point(.30,-.52,.96);
-      g.tri(top,left,mid,'#609257');g.tri(top,mid,right,'#417454');g.tri(mid,left,tip,'#619354');g.tri(mid,tip,right,'#467953');
+      treeGeo.tri(top,left,mid,'#609257');treeGeo.tri(top,mid,right,'#417454');treeGeo.tri(mid,left,tip,'#619354');treeGeo.tri(mid,tip,right,'#467953');
     }
   }
   // Build Ocean Beach along the surveyed boulevard alignment. The chart places
@@ -297,6 +384,55 @@ export function buildStateWorld(g) {
       for(let k=0;k<8;k++){const a=k*Math.PI/4,b=(k+1)*Math.PI/4;g.tri(top,[x+1.92*Math.cos(b),2.1,sz+1.92*Math.sin(b)],[x+1.92*Math.cos(a),2.1,sz+1.92*Math.sin(a)],k%2?shade:'#f4dcc2');}
     }
   }
+  const landmarks=[];
+  for(const [id,type,radius,h] of [
+    ['gellhornquay','gantry',12,17.5],['sugar','mill',10,15],['park','lookout',6,14.5],
+    ['northlook','lookout',6,14.5],['marina','lighthouse',6,15.6],['milezeroapron','air',5.5,15.7],
+    ['airportservice','air',5.5,15.7],['marsh','market',8.5,10],['capri','market',8.5,10],
+    ['draper','gantry',12,17.5],['keyquay','market',8.5,10]
+  ]){
+    const p=places.find(place=>place.id===id);if(!p)continue;
+    let site;
+    for(const distance of [38,48,62,76,92,112,144,195,25]){
+      for(let i=0;i<16;i++){
+        const a=p.a-Math.PI/2+(i%2===0?1:-1)*Math.ceil(i/2)*Math.PI/8;
+        const x=p.x+Math.cos(a)*distance,z=p.z+Math.sin(a)*distance;
+        if(clearSite(x,z,radius)){site={x,z,a:p.a,baseY:landHeightAt(x,z)};break;}
+      }
+      if(site)break;
+    }
+    if(!site)continue;
+    markSite(site.x,site.z,radius);landmarks.push({id,type,...site});
+    // The open transfer crane and watchtower have four individual load-bearing posts.
+    if(type==='gantry'||type==='lookout'){
+      const co=Math.cos(site.a),si=Math.sin(site.a);
+      for(const x of [-1,1])for(const z of [-1,1]){
+        const u=x*(type==='gantry'?6:2.7),t=z*(type==='gantry'?4:2.7);
+        solids.push({x:site.x+u*co-t*si,z:site.z+u*si+t*co,r:type==='gantry'?.55:.33,h,baseY:site.baseY});
+      }
+    }else blocks.push({...site,w:radius*1.38,d:radius*1.2,h});
+    drawRegionalLandmark(g,site,type);
+  }
+  // A named settlement should have a developed street at the point of arrival.
+  // Keep infill local to these hubs, with both elevations and signs aligned to
+  // the actual street bearing. Leave mainland-to-island water spans completely clear.
+  for(const id of ['gellhornquay','gellhorn','sugar','ambrosialake','waning','millport','grayson',
+    'capri','bellvillecenter','hamlet','draper','keyquay','marina','milezeroapron','airportservice']){
+    const p=places.find(q=>q.id===id);if(!p)continue;
+    for(const r of roads){
+      if(project(p,r).dist>205**2)continue;
+      const len=r.lengthMetres,ux=(r.x2-r.x1)/len,uz=(r.z2-r.z1)/len;
+      for(let t=9;t<len;t+=28){
+        const cx=r.x1+ux*t,cz=r.z1+uz*t;
+        if((cx-p.x)**2+(cz-p.z)**2>205**2)continue;
+        for(const side of [-1,1]){
+          const w=6.8+random()*9,d=7.5+random()*9,h=3.7+random()*(id==='sugar'||id.startsWith('gellhorn')?6:id==='capri'||id==='waning'?12:4);
+          const offset=side*(r.w/2+9.2+random()*8),x=cx-uz*offset,z=cz+ux*offset;
+          building(x,z,w,d,h,Math.atan2(-ux,uz)+(side>0?Math.PI:0));
+        }
+      }
+    }
+  }
   for(const r of roads){
     const dx=r.x2-r.x1,dz=r.z2-r.z1,len=Math.hypot(dx,dz);if(len<12)continue;
     const ux=dx/len,uz=dz/len;
@@ -310,10 +446,24 @@ export function buildStateWorld(g) {
         const center=x>wx(396)&&x<wx(449)&&z>wz(397)&&z<wz(468);
         if((town&&random()<.7)||random()<.047){
           const w=8+random()*13,d=8+random()*14,h=center?13+random()*65:town?4+random()*(beach?25:12):3+random()*3;
-          building(x,z,w,d,h);
+          building(x,z,w,d,h,Math.atan2(-ux,uz)+(side>0?Math.PI:0));
         }else if(random()<(town?.30:.22))tree(x,z,beach||z>wz(430));
       }
     }
   }
-  return {kind:'state',bounds,roads,blocks,solids,places,spawn,terrain,surface,ground};
+  const scenery=createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ,mapCoverAt});
+  const drawSceneryTile=(mesh,i,j,lod)=>{
+    scenery.drawSceneryTile(mesh,i,j,lod);
+    if(lod===0)for(const house of facades.get(i+','+j)||[])drawTownBuilding(mesh,house,true);
+  };
+  function coverAt(x,z){
+    const base=terrain(x,z);if(base!=='grass')return base;
+    const mapped=mapCoverAt(x/scaleX+310,z/scaleZ+425);if(mapped)return mapped;
+    const habitat=scenery.habitat(x,z);
+    return habitat==='pine'?'forest':habitat==='cypress'||habitat==='mangrove'?'marsh':base;
+  }
+  return {kind:'state',bounds,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),harbors.support(x,z)),landHeightAt,
+    sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
+    bridgeSections,runways,landmarks,docks:harbors.docks};
+
 }

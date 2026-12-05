@@ -1,3 +1,7 @@
+import {fragments} from './collision-fragments.js';
+import {createSceneryStream} from './state-scenery.js';
+import {createRoadPose} from './surface-pose.js';
+import {vehicleDamageProfile,panelDepth} from './bodywork.js';
 import {visitRadiatorSteam} from './steam.js';
 import {addStreetDetails,createSurfaceTexture,createVehicleTrails,createWheelAnimation,deformVehiclePoint,getSoftwareVehicleGeometry,surfaceMaterial} from './render.js';
 // Canvas raster path for mobile and embedded browsers that disable GPU contexts.
@@ -19,25 +23,26 @@ function unit(v){const m=Math.hypot(...v)||1;return v.map(t=>t/m)}
 const palette=new Map(),materials=[];
 function colorIndex(c){const key=c||'#999999';if(!palette.has(key)){palette.set(key,materials.length);materials.push(rgb(c));}return palette.get(key)}
 function makeBuilder(){
- const tiles=new Map(),ground=[],shadows=[];
- function add(points,col,mat=0,solid=false){
+ const tiles=new Map(),relief=new Map(),ground=[],shadows=[];
+ function add(points,col,mat=0,solid=false,landscape=false){
   const n=unit(cross(minus(points[1],points[0]),minus(points[2],points[0]))),cx=points.reduce((v,p)=>v+p[0],0)/points.length,
    cy=points.reduce((v,p)=>v+p[1],0)/points.length,cz=points.reduce((v,p)=>v+p[2],0)/points.length;
-  if(Math.abs(n[1])>.999 && cy<.1){
+  if(!landscape && Math.abs(n[1])>.999 && cy<.1){
    if(mat!==3&&cy>=-.1)ground.push({points,col,cy});return;
   }
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),zs=points.map(p=>p[2]),sx=Math.max(...xs)-Math.min(...xs),sy=Math.max(...ys)-Math.min(...ys),sz=Math.max(...zs)-Math.min(...zs);
   const rad=.5*Math.hypot(sx,sy,sz),area=Math.hypot(...cross(minus(points[1],points[0]),minus(points[2],points[0])))*(points.length===3?.5:1);
   if(area<.005 || cy<-.3)return;
-  const id=Math.floor(cx/CELL)+","+Math.floor(cz/CELL);
-  if(!tiles.has(id))tiles.set(id,{x:(Math.floor(cx/CELL)+.5)*CELL,z:(Math.floor(cz/CELL)+.5)*CELL,faces:[]});
+  const grid=landscape?relief:tiles,step=landscape?480:CELL;
+  const id=Math.floor(cx/step)+","+Math.floor(cz/step);
+  if(!grid.has(id))grid.set(id,{x:(Math.floor(cx/step)+.5)*step,z:(Math.floor(cz/step)+.5)*step,faces:[]});
   let material=surfaceMaterial(col,mat);
   if(material===14&&cy>1.3){
    const seed=Math.sin(Math.floor(cx*.52)*13.19+Math.floor(cy*.82)*7.23+Math.floor(cz*.52)*31.71)*23457.32;
    if(seed-Math.floor(seed)>.70)material=18;
   }
   const f={points,cx,cy,cz,n,id:colorIndex(col),mat:material,rad,area,solid};
-  tiles.get(id).faces.push(f);
+  grid.get(id).faces.push(f);
  }
  function quad(a,b,c,d,col,m=0){
   // Individual window bays let rooms switch on separately after sunset.
@@ -69,7 +74,7 @@ function makeBuilder(){
   }
   if(rt)add(top,col,mat,true);
  }
- return {ground,tiles,shadows,box,cyl,quad,tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
+ return {ground,tiles,relief,shadows,box,cyl,quad,terrainTri:(a,b,c,col)=>add([a,b,c],col,0,false,true),tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
 }
 function groundTexture(builder,world){
  const b=world.bounds,spanX=b.maxX-b.minX,spanZ=b.maxZ-b.minZ;
@@ -158,7 +163,7 @@ function distantVehicle(car,crush){
   const pane=(zone,col=glass)=>crush&&crush[zone]>.57?'#24313a':col;
   connect(r3,r4,[pane(0),pane(0),pane(3),pane(3),pane(1,'#456477'),pane(1),pane(2),pane(2)]);
   face(r4,van?'#e2d6c0':body);
-  const lens=(end,side,col)=>crush&&Math.max(crush[end],crush[side<0?2:3]*.76)>.38?'#34363c':col;
+  const lens=(end,side,col)=>crush&&Math.max(panelDepth(crush,end,side*.78),panelDepth(crush,side<0?2:3,end===0?-.92:.92)*.53)>((side<0)===(end===0)?.26:.48)?'#34363c':col;
   for(const s of [-1,1]){
    const lead=-L-.003,tail=L+.002;
    face([[s*.83,.59,lead],[s*.40,.59,lead],[s*.40,.72,lead],[s*.83,.72,lead]],lens(0,s,'#ffe7a4'));
@@ -184,8 +189,12 @@ function distantVehicle(car,crush){
 export function createSoftwareRenderer(canvas,buildWorld){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
  const stage=makeBuilder(),world=buildWorld(stage);addStreetDetails(stage,world);
+ const foliage=createSceneryStream(world,(x,z,lod)=>{
+  const tile=makeBuilder();world.drawSceneryTile(tile,x,z,lod);return tile.tiles;
+ },()=>{},2);
  const atlas=groundTexture(stage,world);
- const materialTile=createSurfaceTexture(),trails=createVehicleTrails(),wheelPose=createWheelAnimation();
+ const heightAt=world.heightAt||(()=>0),roadPose=createRoadPose(world);
+ const materialTile=createSurfaceTexture(),trails=createVehicleTrails(world.heightAt),wheelPose=createWheelAnimation();
  const broad=atlas.s<1;
  const localSources=broad?stage.ground.map(f=>{
   const x=f.points.map(p=>p[0]),z=f.points.map(p=>p[2]);
@@ -233,12 +242,12 @@ export function createSoftwareRenderer(canvas,buildWorld){
  }
  function vehicleModel(car,detailed){
   const key=car.style+car.color;
-  const crush=car.crush?.some(v=>v>0)&&!['boat','plane','seaplane'].includes(car.style)?car.crush:null;
+  const crush=car.crush?.some(v=>v>0)&&!['boat','plane','seaplane'].includes(car.style)?vehicleDamageProfile(car):null;
   let entry;
   if(crush){
    entry=damagedVehicles.get(car);
    // Impacts mutate the four zones in place. Keep a copy so subsequent hits rebuild this car alone.
-   if(!entry||entry.key!==key||entry.zones.some((v,i)=>v!==crush[i])){
+   if(!entry||entry.key!==key||entry.zones.length!==crush.length||entry.zones.some((v,i)=>v!==crush[i])){
     entry={key,zones:crush.slice()};damagedVehicles.set(car,entry);
    }
   }else{
@@ -444,9 +453,24 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
    ctx.closePath();ctx.fill();
   });
-  for(const tile of nearbyCells){
+  if(stage.relief.size){
+   // Terrain uses coarse spatial bins so ridgelines survive past street-prop range.
+   const range=performanceScale<.79?2800:4000,ix=Math.floor(cam.x/480),iz=Math.floor(cam.z/480),n=Math.ceil(range/480);
+   for(let i=ix-n;i<=ix+n;i++)for(let j=iz-n;j<=iz+n;j++){
+    const tile=stage.relief.get(i+','+j);if(!tile)continue;
+    const dx=tile.x-cam.x,dz=tile.z-cam.z,horiz=dx*forward[0]+dz*forward[2];
+    if(horiz< -580||horiz>range+580||Math.abs(dx*right[0]+dz*right[2])>Math.max(0,horiz)*xlim+580*(1+xlim))continue;
+    for(const p of tile.faces){
+     const x=p.cx-cam.x,y=p.cy-cam.y,z=p.cz-cam.z,d=x*forward[0]+y*forward[1]+z*forward[2];
+     if(d+p.rad<near||d-p.rad>range||Math.abs(x*right[0]+z*right[2])>Math.max(0,d)*xlim+p.rad*(1+xlim))continue;
+     emit(p.points,p.id,p.n,p.mat,d,p.area,false);
+    }
+   }
+  }
+  foliage?.update(cam.x,cam.z);
+  function renderTile(tile){
    const xx=tile.x-cam.x,zz=tile.z-cam.z,zFlat=xx*forward[0]+zz*forward[2],side=xx*right[0]+zz*right[2];
-   if(zFlat< -44||zFlat>far+47||Math.abs(side)>Math.max(0,zFlat)*xlim+47)continue;
+   if(zFlat< -44||zFlat>far+47||Math.abs(side)>Math.max(0,zFlat)*xlim+47)return;
    for(const p of tile.faces){
     const x=p.cx-cam.x,y=p.cy-cam.y,z=p.cz-cam.z,d=x*forward[0]+y*forward[1]+z*forward[2],r=p.rad;
     if(d+r<near||d-r>far||Math.abs(x*right[0]+z*right[2])>Math.max(0,d)*xlim+r*(1+xlim))continue;
@@ -455,17 +479,20 @@ export function createSoftwareRenderer(canvas,buildWorld){
     emit(p.points,p.id,p.n,p.mat,d,p.area,p.solid);
    }
   }
+  for(const tile of nearbyCells)renderTile(tile);
+  foliage?.forEach(cells=>{for(const tile of cells.values())renderTile(tile);});
   function dynamic(pts,col,mat=0,bias=0){
    const n=unit(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0]))),c=cameraPoint(pts[0]);
    emit(pts,colorIndex(col),n,mat,c[2],2,false,bias);
   }
   function shadow(x,z,radX,radZ,a=0,opacity=.30){
-   const p=[];for(let i=0;i<12;i++){const ang=TAU*i/12,u=Math.cos(ang)*radX,v=Math.sin(ang)*radZ;p.push([x+Math.cos(a)*u-Math.sin(a)*v,.065,z+Math.sin(a)*u+Math.cos(a)*v])}
+   const p=[];for(let i=0;i<12;i++){const ang=TAU*i/12,u=Math.cos(ang)*radX,v=Math.sin(ang)*radZ;const xx=x+Math.cos(a)*u-Math.sin(a)*v,zz=z+Math.sin(a)*u+Math.cos(a)*v;p.push([xx,heightAt(xx,zz)+.065,zz])}
    const v=p.map(cameraPoint);if(v.some(q=>q[2]<near))return;
    ctx.fillStyle='rgba(28,28,39,'+opacity+')';ctx.beginPath();v.forEach((q,i)=>{const sx=w/2+q[0]*lens/q[2],sy=h/2-q[1]*lens/q[2];if(i)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy)});ctx.closePath();ctx.fill();
   }
   for(const v of frame.cars||[]){
-   const pc=cameraPoint([v.x,v.y||0,v.z]);if(pc[2]<-8||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+6)continue;
+   const pose=roadPose(v),baseY=pose.height+(v.y||0);
+   const pc=cameraPoint([v.x,baseY,v.z]);if(pc[2]<-8||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+6)continue;
    if(v.style!=='boat'&&(v.y||0)<2){
     shadow(v.x-sun[0]*.38,v.z-sun[2]*.38,1.23,2.43,v.a||0,.14+.08*light);
     shadow(v.x,v.z,1.01,2.16,v.a||0,.28);
@@ -474,8 +501,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
     const model=vehicleModel(v,true),a=v.a||0,co=Math.cos(a),si=Math.sin(a);
     const plane=v.style==='seaplane'||v.style==='plane',af=plane&&v.occupied?(frame.time||0)*(19+Math.abs(v.speed||0)*.13):0,cf=Math.cos(af),sf=Math.sin(af);
     const bank=plane?(v.bank||0):-(v.roll||0),pitch=plane?(v.pitch||0):(v.bodyPitch||0),cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch);
-    const yy=(v.y||0)+(plane||v.style==='boat'?-.38:.014);
+    const yy=baseY+(plane||v.style==='boat'?-.38:.014);
     const wheel=wheelPose(v,frame.time||0),cw=Math.cos(wheel[0]),sw=Math.sin(wheel[0]),ct=Math.cos(wheel[1]),st=Math.sin(wheel[1]);
+    const bc=Math.cos(pose.bank),bs=Math.sin(pose.bank),pcos=Math.cos(pose.pitch),psin=Math.sin(pose.pitch);
     const pts=model.vertices.map(([u,h,z,prop])=>{
      if(prop===2){
       const front=z<0,axle=wheel[2]*(front?-.59:.58),height=h-wheel[3],depth=z-axle;
@@ -487,6 +515,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
      }
      if(prop===1){h-=2.16;[u,h]=[cf*u-sf*h,sf*u+cf*h];h+=2.16}
      if(prop!==2&&(bank||pitch)){const pivot=plane?1.9:.47;h-=pivot;[u,h]=[cb*u+sb*h,-sb*u+cb*h];[h,z]=[cp*h-sp*z,sp*h+cp*z];h+=pivot}
+     if(pose.bank||pose.pitch){[u,h]=[bc*u+bs*h,-bs*u+bc*h];[h,z]=[pcos*h-psin*z,psin*h+pcos*z]}
      return [v.x+u*co-z*si,yy+h,v.z+u*si+z*co];
     });
     for(const f of model.faces){
@@ -497,8 +526,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
      emit(p,f.id,n,mat,pc[2],1,false);
     }
    }else{
-    const a=v.a||0,co=Math.cos(a),si=Math.sin(a),y=v.y||0;
-    const worldPoint=([u,h,w])=>[v.x+u*co-w*si,y+h,v.z+u*si+w*co];
+    const a=v.a||0,co=Math.cos(a),si=Math.sin(a),y=baseY;
+    const sx=Math.tan(pose.bank),sz=Math.tan(pose.pitch);
+    const worldPoint=([u,h,w])=>[v.x+u*co-w*si,y+h-u*sx-w*sz,v.z+u*si+w*co];
     const beacon=Math.sin((frame.time||0)*13);
     for(const face of vehicleModel(v,false)){
      const col=face.col==='policeRed'?(beacon>0?'#ff6378':'#b96875'):
@@ -508,7 +538,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   for(const p of frame.people||[]){
-   if(p.fallen>0)continue;const y=Number.isFinite(p.y)?p.y:p.swimming?-1.34:0,c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
+   if(p.fallen>0)continue;const y=(p.swimming?0:heightAt(p.x,p.z))+(Number.isFinite(p.y)?p.y:p.swimming?-1.34:0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
    const a=p.a||0,co=Math.cos(a),si=Math.sin(a),pnt=(u,v,w)=>[p.x+u*co-w*si,y+v,p.z+u*si+w*co];
    function part(u,v,t,wx,hy,dz,col){
     const bb=[[-wx/2,-dz/2],[wx/2,-dz/2],[wx/2,dz/2],[-wx/2,dz/2]];
@@ -521,14 +551,19 @@ export function createSoftwareRenderer(canvas,buildWorld){
    part(0,.78,0,.40,.68,.254,p.color||'#cc9884');part(0,1.45,-.01,.239,.28,.211,skin);part(0,1.72,0,.254,.079,.22,'#504a46');
   }
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){
-   if(!p)continue;const c=cameraPoint([p.x,1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
+   if(!p)continue;const floor=heightAt(p.x,p.z),c=cameraPoint([p.x,floor+1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
    const col=p.color||(item?'#9cf5d4':'#ffce71'),t=frame.time||0,r=item?.72:3.28;
-   for(let j=0;j<24;j++){const a=TAU*j/24,b=TAU*(j+1)/24,pp=(k,u)=>[p.x+Math.cos(u)*k,.13,p.z+Math.sin(u)*k];dynamic([pp(r*.92,a),pp(r,a),pp(r,b),pp(r*.92,b)],col,4)}
+   for(let j=0;j<24;j++){const a=TAU*j/24,b=TAU*(j+1)/24,pp=(k,u)=>[p.x+Math.cos(u)*k,floor+.13,p.z+Math.sin(u)*k];dynamic([pp(r*.92,a),pp(r,a),pp(r,b),pp(r*.92,b)],col,4)}
    for(let j=0;j<4;j++){const a=t*.8+j*Math.PI/2,b=a+Math.PI/2,rr=item?.34:.55,v=item?1.1:2.9;
-    dynamic([[p.x,(item?.62:2.0)+.12*Math.sin(t*2),p.z],[p.x+rr*Math.sin(a),v,p.z+rr*Math.cos(a)],[p.x+rr*Math.sin(b),v,p.z+rr*Math.cos(b)]],col,4);
+    dynamic([[p.x,floor+(item?.62:2.0)+.12*Math.sin(t*2),p.z],[p.x+rr*Math.sin(a),floor+v,p.z+rr*Math.cos(a)],[p.x+rr*Math.sin(b),floor+v,p.z+rr*Math.cos(b)]],col,4);
    }
   }
-  for(const p of frame.fx||[])dynamic([[p.x-.16,.4,p.z],[p.x,.95,p.z],[p.x+.18,.64,p.z]],'#ffd699',4);
+  for(const p of frame.fx||[]){
+    if(p.type==='fragment'){
+      const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+      dynamic(fragments[p.kind].points.map(([x,y,z])=>[p.x+x*c-z*s,p.y+y,p.z+x*s+z*c]),p.color);continue;
+    }
+    const y=heightAt(p.x,p.z);dynamic([[p.x-.16,y+.4,p.z],[p.x,y+.95,p.z],[p.x+.18,y+.64,p.z]],'#ffd699',4)}
   // Reciprocal camera depth is affine in screen space. A real depth buffer prevents
   // long building fronts from painting over their own signs, window frames and balconies.
   if(!objectImage||objectImage.width!==w||objectImage.height!==h){
@@ -589,9 +624,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
     ctx.globalAlpha=opacity;ctx.fillStyle=vapor;ctx.fillRect(left,top,right-left,bottom-top);
    }
    ctx.restore();
-  });
+  },heightAt);
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;
   if(++frames%35===0){if(average>33)performanceScale=Math.max(.65,performanceScale-.10);else if(average<18)performanceScale=Math.min(1,performanceScale+.045)}
  }
- return {world,draw,dispose(){disposed=true;queue.length=0},mode:'Canvas 3D'};
+ return {world,draw,dispose(){foliage?.dispose();disposed=true;queue.length=0},mode:'Canvas 3D'};
 }
