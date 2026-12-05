@@ -1,4 +1,4 @@
-import {lit,shell,wood,walnut,white,tau} from './venue-fittings.js';
+import {lit,wood,tau} from './venue-fittings.js';
 
 function movieFrame(c,w,h,t){
   const phase=t%24;
@@ -14,35 +14,22 @@ function movieFrame(c,w,h,t){
 
 function fountain(k,x,z){
   const {g}=k,{box,tube}=g;
-  tube(x,0,z,3.85,.47,'#8a968a',20);tube(x,.44,z,3.62,.066,'#83b9ad',20);
-  tube(x,.49,z,.82,.65,'#bdb99a',12);tube(x,.96,z,1.62,.22,'#c4c7ad',16);
-  tube(x,1.18,z,1.45,.04,'#80ab9e',15);tube(x,1.20,z,.21,.80,'#b5a57e',7);
-  g.block(x,z,6.95,6.95);
+  tube(x,0,z,2.17,.47,'#8a968a',20);tube(x,.44,z,1.99,.066,'#83b9ad',20);
+  tube(x,.49,z,.82,.65,'#bdb99a',12);tube(x,.96,z,1.04,.22,'#c4c7ad',16);
+  tube(x,1.18,z,.93,.04,'#80ab9e',15);tube(x,1.20,z,.21,.80,'#b5a57e',7);
+  g.block(x,z,4.12,4.12);
   const stream=[];
   for(let i=0;i<8;i++){
     const a=i*tau/8,sn=Math.sin(a),cs=Math.cos(a);
     const segments=[];
     for(let j=0;j<6;j++){
       const u=j/6,v=(j+1)/6;
-      const point=(t,w)=>[x+cs*(.43+2.42*t)-sn*w,1.33+.99*Math.sin(t*Math.PI)-.81*t,z+sn*(.43+2.42*t)+cs*w];
+      const point=(t,w)=>[x+cs*(.33+1.39*t)-sn*w,1.33+.99*Math.sin(t*Math.PI)-.81*t,z+sn*(.33+1.39*t)+cs*w];
       const pts=[point(u,-.015),point(v,-.015),point(v,.015),point(u,.015)];g.face(pts,i%2?'#b2d4c7':'#d7e8d6',{emit:true});segments.push(g.faces.at(-1));
     }stream.push(segments);
   }
   k.anim.push(t=>{for(let i=0;i<8;i++)for(let j=0;j<6;j++)stream[i][j].col=Math.floor(t*11+i+j)%6===0?'#edf0d7':'#afd1c7'});
-  for(const side of [-1,1])for(const zz of [-1.7,1.7])box(x+side*3.65,.53,z+zz,.25,.14,1.6,'#c9b896');
-}
-
-function mallPavilion(k,x,w,label,sub,tone){
-  // Individual shops meet the common north promenade. Every shop has a wide doorway.
-  const {g}=k,front=-10.9,depth=25.5,opening=8.6,left=w/2,side=(w-opening)/2;
-  for(const s of [-1,1]){
-    k.solid(x+s*(left-side/2),front,side,.42,3.15,tone);
-    const xx=x+s*(left-.55);g.box(xx,1.38,front+.24,.41,2.36,.10,'#b4b6a1');
-    g.box(xx,1.37,front+.301,.22,2.13,.045,'#eedac3',lit);
-  }
-  g.box(x,3.70,front,w,.97,.58,tone);k.sign(x,3.68,front+.33,Math.min(13,w-1.4),.94,label,sub,tone,'#f6e1bc');
-  k.stripes(x,front+.6,w-.3,.34,tone);
-  g.floor(x,front-depth/2,w-.4,depth,.015,'#baad97',{order:240});
+  for(const side of [-1,1])for(const zz of [-.89,.89])box(x+side*1.97,.53,z+zz,.25,.14,.78,'#c9b896');
 }
 
 function apparel(k,x,z){
@@ -66,119 +53,80 @@ function arcadeCabinet(k,x,z,tone,seed){
   g.box(x+.22,1.22,z+.49,.085,.04,.09,'#e2b76b',lit);
 }
 export function buildMall(k,name){
-  const {g,solid,sign,seat,desk,actor,node,stripes}=k,{box,wall,tube,plant,plaque}=g;
-  const bounds=k.enclosure(102,76,8.6,['#d7c6ac','#ddd1b5','#d6d5bd','#a39680']);
-  // The spine, east/west galleries and store aprons have separate terrazzo fields.
-  for(let z=-30;z<38;z+=8)stripes(0,z,12,7.91,'#c7b8a1');
-  for(let x=-45;x<51;x+=10)stripes(x,.8,9.93,13,'#c9bca5');
-  for(const x of [-6.3,6.3])stripes(x,6,.12,62,'#85958c');
-  for(const z of [-6.1,7.6])stripes(0,z,99,.11,'#85958c');
-  for(let x=-45;x<=46;x+=15){
-    k.ceilingStrip(x,1.2,9.2,.5,8.58);for(const z of [-25,24])k.ceilingStrip(x,z,5.7,.44,8.57);
+  const {g,sign,desk,node,actor}=k,{box,tube,plaque}=g;
+  const bounds=k.enclosure(44,30,5.65,['#d7c6ac','#ddd1b5','#d6d5bd','#a39680'],{south:{x:8},north:{x:0}});
+  // Two short shopfronts frame a fountain court. The passage through its centre stays open north to south.
+  k.stripes(0,.4,43.5,7.8,'#c7b8a1');
+  for(const z of [-3.62,4.43])k.stripes(0,z,43.5,.11,'#85958c');
+  for(const x of [-3.55,3.55])k.stripes(x,-4.9,.11,19.54,'#85958c');
+  for(const x of [-5.48,-2.73,0,2.73,5.48]){
+    g.floor(x,.28,2.64,9.3,5.53,'#aac8bf',{shell:true,emit:true});
+    box(x-1.35,5.43,.28,.08,.16,9.32,'#998f76');
   }
-  // A high glass lantern and trusses cross the central rotunda.
-  const skylight='#a8c7c1';
-  for(let x=-13.5;x<14;x+=4.5){
-    g.floor(x,-.6,4.22,22,8.35,skylight,{shell:true,emit:true});box(x-2.2,8.18,-.6,.13,.27,22.3,'#968e78');
+  for(const z of [-4.42,.30,4.98])box(0,5.35,z,13.7,.16,.12,'#a3957c');
+  for(const x of [-16,-7,7,16])for(const z of [-9,8.8])k.ceilingStrip(x,z,3.42,.33,5.65);
+  fountain(k,-3.1,.48);
+  for(const x of [-9.8,9.8]){k.seat(x,2.64,3,'#77998c');g.plant(x+2,2.7,1.7);}
+  const tenants=[
+    [-16.78,'Tidal Pages','BOOKSELLERS','#516a60'],[-6.68,'Loom','COASTAL APPAREL','#92726d'],
+    [6.68,'Pulse Arcade','VIDEO CABINETS','#514d69'],[16.78,'Beacon Cinema','SCREEN ONE','#695663']
+  ];
+  for(const [x,title,sub,tone] of tenants){
+    box(x,3.45,-4.95,8.95,.83,.30,tone);sign(x,3.45,-4.78,7.9,.74,title,sub,tone);
+    for(const side of [-1,1])k.solid(x+side*4.34,-5.07,.23,.55,3.09,tone);
+    k.stripes(x,-5.15,8.36,.38,tone);
   }
-  for(const z of [-11.5,-5.7,0,5.7,10.4])box(0,8.1,z,31,.18,.13,'#a19378');
-  for(const x of [-42,-25,-8,8,25,42])for(const z of [-8.5,11.8]){
-    tube(x,0,z,.45,7.92,'#b4ab91',8);tube(x,0,z,.65,.51,'#af9274',8);tube(x,7.72,z,.73,.45,'#b9a78a',8);
-    g.block(x,z,1,1);
-  }
-  fountain(k,0,0);
-  for(const x of [-6.3,6.3]){seat(x,5,2,'#77998c');plant(x,-5.2,3.1);}
-  sign(0,4.66,-10.45,9.25,1.08,name,'EAST GALLERY    •    WEST GALLERY','#496b69');
-  box(0,5.47,-10.67,9.6,.12,.46,'#c2a373');
-  for(const x of [-4.18,4.18])box(x,6.9,-10.67,.052,2.8,.054,'#8e8c79');
-  // A backlit directory shows the arcade and cinema in the east wing and the bookshop to the west.
-  solid(1.30,4.43,1.65,.48,.54,'#8a816b');
-  box(1.30,1.26,4.43,1.64,1.20,.19,'#897d67');
-  const guide=k.atlas(420,295,(c,w,h)=>{
-    c.fillStyle='#eff0d6';c.fillRect(0,0,w,h);c.fillStyle='#48645e';c.fillRect(0,0,w,63);
-    c.textAlign='center';c.fillStyle='#fff1ce';c.font='600 29px Georgia';c.fillText('Galleria directory',w/2,39);
-    const shops=['BOOKS','LOOM','PULSE','CINEMA','RECORDS','GIFTS','KITCHEN','COFFEE'];
-    for(let i=0;i<8;i++){
-      const x=29+(i%4)*92,y=i<4?85:187;
-      c.fillStyle=['#718a79','#b18b80','#827d94','#95838c'][i%4];c.fillRect(x,y,84,46);
-      c.fillStyle='#fff5dd';c.font='bold 12px system-ui';c.fillText(shops[i],x+42,y+28);
-    }
-    c.fillStyle='#d2c5a7';c.fillRect(25,143,370,26);c.fillRect(198,85,23,150);
-    c.fillStyle='#56897d';c.beginPath();c.arc(209,155,13,0,tau);c.fill();
-    c.fillStyle='#a45e4a';c.beginPath();c.moveTo(209,186);c.lineTo(200,203);c.lineTo(217,203);c.fill();
-    c.font='600 17px system-ui';c.fillStyle='#52695e';c.fillText('YOU ARE HERE   •   SOUTH ATRIUM',w/2,271);
-  });
-  plaque(1.3,1.26,4.548,1.49,1.07,guide);g.block(1.30,4.43,1.65,.50);
-  // Tall indoor palms break up the long concourse views.
-  for(const x of [-12.3,12.3]){
-    const z=2.7;tube(x,0,z,.76,.71,'#aa9878',9);tube(x,.70,z,.63,.055,'#756b53',8);tube(x,.75,z,.17,3.30,'#9d8262',7);g.block(x,z,1.50,1.50);
-    for(let i=0;i<10;i++){
-      const a=i*2.40,dx=Math.sin(a),dz=Math.cos(a),span=1.64+(i%3)*.25;
-      const mid=[x+dx*.99,4.30+(i%2)*.12,z+dz*.99],root=[x,4.0,z],tip=[x+dx*span,3.67+(i%3)*.12,z+dz*span];
-      const l=[mid[0]-dz*.18,mid[1]-.07,mid[2]+dx*.18],r=[mid[0]+dz*.18,mid[1]-.07,mid[2]-dx*.18];
-      g.face([root,l,tip,mid],'#6a8d6f');g.face([root,mid,tip,r],'#527b64');
-    }
-  }
-  for(const s of [-1,1]){
-    const x=s*5.8;box(x,4.38,7.98,.83,2.65,.055,s<0?'#917066':'#6e8983');
-    sign(x,4.50,8.023,.74,1.18,s<0?'WEST':'EAST','','#506963','#f1d4a3');
-    box(x,5.79,7.98,1.10,.07,.09,'#a69673');box(x,6.99,7.98,.036,2.35,.043,'#898373');
-  }
-  node(0,5.35,'Read the atrium directory','North promenade: Tidal Pages, Loom, Pulse Arcade and Beacon Cinema. South galleries: Sound Shelf, Palmetto Living, Cay Kitchen and Lantern Coffee.',null,'Atrium directory',{x:1.30,z:4.43,y:1.35});
-  for(const x of [-27,0,26])solid(x,-23.9,.27,27.5,4.65,'#bcaf95');
-  for(const [x,w,label,sub,c] of [[-38.8,23.5,'Tidal Pages','BOOKSELLERS','#516a60'],[-13.6,25.5,'Loom','COASTAL APPAREL','#92726d'],[13,25,'Pulse Arcade','VIDEO CABINETS','#514d69'],[38.4,24,'Beacon Cinema','SCREEN ONE','#695663']])mallPavilion(k,x,w,label,sub,c);
-  // Bookshop aisles, new releases table and staffed till.
-  for(const x of [-45,-38])for(const z of [-30,-22])k.shelf(x,z,4.8,1.95,'books');
-  desk(-34.2,-16.65,4.3,wood);actor(-34.1,-17.62,'#828d76','talk');
-  sign(-39.2,2.96,-37.80,7,.92,'Coastal shelves','LOCAL AUTHORS','#547269');
-  node(-34.2,-15.33,'Buy a paperback','The bookseller slips a tide-chart bookmark inside your book.','book','Tidal Pages');
-  // The north-center clothing shop is walkable between freestanding garments.
-  for(const x of [-21,-14,-6.5])for(const z of [-29,-20.5])apparel(k,x,z);
-  desk(-9.4,-15.7,4.4,'#b39286');actor(-9.33,-16.8,'#b78084','watch');
-  node(-9.4,-14.35,'Buy a mall shirt','The shop assistant folds your new Leonida shirt.','apparel','Loom');
-  // Eight distinct cabinets line a dark arcade. The cabinet at the entrance is playable.
-  for(let i=0;i<9;i++)arcadeCabinet(k,4.65+i*2.12,-21.4,i%2?'#5c586f':'#536f75',i);
-  sign(13,2.84,-37.76,6.2,1.16,'Pulse','CABINET FLOOR','#34344f','#f2c391');
-  for(const x of [4.3,12.7,21.2])box(x,3.31,-22.1,4.5,.095,.19,x<10?'#94ded1':'#e2a2a1',lit);
-  node(13.18,-19.86,'Play Tide Runner','Five waves. Tap as the buoy crosses the lit zone.','arcade','Pulse Arcade');
-  actor(6.75,-20.33,'#caa76a','watch',0);
-  // Cinema has a continuously animated original short projected over the seating rows.
+  for(const x of [-11.66,-2.02,2.02,11.66])k.solid(x,-10.04,.20,9.65,3.8,'#bdad91');
+  sign(0,3.29,-14.83,3.66,.62,'Market Crossing','','#51766c');
+  k.shelf(-16.66,-14.08,7.32,2,'books');k.shelf(-20.58,-9.55,4.36,1.81,'books',true);
+  desk(-15.83,-8.8,3.55,wood);actor(-15.83,-9.86,'#828d76');
+  node(-15.83,-7.48,'Buy a paperback','The bookseller slips a tide-chart bookmark inside your book.','book','Tidal Pages');
+  apparel(k,-6.62,-11.97);apparel(k,-8.62,-8.88);desk(-4.39,-7.64,2.75,'#b39286');
+  actor(-4.31,-8.72,'#b78084','watch',Math.PI);
+  node(-4.39,-6.34,'Buy a mall shirt','The assistant folds your new Leonida shirt.','apparel','Loom');
+  for(let i=0;i<5;i++)arcadeCabinet(k,3.56+i*1.55,-10.93,i%2?'#5c586f':'#536f75',i);
+  for(const x of [4.68,8.44])box(x,2.63,-11.42,2.7,.075,.14,x<6?'#94ded1':'#e2a2a1',lit);
+  sign(6.65,2.92,-14.81,5.4,.94,'Pulse','CABINET FLOOR','#34344f','#f2c391');
+  node(6.66,-9.42,'Play Tide Runner','Five waves. Tap as the buoy crosses the lit zone.','arcade','Pulse Arcade');
+  actor(8.27,-10.02,'#caa76a','watch',0);
   const film=k.atlas(368,150,(c,w,h)=>movieFrame(c,w,h,0)),fc=film.getContext('2d');let last=-1,showStart=0;
-  solid(38.4,-37.2,14,.26,4.52,'#5b5258');plaque(38.4,2.72,-37.03,12.65,3.17,film);
-  k.anim.push((t,p)=>{if(p&&Math.hypot(p.x-38.4,p.z+29)>45||t-last<.14)return;last=t;movieFrame(fc,film.width,film.height,t-showStart)});
-  for(const z of [-28,-24.4,-20.8])for(const x of [34.4,42.5])seat(x,z,5,'#9e686a',-1);
-  actor(43.32,-24.40,'#8496a1','sit',0);
-  node(38.4,-24.3,'Watch the short film','Now showing: Night Ferry, an original coastal short. The next screening starts after the crossing.',null,'Beacon Cinema',{x:38.4,z:-37.0,y:2.62});
-  // South wings retain open fronts to the major concourse.
-  for(const x of [-27,27])solid(x,27.2,.27,21.5,4.36,'#c4b599');
-  for(const x of [-8.8,8.8])solid(x,27.3,.29,21.45,4.38,'#bcaa8d');
-  for(const [x,w,n,tag,tone] of [[-40,20,'Sound Shelf','RECORDS','#856c59'],[-17.9,15.1,'Palmetto Living','HOME & GIFTS','#637d71'],[17.9,15.1,'Cay Kitchen','FOOD COURT','#9f755e'],[39,21,'Lantern Coffee','COFFEE BAR','#6c6f59']]){
-    // Two-sided suspended wayfinding can be read from the south entrance and inner loop.
-    box(x,3.99,14.4,w,.96,.46,tone);sign(x,3.99,14.654,w*.74,.84,n,tag,tone);
-    for(const s of [-1,1])box(x+s*w*.42,5.94,14.4,.05,3.2,.07,'#95866e');
-    sign(x,2.84,36.9,w*.56,1.38,n,tag,tone);
+  k.solid(16.74,-14.61,8.27,.23,3.57,'#574d54');plaque(16.74,2.32,-14.46,7.4,2.47,film);
+  k.anim.push(t=>{if(fc&&t-last>=.14){last=t;movieFrame(fc,film.width,film.height,t-showStart)}});
+  for(const z of [-10.42,-7.62])for(const x of [14.36,19.14])k.seat(x,z,3,'#9e686a',-1);
+  actor(19.14,-10.42,'#8496a1','sit',0);
+  node(16.74,-8.45,'Watch the short film','Now showing: Night Ferry, an original coastal short.',null,'Beacon Cinema',{x:16.74,z:-14.46,y:2.32});
+  const kiosks=[
+    [-16.58,'Sound Shelf','RECORDS','#856c59'],[-6.66,'Palmetto Living','HOME & GIFTS','#637d71'],
+    [2.93,'Cay Kitchen','FOOD COURT','#9f755e'],[15.72,'Lantern Coffee','COFFEE BAR','#6c6f59']
+  ];
+  for(const [x,title,sub,tone] of kiosks){
+    box(x,3.20,9.18,6.2,.71,.34,tone);sign(x,3.20,9.37,5.84,.64,title,sub,tone);
+    sign(x,3.20,8.99,5.84,.64,title,sub,tone,'#f5e7c9','back');
+    for(const side of [-1,1])box(x+side*2.9,4.52,9.18,.05,1.94,.05,'#99896e');
   }
-  // Vinyl bins and a turntable. Small homewares counter at the neighboring anchor.
-  for(const x of [-46.1,-38.6])for(const z of [22,29])k.shelf(x,z,4.6,1.23,'vinyl');
-  desk(-32.5,19.7,3.62,'#896d55');tube(-33.0,1.134,19.82,.24,.026,'#3e4142',12);tube(-33.0,1.162,19.82,.076,.009,'#b18a63',8);
-  node(-32.5,21,'Browse the record bins','A handwritten sleeve recommends After Hours, Night Ferry and Coastal FM. The listening table is turning tonight’s staff pick.',null,'Sound Shelf',{x:-33.0,z:19.82,y:1.23});
-  for(const x of [-22.1,-15.1])for(const z of [24.6,32]){
-    solid(x,z,2.9,1.15,.79,'#9b805d');tube(x-.78,.79,z,.19,.39,'#c79971',7);tube(x-.1,.79,z,.27,.20,'#8ca59a',8);tube(x+.72,.79,z,.18,.54,'#baac87',8);
-  }
-  desk(-18.8,17.6,3.9,'#879783');node(-18.8,18.85,'Buy a mall keepsake','The gift desk wraps a locally made souvenir.','shopping','Palmetto Living');
-  desk(18.1,25.1,6.45,'#b88b66');actor(18.5,24.05,'#d2ba8e','talk');
-  for(const x of [14.2,18.1,22.0]){tube(x,.37,18.3,.09,.42,'#887f67',6);tube(x,.78,18.3,.76,.11,'#c2a17c',10);g.block(x,18.3,1.48,1.48);seat(x,16.91,1,'#a68e70');}
-  node(18.1,26.5,'Order a food-court meal','The kitchen puts a hot meal on your tray.','meal','Cay Kitchen');
-  desk(38.2,23.15,6.2,'#826a50');actor(37.8,22.0,'#89987c','talk');
-  for(const x of [36.1,36.65,37.2]){box(x,1.39,23.05,.39,.65,.45,'#656f67');box(x,1.55,23.29,.26,.16,.029,'#a9d0bd',lit);}
-  for(const x of [34,42])seat(x,31.6,3,'#849b89');node(38.2,24.43,'Order a coffee','The barista hands over a fresh cup.','coffee','Lantern Coffee');
-  for(const x of [-42,-23,23,42]){seat(x,8.8,3,'#83988b');plant(x+3.1,8.3,2.15);}
-  actor(-14,1.1,'#aa7e69','idle',0,{dx:7.2,dz:0,rate:.13,phase:.4});
-  actor(21,5.3,'#6c868d','idle',0,{dx:8.2,dz:0,rate:.105,phase:2.7});
-  actor(-2.7,21,'#ac975a','idle',0,{dx:0,dz:9.3,rate:.11,phase:2.4});
-  for(const z of [-29,-13,4,21])k.glazing(-50.84,z,12.4,3.6,'left');
-  // A south-door visitor starts in sight of the fountain and directory.
-  const scene=k.finish(bounds,{x:0,z:13.2,a:0});
-  scene.present=(n,t)=>{if(n.zone==='Beacon Cinema'){showStart=t;last=-1;movieFrame(fc,film.width,film.height,0)}};
+  k.shelf(-19.35,9.77,4.65,1.19,'vinyl',true,true);desk(-15.45,10.2,3.35,'#896d55');
+  tube(-16.28,1.12,10.28,.25,.025,'#404144',12);tube(-16.28,1.15,10.28,.075,.01,'#bc9667',8);
+  node(-15.45,11.52,'Browse the record bins','A handwritten sleeve recommends After Hours, Night Ferry and Coastal FM.',null,'Sound Shelf',{x:-16.28,z:10.28,y:1.22});
+  desk(-6.52,10.16,3.64,'#879783');actor(-6.36,9.12,'#ac8e70');
+  k.solid(-9.40,10.85,1.29,2.5,.78,'#997d5d');
+  for(const [i,z] of [10.01,10.8,11.53].entries())tube(-9.4,.79,z,.23,.38+i*.09,['#c49c77','#89a79b','#b8a988'][i],8);
+  node(-6.54,11.48,'Buy a mall keepsake','The gift desk wraps a locally made souvenir.','shopping','Palmetto Living');
+  desk(2.45,9.63,4.1,'#b88b66');actor(2.49,8.55,'#d2ba8e');
+  for(const x of [-.63,4.2]){tube(x,0,12.94,.11,.84,'#887f67',7);tube(x,.84,12.94,.62,.09,'#c2a17c',9);g.block(x,12.94,1.22,1.22);k.seat(x,14.06,1,'#a68e70',-1);}
+  node(2.45,10.94,'Order a food-court meal','The kitchen puts a hot meal on your tray.','meal','Cay Kitchen');
+  desk(15.72,9.64,4.4,'#826a50');actor(15.52,8.55,'#89987c');
+  for(const x of [14.20,14.76]){box(x,1.39,9.63,.40,.63,.44,'#656f67');box(x,1.55,9.87,.26,.15,.02,'#a9d0bd',lit);}
+  k.seat(18.85,12.94,3,'#849b89');
+  node(15.72,10.94,'Order a coffee','The barista hands over a fresh cup.','coffee','Lantern Coffee');
+  k.solid(2.18,3.74,1.73,.41,1.75,'#847f67');sign(2.18,1.21,3.96,1.55,.98,'Directory','SHOPS    •    MARKET','#496b69');
+  node(2.16,5.03,'Read the atrium directory','Across the fountain are Tidal Pages, Loom, Pulse Arcade and Beacon Cinema. The near counters are Sound Shelf, Palmetto Living, Cay Kitchen and Lantern Coffee. Market Crossing is between Loom and Pulse.',null,'Atrium directory',{x:2.18,z:3.96,y:1.25});
+  actor(-12.63,-1.34,'#aa7e69','idle',0,{dx:5.56,dz:0,rate:.21,phase:.4});
+  actor(11.44,.3,'#6c868d','idle',0,{dx:6.63,dz:0,rate:.18,phase:2.7});
+  actor(6.87,4.05,'#ae9a65','idle',0,{dx:0,dz:3.26,rate:.26,phase:2.4});
+  sign(8,3.44,14.83,5.84,.83,name,'SOUTH ENTRANCE','#496b69','#f5e7c9','back');
+  k.glazing(-21.83,.38,6.1,2.45,'left');
+  const scene=k.finish(bounds,{x:8,z:13.4,a:0},
+    ['Lantern Coffee','Beacon Cinema','Pulse Arcade','Atrium directory','Cay Kitchen','Palmetto Living','Sound Shelf','Tidal Pages','Loom']);
+  scene.present=(n,t)=>{if(n.zone==='Beacon Cinema'&&fc){showStart=t;last=-1;movieFrame(fc,film.width,film.height,0)}};
   return scene;
 }

@@ -107,6 +107,6 @@ export function bindCampusPlan(root,api){
   walk.onclick=()=>{if(!chosen)return;const id=viewId,n=chosen;close();api.navigate(id,n)};
   tourButton.onclick=()=>{close();api.toggleTour()};
   el('.floorClose').onclick=()=>{close();api.resumeWalk()};
-  el('.campusBrowse').hidden=el('.tourBar').hidden=!multi;
+  el('.campusBrowse').hidden=!multi;
   return {open,close,paint,get visible(){return !sheet.hidden},destroy(){viewScene=null;preview=null;dots=[];map.onclick=null}};
 }

@@ -16,26 +16,20 @@ function walk(scene,p,x,z){
 }
 
 for(const type of ['zoo','aquarium']){
-  test(type+' has six accessible presentations and a complete circuit around its habitats',()=>{
+  test(type+' entrance puts both viewing bays within a short walk of the door',()=>{
     const scene=buildWildlifeVenue(type,geometry(false),texture),p=stateFor(scene);
     const [left,right,north,south]=scene.bounds;
-    assert.ok(right-left>75&&south-north>100);
-    assert.equal(new Set(scene.nodes.map(n=>n.zone)).size,6);
-    assert.equal(scene.nodes.length,6);
-    const row=type==='zoo'?31:27;
-    const outer=right-1.8;
-    // Walk the entire outer loop, past the benches, then return to the central gallery.
-    walk(scene,p,0,row*1.52);walk(scene,p,-outer,row*1.52);
-    walk(scene,p,-outer,-row*1.52);walk(scene,p,outer,-row*1.52);
-    walk(scene,p,outer,row*1.52);walk(scene,p,0,row*1.52);
-    for(const n of scene.nodes){
+    assert.equal(right-left,30);assert.equal(south-north,24);
+    const exhibits=scene.nodes.slice(0,2);
+    assert.ok(exhibits.every(n=>Math.hypot(n.x-p.x,n.z-p.z)<16));
+    for(const n of exhibits){
       walk(scene,p,0,p.z);walk(scene,p,0,n.z);walk(scene,p,n.x,n.z);
       assert.equal(nearest(scene,p),n,n.zone);
       assert.equal(n.kind,'exhibit');
       assert.ok(Number.isFinite(n.focus.y)&&Math.sign(n.focus.x)===Math.sign(n.x));
       const side=Math.sign(n.x);
       for(let i=0;i<90;i++)move(scene,p,side*.10,0);
-      assert.ok(side*(n.focus.x-p.x)>3,n.zone+' barrier must stop players ahead of the enclosure');
+      assert.ok(side*(n.focus.x-p.x)>2,n.zone+' barrier must stop visitors ahead of the habitat');
       walk(scene,p,n.x,n.z);
       // Compare identical simulation times so only the keeper cue can move these faces.
       scene.animate(4,p);

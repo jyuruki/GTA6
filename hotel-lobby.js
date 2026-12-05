@@ -1,5 +1,5 @@
 import {frontDoorWall} from './room-street.js';
-import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
+import {roomActor} from './room-actor.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 
 const tau=Math.PI*2;
@@ -45,17 +45,6 @@ function palmView(c,w,h,day){
     for(let j=0;j<6;j++){const width=(j%2?-1:1)*(9+rand()*26),cy=y-height;
       c.fillStyle=night?'#31474a':j%2?'#58775d':'#52715e';c.beginPath();c.moveTo(x+tilt,cy);c.quadraticCurveTo(x+tilt+width*.63,cy-13+rand()*10,x+tilt+width,cy+7+rand()*12);c.quadraticCurveTo(x+tilt+width*.43,cy-4,x+tilt,cy);c.fill();}
   }
-}
-function actor(g,role,x,z,y,yaw,color,pose){
-  const person={role,x,z,walk:0,color,pose},mesh=actorGeometry(person,true);
-  const si=Math.sin(yaw),co=Math.cos(yaw);
-  const local=(v,pt)=>{pt[0]=x+co*v[0]-si*v[2];pt[1]=y+v[1];pt[2]=z+si*v[0]+co*v[2];return pt};
-  const pts=mesh.vertices.map(v=>local(v,[0,0,0]));
-  for(const f of mesh.faces)g.face(f.ids.map(i=>pts[i]),f.color);
-  return time=>{
-    const motion=actorMovement(person,time);
-    for(let i=0;i<pts.length;i++)local(articulatePoint(mesh.vertices[i],motion,mesh.headZ),pts[i]);
-  };
 }
 export function buildHotelLobby(g,texture,day=.5){
   const {floor,wall,box,block,plaque,tube,face,node,plant}=g;
@@ -113,7 +102,7 @@ export function buildHotelLobby(g,texture,day=.5){
   box(-5.61,1.62,-5.82,1.42,1.13,.15,'#89725b');
   for(let r=0;r<3;r++)for(let k=0;k<5;k++){const x=-6.10+k*.24,y=1.26+r*.31;box(x,y,-5.70,.017,.11,.020,gold);if((r+k)%3)box(x,y-.085,-5.687,.068,.13,.032,k%2?'#bd7868':'#84a59a');}
   plant(2.60,-4.25,2.33);block(2.6,-4.25,.61,.61);
-  const inez=actor(g,'concierge',-.92,-4.02,0,Math.PI,'#355c62','talk');
+  const inez=roomActor(g,'concierge',-.92,-4.02,0,Math.PI,'#355c62','talk');
   // A bell cart holds the night arrivals' bags. The job's tagged cases are waiting outdoors.
   for(const x of [-6.49,-5.12]){
     tube(x,.15,-.69,.043,1.5,gold,7);box(x,.075,-.69,.16,.15,.15,'#464b49');
@@ -132,7 +121,9 @@ export function buildHotelLobby(g,texture,day=.5){
       block(x,z+offset,.58,.56);
     }
   }
-  const guest=actor(g,'guest',5.70,-2.50,0,Math.PI,'#be836c','sit');
+  const guest=roomActor(g,'guest',5.70,-2.50,0,Math.PI,'#be836c','sit');
+  const porter=roomActor(g,'porter',-4.89,-.04,0,-.72,'#55706a','handlebags',false);
+  const reader=roomActor(g,'guest',6.09,4.36,0,0,'#b88c6e','sit',false);
   node(5.08,-2.53,1.2,'terrace','Speak to the terrace guest');
-  return {...g,club:false,panorama:texture(1400,450,(c,w,h)=>palmView(c,w,h,day)),bounds:[-7.74,7.66,-5.72,5.72],spawn:{x:-.91,z:3.64,a:0},animate(t){inez(t);guest(t)}};
+  return {...g,club:false,panorama:texture(1400,450,(c,w,h)=>palmView(c,w,h,day)),bounds:[-7.74,7.66,-5.72,5.72],spawn:{x:-.91,z:3.64,a:0},animate(t){inez(t);guest(t);porter(t);reader(t)}};
 }

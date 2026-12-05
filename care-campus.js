@@ -1,60 +1,73 @@
-import {makeCampus,wing} from './campus-floor.js';
+import {makeCampus} from './campus-floor.js';
 
-const hospital=[
-  wing('urgent-pavilion','Urgent Care Pavilion',1,'atrium','The arrival canopy','Colored glass in the canopy follows the patient-service lines from reception to the public clinic bays.',
-    'Patient Check-in:clinic|Triage Reception:clinic|Family Waiting:lounge|Visitor Services:desk|Dispensary Window:pharmacy|Patient Transport:rehab|Overnight Pantry:cafe|Discharge Lounge:lounge'),
-  wing('imaging-court','Imaging Court',1,'gallery','The image gallery','A backlit sequence of illustrative images follows the history of the imaging department, from glass plates to digital displays.',
-    'Imaging Reception:desk|Preparation Lounge:lounge|Ultrasound Information:imaging|Medical Imaging Gallery:imaging|Patient Records:archive|Imaging Consult:clinic|Radiography Education:class|Radiology Waiting:lounge'),
-  wing('family-commons','Family Commons',1,'garden','The family garden','Raised planters and a sheltered terrace give visitors a quiet place to wait outside the family rooms.',
-    'Family Welcome:desk|Children’s Library:books|Play Studio:maker|Visitor Cafe:cafe|Family Resource Desk:desk|Quiet Room:lounge|Child Life Classroom:class|Community Pantry:market'),
-  wing('outpatient-wing','Outpatient Clinics',2,'atrium','The appointment court','Clinic names are cast into the brass directory. Colored bands on the terrazzo lead to the paired clinic entrances.',
-    'Outpatient Desk:clinic|Cardiology Waiting:lounge|Community Nursing:clinic|Orthotic Fitting:rehab|Consultation Rooms:clinic|Mobility Support:rehab|Clinic Records:archive|Patient Library:books'),
-  wing('rehabilitation','Rehabilitation Gardens',2,'rehab','The mobility garden','Different paving samples surround the practice rails. A rest terrace overlooks the accessible garden circuit.',
-    'Therapy Reception:desk|Walking Studio:rehab|Hand Therapy:maker|Daily Living Studio:home|Exercise Hall:rehab|Family Training:class|Rest Terrace:lounge|Adaptive Tools:wares'),
-  wing('specialist-centre','Specialist Centre',2,'pool','The reflecting courtyard','A shallow reflecting basin brings daylight into the specialist waiting rooms. The quiet benches sit under a ribbed canopy.',
-    'Specialist Reception:desk|Hearing Services:clinic|Vision Services:imaging|Speech Studio:class|Specialist Waiting:lounge|Appointment Support:desk|Community Pharmacy:pharmacy|Patient Consultation:clinic'),
-  wing('visitor-pavilion','Visitor Pavilion',3,'market','The visitor kitchen','A long demonstration table overlooks the visitor dining room. The glazed counters display meals and produce for the day.',
-    'Visitor Dining:food|Coffee Cart:cafe|Flower Counter:garden|Reading Room:books|Visitor Assistance:desk|Gift Counter:wares|Family Meal Room:food|Terrace Lounge:lounge'),
-  wing('health-education','Health Education Centre',3,'stage','The teaching forum','A stepped public forum faces the presentation screen. The teaching rooms open onto its upper promenade.',
-    'Teaching Reception:desk|Community Classroom:class|Lecture Theatre:cinema|Demonstration Lab:maker|Patient Resource Library:books|Nutrition Kitchen:food|Student Exhibition:art|Seminar Rooms:class'),
-  wing('community-health','Community Health Wing',3,'workshop','The outreach studio','Volunteer noticeboards flank an open activity bench. The schedule lists neighborhood events and drop-in sessions.',
-    'Community Check-in:clinic|Outreach Office:desk|Interpreter Services:desk|Health Workshop:class|Community Garden:garden|Family Support:lounge|Volunteer Room:class|District Archive:archive'),
-  wing('heritage-gallery','Hospital Heritage Gallery',4,'gallery','The founders’ gallery','A chronological display follows the hospital from a neighborhood dispensary to its present campus.',
-    'Oral History:music|Founders’ Archive:archive|Nursing Gallery:art|Historic Pharmacy:pharmacy|Photo Reading Room:photo|Public Collections:books|Archive Classroom:class|Heritage Lounge:lounge'),
-  wing('roof-terraces','Recovery Terraces',4,'garden','The sensory garden','Fragrant shrubs line the shelter walk. Raised beds and handrails divide the terrace into short accessible circuits.',
-    'Garden Welcome:desk|Shade Pavilion:lounge|Garden Workshop:garden|Recovery Studio:rehab|Quiet Reading:books|Terrace Cafe:cafe|Art Therapy:art|Visitor Sunroom:lounge'),
-  wing('wellbeing-centre','Wellbeing Centre',4,'observatory','The daylight lantern','A copper-framed lantern stands above the public forum. Daylight falls onto an inlaid compass at its base.',
-    'Wellbeing Reception:desk|Activity Studio:rehab|Patient Advocacy:desk|Reflection Room:lounge|Community Books:books|Caring Arts:maker|Public Meeting Hall:class|Skyline Dining:food')
-];
+function imagingCourt(k){
+  const {g,sign,node,actor}=k,{box,face}=g;
+  const bounds=k.enclosure(18,12,3.75,['#c2cfc5','#e3e5d6','#eadfc9','#68918b'],{south:{x:0}});
+  for(const x of [-5.7,.33,5.66])k.ceilingStrip(x,-.24,2.9,.36,3.75);
+  // The scanner is an open ring around a padded table. Visitors can see through its bore.
+  const x=-5.55,z=-3.86;
+  function ringPoint(angle,r,depth){return [x+r*Math.cos(angle),1.48+r*Math.sin(angle),z+depth];}
+  for(let i=0;i<20;i++){
+    const a=i*Math.PI/10,b=(i+1)*Math.PI/10;
+    face([ringPoint(a,1.33,.39),ringPoint(b,1.33,.39),ringPoint(b,.68,.39),ringPoint(a,.68,.39)],i%5?'#c5d3c8':'#819e9b');
+    face([ringPoint(a,1.33,-.39),ringPoint(b,1.33,-.39),ringPoint(b,1.33,.39),ringPoint(a,1.33,.39)],'#92a7a2');
+    face([ringPoint(a,.68,.39),ringPoint(b,.68,.39),ringPoint(b,.68,-.39),ringPoint(a,.68,-.39)],'#65908d');
+  }
+  g.block(x,z,2.66,.83);k.solid(x,-2.17,.79,2.62,.67,'#899b98');box(x,.78,-2.24,.93,.15,2.77,'#c9d7c4');
+  sign(x,3.06,-5.83,4.55,.75,'Imaging Court','SCANNER EDUCATION','#557c80');
+  node(-3.53,-1.89,'Visit the imaging display','The padded table runs through the open scanner. A technologist points out the matching images on the wall.',null,'Medical Imaging Gallery',{x,z,y:1.47});
+  actor(-3.47,-3.62,'#689590','watch',-.72);
+  // Rehabilitation rails and a practice mat share the same therapist station.
+  k.stripes(4.85,-3.32,4.4,2.54,'#a3b4a5');
+  for(const rz of [-4.02,-2.61]){
+    box(4.85,.95,rz,4.0,.10,.1,'#ab825b');
+    for(const rx of [3.10,6.60])box(rx,.48,rz,.09,.92,.09,'#889b93');
+    g.block(4.85,rz,4.03,.13);
+  }
+  sign(4.83,2.66,-5.84,4.04,.72,'Walking studio','MOBILITY & RECOVERY','#597c71');
+  node(4.88,-1.38,'Visit the exercise studio','A therapist lays out a new mat beside the practice rails.',null,'Walking Studio',{x:4.83,z:-3.31,y:1.24});
+  actor(7.53,-3.04,'#6d9b96','watch',.95);
+  k.seat(-6.11,3.56,3,'#7f9991');actor(-6.11,3.56,'#b19880','sit');
+  k.shelf(-7.76,1.88,2.6,1.38,'books',true);
+  node(-5.95,1.81,'Browse the family library','A storybook sits open beside the visitor copies and local newspapers.',null,'Family reading nook',{x:-7.76,z:1.88,y:1.06});
+  k.desk(5.44,2.73,3.65,'#a68466');actor(5.35,1.71,'#a18c74');
+  box(4.44,1.43,2.69,.51,.72,.47,'#596862');box(4.44,1.62,2.94,.31,.14,.022,'#9dc5ae');
+  sign(6.58,2.84,5.82,3.55,.64,'Visitor café','OPEN THROUGH VISITING HOURS','#7f6d52','#f5e7c9','back');
+  node(5.54,4.01,'Order a coffee','The volunteer pours a fresh cup.','coffee','Visitor Cafe');
+  node(7.75,3.83,'Order a visitor meal','The kitchen sends over a warm lunch tray.','meal','Visitor Dining',{x:6.69,z:2.74,y:1.14});
+  g.plant(-2.26,4.5,1.45);sign(0,3.2,5.84,3.6,.5,'Patient Reception','','#557d78','#f5e7c9','back');
+  return k.finish(bounds,{x:0,z:4.62,a:0},['Visitor Cafe','Visitor Dining','Walking Studio','Medical Imaging Gallery','Family reading nook']);
+}
 
-const police=[
-  wing('public-services','Public Services Hall',1,'atrium','The civic seal','The district seal is set into the floor below the public hall’s high canopy. Each brass marker points to a service counter.',
-    'Report Desk:report|Public Information:desk|Lost Property:property|Forms Library:archive|Appointments:desk|Visitor Waiting:lounge|Language Assistance:desk|Public Notice Room:class'),
-  wing('records-exchange','Records Exchange',1,'gallery','The map archive','Historic street plans line the public gallery. The earliest plat shows the waterfront before its seawall was built.',
-    'Public Records:archive|Copies Counter:desk|Map Reading:archive|Records Requests:desk|Microfilm Gallery:photo|Reading Room:books|Records Help:desk|Document Workshop:class'),
-  wing('neighborhood-house','Neighborhood House',1,'garden','The association garden','Neighborhood volunteers tend the raised beds. The notice stand advertises meetings in the surrounding public rooms.',
-    'Neighborhood Liaison:desk|Community Meeting:class|Youth Club:arcade|Bike Registration:sport|Visitor Cafe:cafe|Volunteer Welcome:desk|Neighborhood Archive:archive|Family Room:lounge'),
-  wing('road-services','Road Services Pavilion',2,'workshop','The street education court','A model street crossing and pavement samples are installed beside the public road-awareness displays.',
-    'Traffic Reports:report|Road Safety Studio:class|Cycle Workshop:maker|Permit Enquiries:desk|Accessible Travel:rehab|Traffic History:photo|School Travel:class|Public Counter:desk'),
-  wing('property-house','Property Reception',2,'market','The recovery hall','Numbered collection cubbies and a staffed public counter face the hall. The gallery explains the collection process.',
-    'Lost Property Desk:property|Collection Appointments:desk|Found Bicycles:sport|Document Collection:archive|Public Enquiries:desk|Claim Forms:archive|Waiting Terrace:lounge|Property Outreach:class'),
-  wing('appeals-court','Review & Appeals Centre',2,'atrium','The hearing forum','A public seating gallery overlooks the forum. Printed notices outside the meeting rooms show today’s hearing order.',
-    'Review Reception:desk|Appeals Counter:desk|Public Hearing:forum|Mediation Rooms:lounge|Forms Archive:archive|Visitor Assistance:desk|Meeting Gallery:forum|Reading Terrace:books'),
-  wing('outreach-wing','Outreach Centre',3,'garden','The neighborhood mosaic','An inlaid district map names the community groups that contributed each tile. Its panels lead to the outreach rooms.',
-    'Youth Outreach:class|District Liaison:desk|Support Waiting:lounge|Community Art:art|Language Studio:class|Family Liaison:desk|Outreach Cafe:cafe|Partner Information:books'),
-  wing('civic-academy','Public Learning Centre',3,'stage','The civic auditorium','The tiered auditorium hosts public talks. Student displays surround the central presentation screen.',
-    'Academy Welcome:desk|Public Lecture:cinema|Civic Classroom:class|Cycle Safety:sport|Media Literacy:photo|Research Library:books|Training Exhibition:art|Workshop Hall:maker'),
-  wing('support-pavilion','Visitor Support Pavilion',3,'pool','The still-water court','A low pool and shaded benches enclose the quiet support courtyard. Independent consultation rooms face the garden.',
-    'Support Reception:desk|Private Waiting:lounge|Visitor Liaison:desk|Resource Library:books|Community Support:class|Quiet Gallery:art|Interpreter Desk:desk|Family Lounge:lounge'),
-  wing('history-house','District History House',4,'gallery','The district timeline','Portraits and street photography follow the district’s growth. An oral-history booth plays the voices of former residents.',
-    'Station History:archive|Oral History Booth:music|Badge Collection:wares|District Photo Room:photo|Community Archive:archive|Heritage Books:books|Public Exhibition:art|History Classroom:class'),
-  wing('assembly-terrace','Assembly Terrace',4,'garden','The open assembly terrace','Stone benches face a small open-air platform. The terrace is used for public meetings and neighborhood events.',
-    'Public Assembly:forum|Local Groups:class|Volunteer Office:desk|Courtyard Garden:garden|Terrace Reading:books|Civic Cafe:cafe|Community Noticeboard:archive|Council Gallery:forum'),
-  wing('public-forum','Coastal Civic Forum',4,'screen','The public briefing theatre','A wall-sized screen overlooks the public presentation area. A glazed foyer connects the meeting halls and press gallery.',
-    'Forum Reception:desk|Press Gallery:photo|Public Briefing:forum|Public Broadcast:cinema|Civic Resource Library:books|Community Reports:report|Visitor Room:lounge|Forum Coffee:cafe')
-];
+function recordsExchange(k){
+  const {g,sign,node,actor}=k,{box}=g;
+  const bounds=k.enclosure(18,12,3.75,['#c7c5b4','#dedac7','#e7dfc8','#6b7f80'],{south:{x:0}});
+  for(const x of [-5.4,0,5.4])k.ceilingStrip(x,-.32,3.13,.34,3.75);
+  for(let i=0;i<7;i++){
+    const x=-7.58+i*.88;k.solid(x,-5.36,.84,.7,1.71,'#798a84');
+    for(const y of [.35,.8,1.28]){box(x,y,-4.99,.77,.39,.03,'#91a097');box(x,y+.04,-4.969,.28,.055,.02,'#d6cab0');}
+  }
+  k.desk(-4.76,-2.04,4.05,'#697f77');actor(-4.71,-3.05,'#637d85');
+  sign(-4.83,2.70,-5.82,5.23,.83,'Records Exchange','MAPS    •    DOCUMENT COPIES','#52695e');
+  node(-4.70,-.75,'Request a document copy','The clerk pulls a reference slip from the district files.',null,'Copies Counter');
+  k.solid(4.66,-2.3,4.02,1.28,.85,'#958569');
+  box(4.66,.88,-2.3,3.6,.036,1.08,'#c8bd93');
+  for(let i=0;i<6;i++)box(3.13+i*.52,.911,-2.31,.036,.009,1.0,'#7f9489');
+  for(const rz of [-2.67,-2.34,-1.99])box(4.66,.92,rz,3.55,.009,.039,'#839790');
+  sign(4.64,2.56,-5.83,4.05,.77,'Map reading','WATERFRONT PLATS','#536f6a');
+  node(4.69,-.81,'Read the waterfront plat','The earliest street survey still shows the shoreline before the seawall was built.',null,'Map Reading',{x:4.65,z:-2.3,y:.95});
+  actor(6.13,-3.59,'#918671','watch',Math.PI);
+  k.desk(-5.27,3.52,3.46,'#a08868');actor(-5.17,2.49,'#586f79','talk',Math.PI,null,'officer');
+  for(let i=0;i<3;i++)box(-6.35+i*.6,1.27,3.53,.48,.33,.47,['#bb9a72','#81978a','#9c8c7d'][i]);
+  node(-5.27,4.83,'Ask about lost property','An officer checks the claim register against the numbered collection boxes.',null,'Lost Property Desk');
+  k.seat(5.93,3.51,3,'#858d83');actor(6.68,3.51,'#b08065','sit');
+  sign(5.05,1.85,5.81,3.85,1.25,'Neighborhood house','BIKE REGISTRATION    •    SATURDAY','#6c795e','#f5e7c9','back');
+  node(4.07,4.62,'Check the meeting schedule','Registration opens Saturday morning. A neighborhood meeting follows at noon.',null,'Neighborhood House',{x:5.05,z:5.81,y:1.85});
+  actor(.64,-1.95,'#749190','idle',0,{dx:0,dz:2.62,rate:.31,phase:.8});
+  g.plant(-7.93,.23,1.41);sign(0,3.16,5.83,3.65,.51,'Public Lobby','','#536b68','#f5e7c9','back');
+  return k.finish(bounds,{x:0,z:4.64,a:0},['Neighborhood House','Map Reading','Copies Counter','Lost Property Desk']);
+}
 export function careCampus(venue){
-  const policeStation=venue.type==='police';
-  return makeCampus(venue,policeStation?police:hospital,policeStation?'Public Lobby':'Patient Reception',
-    policeStation?'Four public levels of neighborhood services, civic archives, hearing rooms and community facilities.':'Four public levels connecting clinics, visitor facilities, rehabilitation gardens and teaching rooms.');
+  if(venue.type==='police')return makeCampus(venue,'Public Lobby',{id:'records-exchange',name:'Records Exchange',build:recordsExchange});
+  return makeCampus(venue,'Patient Reception',{id:'imaging-court',name:'Imaging Court',build:imagingCourt});
 }

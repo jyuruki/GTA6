@@ -2,6 +2,7 @@ import {attachRoomView,doorCorners,doorDepth,frontDoorWall} from './room-street.
 import {legacyPlacement} from './legacy-sites.js';
 import {routeToNode,openFloor} from './venue-routes.js';
 import {verticalLook,horizontalLook} from './look-controls.js';
+import {roomActor} from './room-actor.js';
 import {buildHotelLobby} from './hotel-lobby.js';
 import {buildMarinaOffice,drawChannelChart,keysWindow} from './marina-office.js';
 // Hand-built walkable locations. The canvas renderer also works in WebViews without WebGL.
@@ -153,7 +154,24 @@ function clubScene(){
   for(const s of [-1,1])plant(s*5.67,8.6,1.62);
   P(-7.9,2.85,6.0,1.66,1.66,recordCover(0),{side:'left'});
   P(-7.9,2.85,8.28,1.66,1.66,recordCover(2),{side:'left'});
-  return {...g,club:true,spawn:{x:0,z:8.9,a:0},bounds:[-7.67,7.67,-10.64,10.64]};
+  // The central aisle stays open from the threshold to Dre’Quan.
+  const crowd=[
+    ['bartender',-6.57,.87,0,Math.PI/2,'#6aa69e','talk'],
+    ['dj',1.89,-9.41,.36,Math.PI,'#be9f6d','talk'],
+    ['guest',-2.18,-2.28,0,2.42,'#dc957c','dance'],
+    ['guest',-2.92,-1.18,0,-.64,'#7fafa8','dance'],
+    ['guest',2.39,-.65,0,-1.12,'#c07192','dance'],
+    ['guest',3.42,-1.15,0,1.98,'#8298b9','dance'],
+    ['guest',2.82,4.88,0,2.34,'#779c99','phone'],
+    ['guest',-2.60,5.32,0,-2.39,'#b98671','talk'],
+    ['guest',6.80,.32,.08,-Math.PI/2,'#e2ad77','sit'],
+    ['guest',6.78,4.70,.08,-Math.PI/2,'#8b9aab','sit']
+  ].map(args=>roomActor(g,...args,false));
+  for(const [x,z] of [[-3.4,6.18],[3.5,6.25]]){
+    T(x,.02,z,.37,.09,'#725667');T(x,.10,z,.065,.91,'#a08896');T(x,1.01,z,.53,.10,'#c78e94');
+    T(x+.11,1.11,z,.067,.18,'#ceb890');T(x-.14,1.11,z+.11,.06,.15,'#83bfb6');C(x,z,1.06,1.06);
+  }
+  return {...g,club:true,animate(t){for(const update of crowd)update(t)},spawn:{x:0,z:8.9,a:0},bounds:[-7.67,7.67,-10.64,10.64]};
 }
 
 function apartmentScene(){
@@ -192,8 +210,21 @@ function apartmentScene(){
   B(2.94,2.79,-1.93,.034,.78,.034,'#9e8871');T(2.94,2.30,-1.93,.286,.19,'#9d7d62');T(2.94,2.285,-1.93,.24,.037,'#ffe4ad',12,true);
   plant(-6.05,-4.41,1.79);plant(5.84,-6.76,1.67);
   B(-4.78,.52,-6.77,.76,.13,.92,'#cb9e74');B(-4.78,.84,-7.15,.78,.61,.12,'#b88f72');C(-4.78,-6.77,.8,.96);
+  // A small breakfast setting occupies the balcony beside its existing chair.
+  T(-3.73,.03,-6.92,.27,.055,'#697c70');T(-3.73,.09,-6.92,.05,.57,'#748575');T(-3.73,.66,-6.92,.47,.07,'#c39e76');
+  C(-3.73,-6.92,.94,.94);T(-3.64,.73,-6.96,.081,.12,'#f1dcc0');B(-3.86,.75,-6.83,.25,.035,.18,'#839285');
+  // The fan's hub and tip positions share the same fixed ceiling mounting.
+  T(-2.5,2.92,-.40,.07,.30,'#857366');T(-2.5,2.85,-.40,.18,.13,'#9c866d');
+  const blades=[];
+  for(let j=0;j<3;j++){
+    const verts=[[.12,-.10],[.94,-.13],[1.02,.06],[.26,.13]].map(([r,v])=>({r,v,p:[0,2.91,0]}));
+    const turn=t=>{const a=j*TAU/3+t*1.85,co=Math.cos(a),si=Math.sin(a);for(const {r,v,p} of verts){p[0]=-2.5+co*r-si*v;p[2]=-.40+si*r+co*v}};
+    turn(0);const points=verts.map(v=>v.p);g.face(points,'#8a715d');
+    const face=g.faces[g.faces.length-1];
+    blades.push(t=>{turn(t);for(const k of [0,2])face.ctr[k]=points.reduce((n,p)=>n+p[k],0)/4});
+  }
   node(2.55,-1.61,1.65,'goal','Pick up keys');node(-1.33,3.73,1.25,'music','Play a record');
-  return {...g,club:false,spawn:{x:.09,z:4.7,a:.18},bounds:[-6.57,6.57,-7.72,5.20],panorama:scenery()};
+  return {...g,club:false,spawn:{x:.09,z:4.7,a:.18},bounds:[-6.57,6.57,-7.72,5.20],panorama:scenery(),animate(t){for(const spin of blades)spin(t)}};
 }
 
 function stateFor(scene){return {...scene.spawn,pitch:-.045,step:0,walking:false};}
@@ -300,6 +331,7 @@ function renderer(canvas,scene,{preview=false}={}){
       const y=horizon-ph*230/pano.height;
       for(let x=off;x<w;x+=pw)c.drawImage(pano,x,y,pw+.5,ph);
     }
+    if(!preview&&scene.paintBackdrop)scene.paintBackdrop(p,t,{eye,fov:2*Math.atan(h/(2*focal))*180/Math.PI});
     if(!preview&&scene.worldBackdrop){
       const image=scene.worldBackdrop(p,{eye:eye-(p.floorY||0),fov:2*Math.atan(h/(2*focal))*180/Math.PI});
       if(image)c.drawImage(image,0,0,w,h);

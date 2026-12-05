@@ -17,48 +17,56 @@ function walkLine(scene,line,name){
   }
 }
 for(const type of ['zoo','aquarium']){
-  test(type+' walking circuit uses reciprocal physical gateways, continuous paths, and 10.5 km of distinct public trail',()=>{
-    const campus=wildlifeCampus({type});
-    const entrances=new Map();let length=0,stations=0,shortcuts=0;
+  test(type+' fits all species along a compact, connected walk',()=>{
+    const campus=wildlifeCampus({type}),entrances=new Map(),species=new Set();
+    let length=0,stops=0,depth=0;
+    assert.equal(campus.sections.length,3);
     for(const [i,section] of campus.sections.entries()){
-      const scene=section.build(geometry(false),image);
+      const scene=section.build(geometry(false),image),[l,r,n,s]=scene.bounds;
+      const localWalk=trailDistances(scene.tour);
+      assert.ok(r-l<=38&&s-n<=44);depth+=s-n;
       assert.equal(scene.tour.length,new Set(scene.tour.map(p=>p.x+'|'+p.z)).size);
       entrances.set(section.id,scene.gates.map(g=>g.to));
       for(const gate of scene.gates){
         assert.ok(openFloor(scene,gate.x,gate.z),section.id+' '+gate.to);
         assert.ok(Number.isFinite(gate.a));assert.ok(gate.label);
+        assert.ok(Math.min(gate.z-n,s-gate.z)<.5,section.id+' meets the adjoining plot');
         assert.ok(scene.walkPaths.some(line=>line.some(p=>dist(p,gate)<.00001)),section.id+' unattached gate to '+gate.to);
       }
-      for(const n of scene.nodes){
-        assert.ok(openFloor(scene,n.x,n.z),n.zone);
-        assert.equal(nearest(scene,n),n);
-        assert.ok(scene.tour.some(p=>dist(n,p)<.001),n.zone+' is absent from the full tour');
+      for(const stop of scene.nodes){
+        assert.ok(openFloor(scene,stop.x,stop.z),stop.zone);assert.equal(nearest(scene,stop),stop);
+        assert.ok(scene.tour.some(p=>dist(stop,p)<.001),stop.zone+' missing from tour');
+        assert.ok(stop.message.length>32&&Number.isFinite(stop.focus.y));
       }
+      for(const line of scene.walkPaths)walkLine(scene,line,section.id);
+      for(const [j,p] of scene.tour.slice(1).entries())assert.ok(dist(p,scene.tour[j])<12,section.id+' unoccupied walk');
       if(i){
-        const entrance=scene.gates.find(g=>g.to===campus.sections[i-1].id);
-        assert.ok(dist(scene.tour[0],entrance)<.001);
-        const exit=scene.gates.find(g=>g.to===(campus.sections[i+1]?.id||'entry'));
-        assert.ok(dist(scene.tour.at(-1),exit)<.001);
-        const sectionLength=trailDistances(scene.tour);
-        assert.ok(sectionLength>850&&sectionLength<1500,section.name+' local walk '+sectionLength);
-        assert.ok(scene.nodes.length>=11);
-        for(let j=1;j<scene.walkPaths.length;j++)walkLine(scene,scene.walkPaths[j],section.id+' shortcut '+j);
-        shortcuts+=scene.walkPaths.length-1;
-        const baseline=scene.faces.length;
-        scene.animate(0,scene.tour[0]);assert.ok(scene.faces.length<baseline*.8,section.id+' geometry near entry');
-        for(const n of scene.nodes.filter((_,j)=>j%2===0)){
-          scene.animate(4,n);const before=new Map(scene.faces.map(f=>[f,f.ctr.slice()]));
-          assert.equal(scene.present(n,2),n.message);scene.animate(4,n);
-          // Perched macaws react through their animated necks/wings at the station and keep their feet on the perch.
-          if(!n.label.includes('macaws'))assert.ok(scene.faces.some(f=>before.has(f)&&Math.hypot(f.ctr[0]-before.get(f)[0],f.ctr[2]-before.get(f)[2])>.3),n.zone+' responds to an exhibit cue');
+        const back=scene.gates.find(g=>g.to===campus.sections[i-1].id);
+        assert.ok(dist(scene.tour[0],back)<.001);
+        const next=campus.sections[i+1];
+        if(next)assert.ok(dist(scene.tour.at(-1),scene.gates.find(g=>g.to===next.id))<.001);
+        assert.equal(scene.nodes.length,11);assert.ok(localWalk<64);
+        for(const [,kind] of section.animals)species.add(kind);
+        for(const stop of scene.nodes.filter((_,j)=>j%2===0)){
+          scene.animate(4,stop);const before=scene.faces.map(f=>f.ctr.slice());
+          assert.equal(scene.present(stop,2),stop.message);scene.animate(4,stop);
+          assert.ok(scene.faces.some((f,j)=>Math.hypot(f.ctr[0]-before[j][0],f.ctr[2]-before[j][2])>(stop.label.includes('macaws')?.001:.3)),stop.zone+' reacts to a keeper cue');
         }
       }
-      walkLine(scene,scene.tour,section.id);
-      length+=trailDistances(scene.tour);stations+=scene.nodes.length;
+      if(type==='zoo'){
+        assert.equal(scene.sky,'zoo');
+        // No roof spans the walkway at eye height or above it on either public trail.
+        for(const p of scene.tour.filter(p=>p.kind==='exhibit'||p.name)){
+          const overhead=scene.walls.filter(f=>f.ctr[1]>2.5&&Math.abs(f.n[1])>.8&&f.pts.every(v=>v[1]>2.5));
+          assert.ok(!overhead.some(f=>Math.min(...f.pts.map(v=>v[0]))<p.x&&Math.max(...f.pts.map(v=>v[0]))>p.x&&
+            Math.min(...f.pts.map(v=>v[2]))<p.z&&Math.max(...f.pts.map(v=>v[2]))>p.z),p.name+' stays outdoors');
+        }
+      }
+      length+=localWalk;stops+=scene.nodes.length;
     }
-    for(const l of campus.links){assert.ok(entrances.get(l.a).includes(l.b));assert.ok(entrances.get(l.b).includes(l.a));}
-    assert.ok(length>10500,'too short: '+length);assert.ok(stations>=120);assert.ok(shortcuts>=40);
-    console.log(type+' public walk '+(length/1000).toFixed(3)+' km, '+Math.round(length/1.45/60)+' walking minutes, '+stations+' stops, '+shortcuts+' local shortcuts');
+    for(const link of campus.links){assert.ok(entrances.get(link.a).includes(link.b));assert.ok(entrances.get(link.b).includes(link.a));}
+    assert.equal(species.size,12,'distinct species beyond the entry exhibits');
+    assert.ok(depth<=112&&length<160);assert.equal(stops,type==='zoo'?24:27);
   });
 }
 

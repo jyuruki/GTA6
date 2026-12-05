@@ -93,6 +93,8 @@ export function actorGeometry(p,detail=true){
     let elbow=[s*.246,shoulderY-.292,shoulderZ+.013],hand=[s*.235,shoulderY-.534,shoulderZ-.032];
     if(pose==='watch'||pose==='talk'){
       if(s>0){elbow=[.30,shoulderY-.215,depth-.057];hand=[.23,shoulderY-.17,depth-.284]}
+    }else if(pose==='dance'){
+      elbow=[s*.36,shoulderY-.12,depth-.05];hand=[s*.43,shoulderY+(s>0?.18:-.02),depth-.18];
     }else if(pose==='phone'&&s>0){
       elbow=[.352,shoulderY-.160,depth-.064];hand=[.152,shoulderY+.124,depth-.043];
     }else if(pose==='wave'&&s>0){
@@ -125,7 +127,7 @@ export function actorGeometry(p,detail=true){
 export function actorMovement(p,time){
   const phase=p.walk||time*2.15+(p.x%4)*.7;
   const goal=p.pose,staged=goal&&goal!=='idle';
-  const amount=staged?({wave:.26,talk:.19,line:.25,fish:.13,phone:.035,watch:.065,helm:.035,sit:.04,carry:.11,luggage:.05,handlebags:.15}[goal]||.10):p.walk?1:.065;
+  const amount=staged?({dance:.82,wave:.26,talk:.19,line:.25,fish:.13,phone:.035,watch:.065,helm:.035,sit:.04,carry:.11,luggage:.05,handlebags:.15}[goal]||.10):p.walk?1:.065;
   const gaze=(goal==='talk'?.17:goal==='watch'?.28:goal==='helm'?.07:.11)*Math.sin(time*.85+(p.z%6));
   const swing=Math.sin(phase),leg=swing*.53*(p.walk?1:0),arm=-swing*.39*amount;
   return {phase,gaze,amount,legs:p.walk?1:0,legCos:Math.cos(leg),legSin:Math.sin(leg),

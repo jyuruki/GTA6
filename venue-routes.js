@@ -104,18 +104,19 @@ export function routeToNode(scene,from,node){
   let head=0,tail=1,goal=-1;queue[0]=start;parent[start]=start;
   while(head<tail){
     const i=queue[head++],p=point(i);
-    if(distance(p,node)<1.45){goal=i;break}
+    if(distance(p,node)<1.45&&clearLeg(scene,p,node)){goal=i;break}
     const x=i%cols,z=Math.floor(i/cols);
     for(const [dx,dz] of directions){
       const xx=x+dx,zz=z+dz,j=zz*cols+xx;
       if(xx<0||zz<0||xx>=cols||zz>=rows||!mask[j]||parent[j]>=0)continue;
       if(dx&&dz&&(!mask[z*cols+xx]||!mask[zz*cols+x]))continue;
+      if(!clearLeg(scene,p,point(j)))continue;
       parent[j]=i;queue[tail++]=j;
     }
   }
   if(goal<0)return null;
   const path=[];for(let i=goal;;i=parent[i]){path.unshift(point(i));if(i===start)break}
-  if(clearLeg(scene,path.at(-1),node))path.push({x:node.x,z:node.z});
+  path.push({x:node.x,z:node.z});
   path.unshift({x:from.x,z:from.z});const result=[];
   for(let i=0;i<path.length-1;){let j=path.length-1;while(j>i+1&&!clearLeg(scene,path[i],path[j]))j--;result.push(path[j]);i=j}
   return result;

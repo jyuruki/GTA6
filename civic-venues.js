@@ -1,86 +1,65 @@
-import {venueFittings,lit,wood,white} from './venue-fittings.js';
+import {venueFittings,lit,wood} from './venue-fittings.js';
 import {buildMall} from './mall-interior.js';
 
 function hospital(k,name){
-  const {g,solid,sign,seat,desk,node,actor}=k,{box,tube,plant}=g;
-  const bounds=k.enclosure(34,26,4.25,['#d3d6c8','#e6e5d8','#f2e9d7','#739a98']);
-  for(const x of [-11,0,11])for(const z of [-8,0,8])k.ceilingStrip(x,z,2.8,.7,4.25);
-  k.stripes(-5.1,.8,.11,21,'#619c99');k.stripes(5.1,.8,.11,21,'#cc9972');
-  desk(0,-3,5.5,'#719994');actor(-.55,-3.95,'#5b8f93','talk',Math.PI);
-  sign(0,3.07,-12.81,7.4,1.55,name,'PATIENT SERVICES','#426c73');
-  tube(-2.1,1.11,-3.03,.13,.055,'#c1a15f');box(-1.68,1.17,-3.0,.34,.11,.13,white);
-  // Lit triage marker and folded privacy curtains flank the open bays.
-  sign(-9.3,2.78,-4.73,4.55,.8,'Emergency','TRIAGE 01–02','#a26660');
-  box(-9.3,3.28,-4.79,4.8,.13,.24,'#9caaa0');
-  for(const x of [-11,-7.6])box(x,3.74,-4.79,.045,.88,.05,'#838f85');
-  for(let i=0;i<7;i++)box(-15.5+i*.16,1.76,-5.53,.17,1.86,.12+(i%2)*.10,i%2?'#95b8ad':'#acc7ba');
-  box(-13.4,2.83,-5.6,5.1,.06,.06,'#849c96');
-  box(-2.02,1.29,-2.82,.79,.48,.07,'#6f8c88');
-  sign(-2.02,1.29,-2.769,.70,.38,'Check-in','','#476c6b');
-  sign(9.52,2.68,-5.37,4.1,.70,'Pharmacy','','#57837b');
-  for(const x of [7.99,10.98])box(x,3.67,-5.44,.04,1.95,.05,'#96a59b');
-  node(0,-1.85,'Check in for treatment','The nurse checks your chart.','treatment','Patient services');
-  for(const x of [-6.6,6.6])solid(x,-8.4,.18,8.8,3.25,'#b2c5bf');
-  for(const x of [-14,-10.8]){
-    solid(x,-8.9,1.23,2.6,.55,'#889b9a');box(x,.66,-8.9,1.14,.19,2.48,'#e3dfce');
-    box(x,.82,-9.73,.88,.13,.52,'#f4ebd6');box(x,.788,-8.55,1.13,.055,1.55,'#94b3a8');
-    box(x-1.03,1.28,-9.3,.08,2.24,.08,'#9fa7a2');box(x-1.03,2.17,-9.3,.34,.065,.09,'#9fa7a2');
-    box(x-.94,1.90,-9.3,.12,.31,.08,'#c5d4c6');
-    box(x,1.77,-12.76,2.4,.56,.2,'#c0c9bd');box(x,1.77,-12.64,1.8,.08,.045,'#6c9b91');
-  }
-  sign(-11.5,2.95,-12.75,5.4,1.25,'Triage','BAYS 01–02','#85716e');
-  actor(-8.2,-8.35,'#5b8589','watch',.9);node(-8.65,-6.65,'Speak to the triage nurse','Nurse Vega: The bays are set for the next handover. The front desk can check you in.',null,'Triage bays',{x:-8.2,z:-8.35,y:1.55});
-  desk(11.2,-7.7,4.5,'#b39c7a');actor(11.5,-8.7,'#d8d9c4','watch',Math.PI);
-  for(const x of [9.5,12.8])k.shelf(x,-11.85,2.6,1.55,'market');
-  sign(11,2.92,-12.76,5.4,1.17,'Dispensary','PRESCRIPTION WINDOW','#486969');
-  node(11.2,-6.42,'Speak at the dispensary','Pharmacist Hale: The clinic sends us its prescriptions after the visit. Reception is across the hall.',null,'Dispensary');
-  for(const z of [2.2,5.6])seat(-10.8,z,5,'#779697');
-  for(const z of [3.6,7.3])seat(10.1,z,4,'#b39a79');
-  actor(-11.63,2.24,'#c68269','sit',Math.PI);actor(10.13,7.32,'#8597ac','sit',Math.PI);
-  plant(-14.8,8.5,2.45);plant(14,1.4,1.9);k.glazing(-16.84,2.1,12,2.25,'left');
-  box(-10.70,1.10,3.08,.095,1.95,.12,'#87988c');box(-10.70,1.74,3.08,2.16,1.02,.14,'#677e78');
-  sign(-10.70,1.74,3.168,2.01,.89,'Visiting hours','RECEPTION    •    DISPENSARY','#456a66');
-  g.block(-10.70,3.08,.23,.29);
-  node(-10.65,6.85,'Read the waiting-room board','The board lists triage, patient services and the dispensary. Visiting hours run through the evening.',null,'Waiting room',{x:-10.7,z:3.1,y:1.6});
-  box(-3.98,2.18,-12.72,.36,1.24,.09,'#b76455');box(-3.98,2.18,-12.71,1.27,.36,.09,'#b76455');
-  return k.finish(bounds,{x:0,z:4.85,a:0});
+  const {g,sign,desk,node,actor}=k,{box}=g;
+  const bounds=k.enclosure(23,16,3.9,['#d3d6c8','#e6e5d8','#f2e9d7','#739a98'],{south:{x:4.8},north:{x:0}});
+  for(const x of [-7,0,7])for(const z of [-4,3.6])k.ceilingStrip(x,z,3,.38,3.9);
+  k.stripes(0,0,.16,15.7,'#719e96');k.stripes(-3.4,-.6,6.8,.14,'#719e96');
+  sign(-5.8,2.96,-7.87,6.3,1,name,'PATIENT SERVICES','#426c73');
+  desk(-5.9,-1.3,4,'#719994');actor(-5.65,-2.3,'#5b8f93','talk');
+  node(-5.9,-.05,'Check in for treatment','The nurse checks your chart.','treatment','Patient services');
+  // A bed, privacy curtain and IV pole form a triage bay behind the staffed desk.
+  k.solid(-8.4,-5.45,1.1,2.5,.54,'#889b9a');box(-8.4,.65,-5.45,1.16,.17,2.5,'#e3dfce');
+  box(-8.4,.78,-6.24,.91,.13,.52,'#f3ead5');box(-8.4,.77,-5.14,1.13,.07,1.46,'#94b3a8');
+  box(-9.55,1.18,-5.7,.07,2.32,.07,'#92a49d');box(-9.42,2.34,-5.7,.35,.07,.07,'#92a49d');
+  box(-9.35,2.07,-5.7,.14,.40,.09,'#bdd2c9');
+  for(let i=0;i<6;i++)box(-10.43+i*.15,1.79,-3.7,.17,1.93,.1+(i%2)*.09,'#a3c2b4');
+  box(-9.16,2.79,-3.7,2.95,.06,.07,'#81978c');sign(-3.6,2.4,-7.86,2.8,.69,'Triage','BAY 01','#966b62');
+  actor(-4.1,-5.84,'#65888e','watch',-.42);
+  node(-4.45,-4.62,'Speak to the triage nurse','Nurse Vega straightens the curtain and checks the next handover time.',null,'Triage bays',{x:-4.1,z:-5.84,y:1.56});
+  desk(6.65,-4.65,4.15,'#aa9878');k.shelf(7.1,-7.15,5,1.6,'market');actor(6.75,-5.63,'#d7d5bc');
+  sign(7.1,2.73,-7.85,4.35,.8,'Dispensary','PRESCRIPTION WINDOW','#557d70');
+  node(6.65,-3.32,'Speak at the dispensary','Pharmacist Hale is sorting the afternoon prescriptions. You can check in at the reception counter.',null,'Dispensary');
+  sign(0,3.22,-7.84,3.7,.50,'Imaging Court','','#557d78');
+  k.seat(-6.9,4.9,4,'#789799');actor(-7.3,4.92,'#c68269','sit');k.seat(8.36,3.68,3,'#b59b76');
+  actor(2.13,1.0,'#7d97a4','idle',0,{dx:0,dz:2.25,rate:.39,phase:2});
+  k.glazing(-11.32,3,5.4,1.85,'left');
+  sign(-6.66,1.75,7.81,3.8,1.10,'Visiting hours','RECEPTION    •    DISPENSARY','#456a66','#f5e7c9','back');
+  node(-5.0,6.15,'Read the waiting-room board','The duty roster lists patient services, the pharmacy and the imaging team.',null,'Waiting room',{x:-6.66,z:7.8,y:1.75});
+  g.plant(9.8,.1,1.55);
+  return k.finish(bounds,{x:4.8,z:6.3,a:0},['Waiting room','Patient services','Triage bays','Dispensary']);
 }
 
 function police(k,name){
-  const {g,solid,sign,seat,desk,node,actor}=k,{box,plant}=g;
-  const bounds=k.enclosure(31,24,4.1,['#bdbdaf','#d8d3be','#e6e2d1','#5e7580']);
-  for(const x of [-9,0,9])for(const z of [-7,2,8])k.ceilingStrip(x,z,2.8,.53,4.1);
-  desk(0,-3.2,6.2,'#506574');actor(-.4,-4.2,'#34485a','talk',Math.PI,null,'officer');
-  sign(0,2.95,-11.82,7.45,1.48,name,'PUBLIC COUNTER','#294c61','#ecce8a');
-  // The brass civic shield is a recessed casting, with its coast-and-sun device.
-  const crestX=-2.28,crestZ=-2.69;
-  g.face([[crestX-.30,.84,crestZ],[crestX+.30,.84,crestZ],[crestX+.26,.48,crestZ],[crestX,.32,crestZ],[crestX-.26,.48,crestZ]],'#dec189',{emit:true});
-  g.face([[crestX-.22,.77,crestZ+.008],[crestX+.22,.77,crestZ+.008],[crestX+.17,.52,crestZ+.008],[crestX,.40,crestZ+.008],[crestX-.17,.52,crestZ+.008]],'#6c7e83');
-  box(crestX,.66,crestZ+.024,.24,.067,.02,'#e2c28d',lit);
-  for(const x of [-8.3,8.3]){box(x,2.85,-3.46,3.45,.61,.16,'#5c7079');sign(x,2.86,-3.362,3.28,.53,x<0?'Records':'Liaison','','#435c65','#f2dcaf');for(const side of [-1,1])box(x+side*1.14,3.61,-3.47,.04,.91,.05,'#87877d');}
-  node(0,-1.95,'File an incident report','The desk officer opens an incident record.','report','Public counter');
-  // Glazed public-side dividers leave walk-through openings at the front of each office.
-  for(const x of [-6.65,6.65]){
-    solid(x,-7.9,.18,7.45,1.12,'#8a958d');
-    box(x,1.95,-8.0,.12,1.55,7.25,'#849f9f');box(x,2.76,-8,.18,.09,7.3,'#676e69');
-    for(const z of [-11.48,-9.1,-6.9,-4.5])box(x,1.97,z,.17,1.64,.085,'#6c726a');
+  const {g,sign,desk,node,actor}=k,{box}=g;
+  const bounds=k.enclosure(22,15,3.9,['#bdbdaf','#d8d3be','#e6e2d1','#5e7580'],{south:{x:4.6},north:{x:0}});
+  for(const x of [-6.9,1,7])for(const z of [-4.1,3])k.ceilingStrip(x,z,2.6,.36,3.9);
+  desk(-3.9,-1.2,4.5,'#536a78');actor(-4,-2.24,'#34485a','talk',Math.PI,null,'officer');
+  box(-5.25,.67,-.70,.40,.48,.06,'#c4a56c');sign(-5.25,.68,-.659,.36,.39,'VC','','#59757c','#efd9a4');
+  node(-3.9,.1,'File an incident report','The desk officer opens an incident record.','report','Public counter');
+  sign(-6.25,3.02,-7.32,6.1,1.06,name,'PUBLIC COUNTER','#294c61','#ecce8a');
+  for(let i=0;i<4;i++){
+    const x=-9.35+i*1.1;k.solid(x,-6.75,1.02,.77,1.74,'#7a8984');
+    for(const y of [.36,.82,1.3]){box(x,y,-6.34,.94,.37,.035,'#929d91');box(x,y+.05,-6.305,.33,.058,.028,'#d4c7ac');}
   }
-  desk(-11,-6.6,4.0,wood);actor(-11,-7.6,'#77939a','watch',Math.PI);
-  for(let i=0;i<5;i++){const x=-13.9+i*1.18;solid(x,-10.9,1.1,.82,2.08,'#848c85');for(const y of [.42,.89,1.36,1.82]){box(x,y,-10.47,1.04,.38,.06,'#8a948a');box(x,y,-10.421,.30,.068,.028,'#d5ccb3');}}
-  sign(-11.2,2.95,-11.82,5.3,1.1,'Records','PUBLIC REQUESTS','#53675d');node(-11,-5.4,'Ask the records clerk','Clerk Ortiz: If you need a record number, the desk officer can file your report. This window handles copies.',null,'Records window');
-  sign(11,2.87,-11.8,5.3,1.1,'Community office','NEIGHBORHOOD LIAISON','#717c73');
-  solid(10.8,-7.0,2.8,1.15,.77,wood);box(10.82,.82,-7.03,.47,.04,.33,'#e5d3ad');seat(11,-8.2,2,'#747e7d');
-  actor(10.6,-8.12,'#405a69','sit',Math.PI,null,'officer');node(10.75,-5.8,'Talk to the community officer','Officer Bell: The front lobby stays open. The bulletin board has this week’s neighborhood notices.',null,'Liaison office',{x:10.6,z:-8.12,y:1.32});
-  box(-10.75,1.8,-.55,5.2,1.95,.18,'#766b51');
-  for(let i=0;i<9;i++){
-    const x=-12.95+i%5*.97,y=1.45+Math.floor(i/5)*.61;
-    box(x,y,-.44,.61,.53,.025,['#e9d8aa','#c7d2c0','#d1ab92'][i%3]);
-    box(x,y+.07,-.423,.45,.035,.012,'#7d7971');box(x,y-.02,-.423,.33,.021,.012,'#88887b');
+  desk(-7.7,-4.25,3.3,wood);actor(-7.55,-5.25,'#74939a','watch',Math.PI);
+  node(-7.75,-3.0,'Ask the records clerk','Clerk Ortiz checks the request book. Maps, document copies and found property are just through the rear doorway.',null,'Records window');
+  sign(6.7,2.78,-7.31,4.85,1,'Community office','NEIGHBORHOOD LIAISON','#647b71');
+  desk(6.7,-4.04,3.8,'#9d8567');k.seat(6.76,-5.18,2,'#747e7d');
+  actor(6.35,-5.16,'#405a69','sit',Math.PI,null,'officer');
+  node(6.75,-2.8,'Talk to the community officer','Officer Bell puts down the phone. Bicycle registration and this week’s neighborhood notices are posted by the waiting bench.',null,'Liaison office',{x:6.35,z:-5.16,y:1.32});
+  sign(0,3.23,-7.33,4,.53,'Records Exchange','','#536b68');
+  box(-7.83,1.67,2.34,3.87,1.36,.14,'#796a54');g.block(-7.83,2.34,3.87,.16);
+  for(let i=0;i<7;i++){
+    const x=-9.18+(i%4)*.86,y=1.41+Math.floor(i/4)*.54;
+    box(x,y,2.42,.57,.44,.025,['#e6d9b1','#c5d2bf','#d5ae96'][i%3]);box(x,y+.068,2.443,.37,.035,.011,'#858477');
   }
-  g.block(-10.75,-.55,5.3,.25);node(-10.8,.6,'Check the bulletin board','Saturday bicycle registration has moved to the west entrance. The lost-and-found window closes at six.',null,'Community notices',{x:-10.8,z:-.50,y:1.7});
-  for(const z of [2.6,5.9])seat(8.8,z,4,'#676e70');
-  actor(8.3,6,'#a3876c','sit',Math.PI);plant(-12.6,8.7,1.9);
-  k.glazing(-15.33,4.9,8.2,2.1,'left');return k.finish(bounds,{x:0,z:4.7,a:0});
+  node(-7.77,3.58,'Check the bulletin board','Bicycle registration runs on Saturday. The lost-and-found desk closes at six.',null,'Community notices',{x:-7.83,z:2.42,y:1.67});
+  k.seat(-4.0,5.35,3,'#728084');actor(-4,5.35,'#a3876c','sit');
+  k.seat(8.46,4.95,3,'#728084');g.plant(9.25,.83,1.57);k.glazing(-10.83,3.6,4.2,1.9,'left');
+  actor(2.37,1.21,'#536c7b','idle',0,{dx:0,dz:2.81,rate:.28,phase:1.15},'officer');
+  return k.finish(bounds,{x:4.6,z:5.82,a:0},['Liaison office','Public counter','Community notices','Records window']);
 }
 
 function produceBin(k,x,z,colors){
@@ -101,70 +80,65 @@ function coffeeMachine(k,x,z){
   const {box,tube}=k.g;box(x,1.35,z,.52,.71,.47,'#4a504d');box(x,1.58,z+.245,.37,.13,.02,'#96c8bd',lit);
   box(x,1.31,z+.25,.25,.19,.018,'#333b39');tube(x,1.04,z+.22,.078,.128,'#e3d7ba',8);
 }
-function grocery(k,name){
-  const {g,sign,seat,desk,node,actor}=k,{box}=g;
-  const bounds=k.enclosure(34,29,4.6,['#cfc9b3','#e8dfc5','#d7d5c2','#6c8a6c']);
-  for(const x of [-11,-3,5,12])for(const z of [-8,1,9])k.ceilingStrip(x,z,3.7,.25,4.6);
-  sign(0,3.44,-14.32,8.4,1.50,name,'FRUIT • BAKERY • PANTRY','#55775f');
-  k.stripes(0,5.3,31,.18,'#7e9a75');
-  // A hanging lane lantern and conveyor belt identify the working checkout.
-  box(2.53,2.16,5.62,.065,2.55,.065,'#838b70');box(2.53,3.19,5.62,.66,.58,.51,'#457455');
-  sign(2.53,3.18,5.897,.61,.51,'01','','#457455');
-  desk(4.3,5.8,4.3,'#698764');box(3.03,1.101,5.79,1.2,.036,.74,'#535f59');actor(4.18,4.92,'#648674','talk',Math.PI);node(4.3,7.05,'Buy groceries','The cashier sets your groceries in a paper bag.','groceries','Checkout 01');
-  for(const x of [-1.5,4.85,10.7])for(const z of [-6.9,.10])k.shelf(x,z,4.35,1.66,'market');
-  for(const [i,z] of [-8.9,-3.8,1.3].entries())produceBin(k,-10.7,z,[['#a6b069','#778e5c'],['#ca8d4e','#d59b51'],['#b15d4c','#cd7259']][i]);
-  sign(-10.7,2.65,-13.95,5.45,1,'Fruit stand','LEONIDA GROWN','#587052');
-  node(-10.6,3.02,'Check the fruit stand','The produce card lists Ambrosia citrus, Homestead avocados and early-season tomatoes.',null,'Fruit stand',{x:-10.65,z:1.30,y:.94});
-  coolers(k,5.7,-13.64,7);k.shelf(-3.7,-13.36,4.9,1.56,'bakery');
-  sign(-4.0,2.64,-13.67,3.9,.8,'Bakehouse','BAKED DAILY','#987655');node(-3.6,-11.65,'Pick up a bakery snack','The baker wraps a warm roll.','snack','Bakehouse',{x:-3.6,z:-13.2,y:1.2});
-  actor(-6.9,-4.5,'#c98d6e','idle',0,{dx:0,dz:3,rate:.31,phase:1.1});
-  actor(13,3.5,'#869ba1','idle',0,{dx:0,dz:4,rate:.24,phase:3.2});
-  k.glazing(-16.82,6.1,9.1,2.3,'left');seat(-12,9.5,2,'#8f946e');
-  return k.finish(bounds,{x:4.3,z:11.0,a:0});
+function grocery(k,name,harbor){
+  const {g,sign,node,actor}=k;
+  const bounds=k.enclosure(22,16,3.9,['#cfc9b3','#e8dfc5','#d7d5c2','#6c8a6c'],{south:{x:0}});
+  for(const x of [-7,0,7])for(const z of [-4,3.7])k.ceilingStrip(x,z,3.5,.28,3.9);
+  sign(0,3.13,-7.83,7.3,1.15,name,'FRUIT • BAKERY • PANTRY','#55775f');
+  k.stripes(0,3.14,21.4,.14,'#7e9a75');
+  k.desk(5.5,3.7,3.8,'#698764');actor(5.55,2.7,'#648674');g.box(4.55,1.103,3.7,1.45,.04,.78,'#59605a');
+  sign(5.5,2.62,3.45,1.28,.59,'01','CHECKOUT','#457455');
+  node(5.51,5.03,'Buy groceries','The cashier sets your groceries in a paper bag.','groceries','Checkout 01');
+  for(const x of [-1.95,2.25])k.shelf(x,-.3,4.75,1.55,'market',true,true);
+  for(const [i,z] of [-4.9,-1.45,1.85].entries())produceBin(k,-7.64,z,[['#9cac69','#788e57'],['#ca8d4e','#dfa652'],['#b15d4c','#cd7259']][i]);
+  sign(-7.6,2.71,-7.81,4,.81,'Fruit stand','LEONIDA GROWN','#587052');
+  node(-7.62,3.38,'Check the fruit stand','The handwritten produce card lists Ambrosia citrus, Homestead avocados and early tomatoes.',null,'Fruit stand',{x:-7.64,z:1.85,y:.9});
+  k.shelf(-2.76,-7.15,4.3,1.58,'bakery');sign(-3.02,2.46,-7.80,3.75,.75,'Bakehouse','BAKED DAILY','#987655');
+  node(-2.78,-5.70,'Pick up a bakery snack','The baker wraps a warm roll.','snack','Bakehouse');
+  coolers(k,3.52,-7.1,5);
+  node(5.33,-5.67,'Choose a chilled drink','The refrigerator door mists over as you reach for a bottle.','drink','Chiller case');
+  k.desk(8.33,-1.68,3.1,'#ac7d59');actor(8.23,-2.72,'#cd9874');
+  sign(8.33,2.45,-1.94,3.15,.68,harbor?'Harbor deli':'Grove kitchen',harbor?'CATCH OF THE DAY':'LUNCH SPECIAL',harbor?'#50777a':'#987655');
+  node(8.33,-.35,'Order lunch',harbor?'The cook wraps a hot fish sandwich from the harbor delivery.':'The deli cook packs a citrus chicken lunch.','meal','Deli counter');
+  actor(-4.88,-.35,'#c98d6e','idle',0,{dx:0,dz:2.65,rate:.31,phase:1.1});
+  actor(.06,-.32,'#869ba1','idle',0,{dx:0,dz:2.05,rate:.34,phase:3.2});
+  k.glazing(-10.83,4.42,5.21,1.85,'left');k.seat(-7.13,6.33,2,'#8d946d');
+  return k.finish(bounds,{x:0,z:6.54,a:0},['Checkout 01','Deli counter','Chiller case','Bakehouse','Fruit stand']);
 }
 function roadsideShop(k,name,isGas){
-  const {g,desk,sign,actor,node}=k,{box,tube}=g;
-  const w=isGas?19:17,d=isGas?17:15,z=-d/2,h=3.65;
-  const bounds=k.enclosure(w,d,h,['#c5bba5','#e2d6b9','#e8ddc6',isGas?'#567e71':'#9d755f']);
-  for(const x of [-5.4,0,5.4])for(const zz of [-4,2.9])k.ceilingStrip(x,zz,2.5,.32,h);
-  desk(isGas?-4.6:-3.85,-1.65,3.45,isGas?'#55766b':'#9a7059');
-  actor(isGas?-4.73:-3.82,-2.65,isGas?'#64857b':'#ad765d','talk',Math.PI);
-  sign(-3.4,2.67,z+.21,5.5,1.04,name,isGas?'FUEL • SERVICE DESK':'OPEN LATE','#4c655f');
+  const {g,sign,node,actor}=k,{box,tube}=g,w=isGas?14:13,d=isGas?11:10,north=-d/2;
+  const bounds=k.enclosure(w,d,3.45,['#c5bba5','#e2d6b9','#e8ddc6',isGas?'#567e71':'#9d755f'],{south:{x:0,width:2.6}});
+  for(const x of [-3.77,2.82])k.ceilingStrip(x,0,.34,d-1.5,3.45);
+  const counterX=-3.72,cz=-1.17;
+  k.desk(counterX,cz,3.26,isGas?'#55766b':'#9a7059');actor(counterX-.1,cz-1.0,isGas?'#64857b':'#ad765d');
+  sign(counterX,2.62,north+.16,4.65,.9,name,isGas?'FUEL • SERVICE DESK':'OPEN LATE','#4c655f');
   if(isGas){
-    // Looking through the cashier's forecourt window reveals the pump canopy outside.
-    k.glazing(-5.22,z+.17,7.44,2.08);
-    box(-5.22,1.57,z+.26,7.47,.052,.075,'#a6a995');
-    box(-6.32,1.42,-1.67,.75,.61,.17,'#687466');sign(-6.32,1.44,-1.564,.71,.57,'01  02','PUMPS','#405b53','#f0d59f');
-    for(let i=0;i<3;i++){const x=-4.2+i*.37;box(x,1.19,-1.33,.28,.16,.19,'#d2bb76');box(x,1.20,-1.218,.18,.037,.016,'#6f8468');}
-    node(-4.6,-.4,'Pay for fuel','The attendant checks your parked vehicle.','fuel','Fuel counter');
-    node(-6.9,-1.1,'Rob the till','', 'till','Register end');
-    sign(-6.4,1.62,z+.22,2.53,1.05,'Pump tickets','01  •  02  •  03','#435853','#f1cc7a');
+    k.glazing(counterX,north+.15,4.58,1.64);
+    sign(-4.77,1.47,cz-.05,.82,.58,'01  02','PUMPS','#405b53','#f0d59f');
+    node(-3.54,.10,'Pay for fuel','The attendant checks your parked vehicle.','fuel','Fuel counter');
+    node(-5.62,-.26,'Rob the till','','till','Register end');
   }else{
-    // Countertop warmer, rolling franks and a glowing late-night window sign.
-    box(-5.10,1.34,-1.66,.85,.50,.41,'#897868');box(-5.10,1.38,-1.435,.77,.33,.028,'#ad977c');
-    for(let i=0;i<4;i++)box(-5.35+i*.16,1.31,-1.405,.078,.086,.022,'#b27450');
-    box(-5.10,1.60,-1.66,.86,.09,.44,'#c89663');
-    sign(2.85,2.82,z+.83,2.35,.67,'Open late','','#624950','#f5c586');
-    for(let i=0;i<4;i++)box(-8.15+i*.72,1.92,z+.19,.51,.76,.033,['#b67861','#778579','#ccb27c','#a4838e'][i]);
-    node(-3.85,-.4,'Buy a snack','The clerk rings up a snack.','snack','Checkout');
+    box(-4.49,1.37,cz,.79,.51,.45,'#897868');box(-4.49,1.38,cz+.24,.69,.32,.025,'#ad977c');
+    for(let i=0;i<4;i++)box(-4.70+i*.15,1.32,cz+.26,.087,.09,.022,'#ae714b');
+    box(-4.49,1.64,cz,.82,.08,.46,'#c89663');
+    node(-3.61,.15,'Buy a snack','The clerk rings up a snack.','snack','Checkout');
+    node(-5.43,-2.65,'Order a hot sandwich','The clerk wraps a toasted roll from the warmer.','meal','Lunch counter',{x:-4.48,z:cz,y:1.35});
   }
-  coolers(k,-.05,z+.77,5);
-  for(const x of [1.05,5.18])k.shelf(x,.55,2.75,1.31,'market');
-  k.solid(-4.7,4.72,4.3,.8,.98,'#967957');box(-4.7,1.02,4.72,4.4,.09,.92,'#cbbb98');
-  coffeeMachine(k,-4.85,4.62);tube(-5.47,1.07,4.61,.11,.24,'#dfd1ad',8);
-  sign(-4.7,1.8,4.44,1.7,.42,'Hot coffee','','#66544b');
-  node(-4.65,3.47,'Pour a coffee','The coffee dispenser fills the paper cup.','coffee','Coffee bar',{x:-4.85,z:4.62,y:1.50});
-  node(3.14,z+2.14,'Choose a cold drink','Cold bottles line the humming coolers. The clerk hands you a chilled bottle.','drink','Cold drinks');
-  actor(6.74,-3.0,'#bd9a76','watch',.75);
-  k.glazing(-w*.5+.17,1.15,4.9,1.75,'left');
-  return k.finish(bounds,{x:isGas?-4.6:-3.85,z:1.20,a:0});
+  coolers(k,.42,north+.73,4);node(1.8,north+2.08,'Choose a cold drink','The clerk hands you a chilled bottle.','drink','Cold drinks');
+  k.shelf(2.38,.21,3.15,1.25,'market',false,true);
+  k.solid(-3.63,3.25,3.1,.78,1,'#997d5c');coffeeMachine(k,-3.90,3.25);tube(-4.48,1.04,3.23,.11,.23,'#dfd1ad',8);
+  sign(-3.63,1.9,3.22,1.62,.42,'Hot coffee','','#66544b');
+  node(-3.66,1.99,'Pour a coffee','The dispenser fills a paper cup.','coffee','Coffee bar',{x:-3.9,z:3.25,y:1.45});
+  actor(4.86,-.62,'#bd9a76','idle',0,{dx:0,dz:1.41,rate:.33,phase:1.4});
+  k.glazing(-w/2+.17,1.4,2.65,1.55,'left');
+  return k.finish(bounds,{x:0,z:d/2-1.24,a:0},isGas?['Coffee bar','Register end','Fuel counter','Cold drinks']:['Coffee bar','Checkout','Lunch counter','Cold drinks']);
 }
 export function buildCivicVenue(type,g,atlas,venue){
   const k=venueFittings(g,atlas,type),name=venue?.name||'Leonida';
   switch(type){
     case 'hospital':return hospital(k,name);
     case 'police':return police(k,name);
-    case 'grocery':return grocery(k,name);
+    case 'grocery':return grocery(k,name,venue?.id==='gellhornmarket');
     case 'convenience':return roadsideShop(k,name,false);
     case 'gas':return roadsideShop(k,name,true);
     case 'mall':return buildMall(k,name);

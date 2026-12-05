@@ -3,53 +3,51 @@ import assert from 'node:assert/strict';
 import {geometry,nearest} from '../interior.js';
 import {openFloor,clearLeg,routeToNode} from '../venue-routes.js';
 import {routeMetres} from '../campus-network.js';
-import {careCampus} from '../care-campus.js';
-import {mallCampus} from '../mall-campus.js';
+import {loadCampus} from '../venue-campus.js';
 const atlas=(width,height)=>({width,height,getContext:()=>null});
-
-for(const type of ['mall','hospital','police']){
-  test(type+' campus has a connected four-level tour through fitted, collision-walkable public suites',()=>{
-    const venue={name:'Leonida '+type,type,area:'Leonida'},campus=type==='mall'?mallCampus(venue):careCampus(venue);
-    let distance=0,previous=null,entrances=0;
-    assert.equal(campus.sections[0].id,'entry');
-    assert.equal(new Set(campus.sections.map(s=>s.floor)).size,4);
-    for(const [i,section] of campus.sections.entries()){
-      const room=section.build(geometry(false),atlas,venue),next=campus.sections[i+1]?.id;
-      const links=campus.links.filter(l=>l.a===section.id||l.b===section.id).map(l=>l.a===section.id?l.b:l.a);
-      assert.deepEqual(room.gates.map(g=>g.to).sort(),links.sort());
-      const starting=previous?room.gates.find(g=>g.to===previous):room.spawn;
-      let p=starting;
-      for(const n of [...room.gates,...room.nodes,...room.tour])assert.ok(openFloor(room,n.x,n.z),section.name+' / '+(n.zone||n.name||n.label));
-      for(const g of room.gates){
-        const route=routeToNode(room,starting,g);
-        assert.ok(route,section.name+' disconnected gate to '+g.to);
-      }
+const facilities={
+  mall:{sections:2,maxArea:1550,maxDistance:300,actions:['book','apparel','arcade','shopping','meal','coffee','snack','groceries']},
+  hospital:{sections:2,maxArea:600,maxDistance:150,actions:['treatment','coffee','meal']},
+  police:{sections:2,maxArea:550,maxDistance:150,actions:['report']},
+  grocery:{sections:1,maxArea:360,maxDistance:100,actions:['groceries','snack','drink','meal']},
+  convenience:{sections:1,maxArea:135,maxDistance:55,actions:['snack','coffee','drink','meal']},
+  gas:{sections:1,maxArea:160,maxDistance:55,actions:['fuel','till','coffee','drink']}
+};
+for(const [type,expected] of Object.entries(facilities)){
+  test(type+' puts every public stop on a short walkable ground-floor route',async()=>{
+    const venue={name:'Test '+type,type},campus=await loadCampus(venue);
+    assert.equal(campus.sections.length,expected.sections);
+    assert.deepEqual(campus.sections.map(s=>s.floor),Array(expected.sections).fill(1));
+    let distance=0,area=0;
+    const actions=new Set();
+    for(const section of campus.sections){
+      const room=section.build(geometry(false),atlas,venue);
+      const [left,right,north,south]=room.bounds;
+      area+=(right-left)*(south-north);
+      const neighbors=campus.links.filter(l=>l.a===section.id||l.b===section.id).map(l=>l.a===section.id?l.b:l.a);
+      assert.deepEqual(room.gates.map(g=>g.to),neighbors);
+      assert.equal(room.tour.length,room.nodes.length);
+      assert.deepEqual(new Set(room.tour.map(n=>n.zone)),new Set(room.nodes.map(n=>n.zone)));
+      let p=section.id==='entry'?room.spawn:room.gates[0];
       for(const n of room.nodes){
-        assert.ok(n.zone&&n.focus&&n.label);
-        assert.equal(nearest(room,n),n,section.name+' / '+n.zone+' nearest prompt');
+        assert.ok(n.label&&n.zone&&n.focus);
+        assert.equal(nearest(room,n),n,section.name+' / '+n.zone);
+        if(n.action)actions.add(n.action);
       }
-      if(i){
-        entrances+=room.nodes.length-1;
-        assert.ok(room.walkPaths?.length>13);
-        for(const path of room.walkPaths)for(let n=1;n<path.length;n++){
-          assert.ok(clearLeg(room,path[n-1],path[n]),section.id+' blocked public lane '+JSON.stringify([path[n-1],path[n]]));
-        }
-      }
-      const targets=[...room.tour];
-      if(next)targets.push(room.gates.find(g=>g.to===next));
-      for(const target of targets){
-        const route=routeToNode(room,p,target);
-        assert.ok(route,section.name+' / '+(target.name||target.label));
-        const meters=routeMetres(p,route);
-        for(const q of route){
-          assert.ok(clearLeg(room,p,q),section.name+' obstructed tour leg');
+      for(const stop of [...room.tour,...room.gates]){
+        assert.ok(openFloor(room,stop.x,stop.z),section.name+' / '+stop.label);
+        const path=routeToNode(room,p,stop);
+        assert.ok(path,section.name+' / '+stop.label);
+        distance+=routeMetres(p,path);
+        for(const q of path){
+          assert.ok(clearLeg(room,p,q),section.name+' / '+stop.label+' obstructed');
           p=q;
         }
-        distance+=meters;
+        assert.ok(Math.hypot(p.x-stop.x,p.z-stop.z)<.35,section.name+' / '+stop.label+' unreachable');
       }
-      previous=section.id;
     }
-    assert.equal(entrances,type==='mall'?96:144);
-    assert.ok(distance>=10400&&distance<=12000,type+' / '+distance+' m');
+    assert.deepEqual(actions,new Set(expected.actions));
+    assert.ok(area<expected.maxArea,type+' / '+area+' m²');
+    assert.ok(distance<expected.maxDistance,type+' / '+distance+' m');
   });
 }

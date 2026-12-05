@@ -1,23 +1,15 @@
 import {wildlifeTextures,rememberTexture,signage} from './aquarium-art.js';
-import {oceanAtrium,curvedTank} from './aquarium-galleries.js';
+import {oceanAtrium,curvedTank,aquariumWalk} from './aquarium-galleries.js';
 import {placeAnimal} from './wildlife-models.js';
 
 const tau=Math.PI*2;
 const zooStops=[
  ['Savanna Lookout','giraffe','Watch the giraffes','The keeper shakes the browse basket. The giraffes turn and step toward the acacia rail.','#a1804e'],
  ['Flamingo Lagoon','flamingo','Join the lagoon watch','Look along the waterline. The flock gathers on the sandy edge of the lagoon.','#ad796a'],
- ['Elephant Grove','elephant','Meet the elephant keeper','The keeper calls from the shade. Watch the elephants swing their trunks on the walk to the pool.','#797951'],
- ['Striped Plains','zebra','Watch the zebra herd','The keeper opens the next grazing strip. The herd moves past the grass in single file.','#968353'],
- ['Cypress Marsh','gator','Watch the alligators','At the viewing rail, follow the line of ridged backs through the cypress shallows.','#536c61'],
- ['Tortoise Garden','tortoise','Join the garden keeper','Leafy greens are waiting by the garden rail. The tortoises make their slow approach.','#748353']
 ];
 const seaStops=[
  ['Open Ocean','shark','Join the shark watch','The aquarist points out the wide turn. The sharks cruise past the long viewing window.','#36657a'],
  ['Reef Passage','reef','Watch the reef school','The feeding bell sounds behind the reef. A school of orange fish sweeps toward the glass.','#527b7f'],
- ['Ray Lagoon','ray','Watch the rays glide','Follow the edge of a wing. The rays bank together along the lagoon window.','#46758a'],
- ['Drift Gallery','jelly','Watch the moon jellies','The current carries the jellies toward the light. Their trailing arms pulse beneath each bell.','#6e6488'],
- ['Turtle Shoals','turtle','Meet the turtle keeper','The aquarist draws your eye to the sand shelf. The turtles pass on long, even flipper strokes.','#4f7977'],
- ['Octopus Grotto','octopus','Visit the octopus den','Give the den a moment. An octopus feels its way across the rust-coloured rocks.','#745a63']
 ];
 function backdrop(atlas,sea){
   const artCache=wildlifeTextures(atlas);
@@ -77,112 +69,127 @@ function bench(g,x,z,sea){
   for(const s of [-1,1])g.box(x+s*1.05,.25,z,.12,.42,.45,'#485955');
   g.block(x,z,2.8,.69);
 }
-function guest(g,x,z,colour,phase){
-  const parts=[],delta=(i,px,py,pz,w,h,d,col)=>{const n=g.faces.length;g.box(px,py,pz,w,h,d,col);
-    for(const f of g.faces.slice(n))parts.push({f,original:f.pts.map(p=>p.slice()),center:f.ctr.slice(),i});};
-  for(const s of [-1,1]){delta(s,s*.11,.40,0,.16,.72,.21,'#545c55');delta(s,s*.11,.09,-.04,.18,.14,.28,'#72664e');}
-  delta(0,0,1.1,0,.44,.63,.29,colour);delta(0,0,1.63,0,.26,.29,.23,phase%2?'#986f54':'#d5ad82');delta(0,0,1.79,0,.28,.07,.25,'#55483e');
-  for(const s of [-1,1])delta(-s,s*.28,1.00,0,.11,.45,.14,colour);
+// Visitors stroll between the two ends of a rail, pause, and turn toward
+// the exhibit. A keeper stays at the rail and gestures to the animals.
+function guest(g,x,z,colour,phase,{side=1,keeper=false,child=false}={}){
+  const parts=[],size=child?.72:1,skin=['#986f54','#d5ad82','#ad805b'][Math.abs(phase)%3];
+  function part(limb,px,y,pz,w,h,d,col){
+    const first=g.faces.length;g.box(px,y,pz,w,h,d,col);
+    for(const face of g.faces.slice(first))parts.push({face,local:face.pts.map(p=>p.slice()),center:face.ctr.slice(),normal:face.n.slice(),limb});
+  }
+  for(const s of [-1,1]){
+    part(s,s*.11,.40,0,.16,.72,.20,'#515953');part(s,s*.11,.09,.04,.18,.14,.28,'#584e41');
+    part(-s*2,s*.275,1.04,0,.12,.41,.14,colour);part(-s*2,s*.275,.80,.02,.115,.14,.13,skin);
+  }
+  part(0,0,1.11,0,.44,.62,.28,colour);part(0,0,1.63,0,.26,.29,.23,skin);
+  part(0,0,1.79,0,keeper?.36:.28,.08,keeper?.38:.25,keeper?'#857753':'#51463c');
+  if(keeper){part(-2,.28,.82,.13,.22,.25,.06,'#cfb99b');part(0,-.11,1.24,.15,.078,.093,.023,'#e0c686');}
   return (t,p)=>{
-    if(p&&Math.hypot(x-p.x,z-p.z)>38)return;
-    const f=t*.28+phase,zz=z+3*Math.sin(f),xx=x+.20*Math.cos(f),step=Math.sin(t*3.1+phase)*Math.cos(f);
-    for(const q of parts){const {f:face,original,center,i}=q;face.ctr[0]=center[0]+xx;face.ctr[1]=center[1];face.ctr[2]=center[2]+zz+i*step*.065;
-      for(let j=0;j<face.pts.length;j++){const pt=face.pts[j],v=original[j];pt[0]=xx+v[0];pt[1]=v[1];pt[2]=zz+v[2]+i*step*.065;}}
+    if(p&&Math.hypot(x-p.x,z-p.z)>36)return;
+    const cycle=(t*.125+phase*.237)%1,travel=Math.min(1,Math.max(-1,1.72*Math.sin(cycle*tau)));
+    const moving=!keeper&&Math.abs(travel)<.999,step=moving?Math.sin(t*5.1+phase)*.13:0;
+    const walkHeading=Math.cos(cycle*tau)>0?0:Math.PI;
+    const turn=keeper?1:Math.max(0,Math.min(1,(Math.abs(Math.sin(cycle*tau))-.42)/.17));
+    const facing=side*Math.PI/2,delta=Math.atan2(Math.sin(facing-walkHeading),Math.cos(facing-walkHeading));
+    const heading=walkHeading+turn*delta;
+    const sin=Math.sin(heading),cos=Math.cos(heading),zz=z+(keeper?0:1.05*travel);
+    const gesture=keeper?.17+.14*Math.sin(t*.94+phase):0;
+    for(const {face,local,center,normal,limb} of parts){
+      const swing=Math.sign(limb)*step+(limb===-2?gesture:0),lift=limb===-2?gesture*.70:0;
+      function pose(out,v){
+        out[0]=x+size*(v[0]*cos+(v[2]+swing)*sin);
+        out[1]=size*(v[1]+lift);out[2]=zz+size*(-v[0]*sin+(v[2]+swing)*cos);
+      }
+      face.n[0]=normal[0]*cos+normal[2]*sin;face.n[2]=-normal[0]*sin+normal[2]*cos;
+      pose(face.ctr,center);face.pts.forEach((v,i)=>pose(v,local[i]));
+    }
   };
 }
+function zooGarden(g,side,wet){
+  const bank=[[4.9,-8.0],[3.65,-4.4],[3.65,2.5],[4.8,6.6],[8.4,8.5],[14,7.3],[14,-9.2],[8.8,-9.6]];
+  const ground=wet?'#97b2a0':'#b6ad77',rail='#817258';
+  g.face(bank.map(([u,z])=>[side*u,.058,z]),ground,{shell:true,order:7});
+  for(let i=0;i<bank.length;i++){
+    const [u,z]=bank[i],[v,Z]=bank[(i+1)%bank.length];
+    for(const [y,h,col] of [[.05,.21,'#b6a480'],[.67,.07,rail],[1.0,.08,rail]])
+      g.face([[side*u,y,z],[side*v,y,Z],[side*v,y+h,Z],[side*u,y+h,z]],col);
+    g.tube(side*u,.03,z,.095,1.16,rail,6);
+  }
+  // Fill the full irregular habitat, including the ends where people can
+  // walk around the viewing rail. Horizontal slices follow the curved bank.
+  for(let z=-9.6;z<8.5;z+=.35){
+    const edges=[];
+    for(const [i,[u,a]] of bank.entries()){
+      const [v,b]=bank[(i+1)%bank.length],mid=z+.175;
+      if((a<=mid&&mid<b)||(b<=mid&&mid<a))edges.push(u+(v-u)*(mid-a)/(b-a));
+    }
+    if(edges.length===2){
+      const [a,b]=edges.sort((x,y)=>x-y);g.block(side*(a+b)/2,z+.175,b-a,.36);
+    }
+  }
+  if(wet){
+    const pool=[[5.1,-5.6],[4.55,-2.6],[4.85,2.9],[7.5,5.7],[11.5,5.5],[13.1,1.3],[12.4,-5.6],[8.4,-7.2]];
+    g.face(pool.map(([u,z])=>[side*u,.09,z]),'#7da7a1',{shell:true,order:1});
+  }
+  for(let j=0;j<5;j++){
+    const x=side*(10.8+j%2*1.8),z=-6.6+3.25*j;
+    if(j%2===0)tree(g,x,z,wet?1.45:2.24,wet?['#688454','#82a169','#728952']:['#64814c','#8d9c54','#738d57'],!wet);
+    else rock(g,x,z,1.04,.63,1.25,'#ac9d7b');
+    sprig(g,x-side*1.70,z+.4,wet?1.22:.79);
+  }
+}
 function assemble(g,atlas,sea,venue){
-  const stops=sea?seaStops:zooStops,name=venue?.name||(sea?'Blue Current Aquarium':'Sundown Wildlife Park');
-  const anim=[],presentations=new Map(),sx=sea?39:51,sz=sea?54:60,shift=sea?27:31;
-  const tile=sea?'#899e9b':'#c2b28e',dark=sea?'#507470':'#9a9876',grounds=sea?'#607f80':'#869762';
-  g.floor(0,0,2*sx,2*sz,0,grounds,{shell:true,order:1000});
-  const walkway=(x,z,w,d)=>{
-    g.floor(x,z,w,d,.014,dark,{shell:true,order:20});g.floor(x,z,w-.52,d-.52,.022,tile,{shell:true,order:15});
-  };
-  const entry=sea?42.5:48.5;
+  const name=venue?.name||(sea?'Blue Current Aquarium':'Sundown Wildlife Park');
+  const anim=[],presentations=new Map(),stops=sea?seaStops:zooStops;
   if(sea)oceanAtrium(g,atlas,anim);
   else{
-    walkway(0,0,13,sz*2);for(const side of [-1,1])walkway(side*(sx-4),0,7.7,sz*2-4);
-    for(const z of [shift*1.52,shift*.5,-shift*.5,-shift*1.52])walkway(0,z,sx*2-4,6.6);
+    g.floor(0,0,30,24,0,'#91a474',{shell:true,order:100});
+    g.floor(0,0,9.25,24,.021,'#cabb94',{shell:true,order:11});
     for(const s of [-1,1]){
-      g.box(s*6.2,3.38,entry,.68,6.75,.70,'#5a6653');g.block(s*6.2,entry,.70,.71);
-      g.box(s*6.2,.90,entry,1.10,1.8,1.11,'#b39062');
+      g.box(s*3.4,1.9,10,.32,3.8,.48,'#776c50');
+      g.wall(s*15,.70,0,.16,1.4,24,'#9ca57c');
+      for(const z of [-12,12])g.wall(s*8.6,.70,z,12.8,1.4,.2,'#9ca57c');
     }
-    g.box(0,6.64,entry,13.35,.39,1.12,'#b39062');
-    g.box(0,5.45,entry,10.86,2.09,.26,'#5a6653');
-    g.plaque(0,5.45,entry+.143,10.62,1.91,signage(atlas,name,'WILDLIFE RESERVE',false,'#b39062'));
-    for(const s of [-1,1]){g.wall(s*sx,.85,0,.33,1.7,2*sz,'#abaf89');g.wall(s*(sx+3.5)/2,.85,sz,sx-3.5,1.7,.33,'#abaf89');g.wall(s*(sx+3.5)/2,.85,-sz,sx-3.5,1.7,.33,'#abaf89');}
-    for(let i=0;i<17;i++){const x=(i*13%19-9)*5,z=i%2?sz-1.8:-sz+1.8;tree(g,x,z,1.3+.16*(i%4),['#668065','#75936b','#87996b']);}
+    g.box(0,3.95,10,7.35,.76,.38,'#5a6e4c');
+    g.plaque(0,3.95,10.21,7.12,.66,signage(atlas,name,'WILDLIFE RESERVE',false,'#bbaa72'));
+    const x=5.7,z=8.95;
+    g.box(x,.57,z,2.15,1.13,1.18,'#997c52');g.box(x,1.18,z,2.4,.12,1.39,'#c2a473');
+    g.block(x,z,2.4,1.4);g.plaque(x,.76,z+.61,1.74,.63,signage(atlas,'Field guides','VISITOR SERVICES',false,'#9baa73'));
+    anim.push(guest(g,x,z-.86,'#7a8663',3,{keeper:true,side:-1}));
+    bench(g,-6.15,9.4,false);
   }
-  const dx=sea?13.4:17.9,dz=sea?10.7:12.5;
-  const perimeter=sea?'#416672':'#746f54';
-  for(let i=0;i<stops.length;i++){
-    const [zone,species,label,message,accent]=stops[i],side=i%2?1:-1,z=shift*(1-Math.floor(i/2)),edge=side*6.95,cx=edge+side*(dx+.22),envY=sea?.30:.085;
-    // Visitors can take either the central gallery, an outer gallery, or a cross aisle.
-    if(!sea)g.block(cx,z,dx*2+.22,dz*2+.24);
-    if(!sea)g.floor(cx,z,dx*2,dz*2,envY,['#b5a56b','#83a6a3','#a9a37c','#bda970','#709492','#a8a878'][i],{shell:true,order:2});
-    const near=edge+side*.16,far=cx+side*(dx-.02),boundary=near;
-    if(sea){
-      curvedTank(g,atlas,i,side,z,dz);
-    }else{
-      g.box(near,.24,z,.36,.49,2*dz,'#ad9d7c');
-      for(const y of [.73,1.07])g.box(near,y,z,.10,.065,2*dz,perimeter);
-      for(const off of [-1,-.55,0,.55,1])g.tube(near,.02,z+off*dz,.089,1.14,perimeter,5);
-      for(const e of [-1,1]){g.box(cx,.40,z+e*dz,dx*2,.80,.24,'#af9f7c');g.box(cx,.93,z+e*dz,dx*2,.07,.10,perimeter);}
-      g.box(far,.48,z,.28,.96,2*dz,perimeter);
-      for(let j=0;j<22;j++){
-        const a=j*2.39,px=cx+Math.cos(a+.42)*dx*(.19+.73*(j%7)/7),pz=z+Math.sin(a*.92)*dz*(.22+.66*(j%5)/5);
-        const w=1.1+.28*(j%3),d=.33+.26*(j%4);
-        const points=Array.from({length:6},(_,k)=>[px+w*Math.cos(k*tau/6),envY+.006,pz+d*Math.sin(k*tau/6)]);
-        g.face(points,['#b8ac7b','#9da46b','#9f986a','#b7ab74'][j%4],{shell:true,order:-.7});
-      }
-      const wet=species==='flamingo'||species==='gator';
-      if(wet)g.floor(cx,z,dx*2-1.5,dz*1.68,envY+.015,species==='gator'?'#71918a':'#91b4ac',{shell:true,order:0});
-      for(let j=0;j<(wet?5:4);j++){
-        const rx=cx+side*(2+Math.sin(j*1.3)*dx*.40),zz=z+Math.cos(j*2.2)*dz*.71;
-        tree(g,rx,zz,(wet?2.1:2.6)+(j%2)*.42,['#5d7852','#7c8b51','#698650'],i===0||i===3);
-      }
-      for(let j=0;j<7;j++){const rx=cx+side*(Math.sin(j*2.67)*dx*.69),zz=z+Math.cos(j*1.82)*dz*.72;
-        if(j%3===0)rock(g,rx,zz,1.45,.61+(j%2)*.51,1.13,'#a3987a');else sprig(g,rx,zz,1.04+(j%3)*.35);}
-    }
-    const nodeX=edge-side*1.98,nz=z+2.8;
-    g.node(nodeX,nz,1.31,'exhibit',label);const n=g.nodes.at(-1);Object.assign(n,{zone,message,focus:{x:edge+side*5.4,z:z+.1,y:sea?[2.05,2.42,1.47,2.70,2.18,1.1][i]:[2.98,1.48,1.88,1.57,.60,.80][i]}});
-    directory(g,atlas,boundary+side*.46,z+dz-.8,zone,sea?'BLUE CURRENT AQUARIUM':'SUNDOWN WILDLIFE PARK',sea,accent);
-    const show={start:-Infinity};presentations.set(n,show);
-    const count=sea?[2,8,3,6,3,2][i]:[2,7,2,3,3,3][i];
+  for(const [i,stop] of stops.entries()){
+    const [zone,species,label,message,accent]=stop,side=i?1:-1,z=sea?-2.0:0;
+    if(sea)curvedTank(g,atlas,i,side,z,6.4);else zooGarden(g,side,i===1);
+    const show={start:-Infinity},nodeX=side*(sea?2.45:2.2),nodeZ=z+(i?-1.20:1.25);
+    g.node(nodeX,nodeZ,1.31,'exhibit',label);const node=g.nodes.at(-1);
+    Object.assign(node,{zone,message,focus:{x:side*6.45,z,y:sea?2.12:(i?1.38:3.04)}});presentations.set(node,show);
+    directory(g,atlas,side*5.45,(sea?4.95:6.45),zone,sea?'BLUE CURRENT AQUARIUM':'SUNDOWN WILDLIFE PARK',sea,accent);
+    const count=sea?(i?7:2):(i?6:2);
     for(let j=0;j<count;j++){
-      const moving=!['jelly','octopus','gator','tortoise','flamingo'].includes(species);
-      const x=near+side*(5.1+(j%3)*1.6),zz=z+(j===0?-.3:((j%2===0?1:-1)*(2.1+j*.62)));
-      const y=sea?(species==='octopus'?.54:species==='ray'?1.35:1.9)+(j%3)*.49:envY;
-      const site={x,z:zz,y,scale:(sea?[1.50,1.05,1.38,1.10,1.16,1.20]:[1.18,1.08,1.16,1.23,1.34,1.34])[i]*(j?1-(j%3)*.07:1),
-        yaw:side*.86+(j%2)*.8,speed:moving?(sea?.25:.16):.085,phase:2.2*j+.29,rx:moving?1.48:0,rz:moving?(sea?2.48:1.85):0,bob:sea&&species!=='octopus'?.13:0};
+      const x=side*(6.5+j%3*1.45),zz=z+(j?((j%2?1:-1)*(1.32+j*.46)):-.1);
+      const site={x,z:zz,y:sea?1.65+(j%3)*.54:.093,scale:sea?(i?.99:1.26):(i?1:1.07),yaw:side*.85+j*.65,
+        speed:sea?.29:.16,phase:j*1.82+.29,rx:i&&!sea?0:.55,rz:i&&!sea?0:1.26,bob:sea?.12:0};
       const move=placeAnimal(g,species,site);
-      if(!sea){
-        const darkWater=species==='flamingo'||species==='gator',shadow=Array.from({length:9},(_,k)=>{
-          const a=k*tau/9;return [Math.cos(a)*site.scale*(species==='flamingo'?.40:1.15),darkWater?.111:.100,Math.sin(a)*site.scale*(species==='flamingo'?.27:.60)];});
-        const pts=shadow.map(v=>[v[0]+x,v[1],v[2]+zz]);
-        g.face(pts,darkWater?'rgba(48,67,54,.20)':'rgba(62,56,33,.24)',{shell:true,order:-1});
-        const f=g.walls.at(-1);anim.push(t=>{const u=t*site.speed+site.phase,px=site.x+site.rx*Math.sin(u),pz=site.z+site.rz*Math.cos(u);
-          f.ctr[0]=px;f.ctr[2]=pz;for(let k=0;k<pts.length;k++){pts[k][0]=shadow[k][0]+px;pts[k][2]=shadow[k][2]+pz;}});
-      }
-      anim.push((t,p)=>{if(p&&Math.hypot(x-p.x,zz-p.z)>43)return;
-        const dt=t-show.start,interest=dt>0&&dt<15?Math.min(1,dt*.51,(15-dt)*.33):0;
-        site.x=x-side*interest*(sea?1.86:1.54);site.z=zz+interest*.13;move(t,p);});
+      anim.push((t,p)=>{
+        const dt=t-show.start,interest=dt>=0&&dt<15?Math.min(1,dt*.52,(15-dt)*.34):0;
+        site.x=x-side*interest*1.18;move(t,p);
+      });
     }
-    bench(g,side*(sx-4.3),z+4,sea);
-    if(i%2===0)anim.push(guest(g,-3.6,z-6.9,sea?'#527e84':'#ad7750',i+1));
+    anim.push(guest(g,side*2.85,z+3.8,i?'#729590':'#b27d64',i+1,{side}));
+    anim.push(guest(g,side*3.12,z-3.5,i?'#b4a16d':'#759d8a',i+3,{side,child:!!i,keeper:!i}));
   }
-  for(const t of [-1,1])for(const row of [-1,0,1]){
-    const x=t*(sx-8.7),z=row*shift;
-    if(sea){g.tube(x,.01,z,1.04,.62,'#52747b',8);g.plant(x,z,2.65);}
-    else tree(g,x,z,2.75,['#627f5e','#879568','#708d66'],true);
-    g.block(x,z,1.65,1.65);
-  }
-  const scene={...g,club:false,sky:sea?'aquarium':'zoo',viewDistance:sea?53:62,bounds:[-sx+.52,sx-.52,-sz+.6,sz-.6],
-    spawn:{x:0,z:entry+9.9,a:0},panorama:backdrop(atlas,sea),
+  const scene={...g,club:false,sky:sea?'aquarium':'zoo',viewDistance:36,bounds:[-15,15,-12,12],
+    spawn:{x:0,z:11.65,a:0},panorama:backdrop(atlas,sea),
     animate(t,p){for(const update of anim)update(t,p)},
     present(node,t){const show=presentations.get(node);if(show&&Number.isFinite(t))show.start=t;return node.message;}};
-  scene.animate(0);
-  return scene;
+  const exit={x:0,z:-11.65};
+  if(sea)aquariumWalk(scene,exit);
+  else{
+    scene.tour=[scene.spawn,...scene.nodes,exit];
+    scene.walkPaths=[scene.tour,[scene.spawn,{x:.48,z:6.1},{x:-.36,z:-5.5},exit]];
+  }
+  scene.landmarks=scene.nodes.map(n=>({name:n.zone,x:n.x,z:n.z}));scene.animate(0);return scene;
 }
 export function buildWildlifeVenue(type,g,atlas,venue){
   return assemble(g,atlas,type==='aquarium',venue);

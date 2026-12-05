@@ -1,5 +1,5 @@
 import {frontDoorWall} from './room-street.js';
-import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
+import {roomActor} from './room-actor.js';
 // First-person Key Lento harbor office. Furniture and interaction points share room coordinates.
 export function buildMarinaOffice(g, chart, panorama, returning) {
   const {floor, wall, box, block, tube, plaque, node} = g;
@@ -27,17 +27,12 @@ export function buildMarinaOffice(g, chart, panorama, returning) {
   box(1.81,1.23,-1.309,.18,.075,.015,'#9dd3b0',{emit:true});
   tube(2.03,1.34,-1.55,.017,.43,'#4a5053',5);
   if(returning){box(.58,1.115,-1.13,.37,.06,.23,'#bb995e');box(.58,1.15,-1.14,.035,.014,.24,'#eadbb3');}
-  const owner={role:'owner',color:'#eeb685',pose:'talk',walk:0,x:.46,z:-2.18};
-  const model=actorGeometry(owner,true);
-  const points=model.vertices.map(v=>[owner.x-v[0],v[1],owner.z-v[2]]);
-  for(const f of model.faces)g.face(f.ids.map(i=>points[i]),f.color);
-  function animate(time){
-    const motion=actorMovement(owner,time);
-    for(let i=0;i<points.length;i++){
-      const [x,y,z]=articulatePoint(model.vertices[i],motion,model.headZ),p=points[i];
-      p[0]=owner.x-x;p[1]=y;p[2]=owner.z-z;
-    }
-  }
+  const owner=roomActor(g,'owner',.46,-2.18,0,Math.PI,'#eeb685','talk');
+  // A deckhand sorts a coil beside the rack. The chart and counter stay reachable.
+  const hand=roomActor(g,'deckhand',3.38,1.94,0,Math.PI/2,'#729398','line',false);
+  box(3.99,.19,1.50,.72,.38,.88,'#9f815e');block(3.99,1.50,.72,.88);
+  for(const x of [3.75,4.23])box(x,.39,1.50,.07,.03,.88,'#b79a73');
+  const animate=t=>{owner(t);hand(t)};
   // Gear pegs, painted floats, sample jars, and a laminated local channel chart.
   plaque(-4.40,1.85,.18,2.60,1.46,chart,{side:'left'});
   for(const z of [-3.1,-1.68]){

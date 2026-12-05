@@ -6,8 +6,8 @@ import {openFloor,routeToNode} from '../venue-routes.js';
 
 const atlas=(width,height)=>({width,height,getContext:()=>null});
 const services={
-  hospital:['treatment'],police:['report'],grocery:['groceries','snack'],
-  convenience:['snack','coffee','drink'],gas:['fuel','coffee','drink','till'],
+  hospital:['treatment'],police:['report'],grocery:['groceries','snack','drink','meal'],
+  convenience:['snack','coffee','drink','meal'],gas:['fuel','coffee','drink','till'],
   mall:['book','apparel','arcade','shopping','meal','coffee']
 };
 
@@ -19,7 +19,7 @@ for(const [type,expected] of Object.entries(services)){
     assert.deepEqual(new Set(scene.nodes.map(n=>n.action).filter(Boolean)),new Set(expected));
     if(type==='mall'){
       assert.equal(scene.nodes.length,9);
-      assert.ok((scene.bounds[1]-scene.bounds[0])*(scene.bounds[3]-scene.bounds[2])>7400);
+      assert.ok((scene.bounds[1]-scene.bounds[0])*(scene.bounds[3]-scene.bounds[2])<1400);
     }
     for(const n of scene.nodes){
       const p=stateFor(scene),route=routeToNode(scene,p,n);

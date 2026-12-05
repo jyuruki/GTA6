@@ -1,5 +1,3 @@
-import {galleryBank} from './aquarium-galleries.js';
-import {segmentDistance} from './wildlife-trails.js';
 import {tree,rock,sprig,coral,signage,tankLandscape,waterLight,wildlifeTextures,rememberTexture} from './wildlife-venues.js';
 
 const tau=2*Math.PI;
@@ -51,8 +49,7 @@ function disc(g,p,r,y,col,order=2,n=12){
 }
 export function paths(g,plan,biome,sea,halfWidth){
   const [l,r,n,s]=plan.bounds,pal=settings(biome);
-  // Short ground tiles remain inside the painter's visibility window.
-  for(let z=n-8;z<s+8;z+=39)for(let x=l-8;x<r+8;x+=39)g.floor(x+19.5,z+19.5,39.02,39.02,0,pal[0],shell(550));
+  g.floor((l+r)/2,(n+s)/2,r-l,s-n,0,pal[0],shell(550));
   for(const [routeIndex,route] of plan.paths.entries()){
     const w=halfWidth-(routeIndex?1.1:0);
     for(let i=1;i<route.length;i++){
@@ -76,12 +73,12 @@ export function paths(g,plan,biome,sea,halfWidth){
   }
 }
 export function publicSign(g,atlas,f,name,sub,sea,accent,u=0,v=0,y=2.54,w=5.3){
-  const img=signage(atlas,name,sub,sea,accent);
-  box(g,f,u,y,v,w+.12,1.34,.16,sea?'#3f5f65':'#675c46');
+  const img=signage(atlas,name,sub,sea,accent),h=Math.min(1.22,w*.27);
+  box(g,f,u,y,v,w+.12,h+.12,.16,sea?'#3f5f65':'#675c46');
   for(const side of [-1,1]){
     const z=v+side*.096;
     for(let i=0;i<3;i++){const a=i/3,b=(i+1)/3,A=u+side*(a-.5)*w,B=u+side*(b-.5)*w;
-      face(g,f,[[A,y+.61,z],[B,y+.61,z],[B,y-.61,z],[A,y-.61,z]],'#ffffff',{tex:img,uv:[[a,0],[b,0],[b,1],[a,1]],emit:true,order:-.16});}
+      face(g,f,[[A,y+h/2,z],[B,y+h/2,z],[B,y-h/2,z],[A,y-h/2,z]],'#ffffff',{tex:img,uv:[[a,0],[b,0],[b,1],[a,1]],emit:true,order:-.16});}
   }
 }
 export function arch(g,atlas,f,name,sea,biome,small=false){
@@ -110,14 +107,6 @@ function sculptureTree(g,x,z,size,biome){
       g.face([[x,h,z],[x+dx*r*.47-dz*.27,h+.32*size,z+dz*r*.47+dx*.27],[x+dx*r,h-.53*size,z+dz*r],[x+dx*r*.45+dz*.29,h+.23*size,z+dz*r*.45-dx*.29]],forest[i%3]);}
   }else tree(g,x,z,size,['plain','kopje'].includes(biome)?grass:forest,['plain','kopje'].includes(biome));
 }
-export function trailEdge(g,f,side,biome,i,dense){
-  const p=settings(biome),edge=side*(dense?7.15:8.25),at=f.at(edge,0);
-  if(i%3===0||dense)sculptureTree(g,at.x,at.z,1.58+.18*(i%5),biome);
-    else if(i%3===1)rock(g,at.x,at.z,1.4+.24*(i%4),.85+.22*(i%3),1.56,p[2]);
-    else sprig(g,at.x,at.z,1.5+(i%3)*.19);
-    if(i%6===1){box(g,f,side*5.90,.44,0,.64,.19,2.8,'#a28869');for(const v of [-.97,.97])box(g,f,side*5.90,.23,v,.42,.44,.18,'#716a53');}
-    if(i%5===2){const q=f.at(side*9.3,5.4);sculptureTree(g,q.x,q.z,2.35,biome);}
-}
 function barrier(g,f,u1,v1,u2,v2,thickness){
   const a=f.at(u1,v1),b=f.at(u2,v2),len=Math.hypot(b.x-a.x,b.z-a.z);
   const steps=Math.max(1,Math.ceil(len/1.7));
@@ -131,43 +120,44 @@ function ring(g,f,u,y,v,r,h,col){
     face(g,f,[[u+r*Math.cos(a),y,v+r*Math.sin(a)],[u+r*Math.cos(b),y,v+r*Math.sin(b)],[u+r*Math.cos(b),y+h,v+r*Math.sin(b)],[u+r*Math.cos(a),y+h,v+r*Math.sin(a)]],col);}
 }
 export function pavilion(g,atlas,f,name,biome,sea,index){
-  const pal=settings(biome),portal=/Tunnel|Vault|Arch|Dome|Grotto|Cave|Conservatory|Flight|Walk|Canopy|House|Lock/i.test(name);
-  const crossing=/Bridge|Crossing|Causeway|Pier|Boardwalk|Dock|Landing|Weir/i.test(name);
-  if(portal){
-    const count=sea?7:5,w=4.79,h=sea?5.3:5.8,depth=sea?16:13;
-    for(let j=0;j<=8;j++){
-      const a=j*Math.PI/8,b=(j+1)*Math.PI/8;
-      if(j===8)break;
-      const left=[w*Math.cos(a),.25+h*Math.sin(a)],right=[w*Math.cos(b),.25+h*Math.sin(b)];
-      face(g,f,[[...left,-depth/2],[...right,-depth/2],[...right,depth/2],[...left,depth/2]],sea?'rgba(95,180,188,.27)':'rgba(99,127,93,.14)');
-      for(let k=0;k<count;k++){
-        const v=-depth/2+k*depth/(count-1);
-        face(g,f,[[...left,v-.10],[...right,v-.10],[...right,v+.10],[...left,v+.10]],pal[2]);
+  const pal=settings(biome),side=index%4===1?-1:1,u=side*3.38;
+  if(sea&&/Vault|Arch/.test(name)){
+    const w=3.81,depth=4.85;
+    for(let i=0;i<8;i++){
+      const profile=j=>[w*Math.cos(j*Math.PI/8),.3+4.3*Math.sin(j*Math.PI/8)];
+      const a=profile(i),b=profile(i+1);
+      face(g,f,[[...a,-depth/2],[...b,-depth/2],[...b,depth/2],[...a,depth/2]],'rgba(81,166,179,.23)');
+      for(const v of [-2.425,0,2.425])face(g,f,[[...a,v-.06],[...b,v-.06],[...b,v+.06],[...a,v+.06]],pal[2]);
+    }
+  }else if(/Bridge|Landing/.test(name)){
+    for(const s of [-1,1]){
+      box(g,f,s*3.48,.91,0,.12,.13,3.6,pal[2]);
+      for(const v of [-1.74,0,1.74])box(g,f,s*3.48,.48,v,.14,.95,.14,pal[2]);
+    }
+    for(let j=-3;j<=3;j++)box(g,f,0,.034,j*.49,7.12,.041,.46,'#b29b75');
+  }else{
+    box(g,f,u,.80,0,.71,.12,1.75,sea?'#a79375':'#9a8056');
+    for(const v of [-.65,.65])box(g,f,u,.39,v,.29,.78,.13,pal[2]);
+    if(/Hide|Field Station/.test(name)){
+      for(const v of [-1.12,1.12])box(g,f,u+side*.61,1.17,v,.13,2.34,.13,pal[2]);
+      // A shade for the keeper bench only. The public path stays open to the sky.
+      box(g,f,u+side*.11,2.36,0,1.6,.11,2.55,pal[3]);
+    }
+    if(/Basket|Nursery|Propagation/.test(name)){
+      for(const v of [-.55,0,.55]){
+        const p=f.at(u,v);g.tube(p.x,.87,p.z,.20,.15,'#ae9167',8);
+        if(sea)coral(g,p.x,p.z,.26,['#d9a387','#be9883','#b58a88'][Math.round((v+.55)/.55)]);
+        else for(const j of [-1,0,1])face(g,f,[[u,.99,v],[u+.17*j,1.34,v+.13],[u+.17*j+.05,1.25,v+.14]],'#6b8a51');
       }
     }
-    if(!sea){for(const s of [-1,1]){const q=f.at(s*5.5,4.0);sculptureTree(g,q.x,q.z,2.2,biome);}}
-  }else if(crossing){
-    for(const s of [-1,1]){
-      barrier(g,f,s*4.2,-6.2,s*4.2,6.2,.14);
-      box(g,f,s*4.2,1.06,0,.13,.13,12.5,pal[2]);box(g,f,s*4.2,.66,0,.095,.07,12.5,pal[2]);
-      for(const v of [-6,-3,0,3,6])box(g,f,s*4.2,.54,v,.14,1.09,.14,pal[2]);
-    }
-    for(let i=-6;i<=6;i++)box(g,f,0,.016,i,8.53,.056,.90,sea?'#a0adaa':'#b5a383');
-  }else{
-    const glass=/Window|Lab|Classroom|Research|Archive|Station|Workshop|Kitchen|Gauge|Survey/i.test(name);
-    for(const u of [-4.4,4.4])for(const v of [-3.8,3.8])box(g,f,u,1.82,v,.23,3.62,.29,pal[2]);
-    face(g,f,[[-5,3.65,-4.5],[0,4.72,-4.5],[0,4.72,4.5],[-5,3.65,4.5]],pal[2]);
-    face(g,f,[[5,3.65,-4.5],[0,4.72,-4.5],[0,4.72,4.5],[5,3.65,4.5]],pal[3]);
-    if(glass){
-      box(g,f,4.61,.63,0,.50,1.26,7.3,pal[2]);face(g,f,[[4.56,1.28,-3.6],[4.56,1.28,3.6],[4.56,3.32,3.6],[4.56,3.32,-3.6]],'rgba(97,165,176,.22)');
-      for(const v of [-2.4,-.9,.76,2.3]){const p=f.at(5.13,v);g.tube(p.x,1.30,p.z,.12,.35+(index%3)*.13,'#b5ccab',6);}
+    if(/Track/.test(name))for(const v of [-.44,.40]){
+      const p=f.at(u,v);g.tube(p.x,.88,p.z,.25,.035,'#ccbd99',9);g.tube(p.x,.92,p.z,.11,.026,'#978667',7);
     }
   }
-  // The exhibit label sits beside the pedestrian lane, outside the turning space.
-  publicSign(g,atlas,f,name,sea?'PUBLIC GALLERY':'FIELD STATION',sea,pal[3],-5.3,0,2.05,3.8);
+  publicSign(g,atlas,f,name,sea?'PUBLIC GALLERY':'KEEPER STOP',sea,pal[3],u+side*.14,.84,1.20,1.78);
 }
 export function habitat(g,atlas,f,sign,side,biome,sea,index){
-  const pal=settings(biome),wide=sea?8+index%3:11+index%3,depth=sea?9.9:16,edge=5.55;
+  const pal=settings(biome),wide=5.40+(index%3)*.26,depth=sea?10.6:12.0,edge=4.25;
   const polygon=[[edge+.7,-wide],[edge,-wide*.64],[edge,wide*.63],[edge+1.3,wide],[edge+depth*.72,wide+1.25],[edge+depth,wide*.62],[edge+depth,-wide*.67],[edge+depth*.73,-wide-1.25]];
   const q=polygon.map(([u,v])=>[side*u,.075,v]);
   face(g,f,q,sea?pal[1]:['swamp','amazon','monsoon','island','aviary'].includes(biome)?pal[3]:pal[0],shell(5));
@@ -204,7 +194,7 @@ export function habitat(g,atlas,f,sign,side,biome,sea,index){
     const p=f.at(side*u,v);g.tube(p.x,.06,p.z,.09,height,pal[2],5);
   }
   if(sign==='horseshoe'){
-    const ledge=[[edge+.28,-6.2],[edge+.28,6.2],[edge+2.1,7.0],[edge+4.8,5.4],[edge+5.3,-5.8],[edge+2.3,-6.9]];
+    const ledge=[[edge+.28,-3.2],[edge+.28,3.2],[edge+2.1,4.5],[edge+4.8,3.4],[edge+5.3,-3.8],[edge+2.3,-4.3]];
     face(g,f,ledge.map(([u,v])=>[side*u,.67,v]),'#bfbb99',shell(1));
     for(let j=0;j<ledge.length;j++){
       const [u,v]=ledge[j],[a,b]=ledge[(j+1)%ledge.length];face(g,f,[[side*u,.12,v],[side*a,.12,b],[side*a,.67,b],[side*u,.67,v]],'#9eaa94');
@@ -222,50 +212,28 @@ export function habitat(g,atlas,f,sign,side,biome,sea,index){
     ring(g,basis({x:p.x,z:p.z},{x:p.x,z:p.z+1}),0,.18,0,1.35,2.9,'rgba(136,188,200,.10)');}
 }
 
-function polygonIsland(g,x,z,r,h,d,colour,stone){
-  const outline=Array.from({length:9},(_,i)=>{const a=i*tau/9;
-    return [x+Math.cos(a)*r*(1+.12*Math.sin(i*4)),.039,z+Math.sin(a)*d*(1+.13*Math.cos(i*3))];});
-  if(!stone){g.face(outline.reverse(),colour,shell(8));return;}
-  const top=outline.map(([px,,pz],i)=>[x+(px-x)*.59,h*(.88+.12*Math.sin(i*1.3)),z+(pz-z)*.60]);
-  for(let i=0;i<9;i++)g.face([outline[i],outline[(i+1)%9],top[(i+1)%9],top[i]],colour);
-  g.face(top.reverse(),colour);
-}
-// Fill each closed island between the trails with terrain. These positions are
-// outside the public ground mask, including the open cross-district shortcuts.
-export function environment(g,plan,biome,sea){
-  const [l,r,n,s]=plan.bounds,pal=settings(biome);
-  const wet=['swamp','amazon','monsoon','island','aviary'].includes(biome),rocky=['kopje','alpine'].includes(biome);
-  let seed=4132+biome.length;const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  for(let z=n+7;z<s-5;z+=29)for(let x=l+8;x<r-5;x+=30){
-    const xx=x+(next()-.5)*8,zz=z+(next()-.5)*8,sz=next();
-    let clearance=Infinity;
-    for(const line of plan.paths)for(let i=1;i<line.length;i++)clearance=Math.min(clearance,segmentDistance(xx,zz,line[i-1],line[i]));
-    if(clearance<15||clearance>49)continue;
-    const radius=Math.min(clearance-6.5,9+sz*10);
-    if(!sea){
-      if(wet&&sz>.27){
-        polygonIsland(g,xx,zz,radius,0,radius*.75,pal[3],false);
-        for(let k=0;k<3;k++)sprig(g,xx+Math.cos(k*2.2)*radius*.74,zz+Math.sin(k*2.2)*radius*.58,1.31+.24*k);
-      }else if(rocky){polygonIsland(g,xx,zz,radius,2+sz*5,radius*.73,pal[2],true);
-        if(biome==='alpine'&&sz>.6)rock(g,xx+.52,zz+.3,radius*.36,4.1,radius*.30,'#c8d5c6');
-      }else{polygonIsland(g,xx,zz,radius,0,radius*.79,sz>.5?'#899b68':'#94a671',false);}
-      for(let j=0;j<(biome==='plain'||biome==='kopje'?2:4);j++){
-        const a=6.283*next(),rad=(wet?.59:.43)*radius*next();
-        sculptureTree(g,xx+Math.cos(a)*rad,zz+Math.sin(a)*rad,1.70+next()*2.15,biome);
-      }
-    }else{
-      galleryBank(g,xx,zz,radius,sz,biome);
-    }
-  }
-}
 export function attractionDetails(g,f,name,biome,sea,animate){
   const pal=settings(biome);
-  if(/Canoe|Dock|Pier|Landing|Vessel/.test(name)){
-    const hull=[[-.15,-3.7],[.74,-2.1],[.89,.6],[.55,2.53],[0,3.56],[-.65,2.22],[-.79,-1.3]];
-    for(let j=0;j<hull.length;j++){
-      const [u,v]=hull[j],[a,b]=hull[(j+1)%hull.length];
-      face(g,f,[[6.2+u,.46,v],[6.2+a,.46,b],[6.2+a*.57,.14,b*.86],[6.2+u*.57,.14,v*.86]],sea?'#8a8070':'#b67749');}
-    for(const v of [-1.52,.1,1.43])box(g,f,6.21,.45,v,1.09,.11,.22,'#a18c70');
+  if(/Browse Basket/.test(name)){
+    const p=f.at(5.48,-.48);
+    g.tube(p.x,0,p.z,.13,3.57,'#856a4c',7);
+    box(g,f,5.06,3.48,-.48,1.08,.14,.14,'#a68b66');
+    const feeder=f.at(4.54,-.48);
+    g.tube(feeder.x,2.79,feeder.z,.025,.66,'#8f8976',5);
+    g.tube(feeder.x,2.21,feeder.z,.42,.59,'#b4966a',8);
+    for(let j=0;j<6;j++){const a=j*2.4;face(g,f,[[4.54,2.64,-.48],[4.54+.33*Math.cos(a),3.14,-.48+.34*Math.sin(a)],[4.65+.26*Math.cos(a),3.02,-.39+.31*Math.sin(a)]],'#82955a');}
+  }
+  if(/Lookout|Nest Camera|Ray Watch|Deep Soundings/.test(name)){
+    const p=f.at(-3.46,-.90);
+    g.tube(p.x,0,p.z,.095,1.47,'#8b897a',7);
+    for(const offset of [-.15,.15])box(g,f,-3.56,1.44,-.90+offset,.54,.16,.18,'#737f78');
+  }
+  if(/Bridge/.test(name)){
+    for(const s of [-1,1]){
+      face(g,f,[[s*3.62,.075,-.94],[s*5.72,.075,-1.08],[s*6.42,.075,.69],[s*3.62,.075,.87]],'#80a8a2',shell(3));
+      const p=f.at(s*5.01,.62);
+      rock(g,p.x,p.z,.62,.37,.57,'#8a9182');sprig(g,p.x+.4,p.z+.3,1.42);
+    }
   }
   if(/Butterfly|Flight Dome|Listening Deck/.test(name)){
     for(let j=0;j<8;j++){

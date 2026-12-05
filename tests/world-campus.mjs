@@ -47,33 +47,28 @@ test('every public scene occupies a distinct measured world floorplate with reve
     }
   }
 });
-test('walking passages join the exact same pair of gates in either direction and neighborhood shops use level corridors',()=>{
-  for(const venue of venues)for(const link of venue.links){
-    const a=venue.sectionsById.get(link.a),b=venue.sectionsById.get(link.b);
-    const ga=a.gates.get(link.b),gb=b.gates.get(link.a);
-    const path=campusPassage(venue,a.id,ga,b.id,gb),back=campusPassage(venue,b.id,gb,a.id,ga).reverse();
-    assert.equal(path.length,back.length);
-    for(let i=0;i<path.length;i++)assert(gap(path[i],back[i])<.001);
-    assert(gap(path[0],a.toWorld(ga))<.001&&gap(path.at(-1),b.toWorld(gb))<.001);
-    if(venue.type==='grocery'||venue.type==='convenience'){
-      assert(path.every(p=>p.y===0),venue.id+'/'+link.a+' climbs above shop');
-      // Every section of the open-air/covered aisle clears all neighboring walls.
-      for(let i=2;i<path.length-1;i++){
-        const start=path[i-1],end=path[i],steps=Math.ceil(gap(start,end)/1.5);
-        for(let j=1;j<steps;j++){
-          const p={x:start.x+(end.x-start.x)*j/steps,z:start.z+(end.z-start.z)*j/steps};
-          for(const room of venue.footprints){
-            const q=room.toLocal(p),[l,r,n,s]=room.bounds;
-            assert(q.x<l-1.5||q.x>r+1.5||q.z<n-1.5||q.z>s+1.5,'clear shop aisle '+venue.id+'/'+room.id);
-          }
-        }
-      }
+test('all public halls share short, level door-to-door connections in both directions',async()=>{
+  for(const venue of venues){
+    const campus=await loadCampus(venue);
+    assert.equal(venue.links.length,campus.links.length,venue.id);
+    const farthest=Math.max(...venue.footprints.flatMap(room=>room.outline.map(p=>gap(venue.threshold,p))));
+    assert(farthest<=132,venue.id+' farthest corner '+farthest);
+    assert(venue.footprints.every(p=>p.floor===0));
+    for(const {a:from,b:to} of campus.links){
+      const a=venue.sectionsById.get(from),b=venue.sectionsById.get(to);
+      const ga=a.gates.get(to),gb=b.gates.get(from);
+      const path=campusPassage(venue,from,ga,to,gb),reverse=campusPassage(venue,to,gb,from,ga).reverse();
+      assert(path.length>=2);
+      assert.equal(path.length,reverse.length);
+      for(let i=0;i<path.length;i++){assert(gap(path[i],reverse[i])<.001);assert.equal(path[i].y,0)}
+      assert(gap(path[0],a.toWorld(ga))<.001&&gap(path.at(-1),b.toWorld(gb))<.001);
+      const metres=path.slice(1).reduce((sum,p,i)=>sum+gap(p,path[i]),0);
+      assert(metres<7,venue.id+' empty passage '+metres+' m');
     }
-    for(let i=1;i<path.length;i++)if(path[i].y!==path[i-1].y)assert(Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z)<.001,'lift stays in its shaft');
   }
 });
 
-test('surface floorplates stay on level land and clear every traffic lane, including distant park yards',async()=>{
+test('all public footprints and connecting paths stay on level land clear of traffic and collision geometry',async()=>{
   const {buildStateWorld}=await import('../state-world.js');
   const world=buildStateWorld({...g,water(){},material(){}});
   const collision=createCollisionWorld(world);

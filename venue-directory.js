@@ -1,7 +1,16 @@
 export const venueNames={zoo:'Zoo',aquarium:'Aquarium',mall:'Mall',hospital:'Hospital',police:'Police station',grocery:'Grocery store',convenience:'Convenience store',gas:'Gas station'};
 import {campusDistances} from './campus-distances.js';
 import {displayMetres,walkTime} from './campus-network.js';
-const details={zoo:'Follow the habitat trails through wetlands, savanna, forest and field stations.',aquarium:'Explore the shore, reef, kelp forests, open water and deep-sea galleries.',mall:'Explore four shopping levels with open storefronts, anchor courts, a cinema and an arcade.',hospital:'Visit reception, the outpatient clinics, rehabilitation gardens and patient pavilions.',police:'Visit the public counter, records offices, community classrooms and civic forum.',grocery:'Explore the market hall, fresh-food pavilion, bakehouse and food court.',convenience:'Visit the neighborhood shop, roadside market and lunch terrace.',gas:'A compact station with pumps, a store and an optional till robbery.'};
+const details={
+  zoo:'Watch giraffes and flamingos at the gate, then follow the outdoor paths through grasslands and wetlands.',
+  aquarium:'Walk beneath the whale mount and through the predator tunnel to the living reef and midnight canyons.',
+  mall:'Browse the atrium shops, play the arcade and visit the adjoining Market Crossing.',
+  hospital:'Check in with the nurse at reception and visit the adjoining imaging department.',
+  police:'File a report at the public counter and visit the records exchange.',
+  grocery:'Shop the produce stand, bakehouse, coolers and checkout in one market.',
+  convenience:'Pick up provisions and a cold drink at the neighborhood shop.',
+  gas:'Pull up at the pumps and visit the station shop.'
+};
 export function bindDirectory(world,game,ui){
   const root=document.querySelector('#cityDirectory'),filter=root.querySelector('select'),list=root.querySelector('.directoryList'),name=root.querySelector('.directoryName'),detail=root.querySelector('.directoryDetail'),tools=root.querySelector('.directoryActions');
   const dist=v=>Math.hypot(game.player.x-v.parking.x,game.player.z-v.parking.z);

@@ -1,79 +1,22 @@
-// Each row gives a public district a geography, building style, field stations
-// and the animal groups that a player can observe from its trail.
+// Opposite banks of each short walk share one keeper stop and one viewing aisle.
 const zoo=[
- ['cypress','Cypress Slough','Wetland trails','oxbow','swamp',
-  'Otter Creek:otter|Buttonwood Rookery:pelican|Gator Bend:gator|Rose Flat:flamingo|Longleaf Uplands:tortoise|Sunlog Cove:gator',
-  'Cypress Knee Bridge|Floating Fern Hide|Sawgrass Lookout|Water Gauge Landing|Root Window'],
- ['flight','Coastal Flight Gardens','Wetland trails','sound','aviary',
-  'Pink Lagoon:flamingo|Pelican Landing:pelican|Scarlet Flight House:macaw|Mangrove Flock:flamingo|Coastal Rookery:pelican|Canopy Perch:macaw',
-  'Walk-through Flight Dome|Lagoon Footbridge|Nest Camera Hide|Reed Island Crossing|Migration Pavilion'],
- ['savanna','East African Grasslands','Grassland circuit','basins','plain',
-  'Acacia Browse:giraffe|Zebra Crossing:zebra|Waterhole Herd:elephant|Black Rhino Boma:rhino|Tallgrass Nursery:giraffe|Striped Ridge:zebra',
-  'Kopje Lookout|Acacia Shade House|Dry River Crossing|Termite Mound Terrace|Savanna Field Camp'],
- ['kopje','Rhino Kopjes','Grassland circuit','ridge','kopje',
-  'Granite Horn Ridge:rhino|Rock Pool Herd:zebra|Thornbush Paddock:giraffe|Dust Bath Hollow:elephant|Southern Boma:rhino|Browsing Terrace:giraffe',
-  'Granite Overhang|Cliff Hide|Track Casting Shelter|Basalt Ravine Bridge|Kopje Research Lodge'],
- ['congo','Congo Forest','Rainforest circuit','island','forest',
-  'Okapi Glade:okapi|Forest Elephant Clearing:elephant|Lower Browse:okapi|Riverbank Otters:otter|Canopy Salt Lick:okapi|Bai Waterhole:elephant',
-  'Walk-in Forest Hide|Buttress Tree Court|Floodplain Footbridge|Crown Observatory|Leaf Litter Lab'],
- ['alpine','Alpine Ridge','Highland trails','terraces','alpine',
-  'Alpine Horns:ibex|Snowmelt Creek:otter|Crag Nursery:ibex|Talus Traverse:ibex|High Tarn Otters:otter|Summit Herd:ibex',
-  'Scree Garden|Avalanche Gallery|Switchback Shelter|Glacier Boulder Overlook|Alpine Survey Hut'],
- ['monsoon','Asian Monsoon Forest','Rainforest circuit','oxbow','monsoon',
-  'Malayan Tapir Pool:tapir|Forest Elephant Baths:elephant|Blackwater Otters:otter|Bamboo Browse:elephant|Dappled Stream:tapir|Otter Waterfall:otter',
-  'Bamboo Walk|Monsoon Water Wheel|Leaf Roof Hide|Rope Bridge Landing|Rain Collection Pavilion'],
- ['amazon','Amazon Oxbows','River circuit','basins','amazon',
-  'Capybara Pool:capybara|Scarlet Palm Court:macaw|River Otter Bank:otter|Flooded Meadow:capybara|Macaw Clay Lick:macaw|Reed Bank Family:capybara',
-  'Oxbow Canoe Landing|Floating Meadow Bridge|Walk-through Palm House|Canopy Curtain|River Research Dock'],
- ['canopy','Tropical Canopy Reserve','River circuit','ridge','aviary',
-  'Palm Fruit Roost:macaw|Capybara Wet Meadow:capybara|Scarlet Roost:macaw|River Rock Hide:otter|Canopy Flight:macaw|Forest Pool:capybara',
-  'Butterfly Conservatory|Cloud House|Epiphyte Bridge|Canopy Listening Deck|Waterfall Alcove'],
- ['islands','Ocean Island Gardens','Island trails','island','island',
-  'Giant Tortoise Range:tortoise|Pink Saltpan:flamingo|Island Pelicans:pelican|Lava Flow Garden:tortoise|Cove Rookery:pelican|Flamingo Flats:flamingo',
-  'Volcanic Garden|Saltwater Causeway|Beach Dune Shelter|Mangrove Garden|Lighthouse Lookout'],
- ['recovery','Wildlife Recovery Grounds','Field station','terraces','clinic',
-  'Otter Rehabilitation Run:otter|Tortoise Recovery Garden:tortoise|Pelican Flight Pool:pelican|Elephant Care Yard:elephant|Capybara Quiet Pool:capybara|Giraffe Care Paddock:giraffe',
-  'Keeper Classroom|Public Recovery Gallery|Browse Kitchen Window|Animal Footprint Court|Field Station Archive']
+  {id:'savanna',name:'Grasslands & Forest',level:'Open-air reserve',biome:'plain',
+    animals:[['Acacia Waterhole','elephant','plain'],['Striped Plains','zebra','plain'],['Black Rhino Boma','rhino','kopje'],['Okapi Glade','okapi','forest'],['Alpine Horns','ibex','alpine'],['Giant Tortoise Range','tortoise','island']],
+    features:['Browse Basket','Track Casting Bench','Keeper Lookout','Granite Footbridge','Tortoise Nursery']},
+  {id:'cypress',name:'Wetlands & Flight Gardens',level:'Open-air reserve',biome:'swamp',
+    animals:[['Malayan Tapir Pool','tapir','monsoon'],['Capybara Pool','capybara','amazon'],['Otter Creek','otter','swamp'],['Scarlet Palm Roost','macaw','aviary'],['Buttonwood Rookery','pelican','aviary'],['Gator Bend','gator','swamp']],
+    features:['Water Gauge Landing','Floating Fern Hide','Canopy Listening Deck','Cypress Knee Bridge','Nest Camera Hide']}
 ];
 const aquarium=[
- ['tideline','Rocky Shore Walk','Shore promenade','sound','shore',
-  'Tidal Horseshoes:horseshoe|Octopus Crevice:octopus|Silver Tide:sardine|Shallow Ray Pool:ray|Eel Rock:eel|Horseshoe Flats:horseshoe',
-  'Tide Clock Court|Wave Surge Window|Intertidal Field Bench|Breakwater Hide|Rockpool Pavilion'],
- ['estuary','Gulf Estuary','Shore promenade','oxbow','estuary',
-  'Estuary Nursery:ray|Mudflat Horseshoes:horseshoe|Turtle Channel:turtle|Eelgrass Drift:seahorse|Mangrove Shelf:reef|Silver Inlet:sardine',
-  'Saltmarsh Weir|Mangrove Boardwalk|Delta Discharge Gauge|Sediment Window|Spartina Terrace'],
- ['reef','Barrier Reef Arcade','Reef deck','island','reef',
-  'Coral Head School:reef|Seahorse Thicket:seahorse|Moray Crevice:eel|Turtle Cleaning Station:turtle|Reef Shark Pass:shark|Grotto Octopus:octopus',
-  'Lagoon Glass Arch|Coral Nursery|Atoll Rim Window|Limestone Grotto|Reef Restoration Lab'],
- ['kelp','Kelp Forest Hall','Reef deck','basins','kelp',
-  'Silver Bait Ball:sardine|Kelp Shark Channel:shark|Rock Den Octopus:octopus|Bladder Kelp School:sardine|Forest Eels:eel|Sand Ray Patch:ray',
-  'Walk-through Kelp Vault|Surge Tank|Kelp Holdfast Window|Surface Canopy Gallery|Upwelling Lab'],
- ['bluewater','Bluewater Traverse','Pelagic deck','ridge','ocean',
-  'Hammerhead Channel:hammerhead|Oceanic Rays:ray|Open Water Sharks:shark|Sardine Current:sardine|Hammerhead Panorama:hammerhead|Longfin Turtle:turtle',
-  'Ocean Tunnel|Bluewater Theatre|Gyre Observatory|Acrylic Window Bench|Pelagic Research Bay'],
- ['polar','Polar Coast','Cold-water deck','terraces','polar',
-  'Penguin Colony:penguin|Coldwater School:sardine|Moon Jelly Drift:jelly|Penguin Dive Window:penguin|Polar Silver Stream:sardine|Penguin Ice Shelf:penguin',
-  'Ice Cave Walk|Cold Current Bridge|Snow Cornice Gallery|Sea Ice Window|Polar Field Station'],
- ['jellies','Jelly Drift Conservatory','Lower galleries','island','jelly',
-  'Moon Bell Chamber:jelly|Drifting Nautilus:nautilus|Ribbon Current:jelly|Lantern Drift:jelly|Spiral Shell Alcove:nautilus|Jelly Nursery:jelly',
-  'Pulse Rotunda|Cylinder Gallery|Current Control Window|Plankton Microscope Court|Dark Adaptation Hall'],
- ['midnight','Midnight Canyons','Lower galleries','courts','deep',
-  'Nautilus Descent:nautilus|Octopus Cavern:octopus|Midwater Jelly Bank:jelly|Rubble Eels:eel|Deep Shell Chamber:nautilus|Canyon Octopus:octopus',
-  'Bathysphere Lock|Basalt Arch|Dive Bell Gallery|Submersible Viewing Bay|Pressure Lab'],
- ['delta','River to Sea Passage','Watershed deck','oxbow','estuary',
-  'River Otter Run:otter|Mangrove Ray Pool:ray|Lower Delta Nursery:horseshoe|Seagrass Turtle:turtle|Eelgrass Horses:seahorse|Ocean Mouth School:sardine',
-  'Watershed Relief Court|River Gauge Bridge|Mangrove Root Tunnel|Freshwater Weir|Delta Outlook'],
- ['rescue','Sea Turtle Rescue Pier','Care deck','basins','rescue',
-  'Rescue Lagoon:turtle|Seagrass Nursery:seahorse|Turtle Swim Channel:turtle|Reef Recovery:reef|Ray Recovery Pool:ray|Release Pool:turtle',
-  'Public Care Window|Care Team Classroom|Seagrass Propagation Bench|Release Dock|Hatchling Observation Blind'],
- ['oceanlab','Ocean Discovery Institute','Upper galleries','courts','lab',
-  'Seahorse Rearing Room:seahorse|Octopus Enrichment:octopus|Silver School Lab:sardine|Coral Propagation:reef|Nautilus Study:nautilus|Jelly Pulsation Lab:jelly',
-  'Microscopy Court|Research Vessel Gantry|Ocean Drifter Workshop|Acoustic Listening Gallery|Public Ocean Archive']
+  {id:'reef',name:'Living Reef & Estuary',level:'Ocean floor',biome:'reef',
+    animals:[['Tidal Horseshoes','horseshoe','shore'],['Seahorse Thicket','seahorse','estuary'],['Moray Crevice','eel','reef'],['Turtle Shoals','turtle','rescue'],['Ray Lagoon','ray','reef'],['River Otter Run','otter','estuary']],
+    features:['Tide Clock','Coral Nursery','Mangrove Root Arch','Seagrass Propagation Bench','Ray Watch']},
+  {id:'bluewater',name:'Kelp Forest & Midnight Canyons',level:'Ocean floor',biome:'ocean',
+    animals:[['Octopus Grotto','octopus','deep'],['Silver Bait Ball','sardine','kelp'],['Penguin Dive Window','penguin','polar'],['Moon Jelly Drift','jelly','jelly'],['Nautilus Descent','nautilus','deep'],['Hammerhead Channel','hammerhead','ocean']],
+    features:['Dive Bell Gallery','Kelp Vault','Current Control Window','Polar Field Station','Deep Soundings']}
 ];
 export function regionList(sea){
-  return (sea?aquarium:zoo).map(([id,name,level,shape,biome,animals,features])=>({
-    id,name,level,shape,biome,animals:animals.split('|').map(s=>s.split(':')),features:features.split('|')
-  }));
+  return (sea?aquarium:zoo).map(region=>({...region}));
 }
 export const speciesGuide={
   giraffe:['giraffes',2.80,'A long tongue strips leaves from the browse branch. Follow the neck back to the dark markings on its shoulder.'],

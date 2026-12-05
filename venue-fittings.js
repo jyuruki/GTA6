@@ -1,3 +1,4 @@
+import {frontDoorWall} from './room-street.js';
 import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 
 const lit={emit:true},shell={shell:true},tau=Math.PI*2;
@@ -70,7 +71,7 @@ export function venueFittings(g,atlas,style){
   }
   function solid(x,z,w,d,h,col){box(x,h*.5,z,w,h,d,col);block(x,z,w,d);}
   function stripes(x,z,w,d,col){floor(x,z,w,d,.014,col,{order:160});}
-  function enclosure(w,d,h,colors){
+  function enclosure(w,d,h,colors,doors={}){
     const [fl,wl,ce,trim]=colors;
     const cols=Math.ceil(w/12),rows=Math.ceil(d/12);
     for(let iz=0;iz<rows;iz++)for(let ix=0;ix<cols;ix++){
@@ -78,9 +79,22 @@ export function venueFittings(g,atlas,style){
       floor(x,z,w/cols,d/rows,0,fl,shell);floor(x,z,w/cols,d/rows,h,ce,shell);
     }
     for(const s of [-1,1]){
-      for(let ix=0;ix<cols;ix++)wall(-w/2+(ix+.5)*w/cols,h/2,s*d/2,w/cols+.025,h,.15,wl);
+      const door=doors[s<0?'north':'south'];
+      if(door){
+        const opening=door.width||3.2,z=s*d/2;
+        frontDoorWall(wall,z,w,h,.15,door.x,opening,2.85,wl);
+        for(const edge of [-1,1]){
+          const end=edge*w/2,jamb=door.x+edge*opening/2;
+          wall((end+jamb)/2,.25,z-s*.10,Math.abs(end-jamb),.48,.09,trim);
+          box(jamb+edge*.055,1.42,z-s*.11,.11,2.84,.17,trim);
+        }
+        box(door.x,2.91,z-s*.11,opening+.22,.12,.17,trim);
+      }else{
+        for(let ix=0;ix<cols;ix++)wall(-w/2+(ix+.5)*w/cols,h/2,s*d/2,w/cols+.025,h,.15,wl);
+        wall(0,.25,s*(d/2-.10),w,.48,.09,trim);
+      }
       for(let iz=0;iz<rows;iz++)wall(s*w/2,h/2,-d/2+(iz+.5)*d/rows,.15,h,d/rows+.025,wl);
-      wall(0,.25,s*(d/2-.10),w,.48,.09,trim);wall(s*(w/2-.10),.25,0,.09,.48,d,trim);
+      wall(s*(w/2-.10),.25,0,.09,.48,d,trim);
     }
     const grout=style==='hospital'?'#b8c3b6':style==='police'?'#acaea0':'#b4a88f';
     const spacing=style==='mall'?3.2:2;
@@ -142,6 +156,10 @@ export function venueFittings(g,atlas,style){
     });
   }
   return {g,atlas,anim,panorama,sign,solid,stripes,enclosure,ceilingStrip,glazing,seat,desk,shelf,node,actor,
-    finish(bounds,spawn){return {...g,club:false,bounds,spawn,panorama,animate(t,p){for(const f of anim)f(t,p)}}}};
+    finish(bounds,spawn,visitOrder){
+      const rank=new Map(visitOrder?.map((zone,i)=>[zone,i]));
+      const tour=g.nodes.slice().sort((a,b)=>(rank.get(a.zone)??Infinity)-(rank.get(b.zone)??Infinity));
+      return {...g,club:false,bounds,spawn,tour,panorama,animate(t,p){for(const f of anim)f(t,p)}};
+    }};
 }
 export {lit,shell,sand,wood,walnut,white,tau};

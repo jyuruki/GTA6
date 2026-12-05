@@ -1,4 +1,5 @@
 import {planSignals,lensMaterial} from './road-signals.js';
+import {drawDestination,installDestinationLife} from './destination-life.js';
 import {lettering} from './guide-lettering.js';
 
 const cell=192;
@@ -173,7 +174,7 @@ export function installRoadside(mesh,world){
       return Math.abs(dx*cs+dz*sn)<o.w/2+r+.18&&Math.abs(dz*cs-dx*sn)<o.d/2+r+.18;
     });
   }
-  const counts={lamp:0,signal:0,shelter:0,bend:0,guide:0,tree:0,sidewalk:0};
+  const counts={lamp:0,signal:0,shelter:0,bend:0,guide:0,tree:0,sidewalk:0,destination:0};
   const lights=[...(world.siteLights||[])];
   for(const source of lights)add(lightIndex,key(source.x,source.z),source);
   function place(item,r,h,baseY){
@@ -291,12 +292,35 @@ export function installRoadside(mesh,world){
       if(fits(x,z,.20))place({kind:'bend',x,z,dx:dx*side,dz:dz*side},.07,2);
     }
   }
+  const destinations=installDestinationLife(world,{roadDistance,fits,
+    roadsNear(x,z){
+      const result=new Set();
+      range(x-160,z-160,x+160,z+160,k=>{for(const r of roadIndex.get(k)||[])result.add(r)});
+      return [...result];
+    },
+    place(s){
+      place(s,0,0);
+      if(s.setting==='hike'){
+        const marker={x:s.x+.55*s.dx,z:s.z+.55*s.dz,r:.16,h:1.59,baseY:s.y};
+        world.solids.push(marker);occupy(marker,marker.r);return;
+      }
+      const working=s.setting==='market'||s.setting==='cargo';
+      const solid={x:s.x,z:s.z,w:working?2.65:1.98,d:working?1:.50,h:working?1.05:.94,a:Math.atan2(s.dz,s.dx),baseY:s.y};
+      world.solids.push(solid);occupy(solid,Math.hypot(solid.w,solid.d)/2);
+      // Keep the adjoining panel or litter bin solid as well.
+      if(!working){
+        const u=s.setting==='view'?1.47:1.65,r=s.setting==='view'?.46:.30;
+        const item={x:s.x+s.dx*u,z:s.z+s.dz*u,r,h:s.setting==='view'?1.4:.76,baseY:s.y};
+        world.solids.push(item);occupy(item,r);
+      }
+    }
+  });
   const original=world.drawSceneryTile;
   world.sceneryTileSize=world.sceneryTileSize||cell;
   world.drawSceneryTile=(builder,i,j,lod)=>{
     original?.(builder,i,j,lod);
     for(const o of byTile.get(i+','+j)||[]){
-      const draw=o.kind==='signal'?housing:o.kind==='lamp'?lamp:o.kind==='shelter'?shelter:o.kind==='tree'?boulevardTree:o.kind==='sidewalk'?sidewalk:sign;
+      const draw=o.kind==='signal'?housing:o.kind==='lamp'?lamp:o.kind==='shelter'?shelter:o.kind==='tree'?boulevardTree:o.kind==='sidewalk'?sidewalk:o.kind==='destination'?drawDestination:sign;
       draw(geometry(builder),o,lod);
     }
   };
@@ -309,5 +333,5 @@ export function installRoadside(mesh,world){
     }});
     near.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));near.length=Math.min(near.length,4);return near;
   }
-  world.trafficSignals=signals;world.roadside={counts,lights,lightsNear};return world;
+  world.trafficSignals=signals;world.roadside={counts,lights,lightsNear,destinations};return world;
 }

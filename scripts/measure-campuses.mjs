@@ -10,7 +10,7 @@ import {routeMetres,viaSection,walkTime} from '../campus-network.js';
 import {buildStateWorld} from '../state-world.js';
 
 const world=buildStateWorld({box(){},cyl(){},tri(){},quad(){},water(){}});
-const venues=world.venues.filter(v=>v.type!=='gas');
+const venues=world.venues;
 const requested=process.argv.filter(a=>venues.some(v=>v.id===a||v.type===a));
 const atlas=(width,height)=>({width,height,getContext:()=>null});
 const totals={};
@@ -18,7 +18,7 @@ for(const v of venues.filter(v=>!requested.length||requested.includes(v.id)||req
   const campus=await loadCampus(v),rooms=new Map();
   for(const s of campus.sections){
     const room=s.build(geometry(false),atlas,v);
-    const {bounds,obstacles,spawn,nodes,gates,tour,walkPaths}=room;
+    const {bounds,obstacles,spawn,nodes,gates=[],tour=nodes,walkPaths}=room;
     for(const n of [spawn,...gates,...tour])assert(openFloor(room,n.x,n.z),v.name+' / '+s.id+' / occupied '+JSON.stringify(n));
     rooms.set(s.id,{bounds,obstacles,spawn,nodes,gates,tour,walkPaths});
   }

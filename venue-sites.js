@@ -1,6 +1,6 @@
 import {prepareCampus} from './world-campus.js';
 import {streetParcels} from './world-campus-data.js';
-import {drawReserveYard,drawCompound,drawPedestrianLinks,shellWall} from './world-campus-exterior.js';
+import {drawReserveYard,drawCompound,drawPedestrianLinks,parkRail,shellWall} from './world-campus-exterior.js';
 import {lettering} from './guide-lettering.js';
 
 // Surveyed street center, rotation, half-width and lot dimensions in world metres.
@@ -75,10 +75,11 @@ function localFrame(g,site,blocks,solids,lights){
 }
 
 function entry(f,site){
-  const {fore,w,d,type}=site,[wall,trim,ink]=palettes[type],v=fore,wide=w>50;
+  const {fore,w,d,type}=site,[wall,trim,ink]=palettes[type],v=fore,wide=w>30;
+  const center=site.footprints[0].cu;
   const {box,block,floor,pipe}=f;
-  floor(0,(d+fore)/2,w+1.8,d+fore,'#908f88',.084);
-  floor(0,v-3.1,w+.3,6,paver,.102);
+  floor(center,fore/2,w+1.8,fore,'#908f88',.084);
+  floor(center,v-3.1,w+.3,6,paver,.102);
   for(let u=-w/2+3.8;u<w/2-1;u+=4.4){
     if(Math.abs(u)<6)continue;
     floor(u,3.55,.085,4.8,'#dfdac2',.103);
@@ -95,7 +96,7 @@ function entry(f,site){
   if(type!=='zoo'){
     // Only the four exterior walls are solid. The threshold cuts all the way
     // through the front face and retains an uninterrupted floor across the sill.
-    const center=site.sectionsById.get('entry').cu,lo=center-w/2,hi=center+w/2;
+    const lo=center-w/2,hi=center+w/2;
     const openings=[...site.footprints[0].openings,{side:'front',offset:0,width:lobby}];
     for(const [side,edge] of [['front',v],['back',v+d]])shellWall(f,side,center,edge,w,height,openings,wall,trim);
     for(const [side,edge] of [['left',lo],['right',hi]])shellWall(f,side,v+d/2,edge,d,height,openings,wall,trim);
@@ -114,6 +115,11 @@ function entry(f,site){
   return height;
 }
 
+// Side bays are measured from the doorway to the actual edges of the
+// building. Some entrances sit to one side of their façade.
+function sideBay(site,side,fraction){
+  return (site.footprints[0].cu+side*site.w/2)*fraction;
+}
 function windows(f,u,y,v,w,h,trim,n=6){
   f.box(u,y,v,w,h,.13,glass,2);
   f.box(u,y-h/2-.09,v-.08,w+.18,.16,.30,trim);
@@ -126,14 +132,14 @@ function canopy(f,u,y,v,w,d,trim){
 }
 function emergency(f,site){
   const {w,fore:v}=site,[wall,trim,ink]=palettes.hospital;
-  for(const y of [6.7,9.65,12.7])windows(f,0,y,v-.11,w*.89,1.55,wall,Math.round(w/3.6));
-  f.box(-w*.37,8.1,v-.17,3.3,13.2,.59,trim);
-  f.box(-w*.37,11.6,v-.53,2.34,.69,.10,chalk,4);f.box(-w*.37,11.6,v-.54,.72,2.22,.12,chalk,4);
+  for(const y of [6.7,9.65,12.7])windows(f,site.footprints[0].cu,y,v-.11,w*.89,1.55,wall,Math.round(w/3.6));
+  f.box(sideBay(site,-1,.77),8.1,v-.17,3.3,13.2,.59,trim);
+  f.box(sideBay(site,-1,.77),11.6,v-.53,2.34,.69,.10,chalk,4);f.box(sideBay(site,-1,.77),11.6,v-.54,.72,2.22,.12,chalk,4);
   canopy(f,1.55,4.24,v-2.11,14.7,4.5,trim);
   f.sign(1.55,4.48,v-4.45,shortNames[site.id],14.7,.95,ink,chalk,true);
-  f.sign(w*.34,2.97,v-.20,'EMERGENCY',6.1,.70,'#8c5849',chalk,true);
+  f.sign(sideBay(site,1,.69),2.97,v-.20,'EMERGENCY',6.1,.70,'#8c5849',chalk,true);
   // Ambulance standby bay, separate from the player's drive-through lane.
-  const u=-w*.32,z=v-7.4;
+  const u=sideBay(site,-1,.75),z=v-7.4;
   f.box(u,1.40,z,2.36,2.09,4.46,'#e1dfcf');f.box(u,1.13,z-2.30,2.18,1.31,1.50,trim);
   f.box(u,1.80,z-2.29,1.91,.82,1.09,'#849da2',2);
   f.box(u,2.06,z-2.87,1.73,.12,.14,glass);f.box(u-.44,2.52,z-1.67,.62,.15,.23,'#b5544c',4);f.box(u+.44,2.52,z-1.67,.62,.15,.23,'#759fb4',4);
@@ -145,10 +151,10 @@ function emergency(f,site){
 }
 function precinct(f,site){
   const {w,fore:v}=site,[wall,trim,ink]=palettes.police;
-  windows(f,0,6.25,v-.1,w*.76,1.5,wall,8);
+  windows(f,site.footprints[0].cu,6.25,v-.1,w*.76,1.5,wall,8);
   canopy(f,0,4.27,v-1.8,10.8,3.9,trim);
   f.sign(0,4.52,v-3.85,shortNames[site.id],10.9,1.02,ink,chalk,true);
-  const u=-w*.38;
+  const u=sideBay(site,-1,.78);
   f.box(u,5.15,v-.37,3.70,10.3,1.1,ink);f.box(u,10.38,v-.36,3.86,.18,1.25,brass);
   f.face([[u-1.01,8.85,v-.96],[u,9.20,v-.96],[u+1.01,8.85,v-.96],[u+.81,7.96,v-.96]],'#e0bd70');
   f.face([[u-1.01,8.85,v-.97],[u+.81,7.96,v-.97],[u,7.16,v-.97]],'#e0bd70');
@@ -201,26 +207,16 @@ function fuel(f,site){
 function zoo(f,site){
   const {w,d,fore:v}=site,[wall,trim,ink]=palettes.zoo;
   f.floor(0,v+d/2,w,d,'#74895c',.105);
-  f.floor(0,v+20,9.4,40,'#cbbb91',.117);f.floor(0,v+25,w*.83,6.4,'#cbbb91',.119);
-  // Two ticket lodges flank the entrance gate; behind them are habitat yards and shade houses.
-  // Leave the lobby doorway clear on the plaza side of the gate.
+  f.floor(0,v+d/2,3.6,d,'#cbbb91',.117);
   for(const side of [-1,1]){
-    f.box(side*10,2.14,v+3,11.8,4.28,6.4,wall);f.block(side*10,v+3,11.8,6.4,4.4);
-    f.box(side*10,4.35,v+2.80,12.7,.30,7.4,ink);windows(f,side*10,2.05,v-.29,6,1.2,trim,3);
-    f.sign(side*10,3.39,v-.36,side<0?'TICKETS':'MEMBERS',5.22,.75,trim,chalk);
-    f.planter(side*19,v-2.3,true);f.bench(side*14.8,v-3.1);
-    for(let i=0;i<5;i++){
-      const u=side*(19+7.3*i);
-      f.pipe(u,1.13,v+3,.16,.15,2.25,'#78694d',7);f.pole(u,v+3,.16,2.25);
-      if(i<4){f.box(u+side*3.65,.96,v+3,7.3,.24,.18,'#9c8a62');f.box(u+side*3.65,1.78,v+3,7.3,.22,.18,'#a3926e');}
-    }
-    f.block(side*33.60,v+3,30.8,.29,1.86);
-    for(let i=0;i<5;i++)f.planter(side*(16+i*5.5),v+17+(i%3)*13,true);
-    for(const k of [0,1]){
-      const u=side*(23+k*10),t=v+42+k*13;
-      f.pipe(u,2.17,t,.23,.19,4.34,'#846b4e',7);f.pipe(u,4.69,t,5.1,.32,1.31,'#a98b55',7);
-    }
+    const x=side*w*.32;
+    f.box(x,1.36,v+2.1,4.4,2.72,3.3,wall);f.block(x,v+2.1,4.4,3.3,2.72);
+    f.box(x,2.88,v+1.9,4.94,.32,4.2,ink);windows(f,x,1.54,v+.39,3.35,.95,trim,3);
+    f.sign(x,2.48,v+.31,side<0?'TICKETS':'MEMBERS',3.7,.57,trim,chalk);
+    f.planter(x,v-1.76,true);
+    parkRail(f,side<0?'left':'right',v+d/2,side*w/2,d,[]);
   }
+  parkRail(f,'back',0,v+d,w,site.footprints[0].openings);
   f.box(0,5.35,v+1.6,8.25,1.38,2.25,'#866a4e');
   f.sign(0,5.71,v-.28,shortNames[site.id],17.1,1.51,ink,'#ffdf92',true);
   for(const u of [-5.4,5.4]){f.pipe(u,2.89,v-.34,.34,.28,5.78,'#93754b',8);f.pole(u,v-.34,.34,5.78);}
@@ -228,8 +224,7 @@ function zoo(f,site){
   f.box(1.66,7.02,v-.18,2.26,.87,.42,brass);f.box(.54,8.12,v-.18,.42,2.7,.38,brass);
   f.box(.16,9.4,v-.18,1.11,.42,.42,brass);for(const k of [-.31,.09])f.pipe(k+.56,9.75,v-.18,.06,.064,.37,brass,6);
   for(const u of [.85,2.45])f.box(u,6.44,v-.18,.15,.84,.31,brass);
-  for(const side of [-1,1]){f.box(side*(w/2-.25),1.35,v+d/2,.48,2.7,d,'#778568');f.block(side*(w/2-.25),v+d/2,.48,d,2.7);}
-  f.box(0,1.45,v+d-.27,w,2.9,.54,trim);f.block(0,v+d-.27,w,.54,2.9);
+
 }
 function aquarium(f,site){
   const {w,d,fore:v}=site,[wall,trim,ink]=palettes.aquarium;
@@ -247,26 +242,26 @@ function aquarium(f,site){
   f.sign(0,4.67,v-4.84,'AQUARIUM',11.7,1.0,trim,ink);
   // Metallic shoal sculptures on the façade, with individual caudal fins.
   for(const side of [-1,1])for(let i=0;i<6;i++){
-    const u=side*(15+i%3*4),y=6.82+Math.floor(i/3)*2.08+Math.sin(i*.85),z=v-.44;
+    const u=side*w*(.28+i%3*.085),y=6.82+Math.floor(i/3)*2.08+Math.sin(i*.85),z=v-.44;
     f.face([[u-1.08,y,z],[u-.12,y+.40,z],[u+1.0,y,z],[u-.16,y-.30,z]],'#d2e6c8',4);
     f.face([[u+.72,y,z],[u+1.53,y+.35,z],[u+1.50,y-.31,z]],'#c3d8be');
   }
   for(const s of [-1,1]){
-    f.floor(s*w*.3,v-5.55,12,3.1,'#6c9996',.125);
+    f.floor(s*w*.3,v-5.55,w*.21,2.4,'#6c9996',.125);
     for(let j=0;j<2;j++)f.pipe(s*w*.3+j*4-1.5,1.02,v-5.66,.11,.055,1.9,'#c6dbce',8);
-    f.planter(s*11,v-3.9,true);
+    f.planter(s*w*.39,v-3.9,true);
   }
 }
 function mall(f,site){
   const {w,fore:v,d}=site,[wall,trim,ink]=palettes.mall;
   for(const side of [-1,1]){
-    const u=side*w*.31;
-    windows(f,u,3.4,v-.12,w*.31,4.54,wall,8);
-    windows(f,u,9.65,v-.12,w*.32,3.06,wall,8);
-    f.box(u,6.58,v-.44,w*.36,.48,1.15,trim);
-    for(let j=0;j<4;j++)f.box(side*(19+j*6.7),2.93,v-1.12,4.3,.25,2.02,'#637e78');
-    f.sign(u,12.47,v-.22,side<0?'FOOD HALL':'DEPARTMENT STORE',16,1.15,ink,chalk,true);
-    f.planter(side*w*.22,v-8,true);f.bench(side*w*.16,v-8);
+    const edge=sideBay(site,side,1),u=(edge+side*6.7)/2,width=Math.max(2,Math.abs(edge)-7.5);
+    windows(f,u,3.4,v-.12,width,4.54,wall,6);
+    windows(f,u,9.65,v-.12,width,3.06,wall,6);
+    f.box(u,6.58,v-.44,width,.48,1.15,trim);
+    for(let j=0;j<4;j++)f.box(u+(j-1.5)*width*.24,2.93,v-1.12,width*.18,.25,2.02,'#637e78');
+    f.sign(u,12.47,v-.22,side<0?'FOOD HALL':'DEPARTMENT STORE',width,1.15,ink,chalk,true);
+    f.planter(u+side*1.8,v-3.1,true);f.bench(u-side*1.5,v-3.1);
   }
   const half=9.35;
   for(let i=0;i<12;i++){
@@ -289,7 +284,8 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
   const lights=[],venues=[],frames=[];
   for(const [id,type,name,area,oldX,oldZ,oldAngle,oldHalf,oldWidth,oldDepth,fore,grid] of parcels){
     const [,x,z,a,half]=streetParcels[id];
-    const site={id,type,name,area,x,z,a,half,fore,grid,pumps:[]};
+    const approach={zoo:13,aquarium:14,mall:16,hospital:14,police:12,grocery:11,convenience:10,gas:15}[type];
+    const site={id,type,name,area,x,z,a,half,fore:approach,grid,pumps:[]};
     prepareCampus(site);
     const front=site.footprints[0];
     site.w=front.w;site.d=front.d;
@@ -317,14 +313,14 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
       const a=link.points[i],dx=b.x-a.x,dz=b.z-a.z,n=dx*dx+dz*dz;
       return n<.01||Math.min(a.y,b.y)<-.1?[]:[{a,dx,dz,n,minX:Math.min(a.x,b.x),maxX:Math.max(a.x,b.x),minZ:Math.min(a.z,b.z),maxZ:Math.max(a.z,b.z)}];
     }));
-    const rectangles=[{l:front.cu-front.w/2,r:front.cu+front.w/2,n:0,s:fore+front.d},...lots];
+    const rectangles=[{l:front.cu-front.w/2,r:front.cu+front.w/2,n:0,s:site.fore+front.d},...lots];
     const points=rectangles.flatMap(q=>[f.at(q.l,q.n),f.at(q.r,q.n),f.at(q.r,q.s),f.at(q.l,q.s)]);
     const minX=Math.min(...points.map(q=>q.x))-5,maxX=Math.max(...points.map(q=>q.x))+5;
     const minZ=Math.min(...points.map(q=>q.z))-5,maxZ=Math.max(...points.map(q=>q.z))+5;
     site.reserved=(px,pz,r=0)=>{
       if(px<minX-r||px>maxX+r||pz<minZ-r||pz>maxZ+r)return false;
       const dx=px-x,dz=pz-z,u=dx*c+dz*sn,v=-dx*sn+dz*c-half;
-      if(Math.abs(u-front.cu)<front.w/2+2+r&&v>=-.35-r&&v<fore+site.d+2+r)return true;
+      if(Math.abs(u-front.cu)<front.w/2+2+r&&v>=-.35-r&&v<site.fore+site.d+2+r)return true;
       if(lots.some(q=>Math.abs(u-q.u)<q.w/2+2+r&&Math.abs(v-q.v)<q.d/2+2+r))return true;
       const gap=2.2+r;
       return spans.some(q=>{
@@ -335,10 +331,10 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
     };
     entry(f,site);builders[type](f,site);
     for(const lot of lots){
-      if(type==='zoo')drawReserveYard(f,lot,site);
+      if(type==='zoo')drawReserveYard(f,lot);
       else drawCompound(f,lot,site,palettes[type]);
     }
-    drawPedestrianLinks(g,site,lots,nearRoad);
+    drawPedestrianLinks(g,site);
     venues.push(site);frames.push(f);
   }
   function peopleAt(time,player){
@@ -347,13 +343,14 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
     for(let i=0;i<venues.length;i++){
       const site=venues[i],f=frames[i];
       if(Math.hypot(player.x-site.door.x,player.z-site.door.z)>125)continue;
-      const busy=site.w>50,uniform=palettes[site.type][2],count=busy?7:3;
+      const busy=['zoo','aquarium','mall'].includes(site.type),uniform=palettes[site.type][2],count=busy?7:3;
       for(let j=0;j<count;j++){
         const visitor=!!j,span=site.w*(busy?.22:.21),period=26+(i*3+j*7)%17,phase=((time+j*7.31+i)%period)/period;
         const moving=visitor&&phase<.80,reverse=phase>.40;
         const t=phase<.40?phase/.40:phase<.8?(phase-.4)/.4:0;
-        const u=visitor?(phase>=.8?-span:span*(reverse?1-2*t:2*t-1)):3.5;
-        const walkway=site.type==='zoo'||site.type==='aquarium'?6.5:site.type==='hospital'?5.65:3.4;
+        const laneCenter=site.type==='hospital'?2.8:0;
+        const u=visitor?laneCenter+(phase>=.8?-span:span*(reverse?1-2*t:2*t-1)):3.5;
+        const walkway=site.type==='zoo'||site.type==='aquarium'?6.5:site.type==='hospital'?5.65:site.type==='mall'?7.5:3.4;
         const v=visitor?site.fore-walkway-(j%3)*.81:site.fore-.98;
         const p=f.at(u,v,site.a+(moving?(reverse?-Math.PI/2:Math.PI/2):0));
         result.push({...p,id:site.id+'-'+j,role:visitor?'guest':'worker',officer:!visitor&&site.type==='police',
