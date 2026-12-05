@@ -1,5 +1,5 @@
 import {deformVehiclePoint,panelDepth,vehicleDamageProfile} from './bodywork.js';
-export function createMaps(world, mini, big, snapToRoad){
+export function createMaps(world, mini, big){
   const bounds=world.bounds,roads=world.roads;
   const W=bounds.maxX-bounds.minX,H=bounds.maxZ-bounds.minZ;
   const sheet=document.createElement('canvas'),scale=Math.min(1.65,1600/Math.max(W,H));sheet.width=Math.ceil(W*scale);sheet.height=Math.ceil(H*scale);
@@ -48,7 +48,7 @@ export function createMaps(world, mini, big, snapToRoad){
   let atlasTransform=null,zoom=1,viewX=(bounds.minX+bounds.maxX)/2,viewZ=(bounds.minZ+bounds.maxZ)/2;
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   function zoomBy(delta,focus){
-    zoom=clamp(zoom*delta,1,20);
+    zoom=clamp(zoom*delta,1,state?128:16);
     if(zoom===1){viewX=(bounds.minX+bounds.maxX)/2;viewZ=(bounds.minZ+bounds.maxZ)/2}
     else if(focus){viewX=focus.x;viewZ=focus.z}
   }
@@ -63,13 +63,26 @@ export function createMaps(world, mini, big, snapToRoad){
     const cx=wide?viewX:p.x,cz=wide?viewZ:p.z;
     const px=x=>(x-cx)*k+w/2,pz=z=>(z-cz)*k+h/2;
     if(wide)atlasTransform={cx,cz,k,w,h};
-    ctx.fillStyle=state?'#2a5d82':'#182f40';ctx.fillRect(0,0,w,h);ctx.drawImage(sheet,px(bounds.minX),pz(bounds.minZ),W*k,H*k);
-    if(world.kind==='state'&&(!wide||zoom>1)){
+    const streetDetail=state&&(!wide||zoom>=8);
+    ctx.fillStyle=state?'#2a5d82':'#182f40';ctx.fillRect(0,0,w,h);
+    ctx.drawImage(streetDetail?base:sheet,px(bounds.minX),pz(bounds.minZ),W*k,H*k);
+    if(state&&(!wide||zoom>1)){
       const minX=cx-w/(2*k),maxX=cx+w/(2*k),minZ=cz-h/(2*k),maxZ=cz+h/(2*k);
-      for(const r of roads){
-        if(Math.min(r.x1,r.x2)>maxX||Math.max(r.x1,r.x2)<minX||Math.min(r.z1,r.z2)>maxZ||Math.max(r.z1,r.z2)<minZ)continue;
-        ctx.strokeStyle=r.w>=13?'#dac4a0':'#acaaa4';ctx.lineWidth=Math.max(.7,r.w*k*.66);
-        ctx.beginPath();ctx.moveTo(px(r.x1),pz(r.z1));ctx.lineTo(px(r.x2),pz(r.z2));ctx.stroke();
+      if(streetDetail){
+        ctx.fillStyle='#687575';
+        for(const b of world.blocks){
+          if(b.x+b.w/2<minX||b.x-b.w/2>maxX||b.z+b.d/2<minZ||b.z-b.d/2>maxZ)continue;
+          ctx.fillRect(px(b.x-b.w/2),pz(b.z-b.d/2),b.w*k,b.d*k);
+        }
+      }
+      const visibleRoads=roads.filter(r=>Math.min(r.x1,r.x2)<=maxX&&Math.max(r.x1,r.x2)>=minX&&Math.min(r.z1,r.z2)<=maxZ&&Math.max(r.z1,r.z2)>=minZ);
+      ctx.lineCap='round';
+      for(const outline of streetDetail?[true,false]:[false]){
+        for(const r of visibleRoads){
+          ctx.strokeStyle=outline?'#505c5f':r.w>=13?'#f4d7a9':'#e2ddcc';
+          ctx.lineWidth=Math.max(1,r.w*k*.78)+(outline?1.5:0);
+          ctx.beginPath();ctx.moveTo(px(r.x1),pz(r.z1));ctx.lineTo(px(r.x2),pz(r.z2));ctx.stroke();
+        }
       }
     }
     function line(points,col,width){if(points.length<2)return;ctx.beginPath();ctx.moveTo(px(points[0].x),pz(points[0].z));for(const q of points.slice(1))ctx.lineTo(px(q.x),pz(q.z));ctx.strokeStyle=col;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke()}
@@ -89,13 +102,28 @@ export function createMaps(world, mini, big, snapToRoad){
       ctx.restore();
     }
     for(const [q,color] of [[game.target,'#ffca78'],[pin,'#7aefd9']]){
-      if(!q)continue;ctx.save();ctx.translate(px(q.x),pz(q.z));ctx.rotate(Math.PI/4);ctx.fillStyle=color;ctx.strokeStyle='#2e2630';ctx.lineWidth=1.8;ctx.fillRect(-4.5,-4.5,9,9);ctx.strokeRect(-4.5,-4.5,9,9);ctx.restore()
+      if(!q)continue;ctx.save();ctx.translate(px(q.x),pz(q.z));ctx.rotate(Math.PI/4);ctx.fillStyle=color;ctx.strokeStyle='#2e2630';ctx.lineWidth=1.8;const r=wide&&q===pin?6:4.5;ctx.fillRect(-r,-r,2*r,2*r);ctx.strokeRect(-r,-r,2*r,2*r);ctx.restore()
     }
     if(!wide)for(const car of game.cars){if(car.style!=='police'||!game.heat)continue;ctx.fillStyle=game.time%1>.5?'#ff8888':'#83aaff';ctx.beginPath();ctx.arc(px(car.x),pz(car.z),2,0,Math.PI*2);ctx.fill()}
     ctx.save();ctx.translate(px(p.x),pz(p.z));ctx.rotate(p.a);ctx.fillStyle='white';ctx.strokeStyle='#332942';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(5.2,5.4);ctx.lineTo(0,3.3);ctx.lineTo(-5.2,5.4);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
     ctx.fillStyle='#fff5df';ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=3;ctx.fillText('N',wide?16:w/2,wide?16:12);ctx.shadowBlur=0
   }
-  return {zoomBy,pan,focusPlace(p){if(state)zoomBy(Math.max(1,4/zoom),p);},drawMini:(g,r,p)=>paint(mini,g,r,p,false),drawBig:(g,r,p)=>paint(big,g,r,p,true),pick(x,y){if(!atlasTransform)return;const {cx,cz,k,w,h}=atlasTransform;return snapToRoad({x:cx+(x-w/2)/k,z:cz+(y-h/2)/k})},sheet}
+  function pick(x,y){
+    if(!atlasTransform)return;
+    const {cx,cz,k,w,h}=atlasTransform;
+    const point={x:cx+(x-w/2)/k,z:cz+(y-h/2)/k};
+    if(point.x<bounds.minX||point.x>bounds.maxX||point.z<bounds.minZ||point.z>bounds.maxZ)return;
+    return point;
+  }
+  return {
+    zoomBy,pan,pick,
+    focusPlace(p){if(state)zoomBy(Math.max(1,4/zoom),p);},
+    focusPlayer(p){zoomBy(Math.max(1,(state?32:2)/zoom),p);},
+    drawMini:(g,r,p)=>paint(mini,g,r,p,false),
+    drawBig:(g,r,p)=>paint(big,g,r,p,true),
+    sheet
+  }
+
 }
 export function createAerial(canvas,world,maps){
  const ctx=canvas.getContext('2d');

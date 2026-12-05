@@ -14,3 +14,25 @@
 @media (orientation:portrait) and (max-width:490px){.launch{max-width:390px;gap:7px}.launch button{font-size:14px;padding:0 13px}.mapFoot{gap:7px}}
 @media (orientation:landscape) and (max-height:530px){.status{top:calc(max(var(--pad),env(safe-area-inset-top)) + 47px)}#miniBtn{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 74px)}#speedo{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 70px)}}
 .mapTools{display:flex;gap:6px}.mapTools button{font-size:1.3rem}.mapFoot>span{flex:1}
+
+/* Keep destination actions reachable while the map and place list resize independently. */
+.mapFoot{align-items:center;gap:12px;min-width:0}
+#mapInstruction{min-width:0;color:#dbd5cb;overflow-wrap:anywhere}
+.mapActions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.driveButton{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 13px;border-radius:7px;border:1px solid #a1f1dd;background:#91e4cb;color:#132e29;font:700 14px/1.1 -apple-system,Arial,sans-serif;white-space:nowrap}
+.driveButton:before{content:'';width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid currentColor}
+.driveButton.engaged:before{width:8px;height:8px;border:0;border-radius:1px;background:currentColor}
+.driveButton:disabled{opacity:.5;cursor:default}
+.mapActions .glass{height:44px;font-size:13px;white-space:nowrap}
+#hudAutoDrive{pointer-events:auto;margin-top:5px;min-height:39px;font-size:12px}
+.mapBody .places{overscroll-behavior:contain}
+@media(orientation:portrait) and (max-width:520px){
+ .mapFoot{align-items:stretch;flex-direction:column;gap:7px}
+ .mapActions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+ .mapActions .glass,.mapActions .driveButton{padding:0 4px;font-size:12px}
+}
+@media(max-width:355px){.mapSheet{padding-inline:10px}.mapTools{gap:3px}.mapTools .iconbtn{width:37px}}
+@media(orientation:landscape) and (max-height:450px){
+ .mapActions .glass,.mapActions .driveButton{height:40px;min-height:40px}
+ .mapTools .iconbtn{height:40px;width:40px}
+}

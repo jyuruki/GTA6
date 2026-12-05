@@ -32,3 +32,26 @@ test('Keys bridges carry the player above genuine mapped water, and marine docks
     assert.ok(world.heightAt(x,z)>=d.y-.001);
   }
 });
+
+test('bridge railings open into the three-way Keys junction and remain solid beside open water',()=>{
+  // Where the Big Pine approach meets the north-south causeway, three bridges
+  // meet over water. All six travel lanes must enter the shared junction.
+  const approach=world.roads.find(r=>r.deck&&Math.hypot(r.x2-1497,r.z2-4562)<1);
+  assert.ok(approach,'Big Pine bridge approach');
+  const node={x:approach.x2,z:approach.z2};
+  const arms=world.roads.filter(r=>(r.x1===node.x&&r.z1===node.z)||(r.x2===node.x&&r.z2===node.z));
+  assert.equal(arms.length,3);
+  assert.equal(world.terrain(node.x,node.z),'water');
+  const city=createCollisionWorld(world);
+  for(const r of arms){
+    const fromStart=r.x1===node.x&&r.z1===node.z;
+    const dx=((fromStart?r.x2:r.x1)-node.x)/r.lengthMetres,dz=((fromStart?r.z2:r.z1)-node.z)/r.lengthMetres;
+    const at=(distance,offset)=>({x:node.x+dx*distance-dz*offset,z:node.z+dz*distance+dx*offset});
+    for(const side of [-1,1]){
+      const lane=at(42,side*2),car={...lane,a:Math.atan2(-dx,dz),style:'sport'};
+      const contacts=city.move(car,car.a,-dx*42,-dz*42);
+      assert.equal(contacts.length,0,'a bridge-to-bridge turn must be reachable by a full-size car');
+      assert.ok(city.hit(at(70,side*(r.w/2+.58)),.1),'the outer guardrail stays solid along open water');
+    }
+  }
+});

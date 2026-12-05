@@ -98,7 +98,7 @@ test('parked and occupied saves restore damaged clearance; service safely expand
   }});
   try{
     const world={bounds,blocks:[{x:0,z:0,w:60,d:.15}],solids:[],places:[],
-      roads:[{x1:0,z1:-90,x2:0,z2:90,w:20}],spawn:{x:0,z:20,a:0},ground:()=>'land'};
+      roads:[{x1:0,z1:-90,x2:0,z2:90,w:20}],spawn:{x:0,z:32,a:0},ground:()=>'land'};
     const newGame=()=>{const g=createGame(world);g.start('free');return g;};
     const first=newGame(),v=first.vehicle;
     first.cars.splice(0,first.cars.length,v);

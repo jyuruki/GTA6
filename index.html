@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
-<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-1.1">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-1.2">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=fec2fa74e87a">
 </head>
 <body><main id="app">
 <canvas id="world" aria-label="Game world"></canvas>
@@ -19,7 +19,7 @@
 <footer class="coverfoot"><span class="line"></span><span>TOUCH CONTROLS <b>•</b> LANDSCAPE RECOMMENDED</span><span class="line"></span></footer>
 </div>
 <section id="hud" hidden aria-label="Game controls">
-<div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div></div></div>
+<div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div><button id="hudAutoDrive" class="driveButton" hidden>Auto-drive</button></div></div>
 <div class="hudtop"><button id="mapBtn" class="iconbtn" aria-label="Open map"></button><button id="pauseBtn" class="iconbtn" aria-label="Pause"></button></div>
 <div class="status"><span id="protag"></span><span id="cash"></span><span id="ammo"></span><span id="heat" aria-label="Wanted level"></span><span class="hp"><i id="health"></i></span></div>
 <button id="miniBtn" aria-label="Open road map"><canvas id="mini"></canvas><span id="region"></span></button>
@@ -31,26 +31,38 @@
 </section>
 <section id="scene" class="screen" hidden><div class="letter top"></div><div class="letter low"></div><div class="dialog"><div class="fine" id="sceneTitle"></div><b id="speaker"></b><p id="line"></p><button class="primary" id="next">Continue</button></div></section>
 <section id="menu" class="screen overlay" hidden><div class="sheet"><div class="sheetTop"><span class="kicker">LEONIDA DRIVE</span><button id="closeMenu" class="iconbtn" aria-label="Resume game"></button></div><h2 id="menuTitle">Paused</h2><div id="menuStatus" class="menuStatus"></div><div class="menuitems" id="menuItems"></div></div></section>
-<section id="atlas" class="screen overlay" hidden><div class="mapSheet"><div class="mapHead"><div><span class="kicker">ROAD ATLAS</span><h2>Leonida</h2></div><div class="mapTools"><button id="zoomOut" class="iconbtn" aria-label="Zoom out">−</button><button id="zoomIn" class="iconbtn" aria-label="Zoom in">+</button><button id="closeMap" class="iconbtn" aria-label="Close road map"></button></div></div><div class="mapBody"><canvas id="bigmap" aria-label="Interactive road map. Tap a road to set a waypoint."></canvas><div class="places"><p class="fine">DESTINATIONS</p><div id="placeList"></div></div></div><div class="mapFoot"><span id="mapInstruction">Tap a road or choose a destination.</span><button id="visitPlace" class="glass" hidden>Travel here</button><button id="clearPin" class="glass">Clear pin</button></div></div></section>
+<section id="atlas" class="screen overlay" hidden aria-label="Road atlas">
+  <div class="mapSheet">
+    <div class="mapHead"><div><span class="kicker">ROAD ATLAS</span><h2>Leonida</h2></div>
+      <div class="mapTools"><button id="locate" class="iconbtn" aria-label="Center the map on me" title="Center on me"></button><button id="zoomOut" class="iconbtn" aria-label="Zoom out">−</button><button id="zoomIn" class="iconbtn" aria-label="Zoom in">+</button><button id="closeMap" class="iconbtn" aria-label="Close road map"></button></div>
+    </div>
+    <div class="mapBody"><canvas id="bigmap" aria-label="Tap the map to set a road waypoint."></canvas><div class="places"><p class="fine">DESTINATIONS</p><div id="placeList"></div></div></div>
+    <div class="mapFoot"><span id="mapInstruction" role="status">Tap to pin the nearest road, or choose a destination.</span>
+      <div class="mapActions"><button id="atlasAutoDrive" class="driveButton" disabled>Auto-drive</button><button id="visitPlace" class="glass" hidden>Fast travel</button><button id="clearPin" class="glass" hidden>Clear waypoint</button></div>
+    </div>
+  </div>
+</section>
 </main>
 <script type="importmap">
 {
   "imports": {
+    "./autodrive.js": "./autodrive.js?v=551b26582752",
     "./bodywork.js": "./bodywork.js?v=21ebdb872f3f",
     "./camera.js": "./camera.js?v=f50b4300e89f",
     "./collision-fragments.js": "./collision-fragments.js?v=c52eb51e1b82",
-    "./damage.js": "./damage.js?v=54c4018bfb3d",
+    "./damage.js": "./damage.js?v=9e80e10a423f",
     "./interior.js": "./interior.js?v=2073ea6aae30",
     "./loadout.js": "./loadout.js?v=420a2041f4d2",
-    "./main.js": "./main.js?v=b566ad2c3e65",
-    "./maps.js": "./maps.js?v=c582048ce880",
+    "./main.js": "./main.js?v=73135fdd835a",
+    "./maps.js": "./maps.js?v=da8226a8b53b",
     "./physics.js": "./physics.js?v=890eee47810f",
     "./render.js": "./render.js?v=4c84689952ea",
-    "./sim.js": "./sim.js?v=15a0e3967539",
+    "./road-maneuver.js": "./road-maneuver.js?v=e3851a7e9f6a",
+    "./sim.js": "./sim.js?v=58d04111513c",
     "./software.js": "./software.js?v=4e27ff09e3a7",
     "./sound.js": "./sound.js?v=ff8a58e3a5c8",
     "./state-architecture.js": "./state-architecture.js?v=e404a00da84d",
-    "./state-bridges.js": "./state-bridges.js?v=e81b0109d47a",
+    "./state-bridges.js": "./state-bridges.js?v=6b6601fabba8",
     "./state-geography.js": "./state-geography.js?v=4e19c1649f64",
     "./state-harbors.js": "./state-harbors.js?v=69f6c75c2d5a",
     "./state-relief.js": "./state-relief.js?v=3fceda078332",
@@ -64,4 +76,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=b566ad2c3e65"></script></body></html>
+<script type="module" src="./main.js?v=73135fdd835a"></script></body></html>

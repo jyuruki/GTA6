@@ -82,3 +82,36 @@ test('a street shared by multiple routes has one physical road surface',()=>{
     seen.add(key);
   }
 });
+
+test('driving directions can use the forward block loop for a waypoint behind the car',()=>{
+  const road=(x1,z1,x2,z2)=>({x1,z1,x2,z2,w:8});
+  const streets=[road(0,0,100,0),road(100,0,100,14),road(100,14,0,14),road(0,14,0,0)];
+  const spawn={x:50,z:0,a:Math.PI/2},goal={x:35,z:0};
+  for(const roads of [streets,streets.slice(0,1)]){
+    const game=createGame({bounds:{minX:-40,minZ:-40,maxX:150,maxZ:60},
+      roads,spawn,places:[],blocks:[],solids:[],ground:()=>'land'});
+    try{
+      game.start('free');
+      const path=game.waypointRoute(goal).filter(p=>Math.hypot(p.x-game.player.x,p.z-game.player.z)>.35);
+      assert.ok(path.length);
+      if(roads.length>1){
+        assert.ok(path[0].x>spawn.x && path.some(p=>p.z===14),'turn at the next junction');
+      }else{
+        assert.equal(path[0].x,goal.x,'retain the U-turn on a dead-end street');
+      }
+    }finally{game.destroy()}
+  }
+});
+
+test('an open-water causeway carries traffic with dry roadside parking and walkers',()=>{
+  const g=createGame(world);
+  try{
+    g.start('free');g.travelTo('downtown');const townCars=g.cars.length;
+    assert.ok(g.travelTo('keybridge'));
+    assert.ok(g.cars.length>=2 && g.cars.length<townCars);
+    for(const c of g.cars)if(c!==g.vehicle&&!c.driver && c.style!=='boat'){
+      assert.notEqual(world.terrain(c.x,c.z),'water');
+    }
+    for(const p of g.people)assert.notEqual(world.terrain(p.x,p.z),'water');
+  }finally{g.destroy()}
+});

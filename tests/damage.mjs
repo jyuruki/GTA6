@@ -23,22 +23,22 @@ test('impact normals select the struck end and side at different headings',()=>{
     damageVehicle(v,2,0,1);
     assert.equal(v.crush,undefined);
     const x=Math.sin(a),z=-Math.cos(a);
-    damageVehicle(v,15,-x,-z);
+    damageVehicle(v,19,-x,-z);
     const first=v.crush[0];
     assert.ok(first>.45&&first<.55);
     assert.ok(v.crush.slice(1).every(n=>n<1e-10));
-    damageVehicle(v,20,-x,-z);
+    damageVehicle(v,23,-x,-z);
     assert.equal(v.crush[0],1);
     damageVehicle(v,7,x,z);
-    assert.ok(v.crush[1]>.16&&v.crush[1]<.22);
-    damageVehicle(v,15,-z,x);
+    assert.ok(v.crush[1]>.014&&v.crush[1]<.015);
+    damageVehicle(v,19,-z,x);
     assert.ok(v.crush[2]>.45&&v.crush[3]<1e-10);
-    damageVehicle(v,15,z,-x);
+    damageVehicle(v,19,z,-x);
     assert.ok(v.crush[3]>.45);
   }
 });
 test('driving into a wall crushes the front once; another run-up deepens it',()=>{
-  const game=roadGame({x:0,z:19,a:0},[wall]);
+  const game=roadGame({x:0,z:27,a:0},[wall]);
   const car=game.vehicle;
   drive(game,200,{throttle:1});
   const first=car.crush.slice();
@@ -46,8 +46,8 @@ test('driving into a wall crushes the front once; another run-up deepens it',()=
   assert.deepEqual(first.slice(1),[0,0,0]);
   drive(game,90,{throttle:1});
   assert.deepEqual(car.crush,first,'holding the throttle against the wall must not grind through the body');
-  drive(game,140,{brake:1});
-  drive(game,260,{throttle:1});
+  drive(game,440,{brake:1});
+  drive(game,500,{throttle:1});
   assert.ok(car.crush[0]>first[0]+.10);
   assert.deepEqual(car.crush.slice(1),[0,0,0]);
 });
@@ -55,7 +55,8 @@ test('reversing into a wall bends the rear at attainable reverse speed',()=>{
   const game=roadGame({x:0,z:-11,a:0},[wall]);
   drive(game,200,{brake:1});
   const [front,rear,left,right]=game.vehicle.crush;
-  assert.ok(rear>.12&&rear<.25);
+  assert.ok(rear>.015&&rear<.025);
+  assert.equal(game.vehicleHealth,100);
   assert.deepEqual([front,left,right],[0,0,0]);
 });
 test('rear-ending a parked car damages the facing panels on both vehicles',()=>{
@@ -64,8 +65,8 @@ test('rear-ending a parked car damages the facing panels on both vehicles',()=>{
   game.cars.push(parked);
   car.speed=16;
   for(let i=0;i<45&&!car.crush?.[0];i++)game.update(dt,{});
-  assert.ok(car.crush[0]>.48&&car.crush[0]<.6);
-  assert.ok(Math.abs(car.crush[0]-parked.crush[1])<.001);
+  assert.ok(car.crush[0]>.025&&car.crush[0]<.036);
+  assert.ok(parked.crush[1]>.015&&parked.crush[1]<car.crush[0], 'the heavier sedan loses less velocity than the sports car');
   assert.deepEqual(car.crush.slice(1),[0,0,0]);
   assert.deepEqual([parked.crush[0],...parked.crush.slice(2)],[0,0,0]);
 });
@@ -77,9 +78,9 @@ test('cross traffic striking a stationary player dents the correct door and its 
   game.cars.push(traffic);
   drive(game,4,{});
   const dents=game.vehicle.crush;
-  assert.ok(dents[2]>.3&&dents[2]<.56);
+  assert.ok(dents[2]>.018&&dents[2]<.03);
   assert.ok([dents[0],dents[1],dents[3]].every(value=>value<1e-10));
-  assert.ok(Math.abs(traffic.crush[0]-dents[2])<.001);
+  assert.ok(traffic.crush[0]>.01&&traffic.crush[0]<dents[2]);
 });
 test('saved panels reload, repair clears them, and older saves retain visible wear',()=>{
   const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
@@ -111,5 +112,51 @@ test('saved panels reload, repair clears them, and older saves retain visible we
   }finally{
     if(original)Object.defineProperty(globalThis,'localStorage',original);
     else delete globalThis.localStorage;
+  }
+});
+
+test('parking taps, even with the accelerator kept down, leave the car in working order',()=>{
+  const game=roadGame({x:0,z:2.40,a:0},[wall]),car=game.vehicle;
+  car.speed=2.25; // 5 mph
+  drive(game,600,{throttle:1});
+  assert.equal(game.vehicleHealth,100);
+  assert.deepEqual(car.crush||[0,0,0,0],[0,0,0,0]);
+  assert.equal(game.health,100);
+});
+
+test('repeated minor impacts can only dent a panel shallowly',()=>{
+  const car={a:0};
+  for(let n=0;n<100;n++)damageVehicle(car,4.47,0,1);
+  assert.ok(car.crush[0]>0&&car.crush[0]<.002,'ten-mph bumps have a small finite crush budget');
+  assert.equal(car.damaged,0);
+  damageVehicle(car,24.6,0,1);
+  assert.ok(car.crush[0]>.95&&car.damaged>.55,'a 55 mph barrier strike still crushes the nose');
+  const depth=car.crush[0],wear=car.damaged;
+  damageVehicle(car,4.47,0,1);
+  assert.equal(car.crush[0],depth);assert.equal(car.damaged,wear);
+});
+
+test('brushing a wall at road speed causes damage only at the inward speed',()=>{
+  const a=Math.PI/2-.075,game=roadGame({x:-8,z:1.70,a},[wall]),car=game.vehicle;
+  car.speed=21;
+  drive(game,45,{});
+  assert.ok(car.x>5&&car.z>1.20,'the bumper touched the wall and continued parallel to it');
+  assert.equal(game.vehicleHealth,100);
+  assert.deepEqual(car.crush||[0,0,0,0],[0,0,0,0]);
+});
+
+test('closing speeds split between two cars but a hard head-on collision still crushes both',()=>{
+  for(const [movingSpeed,otherSpeed,crash] of [[16,14,false],[16,-22,true]]){
+    const game=roadGame({x:0,z:4.60,a:0}),car=game.vehicle;
+    const parked={id:302,style:car.style,x:0,z:0,a:otherSpeed>0?0:Math.PI,speed:Math.abs(otherSpeed),damaged:0};
+    car.speed=movingSpeed;game.cars.push(parked);
+    drive(game,2,{});
+    if(crash){
+      assert.ok(car.crush[0]>.44&&parked.crush[0]>.44);
+      assert.ok(car.damaged>.2&&parked.damaged>.2);
+    }else{
+      assert.equal(car.damaged,0);assert.equal(parked.damaged,0);
+      assert.deepEqual(car.crush||[0,0,0,0],[0,0,0,0]);
+    }
   }
 });

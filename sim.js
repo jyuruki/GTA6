@@ -1,5 +1,6 @@
+import {createRoadTrip} from './autodrive.js';
 import {scatterFragments,stepFragment} from './collision-fragments.js';
-import {damageVehicle,restoreVehicleDamage,repairVehicleDamage} from './damage.js';
+import {bumperAllowance,damageVehicle,restoreVehicleDamage,repairVehicleDamage} from './damage.js';
 import {createCollisionWorld} from './physics.js';
 // Planar simulation. World distances are metres, speeds are metres per second.
 const TAU = Math.PI * 2;
@@ -141,20 +142,40 @@ function buildNetwork(world) {
     visit(tree);
     return candidates;
   }
-  function route(from, to) {
+  function route(from, to, connectedOnly=false, departureHeading) {
     const first=nearestEdge(from), last=nearestEdge(to);
-    if (!first.edge||!last.edge) return [point(from),point(to)];
-    if(first.edge===last.edge) return [point(from),first.point,last.point,point(to)];
+    if (!first.edge||!last.edge) return connectedOnly?[]:[point(from),point(to)];
+    const driving=Number.isFinite(departureHeading);
+    const sameEdge=first.edge===last.edge;
+    const direct=[point(from),first.point,last.point,point(to)];
+    // The driver will take a reasonable block loop in preference to turning
+    // back into traffic. On a dead end, the ordinary three-point turn remains.
+    function departureCost(p){
+      const dx=p.x-first.point.x,dz=p.z-first.point.z,len=Math.hypot(dx,dz);
+      if(!driving||len<.35)return 0;
+      const alignment=(dx*Math.sin(departureHeading)-dz*Math.cos(departureHeading))/len;
+      return 230*clamp((-alignment-.32)/.68,0,1);
+    }
+    const directCost=sameEdge?distance(first.point,last.point)+departureCost(last.point):Infinity;
+    if(sameEdge&&(!driving||!departureCost(last.point)))return direct;
     const costs=new Float64Array(nodes.length).fill(Infinity),prev=new Int32Array(nodes.length).fill(-1), heap=[];
     const push=(n,c)=>{heap.push([n,c]);let i=heap.length-1;while(i>0){const j=(i-1)>>1;if(heap[j][1]<=c)break;heap[i]=heap[j];i=j;}heap[i]=[n,c];};
     const pop=()=>{const top=heap[0],end=heap.pop();if(heap.length){let i=0;while(2*i+1<heap.length){let j=i*2+1;if(j+1<heap.length&&heap[j+1][1]<heap[j][1])j++;if(end[1]<=heap[j][1])break;heap[i]=heap[j];i=j;}heap[i]=end;}return top;};
-    for(const n of [first.edge.a,first.edge.b]){const c=distance(first.point,n);costs[n.i]=c;push(n,c);}
-    let finish=-1,bestScore=Infinity;
+    for(const n of [first.edge.a,first.edge.b]){const c=distance(first.point,n)+departureCost(n);costs[n.i]=c;push(n,c);}
+    let finish=-1,bestScore=directCost;
     while(heap.length){const [n,c]=pop();if(c!==costs[n.i])continue;if(c>=bestScore)break;
-      if(n===last.edge.a||n===last.edge.b){const s=c+distance(n,last.point);if(s<bestScore){bestScore=s;finish=n.i;}}
-      for(const {node:next,edge} of n.neighbors){const nc=c+edge.length;if(nc<costs[next.i]){costs[next.i]=nc;prev[next.i]=n.i;push(next,nc);}}
+      const atStart=prev[n.i]===-1&&distance(first.point,n)<.35;
+      if((n===last.edge.a||n===last.edge.b)&&(!sameEdge||prev[n.i]!==-1)){
+        const score=c+distance(n,last.point)+(atStart?departureCost(last.point):0);
+        if(score<bestScore){bestScore=score;finish=n.i;}
+      }
+      for(const {node:next,edge} of n.neighbors){
+        if(edge===first.edge)continue;
+        const nc=c+edge.length+(atStart?departureCost(next):0);
+        if(nc<costs[next.i]){costs[next.i]=nc;prev[next.i]=n.i;push(next,nc);}
+      }
     }
-    if(finish<0)return [point(from),first.point,last.point,point(to)];
+    if(finish<0)return sameEdge?direct:connectedOnly?[]:direct;
     const path=[];for(let i=finish;i!==-1;i=prev[i])path.push(point(nodes[i]));
     return [point(from),first.point,...path.reverse(),last.point,point(to)].filter((p,i,a)=>!i||distance(p,a[i-1])>0.3);
   }
@@ -164,7 +185,7 @@ function buildNetwork(world) {
 export function createGame(world, callbacks={}) {
   const graph=buildNetwork(world), spatial=createCollisionWorld(world), origin=world.spawn;
   const regional=world.kind==='state', saveKey=regional?'leonida-drive.state.1':STORE;
-  let populationCenter=null;
+  let populationCenter=null,roadTrip=null;
   const recentContacts=new WeakMap();
   const locations=new Map(world.places.map(p=>[p.id,p]));
   const getPlace=id=>locations.get(id)||origin;
@@ -327,7 +348,10 @@ export function createGame(world, callbacks={}) {
     get actionLabel(){return currentAction;},get toast(){return eventMessage;},get remainingTime(){return Math.max(0,Math.ceil(timer));},get cargo(){return missionOn&&step()?.mode==='fragile'?Math.round(cargo):null;},
     get canContinue(){return !!validSave();},get sideActive(){return !!side;},get fishingDone(){return fishingComplete;},get fishingActive(){return fishing();},get fishingProgress(){return fishing()?side.phase:-1;},get routeMode(){return fishing()?'direct':'road';},get safehouse(){return fishingComplete?getPlace('marina'):null;},get vehicleHealth(){return activeCar?Math.round((1-activeCar.damaged)*100):null;},
     get availableEpisodes(){return regional?[]:campaigns.map((c,i)=>({title:c.title,type:c.kind,completed:i<story}));},
-    roadRoute:graph.route,snapToRoad:p=>graph.nearestEdge(p).point,travelTo,
+    startAutoDrive,stopAutoDrive,
+    get autoDriving(){return !!roadTrip;},get canAutoDrive(){return !!activeCar&&!['boat','seaplane'].includes(activeCar.style);},
+    get autoDriveRoute(){return roadTrip?.remainingRoute(player)||[];},
+    roadRoute:graph.route,waypointRoute:p=>graph.route(player,p,true,activeCar?.a),snapToRoad:p=>graph.nearestEdge(p).point,travelTo,
     update,act,start,resume,reset,save,destroy,serviceVehicle,fireWeapon:drawWeapon,anchor
   };
   const notify=(msg,sec=3)=>{eventMessage=msg;messageTimer=sec;callbacks.toast?.(msg);};
@@ -337,10 +361,10 @@ export function createGame(world, callbacks={}) {
   const safe=(p,r=.4)=>inBounds(p,r)&&!spatial.hit(p,r);
   const step=()=>missionOn?campaigns[story]?.steps[stage]:null;
   const currentStep=()=>side||step();
-  function setPlayer(p,a){player.x=p.x;player.z=p.z;player.a=a;player.speed=0;feet=0;mapTimer=0;}
+  function setPlayer(p,a){stopAutoDrive();player.x=p.x;player.z=p.z;player.a=a;player.speed=0;feet=0;mapTimer=0;}
   function makePartner(){footPerson={...point(player),a:player.a,lead:crew,color:crewColors[crew],walk:0};const other=crew==='Lucia'?'Jason':'Lucia';
     partner={...beside(player,player.a,-1),a:player.a,lead:other,color:crewColors[other],walk:0};}
-  function sit(c){parkedCar=null;if(activeCar)activeCar.occupied=false;activeCar=c;c.driver=null;c.occupied=true;c.route=null;setPlayer(c,c.a);player.speed=c.speed;skidAngle=c.a;steerNow=0;c.lateral=0;c.roll=0;c.bodyPitch=0;c.skid=0;c.impactX=0;c.impactZ=0;makePartner();refreshPeople();}
+  function sit(c){stopAutoDrive();parkedCar=null;if(activeCar)activeCar.occupied=false;activeCar=c;c.driver=null;c.occupied=true;c.route=null;setPlayer(c,c.a);player.speed=c.speed;skidAngle=c.a;steerNow=0;c.lateral=0;c.roll=0;c.bodyPitch=0;c.skid=0;c.impactX=0;c.impactZ=0;makePartner();refreshPeople();}
   function insideVehicle(p,r,except){
     return fleet.some(c=>c!==except&&(c.y||0)<2&&Math.abs(c.x-p.x)<6+r&&Math.abs(c.z-p.z)<6+r&&spatial.touchesVehicle(p,r,c));
   }
@@ -352,7 +376,7 @@ export function createGame(world, callbacks={}) {
     for(const offset of [2.3,-2.3,3.8,-3.8]){const q=beside(v,v.a,offset);if(safe(q)&&!insideVehicle(q,.35)&&(!isWater(q)||v.style==='boat'||v.style==='seaplane')){pos=q;break;}}
     if(!pos){const q=forward(v,v.a,-3.6);if(safe(q)&&!insideVehicle(q,.35))pos=q;}
     if(!pos){notify('Find a clear spot to get out.');return;}
-    parkedCar=v.style==='boat'||v.style==='seaplane'?null:v;
+    stopAutoDrive();parkedCar=v.style==='boat'||v.style==='seaplane'?null:v;
     activeCar=null;v.occupied=false;v.speed=0;v.lateral=0;v.roll=0;v.bodyPitch=0;v.skid=0;v.driver=null;v.braking=false;setPlayer(pos,v.a);makePartner();refreshPeople();notify('On foot · '+crew,1.4);signal('exit');}
   function refreshPeople(){
     if(partner){
@@ -393,10 +417,16 @@ export function createGame(world, callbacks={}) {
     if(!e)return;
     const reverse=rand()<.5,from=reverse?e.b:e.a,to=reverse?e.a:e.b,a=angleTo(from,to);
     if(alongEdge&&reverse)t=1-t;
-    const p={x:from.x+(to.x-from.x)*t,z:from.z+(to.z-from.z)*t}, q=beside(p,a,parked?e.w*.38:e.w*.21);
+    const p={x:from.x+(to.x-from.x)*t,z:from.z+(to.z-from.z)*t};
+    // Leave both traffic lanes and junction mouths clear of background parking.
+    // An offshore bridge deck has no dry shoulder to park on.
+    const lane=e.w*.21,shoulder=Math.max(e.w*.47,lane+2.75);
+    const q=beside(p,a,parked?shoulder:lane);
+    if(parked&&(Math.min(t,1-t)*e.length<7||
+      world.terrain?.(p.x,p.z)==='water'||world.terrain?.(q.x,q.z)==='water'))return;
     if(distance(center,q)<13||fleet.some(c=>distance(c,q)<11)||!safe(q,1)||isWater(q))return;
     const v=car(choice(['coupe','sedan','taxi','suv','van','sport']),q,a);
-    if(regional&&!spatial.canPlace(v,fleet,'land'))return;
+    if((regional||parked)&&!spatial.canPlace(v,fleet,'land'))return;
     if(!parked){v.driver='traffic';v.nav={from,to,edge:e,t:t*e.length};v.cruise=8+rand()*6;v.speed=v.cruise;}
     fleet.push(v);
   }
@@ -427,19 +457,36 @@ export function createGame(world, callbacks={}) {
       if(v!==activeCar&&v!==parkedCar&&distance(v,center)>radius*1.3)fleet.splice(i,1);
     }
     for(let i=pedTraffic.length-1;i>=0;i--)if(distance(pedTraffic[i],center)>radius)pedTraffic.splice(i,1);
-    const near=graph.nearby(center,radius);
-    if(!near.length){refreshPeople();return}
-    function sample(){
-      const {edge,point:q,d}=choice(near),along=distance(edge.a,q);
-      const reach=Math.sqrt(Math.max(0,radius*radius-d)),lo=Math.max(0,along-reach),hi=Math.min(edge.length,along+reach);
-      return {edge,t:(lo+rand()*(hi-lo))/edge.length};
+    // Distribute traffic along the metres of road that are actually inside the
+    // streaming circle. A short cul-de-sac and a 400-metre highway used to
+    // receive equal traffic, including a downtown-sized crowd in the hills.
+    const spans=[];
+    let roadLength=0;
+    for(const {edge} of graph.nearby(center,radius)){
+      const dx=(edge.b.x-edge.a.x)/edge.length,dz=(edge.b.z-edge.a.z)/edge.length;
+      const x=center.x-edge.a.x,z=center.z-edge.a.z;
+      const along=x*dx+z*dz,perpendicular=x*dz-z*dx;
+      const reach=Math.sqrt(Math.max(0,radius*radius-perpendicular*perpendicular));
+      const lo=Math.max(0,along-reach),hi=Math.min(edge.length,along+reach);
+      if(hi<=lo)continue;
+      roadLength+=hi-lo;
+      spans.push({edge,hi,end:roadLength});
     }
-    for(let i=0;i<90&&fleet.length<27;i++){
+    if(!spans.length){refreshPeople();return}
+    const terrain=world.terrain?.(center.x,center.z),urban=terrain==='city';
+    const carCount=clamp(1+Math.ceil(roadLength/(urban?85:120)),5,urban?27:17);
+    const walkerCount=terrain==='water'?0:clamp(Math.ceil(roadLength/(urban?75:225)),2,urban?28:8);
+    function sample(){
+      const n=rand()*roadLength;
+      const {edge,hi,end}=spans.find(span=>span.end>=n);
+      return {edge,t:(hi-(end-n))/edge.length};
+    }
+    for(let i=0;i<90&&fleet.length<carCount;i++){
       const {edge,t}=sample();addTraffic(edge,t,i%4===0,center,true);
     }
-    for(let i=0;i<55&&pedTraffic.length<28;i++){
+    for(let i=0;i<55&&pedTraffic.length<walkerCount;i++){
       const {edge:e,t}=sample(),a=angleTo(e.a,e.b),q=beside({x:e.x1+(e.x2-e.x1)*t,z:e.z1+(e.z2-e.z1)*t},a,(rand()<.5?-1:1)*(e.w/2+1.25));
-      if(!safe(q)||isWater(q)||insideVehicle(q,.4)||distance(q,center)<6)continue;
+      if(!safe(q)||isWater(q)||world.terrain?.(q.x,q.z)==='water'||insideVehicle(q,.4)||distance(q,center)<6)continue;
       pedTraffic.push({...q,a,walk:0,color:choice(shirts),path:{anchor:q,dir:a,t:0,max:3+rand()*6,sign:rand()<.5?-1:1},pace:.45+rand()*.7});
     }
     refreshPeople();
@@ -482,7 +529,19 @@ export function createGame(world, callbacks={}) {
     const local=distance(v,player)<105;
     if(local){
       const fx=Math.sin(v.a),fz=-Math.cos(v.a);
+      const remaining=nav.edge.length-nav.t;
+      const junction=nav.to.neighbors?.length>2&&remaining<28?nav.to:null;
       for(const o of fleet){
+        // Hold the next approach back until the first vehicle clears an acute
+        // merge or crossing. Cars in the same lane use the following gap below.
+        if(junction&&o!==v&&o.driver==='traffic'&&o.nav){
+          const n=o.nav,otherRemaining=n.edge.length-n.t;
+          const sameApproach=n.from===nav.from&&n.to===junction;
+          const leaving=n.from===junction&&n.t<10&&distance(o,junction)<14;
+          const arriving=n.to===junction&&otherRemaining<22&&
+            (otherRemaining<remaining-1||Math.abs(otherRemaining-remaining)<=1&&o.id<v.id);
+          if(!sameApproach&&(leaving||arriving))wanted=Math.min(wanted,Math.max(0,remaining-13)*.8);
+        }
         if(o===v||o.style==='boat'||o.style==='seaplane'||Math.abs(o.x-v.x)>18||Math.abs(o.z-v.z)>18)continue;
         const dx=o.x-v.x,dz=o.z-v.z,ahead=dx*fx+dz*fz,side=Math.abs(dx*(-fz)+dz*fx);
         if(ahead<=0||ahead>=16||side>1.98)continue;
@@ -540,6 +599,7 @@ export function createGame(world, callbacks={}) {
     }
   }
   function makeScene(title,dialogue,next) {
+    stopAutoDrive();
     if(!dialogue?.length){next();return;}
     lines=dialogue;lineIndex=0;currentSceneTitle=title;afterScene=next;s.status='scene';signal('scene');
   }
@@ -680,17 +740,25 @@ export function createGame(world, callbacks={}) {
     const key=other||h.obstacle||spatial,map=contactMap(v);
     let contact=map.get(key);
     if(!contact||s.time-contact.time>.12){
-      if(closing<=2.5)return closing;
+      if(closing<=bumperAllowance)return closing;
       contact={time:s.time,peak:0};map.set(key,contact);
       if(other)contactMap(other).set(v,contact);
     }
     contact.time=s.time;
     if(closing>contact.peak){
-      damageVehicle(v,closing,h.nx,h.nz,contact.peak,h.point);
-      if(other)damageVehicle(other,closing,-h.nx,-h.nz,contact.peak,h.point);
-      if(closing>4.4&&(v===activeCar||other===activeCar)){
-        if(!contact.peak&&h.point)scatterFragments(fx,v,closing,h.point,h.nx,h.nz,world.heightAt?.(h.point.x,h.point.z)||0);
-        bump(closing,true,h.point);
+      // A wall takes the full normal speed out of a car. Two mobile bodies
+      // share the impulse according to their masses; side-slip along the
+      // contact has already been removed from the closing speed.
+      const mass=curbMass[v.style]||1580,otherMass=other?(curbMass[other.style]||1580):0;
+      const share=other?otherMass/(mass+otherMass):1;
+      damageVehicle(v,closing*share,h.nx,h.nz,contact.peak*share,h.point);
+      if(other)damageVehicle(other,closing*(1-share),-h.nx,-h.nz,contact.peak*(1-share),h.point);
+      if(v===activeCar||other===activeCar){
+        const playerShare=v===activeCar?share:1-share;
+        const power=closing*playerShare,previousPower=contact.peak*playerShare;
+        if(h.point&&previousPower<10&&power>=10)scatterFragments(fx,activeCar,power,h.point,
+          v===activeCar?h.nx:-h.nx,v===activeCar?h.nz:-h.nz,world.heightAt?.(h.point.x,h.point.z)||0);
+        if(power>4.4)bump(power,true,h.point);
       }
       contact.peak=closing;
     }
@@ -701,9 +769,10 @@ export function createGame(world, callbacks={}) {
     contactDelay=.68;const impact=Math.max(0,power-3.8);
     if(impact<.6)return;
     if(!bodyDamageApplied)activeCar.damaged=clamp(activeCar.damaged+impact*.004,0,.99);
-    s.health=Math.max(0,s.health-impact*.28);
+    s.health=Math.max(0,s.health-Math.max(0,power-8)*.28);
     if(step()?.mode==='fragile')cargo=Math.max(0,cargo-impact*1.2);
-    fx.push({type:'spark',x:contactPoint?.x??player.x,z:contactPoint?.z??player.z,life:.3});signal('bump');
+    if(power>8)fx.push({type:'spark',x:contactPoint?.x??player.x,z:contactPoint?.z??player.z,life:.3});
+    signal('bump');
     if(step()?.mode==='fragile'&&impact>6)notify('Glass condition '+Math.round(cargo)+'%',1.8);
   }
   function tickCar(dt,input) {
@@ -849,6 +918,50 @@ export function createGame(world, callbacks={}) {
     else if(nearestCar)currentAction='Enter';
     else currentAction='';
   }
+  function startAutoDrive(destination){
+    stopAutoDrive();
+    if(!s.canAutoDrive){notify('Enter a road vehicle to use auto-drive.');return false;}
+    if(!['play','pause'].includes(s.status)||!Number.isFinite(destination?.x)||!Number.isFinite(destination?.z)){
+      notify('Choose a waypoint on the road map.');return false;
+    }
+    const first=graph.nearestEdge(player),last=graph.nearestEdge(destination);
+    if(!first.edge||!last.edge||first.d>first.edge.w/2+12){
+      notify('Drive closer to a road to start auto-drive.');return false;
+    }
+    if(distance(player,last.point)<3){notify('Already at the waypoint.');return false;}
+    const path=graph.route(first.point,last.point,true,activeCar.a);
+    roadTrip=createRoadTrip(path,p=>graph.nearestEdge(p).edge);
+    if(!roadTrip){notify('No connected road route to this waypoint.');return false;}
+    notify('Auto-drive · '+(destination.name||'Waypoint'));return true;
+  }
+  function stopAutoDrive(message){
+    if(!roadTrip)return;
+    roadTrip=null;if(message)notify(message);
+  }
+  function automaticInput(dt,input){
+    if(!roadTrip)return input;
+    if(input.throttle||input.brake||Math.abs(input.steer||0)>.04||input.handbrake){
+      stopAutoDrive('Manual driving');return input;
+    }
+    const safeLane=(x,z)=>{
+      const r=graph.nearestEdge({x,z});
+      return r.edge&&r.d<r.edge.w/2-1.05&&!spatial.hit({x,z},1.2)&&!isWater({x,z});
+    };
+    const clearPose=(x,z,a)=>{
+      const r=graph.nearestEdge({x,z});
+      if(!r.edge||r.d>r.edge.w/2+1.5)return false;
+      const probe={x,z,a,style:activeCar.style};
+      return spatial.canPlace(probe,fleet,'land',activeCar)&&pedTraffic.every(p=>p.fallen||Math.abs(x-p.x)>4||Math.abs(z-p.z)>4||!spatial.touchesVehicle(p,.50,probe));
+    };
+    const control=roadTrip.controls(dt,activeCar,fleet,pedTraffic,safeLane,clearPose);
+    if(control.arrived||control.blocked){
+      activeCar.speed=0;activeCar.lateral=0;
+      stopAutoDrive(control.arrived?'Arrived at waypoint':'Road blocked · take the wheel');
+      if(control.arrived)signal('auto-arrived');
+      return {handbrake:true};
+    }
+    return control;
+  }
   function tick(dt,input){
     s.time+=dt;s.elapsedSeconds+=dt;s.day=(s.day+dt/1060)%1;
     crimeDelay=Math.max(0,crimeDelay-dt);contactDelay=Math.max(0,contactDelay-dt);shotDelay=Math.max(0,shotDelay-dt);hornTimer=Math.max(0,hornTimer-dt);
@@ -864,7 +977,7 @@ export function createGame(world, callbacks={}) {
       if(c!==activeCar&&(c.impactX||c.impactZ))contactDrift(c,dt);
       if(c.driver==='traffic')trafficTick(c,dt);
     }
-    if(activeCar)tickCar(dt,input);else tickFoot(dt,input);
+    if(activeCar)tickCar(dt,automaticInput(dt,input));else tickFoot(dt,input);
     citizens(dt);tickHeat(dt);
     if(s.health<=0){fail(heatMeter?'Busted. The patrol caught the crew.':'The crew needs a fresh start.');return;}
     tickMission(dt);refreshContext();
@@ -978,6 +1091,7 @@ export function createGame(world, callbacks={}) {
     arrive(pos);notify('Back on the road.',2);signal('recover');save();
   }
   function fail(reason){
+    stopAutoDrive();
     s.status='failed';s.failureReason=reason;notify(reason,6);signal('failed');
   }
   function respawn(cp) {
@@ -1023,6 +1137,7 @@ export function createGame(world, callbacks={}) {
   }
   let shelved=null;
   function leaveStory(){
+    stopAutoDrive();
     if(fishing())cleanupFishing();
     if(missionOn)shelved={index:story,stage,checkpoint,cargo};
     missionOn=false;stage=0;checkpoint=null;missionVan=null;side=null;timer=0;target=null;route=[];setHeat(0);s.status='play';refreshEncounters();notify('Free roam',2);refreshContext();save();
