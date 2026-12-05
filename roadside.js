@@ -212,6 +212,7 @@ export function installRoadside(mesh,world){
     // location. A wire-suspended head has no new roadside collision in that case.
     if(!mount)mount={x:x+rx*curb+dx*1.5,z:z+rz*curb+dz*1.5,v:1.5,wire:true};
     const y=height(x+dx*mount.v,z+dz*mount.v),head={x:x+dx*mount.v,y:y+4.76,z:z+dz*mount.v};
+    arm.head=head;
     place({...mount,dx,dz,head,arm,kind:'signal'},mount.wire?0:.14,5.9,y);
   }
   // Signs go in first so a newly generated light column cannot take their foundations.

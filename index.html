@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
-<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-1.5">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=aab28177c87b">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-1.6">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=dd8fcb919d19">
 </head>
 <body><main id="app">
 <canvas id="world" aria-label="Game world"></canvas>
@@ -15,12 +15,12 @@
 <header class="coverhead"><span class="brandmark" aria-hidden="true">LD</span><span>GTA VI FAN GAME</span></header>
 <section class="coverbody"><p class="kicker"><i></i>VICE CITY, LEONIDA</p><h1><span>Leonida</span><strong>Drive</strong></h1>
 <p class="deck">Explore the coast as Lucia and Jason.</p>
-<div class="launch"><button id="state" class="primary"><span class="playicon"></span>Explore Leonida</button><button id="story" class="glass"><span id="storyText">Play story</span></button><button id="free" class="glass">City free roam</button></div><div class="outingLinks"><button id="hotelStart" class="outingStart">Late Checkout · Ocean Beach <span aria-hidden="true">↗</span></button><button id="marinaStart" class="outingStart">Low Tide · Key Lento marina <span aria-hidden="true">↗</span></button></div><p id="loadstatus" role="status">Loading the city…</p></section>
+<div class="launch"><button id="state" class="primary"><span class="playicon"></span>Explore Leonida</button><button id="story" class="glass"><span id="storyText">Play story</span></button><button id="free" class="glass">City free roam</button></div><div class="outingLinks"><button id="watchStart" class="outingStart">Storm Watch · Coast photos <span aria-hidden="true">↗</span></button><button id="hotelStart" class="outingStart">Late Checkout · Ocean Beach <span aria-hidden="true">↗</span></button><button id="marinaStart" class="outingStart">Low Tide · Key Lento marina <span aria-hidden="true">↗</span></button></div><p id="loadstatus" role="status">Loading the city…</p></section>
 <footer class="coverfoot"><span class="line"></span><span>TOUCH CONTROLS <b>•</b> LANDSCAPE RECOMMENDED</span><span class="line"></span></footer>
 </div>
 <section id="hud" hidden aria-label="Game controls">
 <div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div><button id="hotelOffer" class="driveButton" hidden>Track hotel job</button><button id="marinaOffer" class="driveButton" hidden>Track marina job</button><button id="dockFishing" class="driveButton" hidden>Gone Fishing · Cast off</button><button id="hudAutoDrive" class="driveButton" hidden>Auto-drive</button></div></div>
-<div class="hudtop"><button id="mapBtn" class="iconbtn" aria-label="Open map"></button><button id="pauseBtn" class="iconbtn" aria-label="Pause"></button></div>
+<div class="hudtop"><button id="fieldCamera" class="iconbtn" aria-label="Open Storm Watch camera" title="Storm Watch camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="mapBtn" class="iconbtn" aria-label="Open map"></button><button id="pauseBtn" class="iconbtn" aria-label="Pause"></button></div>
 <div class="status"><span id="protag"></span><span id="cash"></span><span id="ammo"></span><span id="heat" aria-label="Wanted level"></span><span class="hp"><i id="health"></i></span></div>
 <button id="miniBtn" aria-label="Open road map"><canvas id="mini"></canvas><span id="region"></span></button>
 <div id="speedo"><b id="speed">0</b><span id="speedUnit">MPH</span><small id="carname"></small></div>
@@ -31,6 +31,14 @@
 </section>
 <section id="scene" class="screen" hidden><div class="letter top"></div><div class="letter low"></div><div class="dialog"><div class="fine" id="sceneTitle"></div><b id="speaker"></b><p id="line"></p><button class="primary" id="next">Continue</button></div></section>
 <section id="menu" class="screen overlay" hidden><div class="sheet"><div class="sheetTop"><span class="kicker">LEONIDA DRIVE</span><button id="closeMenu" class="iconbtn" aria-label="Resume game"></button></div><h2 id="menuTitle">Paused</h2><div id="menuStatus" class="menuStatus"></div><div class="menuitems" id="menuItems"></div></div></section>
+<section id="watchJournal" class="screen overlay" hidden aria-label="Storm Watch photo album">
+ <div class="watchSheet"><div class="watchHeader"><div><h2 id="watchTitle">Storm Watch</h2><p id="watchSubtitle"></p></div><button id="watchBack" class="glass">Close</button></div><div id="watchContent"></div></div>
+</section>
+<section id="viewfinder" class="screen" hidden aria-label="Storm Watch viewfinder">
+ <div class="photoTop"><div class="photoCaption"><b id="photoTitle"></b><small id="photoHint"></small></div><button class="glass" id="photoClose">Album</button></div>
+ <div class="frameCorners" aria-hidden="true"></div>
+ <div class="cameraBar"><button id="photoWeather" class="glass">Weather</button><button id="shutter" aria-label="Take photo"><span></span></button><button id="photoZoom" class="glass" aria-label="Change zoom">1×</button></div>
+</section>
 <section id="atlas" class="screen overlay" hidden aria-label="Road atlas">
   <div class="mapSheet">
     <div class="mapHead"><div><span class="kicker">ROAD ATLAS</span><h2>Leonida</h2></div>
@@ -47,7 +55,7 @@
 {
   "imports": {
     "./actor-model.js": "./actor-model.js?v=86deced36f51",
-    "./autodrive.js": "./autodrive.js?v=38a4165b3011",
+    "./autodrive.js": "./autodrive.js?v=3a458edebdec",
     "./beach-frontage.js": "./beach-frontage.js?v=b5af1dde99a8",
     "./bodywork.js": "./bodywork.js?v=21ebdb872f3f",
     "./camera.js": "./camera.js?v=f50b4300e89f",
@@ -62,25 +70,26 @@
     "./hotel-presentation.js": "./hotel-presentation.js?v=897a9ab8b4b3",
     "./interior.js": "./interior.js?v=3905fc0d44b4",
     "./key-lento-job.js": "./key-lento-job.js?v=b7660fa8dd42",
-    "./key-lento-waterfront.js": "./key-lento-waterfront.js?v=63a550336d5d",
+    "./key-lento-waterfront.js": "./key-lento-waterfront.js?v=a4e3a13af463",
     "./lane-arrow.js": "./lane-arrow.js?v=020ef2be805b",
     "./loadout.js": "./loadout.js?v=420a2041f4d2",
-    "./main.js": "./main.js?v=007c6f56dd4a",
+    "./main.js": "./main.js?v=ed016a57d256",
     "./maps.js": "./maps.js?v=2c8ea9ac0d41",
     "./marina-office.js": "./marina-office.js?v=9df92feea93c",
     "./marina-sampler.js": "./marina-sampler.js?v=95f6c1eb367d",
     "./ocean-hotel.js": "./ocean-hotel.js?v=c4d7c082ee70",
+    "./photo-route.js": "./photo-route.js?v=98c74aa1f468",
     "./physics.js": "./physics.js?v=890eee47810f",
-    "./render.js": "./render.js?v=8089e9c48040",
+    "./render.js": "./render.js?v=493f93f03322",
     "./road-lighting.js": "./road-lighting.js?v=f4c2d5d8abae",
     "./road-maneuver.js": "./road-maneuver.js?v=e3851a7e9f6a",
     "./road-markings.js": "./road-markings.js?v=0e0aa50ed86a",
     "./road-network.js": "./road-network.js?v=9640bff96639",
     "./road-signals.js": "./road-signals.js?v=000f6677e6cb",
-    "./roadside.js": "./roadside.js?v=fbe8983e34c7",
-    "./sim.js": "./sim.js?v=caddd612840d",
-    "./software.js": "./software.js?v=89a34d612c85",
-    "./sound.js": "./sound.js?v=a5b6870dfe16",
+    "./roadside.js": "./roadside.js?v=5bdc21966ec8",
+    "./sim.js": "./sim.js?v=00ab767a5d21",
+    "./software.js": "./software.js?v=e02c0d83e1bd",
+    "./sound.js": "./sound.js?v=b93371831d43",
     "./state-architecture.js": "./state-architecture.js?v=e404a00da84d",
     "./state-bridges.js": "./state-bridges.js?v=a3669a7cdad4",
     "./state-geography.js": "./state-geography.js?v=4e19c1649f64",
@@ -90,13 +99,18 @@
     "./state-scenery.js": "./state-scenery.js?v=bc8697a88d4f",
     "./state-world.js": "./state-world.js?v=635874aac37a",
     "./steam.js": "./steam.js?v=92f9daafa560",
+    "./storm-sky.js": "./storm-sky.js?v=518afb28434b",
+    "./storm-watch.js": "./storm-watch.js?v=a4f1e74471ae",
     "./street-incidents.js": "./street-incidents.js?v=7c58e5fab83b",
     "./surface-pose.js": "./surface-pose.js?v=84bb7049f846",
-    "./traffic-approach.js": "./traffic-approach.js?v=f288ff00c230",
+    "./traffic-approach.js": "./traffic-approach.js?v=2afc1a97003e",
     "./valet-job.js": "./valet-job.js?v=30a630f2f2b7",
     "./vehicle-hull.js": "./vehicle-hull.js?v=8d6562fab887",
+    "./weather-audio.js": "./weather-audio.js?v=561607bbb5e7",
+    "./weather-effects.js": "./weather-effects.js?v=e831bb8f4863",
+    "./weather.js": "./weather.js?v=878315ddd57b",
     "./world.js": "./world.js?v=5cc0006c6bfd"
   }
 }
 </script>
-<script type="module" src="./main.js?v=007c6f56dd4a"></script></body></html>
+<script type="module" src="./main.js?v=ed016a57d256"></script></body></html>

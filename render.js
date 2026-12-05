@@ -8,6 +8,7 @@ import {createRoadPose} from './surface-pose.js';
 import {deformVehiclePoint, vehicleDamageProfile, panelDepth, impactFocus} from './bodywork.js';
 export {deformVehiclePoint} from './bodywork.js';
 import {createSteamRenderer} from './steam.js';
+import {captureRainRoofs,cloudCover,createWeatherEffects,skyFlash} from './weather-effects.js';
 
 // Buildless WebGL renderer. Static geometry is partitioned for view and sun-frustum culling.
 const TAU = Math.PI * 2;
@@ -270,8 +271,16 @@ const depthFrag=`precision highp float;void main(){float d=gl_FragCoord.z;vec3 e
 const lightCode=`
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-vec3 horizon(){return mix(mix(vec3(.074,.105,.193),vec3(.71,.865,.93),uLight),vec3(1.,.702,.626),uDusk);}
-vec3 zenith(){return mix(mix(vec3(.022,.035,.09),vec3(.085,.48,.74),uLight),vec3(.29,.405,.65),uDusk);}
+uniform vec4 uWeather;
+vec3 horizon(){
+ vec3 clear=mix(mix(vec3(.074,.105,.193),vec3(.71,.865,.93),uLight),vec3(1.,.702,.626),uDusk);
+ vec3 bank=mix(vec3(.098,.137,.176),vec3(.51,.585,.61),uLight);
+ return mix(clear,bank,uWeather.x*.98)+vec3(.29,.32,.34)*uWeather.w;
+}
+vec3 zenith(){
+ vec3 clear=mix(mix(vec3(.022,.035,.09),vec3(.085,.48,.74),uLight),vec3(.29,.405,.65),uDusk);
+ return mix(clear,mix(vec3(.033,.049,.075),vec3(.215,.278,.345),uLight),uWeather.x)+vec3(.24,.28,.34)*uWeather.w;
+}
 vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,uSun)),4.)*uDusk;}`;
 const mainFrag=`
 precision highp float;
@@ -310,10 +319,11 @@ void main(){
    c+=sparkle*mix(vec3(1.,.95,.79),vec3(1.,.61,.31),uDusk)*uLight;
    c+=vec3(.13,.17,.16)*smoothstep(.40,.57,swell+cap)*(1.-smoothstep(80.,340.,dist));
  }else{
-   float vis=shadow(n),diff=max(dot(n,uSun),0.);
+   float vis=mix(shadow(n),1.,uWeather.x*.91),diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
    vec3 sunColor=mix(vec3(1.0,.976,.905),vec3(1.,.785,.63),uDusk);
    vec3 ambience=mix(vec3(.75,.82,.88),vec3(.86,.78,.85),uDusk);
    float hemi=.70+.30*max(0.,n.y);
+   ambience=mix(ambience,vec3(.65,.722,.775),uWeather.x);
    c=vColor*(ambience*hemi*(.37+.63*uLight)+sunColor*diff*vis*(.16+.54*uLight));
    if(vMat>.5&&vMat<2.5){
     float fres=pow(1.-max(0.,dot(n,-ray)),3.);
@@ -343,6 +353,17 @@ void main(){
     if(vMat<8.5){
       float sheen=pow(1.-max(0.,dot(n,-ray)),5.)*.072;
       c=mix(c,horizon(),sheen*vis);
+      if(uWeather.z>.01){
+        vec2 p=vPos.xz;
+        float patch=texture2D(uSurface,p*vec2(.018,.032)).g;
+        float bed=smoothstep(.36,.63,patch*.78+sampleA.b*.22);
+        float film=uWeather.z*(.24+.76*bed);
+        float grazing=pow(1.-max(0.,dot(n,-ray)),2.);
+        vec3 reflection=mix(horizon(),zenith(),max(0.,reflect(ray,n).y));
+        c=mix(c*(1.-uWeather.z*.30),reflection,film*(.075+.53*grazing));
+        float ripple=texture2D(uSurface,p*vec2(.17,.28)+vec2(uTime*.018,0.)).b;
+        c+=film*(ripple-.5)*.09*close;
+      }
     }
    }
    if(vMat>13.5&&vMat<14.5){
@@ -367,7 +388,7 @@ void main(){
     float cone=(1.-smoothstep(.85+ahead*.11,1.8+ahead*.29,side))*smoothstep(1.2,2.5,ahead)*(1.-smoothstep(6.,28.,ahead));
     c+=vColor*vec3(.52,.47,.35)*cone*uHead.w*(1.-smoothstep(1.1,3.3,vPos.y-uHeadY));
    }
-   if(uLight<.94&&dist<112.){
+   if(uLight-uWeather.y*.42<.94&&dist<112.){
     float power=0.;
     for(int i=0;i<4;i++){
       vec3 d=uStreet[i].xyz-vPos;
@@ -375,9 +396,9 @@ void main(){
       float inside=max(0.,1.-dot(d.xz,d.xz)/(radius*radius));
       power+=inside*inside*smoothstep(0.,3.,d.y)*(1.-smoothstep(13.,16.,d.y))*uStreet[i].w;
     }
-    c+=(.11+vColor*.35)*vec3(1.,.85,.60)*min(1.,power)*(1.-uLight);
+    c+=(.11+vColor*.35)*vec3(1.,.85,.60)*min(1.,power)*max(1.-uLight,uWeather.y*.42);
    }
-   if(vMat>28.5&&vMat<29.5)c=mix(c,vec3(1.,.92,.73),1.-uLight);
+   if(vMat>28.5&&vMat<29.5)c=mix(c,vec3(1.,.92,.73),max(1.-uLight,uWeather.y*.71));
    if(vMat>29.5&&vMat<30.5)c=mix(c,vColor*.84,.78*(1.-uLight));
    if(vMat>30.5&&vMat<31.5)c=mix(vColor*.53,vec3(1.,.68,.16),uHazards);
    if(vMat>39.5){
@@ -390,6 +411,7 @@ void main(){
    if(vMat>6.5&&vMat<7.5){c=mix(vColor*.22,vColor*1.65,step(fract(uTime*2.85),.52));}
  }
  float fog=(1.-exp(-dist*uFogDensity*(1.+.42*uDusk)))*.91;
+ c+=uWeather.w*vec3(.17,.195,.22)*(.42+.58*max(0.,n.y));
  c=mix(c,fogCol(ray),fog);
  float alpha=1.;
  if(vMat>24.5&&vMat<27.){c=vMat<25.9?vec3(.105,.116,.134):mix(vec3(.58,.77,.78),horizon(),.38);alpha=fract(vMat);}
@@ -421,10 +443,40 @@ void main(){
   float moon=1.-smoothstep(.0001,.00021,1.-dot(ray,normalize(vec3(.35,.45,.66))));
   c+=moon*(1.-uLight)*vec3(.79,.85,.91);
  }
+ if(uWeather.x>.005&&ray.y>-.06){
+    // Two decks of scud move over a lower rain curtain. The horizon retains
+    // a narrow lit band even when the sun and its disc disappear behind the bank.
+    vec2 q=ray.xz/(max(0.,ray.y)*.72+.13)*1.46+vec2(.41+uTime*.009,2.47+uTime*.002);
+    float layer=.54*noise(q)+.27*noise(q*2.14)+.13*noise(q*4.38)+.06*noise(q*8.64);
+    vec2 lower=q*1.63+vec2(-uTime*.011,-.83);
+    float scud=noise(lower)*.64+noise(lower*2.36)*.36;
+    float altitude=smoothstep(-.025,.225,ray.y);
+    vec3 bottom=mix(vec3(.028,.047,.068),vec3(.168,.219,.267),uLight);
+    vec3 top=mix(vec3(.132,.168,.207),vec3(.626,.672,.678),uLight);
+    vec3 deck=mix(bottom,top,smoothstep(.24,.72,layer));
+    deck=mix(deck,bottom,smoothstep(.48,.76,scud)*.55);
+    float gap=smoothstep(.53,.83,layer)*smoothstep(.38,.79,sunDot);
+    deck+=vec3(.12,.115,.085)*gap*uLight;
+    deck+=vec3(.45,.48,.52)*uWeather.w*(.4+.6*layer);
+    c=mix(c,mix(horizon(),deck,altitude),uWeather.x*.99);
+ }
  gl_FragColor=vec4(c,1.);
 }`;
 
 // Low-poly struts are shared by float rigging, undercarriage and delivery parachutes.
+const weatherVert=`
+attribute vec3 aPosition;attribute vec2 aUv;attribute vec4 aTint;attribute float aKind;
+uniform mat4 uView;varying lowp vec4 vTint;varying mediump vec2 vUv;varying lowp float vKind;
+void main(){vUv=aUv;vTint=aTint;vKind=aKind;gl_Position=uView*vec4(aPosition,1.);}
+`;
+const weatherFrag=`
+precision mediump float;varying lowp vec4 vTint;varying mediump vec2 vUv;varying lowp float vKind;
+void main(){
+ float edge=max(0.,1.-dot(vUv,vUv));
+ float alpha=vKind>1.5?edge*edge:vKind>.5?edge:sqrt(edge)*(.72-.25*vUv.y);
+ gl_FragColor=vec4(vTint.rgb,vTint.a*alpha);
+}`;
+
 function strut(g,a,b,r,col,tag=0,segments=5){
   const line=unit(sub(b,a)),side=unit(cross(line,Math.abs(line[1])>.85?[1,0,0]:[0,1,0])),other=cross(line,side);
   const at=(p,t)=>p.map((v,i)=>v+r*(side[i]*Math.cos(t)+other[i]*Math.sin(t)));
@@ -653,7 +705,7 @@ function makeVehicle(style,color,crush) {
 
 // Each end lamp fails as a unit, including the beam it casts. Broad frontal
 // or rear hits reach both sockets; side damage only reaches the nearer lamp.
-function lampBroken(crush,x,z){
+export function lampBroken(crush,x,z){
   if(!crush)return false;
   const zone=z<0?0:1;
   const sampleX=Math.abs(x)>.25?Math.sign(x)*.78:0;
@@ -876,10 +928,27 @@ export function createRenderer(canvas,buildWorld){
   let gl;
   try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});}catch{}
   if(!gl)throw new Error('3D graphics unavailable');
-  const stage=builder(true),world=buildWorld(stage);addStreetDetails(stage,world);
+  const stage=builder(true),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
   const allBuffers=[],programs=[],modelCache=new Map();
   const solid=createProgram(gl,vert,mainFrag),depth=createProgram(gl,vert,depthFrag),sky=createProgram(gl,skyVert,skyFrag);
-  programs.push(solid,depth,sky);
+  const rainfall=createProgram(gl,weatherVert,weatherFrag);
+  programs.push(solid,depth,sky,rainfall);
+  const visitWeather=createWeatherEffects(world,lampBroken,vehicleDamageProfile,nearbyRoofs);
+  const effectBuffer=gl.createBuffer(),effectVertices=new Float32Array(1250*6*10);
+  const cornerU=[-1,1,1,-1,1,-1],cornerV=[-1,-1,1,-1,1,1];
+  let effectSize=0;
+  function effect(x,y,z,ux,uy,uz,vx,vy,vz,color,alpha,kind){
+    if(alpha<=.012||effectSize+60>effectVertices.length)return;
+    for(let i=0;i<6;i++){
+      const u=cornerU[i],v=cornerV[i],j=effectSize;
+      effectVertices[j]=x+ux*u+vx*v;effectVertices[j+1]=y+uy*u+vy*v;effectVertices[j+2]=z+uz*u+vz*v;
+      effectVertices[j+3]=u;effectVertices[j+4]=v;
+      effectVertices[j+5]=color[0];effectVertices[j+6]=color[1];effectVertices[j+7]=color[2];
+      effectVertices[j+8]=alpha;effectVertices[j+9]=kind;effectSize+=10;
+    }
+  }
+  allBuffers.push(effectBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,effectBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,effectVertices.byteLength,gl.DYNAMIC_DRAW);
   const steam=createSteamRenderer(gl);
   function upload(g,own=true){
     const result=[];
@@ -1021,7 +1090,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function draw(f){
-    if(contextLost||!f.cam)return;
+    if(contextLost||!f.cam)return false;
     for(const [car,model] of damagedModels){
       if(!hasPanelDamage(car.crush)||!f.cars?.includes(car)){
         gl.deleteBuffer(model.buffer);damagedModels.delete(car);
@@ -1043,7 +1112,8 @@ export function createRenderer(canvas,buildWorld){
     const elevation=-Math.cos(day*TAU),angle=(day-.5)*TAU;
     const sun=unit([-Math.sin(angle)*.53,elevation*.97,-.78]);
     const light=ease(-.23,.17,elevation),dusk=(1-ease(.035,.54,Math.abs(elevation)))*ease(-.29,-.015,elevation);
-    const time=(f.time||0)%36000,shadows=canShadow&&light>.13;
+    const time=(f.time||0)%36000,shadows=canShadow&&light>.13&&(f.weather?.cloud||0)<.86;
+    const cloud=cloudCover(f),rain=f.weather?.rain||0,wet=f.weather?.wetness||0,flash=skyFlash(f);
     if(shadows&&(now-lastShadow>(scale<.83?.17:.095)||lastShadow===-Infinity)){
       const sunDir=unit([sun[0],Math.max(.22,sun[1]),sun[2]]);
       const center=[Math.round((target[0]+forward[0]*18)*4)/4,4+heightAt(target[0],target[2]),Math.round((target[2]+forward[2]*18)*4)/4];
@@ -1057,24 +1127,24 @@ export function createRenderer(canvas,buildWorld){
     gl.disable(gl.DEPTH_TEST);gl.depthMask(false);bindProgram(sky);
     const s=sky.u,L=Math.tan(fov*Math.PI/360);
     gl.uniform3fv(s.uForward,forward);gl.uniform3fv(s.uRight,right);gl.uniform3fv(s.uUp,up);gl.uniform3fv(s.uSun,sun);gl.uniform2f(s.uLens,L*aspect,L);
-    gl.uniform1f(s.uDusk,dusk);gl.uniform1f(s.uLight,light);gl.uniform1f(s.uTime,time);
+    gl.uniform4f(s.uWeather,cloud,rain,wet,flash);gl.uniform1f(s.uDusk,dusk);gl.uniform1f(s.uLight,light);gl.uniform1f(s.uTime,time);
     gl.bindBuffer(gl.ARRAY_BUFFER,fullscreen);gl.vertexAttribPointer(sky.a.aScreen,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);bindProgram(solid);const u=solid.u;
     matrix(u.uView,view);matrix(u.uSunMat,sunMatrix);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uSun,sun);gl.uniform1f(u.uDusk,dusk);gl.uniform1f(u.uLight,light);gl.uniform1f(u.uTime,time);
-    gl.uniform1f(u.uSignalTime,(f.simTime??time)%44);
+    gl.uniform4f(u.uWeather,cloud,rain,wet,flash);gl.uniform1f(u.uSignalTime,(f.simTime??time)%44);
     streetPositions.fill(0);
-    if(light<.94)(world.roadside?.lightsNear(cam.x,cam.z)||[]).forEach((p,i)=>{
+    if(light-rain*.42<.94)(world.roadside?.lightsNear(cam.x,cam.z)||[]).forEach((p,i)=>{
       const j=i*4;streetPositions[j]=p.x;streetPositions[j+1]=p.y;streetPositions[j+2]=p.z;streetPositions[j+3]=1;
     });
     gl.uniform4fv(u['uStreet[0]'],streetPositions);
     const playerCar=(f.cars||[]).find(v=>v.occupied);
-    gl.uniform1f(u.uFogDensity,world.kind==='state'?.00032:.00086);
+    gl.uniform1f(u.uFogDensity,(world.kind==='state'?.00032:.00086)+cloud*.00065+rain*.0039);
     gl.uniform1f(u.uHeadY,playerCar?roadPose(playerCar).height:0);
     if(playerCar){
       const angle=playerCar.a||0,d=vehicleDamageProfile(playerCar);
       const roadCar=playerCar.style!=='boat'&&playerCar.style!=='plane'&&playerCar.style!=='seaplane';
       const left=Number(!roadCar||!lampBroken(d,-1,-1)),rightLamp=Number(!roadCar||!lampBroken(d,1,-1));
-      const side=(rightLamp-left)*.72,brightness=clamp(1.-light+.19*dusk,0,1)*(left+rightLamp)*.5;
+      const side=(rightLamp-left)*.72,brightness=clamp(1.-light+.19*dusk+rain*.78,0,1)*(left+rightLamp)*.5;
       gl.uniform4f(u.uHead,playerCar.x+side*Math.cos(angle),playerCar.z+side*Math.sin(angle),angle,brightness);
     }else gl.uniform4f(u.uHead,0,0,0,0);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
@@ -1095,6 +1165,17 @@ export function createRenderer(canvas,buildWorld){
       drawMesh(solid,{buffer:trailBuffer,count:offset/10});gl.depthMask(true);gl.disable(gl.BLEND);
     }
     steam.draw(f.cars,f.time||0,view,right,up,eye,heightAt);
+    effectSize=0;visitWeather(f,forward,right,up,light,effect);
+    if(effectSize){
+      bindProgram(rainfall);matrix(rainfall.u.uView,view);
+      gl.bindBuffer(gl.ARRAY_BUFFER,effectBuffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,effectVertices.subarray(0,effectSize));
+      const a=rainfall.a;
+      gl.vertexAttribPointer(a.aPosition,3,gl.FLOAT,false,40,0);gl.vertexAttribPointer(a.aUv,2,gl.FLOAT,false,40,12);
+      gl.vertexAttribPointer(a.aTint,4,gl.FLOAT,false,40,20);gl.vertexAttribPointer(a.aKind,1,gl.FLOAT,false,40,36);
+      gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLES,0,effectSize/10);gl.disable(gl.BLEND);gl.depthMask(true);
+    }
   }
   function dispose(){
     foliage?.dispose();steam.dispose();

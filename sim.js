@@ -1,3 +1,4 @@
+import {createWeather} from './weather.js';
 import {createValetJob} from './valet-job.js';
 import {createMarinaOuting} from './key-lento-job.js';
 import {createRoadTrip} from './autodrive.js';
@@ -229,6 +230,7 @@ export function createGame(world, callbacks={}) {
   const graph=buildNetwork(world), spatial=createCollisionWorld(world), origin=world.spawn;
   const regional=world.kind==='state', saveKey=regional?'leonida-drive.state.1':STORE;
   let populationCenter=null,roadTrip=null,autoGoal=null,driveStatus='',retryRoadAt=0;
+  const weather=createWeather();
   const closures=new Map();
   const recentContacts=new WeakMap(),incidents=createStreetIncidents();
   const locations=new Map(world.places.map(p=>[p.id,p]));
@@ -389,6 +391,11 @@ export function createGame(world, callbacks={}) {
   const player={...point(origin),a:origin.a||0,speed:0};
   const s={
     player,cars:fleet,people:[],fx,get items(){return packageDrop?films.concat(packageDrop):marina.active?marina.items:valet.active?valet.items:films;},status:'ready',health:100,cash:180,day:lastDay,time:0,elapsedSeconds:0,
+    get weather(){return weather.state;},
+    setWeather(mode,immediate=false){
+      if(!weather.setMode(mode,immediate))return false;
+      save();return true;
+    },
     get vehicle(){return activeCar;},get protagonist(){return crew;},get role(){return crew==='Lucia'?'Driver':'Partner';},
     get speedKmh(){return Math.round(Math.abs(player.speed)*3.6);},get district(){return district||'Vice City';},
     get heat(){return Math.ceil(heatMeter);},get heatEscape(){return Math.min(1,unseen/12);},
@@ -667,14 +674,15 @@ export function createGame(world, callbacks={}) {
   function trafficTick(v,dt) {
     const nav=v.nav;if(!nav)return;
     if(v.incident?.driver){v.speed=0;v.braking=true;return}
-    const near=distance(v,player)<20;let wanted=v.cruise;
+    const pavement=weather.state.wetness,cruise=v.cruise*(1-.26*pavement);
+    const near=distance(v,player)<20;let wanted=cruise;
     if(near&&v!==activeCar){
       const delta=turn(angleTo(v,player)-v.a),d=distance(v,player);
       if(Math.abs(delta)<.65&&d<10)wanted=d<4?0:Math.min(wanted,(d-3)*1.3);
       if(hornTimer>0&&d<14)wanted=0;
     }
     const arm=nav.to===nav.edge.a?nav.edge.signalAtStart:nav.edge.signalAtEnd;
-    const signalLimit=stopForSignal(v,arm,s.time,nav);
+    const signalLimit=stopForSignal(v,arm,s.time,nav,undefined,pavement);
     v.signalWait=Number.isFinite(signalLimit)&&signalLimit<3;
     wanted=Math.min(wanted,signalLimit,incidents.speedLimit(v,s.time));
     const local=distance(v,player)<105;
@@ -703,11 +711,11 @@ export function createGame(world, callbacks={}) {
         if(ahead<=0||ahead>=16||side>1.98)continue;
         const alignment=Math.cos(o.a-v.a);
         if(alignment<.2&&ahead>6&&o.driver==='traffic'&&v.id<o.id)continue;
-        const clearance=Math.max(0,ahead-4.9);
+        const clearance=Math.max(0,ahead-4.9-pavement*Math.min(3.2,v.speed*.23));
         wanted=Math.min(wanted,.72*clearance+Math.max(0,alignment*o.speed*.70));
       }
     }
-    v.speed+=clamp(wanted-v.speed,-9*dt,2.5*dt);
+    v.speed+=clamp(wanted-v.speed,-9*(1-.28*pavement)*dt,2.5*dt);
     const oldNav={from:nav.from,to:nav.to,edge:nav.edge,t:nav.t};
     nav.t+=v.speed*dt;
     if(nav.t>nav.edge.length){
@@ -734,7 +742,7 @@ export function createGame(world, callbacks={}) {
       const blocked=contacts.some(h=>dx*h.nx+dz*h.nz<-.009);
       if(blocked){Object.assign(nav,oldNav);v.speed=Math.max(0,v.speed-dt*14);wanted=0}
     }else{v.x+=dx;v.z+=dz;v.a=angle}
-    v.a=turn(v.a);v.braking=wanted<v.cruise-1;
+    v.a=turn(v.a);v.braking=wanted<cruise-1;
   }
   function contactDrift(v,dt){
     const x=v.impactX||0,z=v.impactZ||0;
@@ -948,10 +956,12 @@ export function createGame(world, callbacks={}) {
     const hand=!!input.handbrake;
     steerNow+=(clamp(input.steer||0,-1,1)-steerNow)*(1-Math.exp(-dt*8.8));
     const onRoad=roadUnder(v),surface=boat?'water':onRoad?'paved':world.surface?.(v.x,v.z)||'grass';
-    const grip=surface==='sand'?.55:surface==='grass'||surface==='marsh'?.68:surface==='dirt'?.78:1;
+    const dryGrip=surface==='sand'?.55:surface==='grass'||surface==='marsh'?.68:surface==='dirt'?.78:1;
+    const wet=boat?0:weather.state.wetness;
+    const grip=dryGrip*(1-wet*(surface==='paved'?.37:.17));
     const limit=stats[0]*(1-v.damaged*.27)*(boat||onRoad?1:v.style==='suv'?.88:.70);
     const before=v.speed,abs=Math.abs(before);
-    if(throttle)v.speed+=dt*throttle*(before<0?15:stats[1]*(1-.55*clamp(before/limit,0,1))*(1-.72*(v.crush?.[0]||0)));
+    if(throttle)v.speed+=dt*throttle*(before<0?15*(1-.37*wet):stats[1]*(1-.12*wet)*(1-.55*clamp(before/limit,0,1))*(1-.72*(v.crush?.[0]||0)));
     if(brake)v.speed-=dt*brake*(before>0?17*grip:4.8);
     if(world.heightAt&&!boat&&!hand&&(throttle||brake||abs>.18)){
       const dx=1.4*Math.sin(v.a),dz=-1.4*Math.cos(v.a);
@@ -959,7 +969,7 @@ export function createGame(world, callbacks={}) {
       v.speed-=dt*9.81*grade/Math.hypot(1,grade);
     }
     if(!throttle&&!brake||hand){
-      const drag=(boat?.78:.31)+(boat?.055:.0037)*abs+(boat?.003:.00125)*abs*abs+(hand?(boat?3.5:8.9)*grip:0)+(1-grip)*1.8;
+      const drag=(boat?.78:.31)+(boat?.055:.0037)*abs+(boat?.003:.00125)*abs*abs+(hand?(boat?3.5:8.9)*grip:0)+(1-dryGrip)*1.8;
       v.speed=Math.sign(v.speed)*Math.max(0,Math.abs(v.speed)-drag*dt);
     }
     if(v.speed>limit)v.speed=Math.max(limit,v.speed-dt*6);
@@ -1124,7 +1134,7 @@ export function createGame(world, callbacks={}) {
       return spatial.canPlace(probe,fleet,'land',activeCar)&&pedTraffic.every(p=>p.fallen||Math.abs(x-p.x)>4||Math.abs(z-p.z)>4||!spatial.touchesVehicle(p,.50,probe));
     };
     if(s.time<retryRoadAt)return {handbrake:true};
-    const control=roadTrip.controls(dt,activeCar,fleet,pedTraffic,safeLane,clearPose,s.time);
+    const control=roadTrip.controls(dt,activeCar,fleet,pedTraffic,safeLane,clearPose,s.time,weather.state.wetness);
     driveStatus=control.status||'';
     if(control.blocked){
       const block=graph.nearestEdge(roadTrip.obstruction());
@@ -1152,6 +1162,7 @@ export function createGame(world, callbacks={}) {
     return control;
   }
   function tick(dt,input){
+    weather.update(dt);
     s.time+=dt;s.elapsedSeconds+=dt;s.day=(s.day+dt/1060)%1;
     crimeDelay=Math.max(0,crimeDelay-dt);contactDelay=Math.max(0,contactDelay-dt);shotDelay=Math.max(0,shotDelay-dt);hornTimer=Math.max(0,hornTimer-dt);
     messageTimer-=dt;if(messageTimer<=0)eventMessage='';
@@ -1387,11 +1398,12 @@ export function createGame(world, callbacks={}) {
   }
   function save(){
     if(s.status==='ready'||!active)return;
-    const data={v:3,...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,...bodySnapshot(activeCar),parkedCar:parkedSnapshot(),
+    const data={v:3,weather:weather.save(),...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,...bodySnapshot(activeCar),parkedCar:parkedSnapshot(),
       valet:valet.save(),marina:marina.save(),marinaId:activeCar?.marinaId,fishingComplete,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,health:s.health,cash:s.cash,crew,day:s.day,story,stage,missionOn,checkpoint,cargo,side,completedSide,films:[...found],shelved,timer,heat:Math.ceil(heatMeter),elapsed:s.elapsedSeconds};
     saved=data;try{globalThis.localStorage?.setItem(saveKey,JSON.stringify(data));}catch{}
   }
   function restore(data){
+    weather.restore(data.weather);
     crew=data.crew==='Jason'?'Jason':'Lucia';s.cash=Math.max(0,Number(data.cash)||0);s.health=clamp(data.health||100,1,100);
     s.elapsedSeconds=Math.max(0,data.elapsed||0);s.day=Number.isFinite(data.day)?data.day:lastDay;
     story=clamp(Math.floor(data.story)||0,0,campaigns.length);missionOn=!!data.missionOn&&story<campaigns.length;
@@ -1440,7 +1452,7 @@ export function createGame(world, callbacks={}) {
     if(s.status==='ready'){if(validSave())restore(saved);else start();return;}
   }
   function reset(){
-    incidents.clear();
+    weather.restore();incidents.clear();
     try{globalThis.localStorage?.removeItem(saveKey);}catch{}
     saved=null;missionPlane=null;packageDrop=null;fishingComplete=false;encounterActors=[];found.clear();fleet.length=0;pedTraffic.length=0;fx.length=0;films.length=0;missionVan=null;activeCar=parkedCar=null;
     story=0;stage=0;side=null;missionOn=false;checkpoint=null;shelved=null;heatMeter=0;unseen=0;crew='Lucia';cargo=100;

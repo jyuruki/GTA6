@@ -80,8 +80,8 @@ export function createRoadTrip(route,roadAt) {
     }
     along=best;segment=index;
   }
-  function scanTraffic(v,vehicles,people,safePoint){
-    const speed=Math.abs(v.speed),look=clamp(18+speed*1.8,18,48);
+  function scanTraffic(v,vehicles,people,safePoint,wetness){
+    const speed=Math.abs(v.speed),look=clamp(18+speed*(1.8+.7*wetness),18,58);
     const current=sample(along),rx=-current.leg.dz,rz=current.leg.dx;
     const myOffset=(v.x-current.x)*rx+(v.z-current.z)*rz;
     const obstacles=[];
@@ -163,7 +163,7 @@ export function createRoadTrip(route,roadAt) {
     if(best!==null&&Math.abs(myOffset-best)>.65&&stopped.some(b=>b.ahead<9&&b.ahead>0))trafficLimit=3.5;
     for(const b of obstacles){
       if(b.ahead<=0)continue;
-      const gap=b.ahead-b.halfLength-2.7;
+      const gap=b.ahead-b.halfLength-2.7-wetness*Math.min(4.5,speed*.24);
       if(!b.moving&&best!==null&&Math.abs(b.offset-best)>=b.across+1.4)continue;
       if(Math.abs(b.offset-wantedShift)>b.across+1.18 && Math.abs(b.offset-myOffset)>b.across+1.18)continue;
       // For crossing traffic also protect the inside of a turn before its position
@@ -174,7 +174,7 @@ export function createRoadTrip(route,roadAt) {
     trafficLimit=Math.min(trafficLimit,crossingSpeed);
     if(firstBlock>0&&Number.isFinite(firstBlock))trafficLimit=Math.min(trafficLimit,Math.max(0,firstBlock-5)*.7);
   }
-  function controls(dt,v,vehicles,people,safePoint,clearPose,clock=0){
+  function controls(dt,v,vehicles,people,safePoint,clearPose,clock=0,wetness=0){
     project(v);
     const end=legs.at(-1).b,gapToEnd=dist(v,end),remaining=Math.max(length-along,gapToEnd);
     const closeToPin=length-along<5&&dist(v,route.at(-1))<3.9;
@@ -182,10 +182,10 @@ export function createRoadTrip(route,roadAt) {
     let signalLimit=Infinity;
     for(let i=segment;i<legs.length&&legs[i].start-along<85;i++){
       const leg=legs[i];
-      if(leg.arm)signalLimit=Math.min(signalLimit,stopForSignal(v,leg.arm,clock,signalMemory,i===segment?undefined:leg.end-along-(leg.arm.back||0)));
+      if(leg.arm)signalLimit=Math.min(signalLimit,stopForSignal(v,leg.arm,clock,signalMemory,i===segment?undefined:leg.end-along-(leg.arm.back||0),wetness));
     }
     trafficTimer-=dt;
-    if(trafficTimer<=0){scanTraffic(v,vehicles,people,safePoint);trafficTimer=.16;}
+    if(trafficTimer<=0){scanTraffic(v,vehicles,people,safePoint,wetness);trafficTimer=.16;}
     const waitingLight=signalLimit<4||trafficQueue;
     if(waitingLight){stalled=0;maneuver=null;turnOrigin=null;}
     if(maneuver){
@@ -238,15 +238,16 @@ export function createRoadTrip(route,roadAt) {
     const wheelbase=v.style==='van'?3.02:v.style==='suv'?2.87:2.58;
     const steer=clamp(Math.atan2(2*wheelbase*Math.sin(error),Math.max(1,radius))*(1+speed*.038)/.64,-1,1);
     // Brake ahead of bends using their change of direction and remaining braking distance.
-    let limit=target.leg.road?.roadClass==='freeway'?21:17;
+    const gripScale=1-.37*wetness;
+    let limit=(target.leg.road?.roadClass==='freeway'?21:17)*(1-.26*wetness);
     for(let i=segment;i<legs.length-1&&legs[i].end-along<55;i++){
       const change=Math.abs(turn(legs[i+1].angle-legs[i].angle));
       if(change<.10)continue;
       const corner=clamp(4.0/Math.sin(change*.5),3.6,17);
       const toCorner=Math.max(0,legs[i].end-along-5);
-      limit=Math.min(limit,Math.sqrt(corner*corner+9*toCorner));
+      limit=Math.min(limit,Math.sqrt(gripScale*(corner*corner+9*toCorner)));
     }
-    limit=Math.min(limit,Math.sqrt(8*Math.max(0,remaining-1.6)),trafficLimit,signalLimit);
+    limit=Math.min(limit,Math.sqrt(8*gripScale*Math.max(0,remaining-1.6)),trafficLimit,signalLimit);
     if(Math.abs(error)>.32)limit=Math.min(limit,clamp(4.1/Math.max(.2,Math.abs(error)),2.8,13));
 
     const dv=limit-v.speed;

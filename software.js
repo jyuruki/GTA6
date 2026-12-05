@@ -1,3 +1,5 @@
+import {captureRainRoofs,cloudCover,createWeatherEffects,skyFlash} from './weather-effects.js';
+import {createStormPanorama} from './storm-sky.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
 import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
@@ -8,7 +10,7 @@ import {createSceneryStream} from './state-scenery.js';
 import {createRoadPose} from './surface-pose.js';
 import {vehicleDamageProfile,panelDepth} from './bodywork.js';
 import {visitRadiatorSteam} from './steam.js';
-import {addStreetDetails,createSurfaceTexture,createVehicleTrails,createWheelAnimation,deformVehiclePoint,getSoftwareVehicleGeometry,surfaceMaterial} from './render.js';
+import {addStreetDetails,lampBroken,createSurfaceTexture,createVehicleTrails,createWheelAnimation,deformVehiclePoint,getSoftwareVehicleGeometry,surfaceMaterial} from './render.js';
 // Canvas raster path for mobile and embedded browsers that disable GPU contexts.
 // The flat world is sampled in perspective. True 3D polygons carry the rest of the scene.
 const TAU=Math.PI*2, CELL=38;
@@ -200,12 +202,15 @@ function distantVehicle(car,crush){
 }
 export function createSoftwareRenderer(canvas,buildWorld){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
- const stage=makeBuilder(),world=buildWorld(stage);addStreetDetails(stage,world);
+ const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
  const foliage=createSceneryStream(world,(x,z,lod)=>{
   const tile=makeBuilder();world.drawSceneryTile(tile,x,z,lod);return tile.tiles;
  },()=>{},2);
  const atlas=groundTexture(stage,world),pavementLighting=createPavementLighting();
  const heightAt=world.heightAt||(()=>0),roadPose=createRoadPose(world);
+ const visitWeather=createWeatherEffects(world,lampBroken,vehicleDamageProfile,nearbyRoofs);
+ const particleColors=new Map(),softStamps=new Map();
+ let stormPanorama;
  const materialTile=createSurfaceTexture(),trails=createVehicleTrails(world.heightAt),wheelPose=createWheelAnimation();
  const broad=atlas.s<1;
  const localSources=broad?stage.ground.map(f=>{
@@ -294,26 +299,28 @@ export function createSoftwareRenderer(canvas,buildWorld){
  let lowRes=null,packed=null,dayBin=-999,lighting={},shades=[],paletteLength=0,performanceScale=1,average=19,frames=0;
  let lastTime=-1,disposed=false;
  function docCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
- function lightingFor(day){
-  const bin=Math.round(day*180);
+ function lightingFor(day,cloud,flash){
+  const bin=Math.round(day*180)*512+Math.round(cloud*12)*24+Math.round(flash*10);
   if(bin===dayBin&&paletteLength===materials.length)return;
   dayBin=bin;paletteLength=materials.length;
   const el=-Math.cos(day*TAU),light=clamp((el+.26)/.42,0,1),dusk=(1-clamp(Math.abs(el)/.70,0,1))*light;
-  const horizon=mix(mix([66,74,100],[194,217,224],light),[251,185,156],dusk);
-  const zenith=mix(mix([19,26,46],[62,150,194],light),[112,126,173],dusk*.91);
-  const sea=mix(mix([37,64,77],[73,150,151],light),[126,152,156],dusk*.38);
+  let horizon=mix(mix([66,74,100],[194,217,224],light),[251,185,156],dusk);
+  horizon=mix(horizon,mix([24,35,45],[128,149,157],light),cloud*.98).map(v=>v+flash*85);
+  let zenith=mix(mix([19,26,46],[62,150,194],light),[112,126,173],dusk*.91);
+  zenith=mix(zenith,mix([8,12,19],[55,71,88],light),cloud).map(v=>v+flash*71);
+  const sea=mix(mix(mix([37,64,77],[73,150,151],light),[126,152,156],dusk*.38),horizon,.42*cloud);
   const sun=[-Math.sin((day-.5)*TAU)*.6,Math.max(.27,el),-.60];
   lighting={el,light,dusk,horizon,zenith,sea,sun:unit(sun)};
   shades=new Uint32Array(12*materials.length);
   for(let n=0;n<12;n++){
    const fog=n/11*.70;
    for(let i=0;i<materials.length;i++){
-    const base=materials[i].map((v,k)=>v*(.40+.64*light)*(1+([.06,.01,-.03][k])*dusk));
+    const base=materials[i].map((v,k)=>v*(.40+.64*light)*(1+([.06,.01,-.03][k])*dusk)*(1-cloud*[.36,.31,.27][k])+flash*34);
     shades[n*materials.length+i]=px(mix((i===atlas.sea||i===localAtlas?.sea)?sea:base,horizon,fog));
    }
   }
  }
- function sky(w,h,horizonY,yaw,time,day){
+ function sky(w,h,horizonY,yaw,time,day,cloud,flash){
   const {horizon,zenith,dusk,light}=lighting;
   const gr=ctx.createLinearGradient(0,0,0,Math.max(h*.19,horizonY));gr.addColorStop(0,css(zenith));gr.addColorStop(.64,css(mix(zenith,horizon,.48)));
   gr.addColorStop(1,css(horizon));ctx.fillStyle=gr;ctx.fillRect(0,0,w,h);
@@ -339,11 +346,24 @@ export function createSoftwareRenderer(canvas,buildWorld){
    ctx.fillStyle=glow;ctx.fillRect(sx-r*4.7,sy-r*4.7,r*9.4,r*9.4);
    ctx.fillStyle=dusk>.28?'#ffdfae':'#fff2cf';ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.fill();
   }
+  if(cloud>.01){
+   if(!stormPanorama)stormPanorama=createStormPanorama();
+   const offset=wrap(-az+time*.00038)*panorama;
+   const height=Math.max(h*.66,horizonY);
+   ctx.globalAlpha=cloud;
+   for(let k=-1;k<=1;k++){
+    const x=offset+k*panorama;
+    if(x>=w||x+panorama<=0)continue;
+    if(light<.995){ctx.globalAlpha=cloud;ctx.drawImage(stormPanorama.night,x,horizonY-height,panorama,height)}
+    if(light>.005){ctx.globalAlpha=cloud*light;ctx.drawImage(stormPanorama.day,x,horizonY-height,panorama,height)}
+   }
+   if(flash>.001){ctx.globalAlpha=flash*.39;ctx.fillStyle='#b9cad8';ctx.fillRect(0,0,w,horizonY)}
+  }
   ctx.restore();
  }
  function draw(frame){
-  if(disposed||!frame.cam)return;
-  const now=timeNow();if(lastTime>=0&&now-lastTime<29)return;lastTime=now;
+  if(disposed||!frame.cam)return false;
+  const now=timeNow();if(!frame.forceRender&&lastTime>=0&&now-lastTime<29)return false;lastTime=now;
   const {cam}=frame,camPos=[cam.x,cam.y,cam.z],forward=unit([cam.tx-cam.x,cam.ty-cam.y,cam.tz-cam.z]);
   const right=unit(cross(forward,[0,1,0])),up=cross(right,forward);
   const cw=Math.max(1,canvas.clientWidth||canvas.width),ch=Math.max(1,canvas.clientHeight||canvas.height),size=Math.min(1.12,Math.sqrt(410000/(cw*ch)))*performanceScale;
@@ -351,7 +371,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const fov=clamp(cam.fov||64,32,100),lens=h/(2*Math.tan(fov*Math.PI/360)),xlim=w/(2*lens),ylim=h/(2*lens);
   const horizonY=h*.5+lens*forward[1]/Math.max(.08,up[1]);
-  const day=Number.isFinite(frame.day)?frame.day:.72;refreshLocalGround(cam.x,cam.z);lightingFor(day);sky(w,h,horizonY,Math.atan2(forward[0],-forward[2]),frame.time||0,day);
+  const day=Number.isFinite(frame.day)?frame.day:.72,cloud=cloudCover(frame),rain=frame.weather?.rain||0,wet=frame.weather?.wetness||0,flash=skyFlash(frame);
+  refreshLocalGround(cam.x,cam.z);lightingFor(day,cloud,flash);
+  sky(w,h,horizonY,Math.atan2(forward[0],-forward[2]),frame.time||0,day,cloud,flash);
   const gw=Math.max(4,Math.round(w*.83)),gh=Math.max(4,Math.round(h*.83));
   if(!lowRes||lowRes.width!==gw||lowRes.height!==gh){shot.width=gw;shot.height=gh;lowRes=groundCtx.createImageData(gw,gh);packed=new Uint32Array(lowRes.data.buffer)}
   const minRow=clamp(Math.floor(horizonY*gh/h),0,gh),scalePer=2*xlim/gw,sharp=materials.length;
@@ -359,7 +381,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const localReach=98/Math.sqrt(1+xlim*xlim);
   for(let row=minRow;row<gh;row++){
    const ny=(.5-(row+.5)/gh)*ylim*2,ry=forward[1]+up[1]*ny;
-   const t=(-.04-cam.y)/Math.min(-.00001,ry),fog=clamp(Math.floor((t-25)/32),0,11),base=fog*sharp,start=row*gw;
+   const t=(-.04-cam.y)/Math.min(-.00001,ry),fog=clamp(Math.floor((t-25)/(32-15*rain)),0,11),base=fog*sharp,start=row*gw;
    const current=localAtlas&&t<localReach?localAtlas:atlas;
    const {indices:ti,types,w:tw,h:th,s:sc,sea}=current,texScale=8/sc;
    const dx=t*right[0]*scalePer*sc,dz=t*right[2]*scalePer*sc;
@@ -393,6 +415,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
      else if(mat===9||mat===16)offset=(tile[sample+1]-128)*.16*nearTexture;
      else if(mat===17)offset=((tile[sample]-128)*.048-((u%22===0||v%22===0)?12:0))*nearTexture;
      let r=(packedColor&255)+offset,g=(packedColor>>8&255)+offset,b=(packedColor>>16&255)+offset;
+     if(mat===8&&wet>.01){
+      const patch=tile[4*((v>>3&127)*128+(u>>3&127))+1]/255;
+      const puddle=clamp((patch-.31)*2.25,0,1);
+      const mirror=wet*(.16+.84*puddle)*(.09+.44*clamp((t-2)/26,0,1));
+      const dark=(1-wet*.32)*(1-mirror);
+      r=r*dark+lighting.horizon[0]*mirror;g=g*dark+lighting.horizon[1]*mirror;b=b*dark+lighting.horizon[2]*mirror;
+     }
      packedColor=0xff000000|(clamp(b,0,255)<<16)|(clamp(g,0,255)<<8)|clamp(r,0,255);
     }
     packed[start+j]=packedColor;
@@ -406,7 +435,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const index=((id*24+shadeBin)*13+fog)*192+mat;
    let c=shadeCache.get(index);if(c)return c;
    const source=materials[id],scatter=shadeBin/15,exposure=(.67+.39*scatter)*(.39+.63*light);
-   let base=source.map((v,i)=>v*exposure*(1+[.08,.010,-.035][i]*dusk));
+   let base=source.map((v,i)=>v*exposure*(1+[.08,.010,-.035][i]*dusk)*(1-cloud*[.36,.32,.27][i])+flash*39);
+   if(mat===8&&wet>.01)base=mix(base.map(v=>v*(1-.33*wet)),horizon,wet*(.14+.11*scatter));
    if(mat===1||mat===24)base=mix(base,mix(lighting.zenith,horizon,.3),.03+.055*scatter);
    if(mat===2)base=mix(base,mix(lighting.zenith,horizon,.33+.30*scatter),.19+.15*scatter);
    if(mat===14||mat===18){
@@ -418,7 +448,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if(mat===31)base=source.map(v=>v*.60);
    if(mat===22)base=source.map(v=>Math.min(255,v*1.55+13));
    if(mat===4)base=mix(base,source,.77);
-   if(mat===29)base=mix(base,[255,233,186],1-light);
+   if(mat===29)base=mix(base,[255,233,186],Math.max(1-light,rain*.71));
    if(mat===30)base=mix(base,source.map(v=>v*.84),.78*(1-light));
    if(mat>=40)base=lensLit(mat,frame.simTime??frame.time??0)?source.map(v=>Math.min(255,v*1.23+5)):source.map(v=>17+v*.08);
    c=px(mix(base,horizon,fog*.043));shadeCache.set(index,c);return c;
@@ -440,7 +470,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    let area2=0;for(let i=0,j=xy.length-2;i<xy.length;j=i,i+=2)area2+=xy[j]*xy[i+1]-xy[i]*xy[j+1];
    if(Math.abs(area2)<(mat>=40?.065:cut) || solid&&area2>0)return;
    const nd=solid?dot(n,sun):Math.abs(dot(n,sun));
-   const fog=clamp(Math.floor(Math.max(0,cz-30)/17),0,12);
+   const fog=clamp(Math.floor(Math.max(0,cz-30)/(17-rain*7)),0,12);
    const color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat);
    queue.push({xy,iz,depth:depth/points3.length+depthBias,color});
   }
@@ -465,7 +495,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const reach=mark.cy>=.075?23:mark.cy>.048?135:52;
    if(Math.abs(dx)>reach+mark.radius||Math.abs(dz)>reach+mark.radius)continue;
    const d=dx*forward[0]+dz*forward[2];if(d+mark.radius<near||d-mark.radius>reach)continue;
-   const count=queue.length;emit(mark.points,colorIndex(mark.col),[0,1,0],0,Math.max(near,d),1,false);
+   const count=queue.length;emit(mark.points,colorIndex(mark.col),[0,1,0],wet>.01?surfaceMaterial(mark.col):0,Math.max(near,d),1,false);
    if(queue.length===count)continue;
    const poly=queue.pop(),xy=poly.xy;
    ctx.fillStyle=strokeCss(poly.color);ctx.beginPath();ctx.moveTo(xy[0],xy[1]);for(let j=2;j<xy.length;j+=2)ctx.lineTo(xy[j],xy[j+1]);ctx.closePath();ctx.fill();if(mark.cy<.049||mark.col==='#565967'){ctx.lineWidth=.60;ctx.strokeStyle=ctx.fillStyle;ctx.stroke()}
@@ -631,7 +661,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour);
   }
   objectCtx.putImageData(objectImage,0,0);ctx.drawImage(objects,0,0);
-  if(light<.94)pavementLighting(ctx,w,h,lens,cam,forward,right,up,zBuffer,world.roadside?.lightsNear(cam.x,cam.z),1-light);
+  if(light-rain*.42<.94)pavementLighting(ctx,w,h,lens,cam,forward,right,up,zBuffer,world.roadside?.lightsNear(cam.x,cam.z),Math.max(1-light,rain*.42));
   visitRadiatorSteam(frame.cars,frame.time||0,camPos,(x,y,z,radius,opacity)=>{
    const [side,height,depth]=cameraPoint([x,y,z]);
    if(depth<=near||opacity<=0)return;
@@ -667,6 +697,37 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
    ctx.restore();
   },heightAt);
+  ctx.save();
+  visitWeather(frame,forward,right,up,light,(x,y,z,ux,uy,uz,vx,vy,vz,color,alpha,kind)=>{
+    if(alpha<.012)return;
+    const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z,depth=dx*forward[0]+dy*forward[1]+dz*forward[2];
+    if(depth<near)return;
+    const scale=lens/depth,sx=w*.5+(dx*right[0]+dz*right[2])*scale,sy=h*.5-(dx*up[0]+dy*up[1]+dz*up[2])*scale;
+    if(sx<0||sx>=w||sy<0||sy>=h||zBuffer[(sy|0)*w+(sx|0)]>1/(depth-.045))return;
+    let style=particleColors.get(color);
+    if(!style){style=css(color.map(v=>v*255));particleColors.set(color,style)}
+    ctx.globalAlpha=alpha;ctx.fillStyle=ctx.strokeStyle=style;
+    const ddU=ux*forward[0]+uy*forward[1]+uz*forward[2],ddV=vx*forward[0]+vy*forward[1]+vz*forward[2];
+    const nx=(sx-w*.5)/lens,ny=(h*.5-sy)/lens;
+    const du=(ux*right[0]+uz*right[2]-nx*ddU)*scale,dv=-(ux*up[0]+uy*up[1]+uz*up[2]-ny*ddU)*scale;
+    const lu=(vx*right[0]+vz*right[2]-nx*ddV)*scale,lv=-(vx*up[0]+vy*up[1]+vz*up[2]-ny*ddV)*scale;
+    ctx.beginPath();
+    if(kind===0){
+      ctx.lineWidth=clamp(Math.abs(du)*1.35,.55,1.65);
+      ctx.moveTo(sx-lu,sy-lv);ctx.lineTo(sx+lu,sy+lv);ctx.stroke();
+    }else if(Math.abs(du*lv-dv*lu)>.001){
+      let stamp=softStamps.get(color);
+      if(!stamp){
+        stamp=docCanvas(40,40);
+        const paint=stamp.getContext('2d'),fade=paint.createRadialGradient(20,20,0,20,20,20);
+        const rgb=color.map(v=>Math.round(v*255)).join(',');
+        fade.addColorStop(0,'rgba('+rgb+',.91)');fade.addColorStop(.52,'rgba('+rgb+',.55)');fade.addColorStop(1,'rgba('+rgb+',0)');
+        paint.fillStyle=fade;paint.fillRect(0,0,40,40);softStamps.set(color,stamp);
+      }
+      ctx.setTransform(du,dv,lu,lv,sx,sy);ctx.drawImage(stamp,-1,-1,2,2);ctx.setTransform(1,0,0,1,0,0);
+    }
+  });
+  ctx.restore();
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;
   if(++frames%35===0){if(average>33)performanceScale=Math.max(.65,performanceScale-.10);else if(average<18)performanceScale=Math.min(1,performanceScale+.045)}
  }

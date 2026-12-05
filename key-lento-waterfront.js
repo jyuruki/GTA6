@@ -187,7 +187,8 @@ export function buildKeyLentoWaterfront(g,dock,{blocks,solids,index}){
   }
   leg(-1.9,3.1,3.25,.13,'#8b775c');box(-1.90,3.18,3.1,.66,.13,.56,'#445c5d');
   cylinder(-1.9,2.99,3.1,.185,.14,.22,'#ffe0a4',8,4);light(-1.85,3.05,3.1);
-  board(-3.0,1.83,3.1,2.9,.59,'#395b5a','SLIP 1',.063);
+  const slipSign={...at(-3,3.1),y:1.83};
+  board(-3,slipSign.y,3.1,2.9,.59,'#395b5a','SLIP 1',.063);
   for(const [u,v,red] of [[-6,63,false],[17,64,true],[-7,149,false],[24,151,true],[22,194,true]]){
     const trim=red?'#c86550':'#548a6e';
     cylinder(u,-.31,v,.48,.62,.66,'#7c7765');cylinder(u,.16,v,.53,.34,.65,trim);
@@ -291,7 +292,7 @@ export function buildKeyLentoWaterfront(g,dock,{blocks,solids,index}){
     }
     return people;
   }
-  return {fishingRoute,office,door:office,owner:at(-7.35,-21.26),parking:at(9.1,-30),
+  return {fishingRoute,office,slipSign,door:office,owner:at(-7.35,-21.26),parking:at(9.1,-30),
     boardwalk:at(0,2),officeWalk:[at(ou,-23.8),at(-1.55,-23.8),at(-1.55,-5.3),at(0,2)],berth,boarding,pickup,channel:[berth,at(6.4,77),at(9.5,135),pickup],
     plane:at(-24.1,37),planeBoarding:at(-16.9,37),lights,isReserved,peopleAt};
 }

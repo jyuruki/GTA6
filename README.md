@@ -12,6 +12,20 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 | City free roam | Drive, walk, switch characters, enter vehicles, collect film rolls, and take cab fares. Optional jobs include Gone Fishing, Just a Scratch and Gear Up. |
 | State drive | Explore a poster-scale reconstruction of Leonida's coastline, islands, settlements and main roads. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. **Fast travel** jumps to a named destination. Pick up a hotel valet shift at Ocean Beach, or head down to Key Lento for two waterfront jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
 
+## Storm Watch and tropical weather
+
+[Start Storm Watch](https://jyuruki.github.io/GTA6/?map=leonida&place=oceanhotel&activity=stormwatch&weather=storm&time=sunset). A fresh album opens in the visitor bay at Palm Court Hotel during a sunset squall. Stop the car and tap the camera beside the map button. Drag to frame the scene, tap **1×** for a closer shot, then press the shutter. The album keeps three pictures taken from the actual game. Choose a photo in the album to track its destination, drive or fast-travel to its district, and follow the walking directions.
+
+| Photograph | Where and when |
+| --- | --- |
+| Rain on Palm Court | Frame the Ocean Beach hotel from the visitor parking area while rain is falling. |
+| The last crossing | Walk out along the Pelican Pier boardwalk and photograph the moored catamaran during a thunderstorm. |
+| Clear skies at Slip 1 | Walk onto the Key Lento marina boardwalk and frame the Slip 1 sign when the rain has cleared. |
+
+Open **Pause → Weather** in the city or State Drive. **Live forecast** cycles from clear sky through cloud, rain, and the occasional squall. Choosing a fixed forecast changes the weather over a few seconds. Water accumulates on the road and takes longer to drain when the sky clears. Cars lose braking and cornering grip on wet roads, and traffic and auto-drive slow down. Street lights and signals reflect off wet asphalt. Rain is muffled in the cabin, and thunder follows the flash. Weather pauses with the game and resumes from the saved state.
+
+**Pause → Storm Watch · photo album** lets you revisit and retake pictures. Photos are stored in this browser. Opening the activity link respects an active State Drive job and resumes an album already underway.
+
 ## Late Checkout at Ocean Beach
 
 [Start Late Checkout at Palm Court Hotel](https://jyuruki.github.io/GTA6/?map=leonida&place=oceanhotel&job=latecheckout&time=daylight). Exit your car, follow the gold marker into the lobby, and use the walking pad to reach Inez at the front desk. Take the valet ticket. One partner tags the luggage while the other retrieves the guest’s pearl coupe from the north motor court. Bring it to the marked loading bay and carry both cases to the trunk.

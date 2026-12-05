@@ -1,3 +1,5 @@
+import {photoWalkRoute} from './photo-route.js';
+import {createStormWatch} from './storm-watch.js';
 import {stageCrewConversation} from './crew-conversation.js';
 import {buildWorld as buildCampaign} from './world.js';
 import {createCameraClip} from './camera.js';
@@ -29,7 +31,8 @@ const icons={
 function icon(id,name){$(id).innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>'}
 [['locate','locate'],['mapBtn','map'],['pauseBtn','pause'],['closeMap','close'],['closeMenu','close'],['left','left'],['right','right'],['gas','gas'],['brake','brake'],['hand','hand'],['aux','horn']].forEach(([id,name])=>icon(id,name));
 const statewide=new URLSearchParams(location.search).get('map')==='leonida';
-let fishingTracked=false;
+let fishingTracked=false,watch=null;
+const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
 let clipCamera,coast=null,nextCoast=0,radioDue=0,heardMarina=false,heardUpdate=false,heardCurb=false,heardPier=false;
 const stationReports={
  beach:['beach-report','Vice Pulse · The patio tables are out on Ocean Beach.'],
@@ -76,9 +79,9 @@ function clearInput(){
  controlPointers.clear();held.clear();keys.clear();joyX=joyY=0;stickPointer=null;drag=null;for(const b of document.querySelectorAll('.pressed'))b.classList.remove('pressed');stick.firstElementChild.style.transform=''}
 function setText(id,txt){const v=String(txt??'');if($(id).textContent!==v)$(id).textContent=v}
 function visible(id,on){$(id).hidden=!on}
-function pauseAction(){if(game.status==='play')game.act('pause');clearInput()}
+function pauseAction(){audio.pauseWeather?.();if(game.status==='play')game.act('pause');clearInput()}
 function unpause(){if(game.status==='pause')game.act('resume')}
-function closeAll(){overlay='';returnTo='';unpause();clearInput();refresh()}
+function closeAll(){if(overlay==='photo')watch?.cancelView();overlay='';returnTo='';unpause();clearInput();refresh()}
 function openMenu(){if(!active||game.status==='scene')return;audio.stopVoice();pauseAction();overlay='menu';menu();refresh()}
 function openMap(){if(!active||game.status==='scene')return;returnTo=overlay==='menu'?'menu':'';pauseAction();overlay='atlas';refresh();mapPaint()}
 function closeMap(){if(returnTo==='menu'){returnTo='';overlay='menu';menu();refresh()}else closeAll()}
@@ -108,8 +111,17 @@ function listPlaces(){
    list.append(el);
  }
 }
+function photoGoal(){
+ if(!watch?.tracked||game.sideActive||pin)return null;
+ const shot=watch.tracked,road=world.places.find(p=>p.id===shot.place);
+ return game.vehicle&&dist(game.player,road)>52?road:shot.vantage;
+}
+function photoRoadGoal(){
+ const point=photoGoal();return point?.id?point:null;
+}
 function roadDestination(){
  if(pin)return pin;
+ if(photoRoadGoal())return photoRoadGoal();
  if(game.valetActive)return game.valetRoadGoal;
  if(game.marinaPhase===0&&game.canAutoDrive&&game.target&&dist(game.player,world.keyLento.parking)>32)
    return {...game.target,name:'Key Lento marina'};
@@ -165,6 +177,7 @@ function directRoute(){return ['boat','seaplane'].includes(game.vehicle?.style)|
 function travelPath(target){
  if(game.autoDriving)return game.autoDriveRoute;
  if(!target)return [];
+ if(target===photoGoal()){if(target.id&&game.canAutoDrive)return game.waypointRoute(target);return photoWalkRoute(world,watch.tracked,game.player,game.vehicle,game.cars)||[game.player,target]}
  if(!pin){
    const walk=game.valetWalkRoute||game.valetDriveRoute||game.marinaWalkRoute;
    if(walk?.length>1)return walk;
@@ -178,6 +191,7 @@ function routeDistance(points){
 }
 function formatDistance(meters){return meters>=1000?(meters/1000).toFixed(1)+' km':Math.round(meters)+' m'}
 function navigation(){if(path.length<2)return '';const p=game.player;const total=routeDistance(path),range=formatDistance(total);
+ if(photoGoal()&&!photoRoadGoal())return game.vehicle?'Photo stop  ·  '+range:walkingDirection(p,path,yaw+orbit)+'  ·  '+range;
  if(!pin&&game.valetDriveRoute&&game.vehicle){
    const next=path.slice(1).find(q=>dist(p,q)>2)||path.at(-1);
    const turn=dir(p.a,Math.atan2(next.x-p.x,p.z-next.z));
@@ -215,10 +229,10 @@ function navigation(){if(path.length<2)return '';const p=game.player;const total
  }
  if(total<16)return 'Destination  ·  '+range;
  return 'Continue  ·  '+range}
-function drawAtlas(){maps.drawBig(game,path,pin||calMeeting()||gear.target||(garage?garagePlace:null))}
+function drawAtlas(){maps.drawBig(game,path,pin||photoGoal()||calMeeting()||gear.target||(garage?garagePlace:null))}
 function mapPaint(){
  if(!maps||!game)return;
- path=travelPath(pin||calMeeting()||gear.target||garage&&garagePlace||game.target);
+ path=travelPath(pin||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target);
  drawAtlas();
  for(const el of $('placeList').children){
    const selected=el.dataset.place===pin?.place?.id;
@@ -338,6 +352,25 @@ function showActivities(){overlay='sub';setText('menuTitle','Side jobs');setText
 function loadoutMenu(){overlay='sub';setText('menuTitle','Loadout');setText('menuStatus',gear.ammo+'  ·  magazine / spare');const r=$('menuItems');r.replaceChildren();
  for(const k of gear.owned)button(r,(gear.equipped===k?'Equipped · ':'Equip · ')+gear.stock[k].name,()=>{gear.choose(k);loadoutMenu()});
  button(r,'Reload',()=>{closeAll();gear.reload()});button(r,'Back',()=>{overlay='menu';menu()});refresh()}
+const weatherNames={auto:'Live forecast',clear:'Clear',cloudy:'Cloudy',rain:'Rain',storm:'Thunderstorm'};
+function forecast(photoId){
+ pauseAction();overlay='sub';
+ setText('menuTitle','Weather');const w=game.weather;
+ const road=w.wetness>.65?'Wet pavement':w.wetness>.14?'Damp pavement':'Dry pavement';
+ const next=w.forecast?.seconds;
+ const outlook=w.mode==='auto'&&Number.isFinite(next)?' · '+weatherNames[w.forecast.kind]+' in '+Math.max(1,Math.ceil(next/60))+' min':'';
+ setText('menuStatus',weatherNames[w.kind]+' now · '+road+outlook);
+ const row=$('menuItems');row.replaceChildren();
+ for(const mode of ['auto','clear','rain','storm']){
+   const b=button(row,weatherNames[mode],()=>{
+     game.setWeather(mode);closeAll();
+     if(photoId&&watch?.canShoot){const stop=watch.nearest;if(stop?.id===photoId){watch.openCamera(stop);return}}
+     info(mode==='auto'?'Live forecast resumed':'Forecast set to '+weatherNames[mode].toLowerCase());
+   },mode===w.mode?'strong':undefined);
+   b.setAttribute('aria-pressed',String(mode===w.mode));
+ }
+ button(row,'Back',()=>{if(photoId&&watch)watch.journal(photoId);else{overlay='menu';menu();refresh()}});refresh();
+}
 const driveTimes=new Map([['Daylight',.50],['Sunset',.735],['Night',.92]]);
 function chooseDriveTime(){
  overlay='sub';setText('menuTitle','Time of day');setText('menuStatus','');
@@ -349,6 +382,8 @@ function menu(){const row=$('menuItems');row.replaceChildren();setText('menuTitl
  setText('menuStatus',game.status==='failed'?game.toast:game.district+' · '+game.protagonist+' · $'+Math.round(game.cash).toLocaleString());
  if(game.status==='failed'){button(row,'Retry checkpoint',()=>{game.act('retry');closeAll()},'strong');return}
  button(row,'Resume',closeAll,'strong');button(row,'Road atlas',openMap);
+ button(row,'Weather · '+weatherNames[game.weather.kind],()=>forecast());
+ if(watch&&!fallback)button(row,'Storm Watch · photo album',()=>watch.journal());
  if(!statewide&&(game.missionActive||game.sideActive||garage||gear.active)){button(row,'Return to free roam',()=>{setGarage(false);gear.stop();closeAll();game.act('roam');refresh()})}
  else if(!statewide){if(game.nextMission)button(row,'Story · '+game.nextMission,()=>{clearWaypoint();closeAll();game.act('mission');refresh()});button(row,'Side jobs',showActivities)}
  if(!statewide)button(row,'State drive',openState);
@@ -388,6 +423,7 @@ $('story').onclick=()=>start('story');$('free').onclick=()=>start('free');
 function openState(){if(active)game.save();location.assign('./?map=leonida')}
 $('state').onclick=openState;
 $('marinaStart').onclick=()=>{location.assign('./?map=leonida&place=keyquay&job=lowtide&time=daylight')};
+$('watchStart').onclick=()=>{location.assign('./?map=leonida&place=oceanhotel&activity=stormwatch&weather=storm&time=sunset')};
 $('hotelStart').onclick=()=>{location.assign('./?map=leonida&place=oceanhotel&job=latecheckout&time=daylight')};
 $('hotelOffer').onclick=$('atlasHotel').onclick=trackHotel;
 $('marinaOffer').onclick=trackMarina;$('dockFishing').onclick=joinFishing;
@@ -398,7 +434,7 @@ window.addEventListener('keydown',e=>{if(overlay==='interior'||!active||e.metaKe
  if(game.status==='scene'){if(k===' '||k==='enter'||k==='e')advance();return}if(game.status==='play'){if(k==='e')interact();if(k==='f')auxiliary();if(k==='v'){game.act('switch');refresh()}if(k==='r'){if(game.vehicle){audio.cycle();info(audio.station)}else gear.reload()}}});
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 document.querySelector('#scene').addEventListener('click',e=>{if(e.target.id==='scene')advance()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){audio.stopVoice();game.save?.();if(game.status==='play')openMenu();clearInput()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){audio.pauseWeather?.();audio.stopVoice();if(overlay==='photo')watch.journal(watch.nearest?.id);game.save?.();if(game.status==='play')openMenu();clearInput()}});
 window.addEventListener('pagehide',()=>{if(active)game.save?.()});window.onblur=()=>clearInput();
 hud.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 function sample(){const down=(id,...codes)=>held.has(id)||codes.some(k=>keys.has(k));const s=Number(down('right','d','arrowright'))-Number(down('left','a','arrowleft')),f=Number(down('gas','w','arrowup')),b=Number(down('brake','s','arrowdown')),run=down('run',' ','shift');
@@ -406,21 +442,23 @@ function sample(){const down=(id,...codes)=>held.has(id)||codes.some(k=>keys.has
 }
 function refresh(){
  if(!game||!gear)return;const scenic=active&&!overlay&&game.status==='scene',play=active&&!overlay&&game.status==='play';
- visible('scene',scenic);visible('hud',play);visible('menu',!!overlay&&overlay!=='atlas'&&overlay!=='interior');visible('atlas',overlay==='atlas');
+ visible('scene',scenic);visible('hud',play);visible('menu',!!overlay&&!['atlas','interior','photo','journal'].includes(overlay));visible('watchJournal',overlay==='journal');visible('viewfinder',overlay==='photo');visible('atlas',overlay==='atlas');
  if(!active)return;
  if(scenic){const sc=game.scene;setText('sceneTitle',sc.title+'  /  '+sc.index+' OF '+sc.count);setText('speaker',sc.speaker);setText('line',sc.text);setText('next',sc.index===sc.count?'Continue':'Next');return}
+ if(overlay==='photo')watch?.updateControls();
  if(overlay||!play)return;
  const p=game.player,foot=!game.vehicle;hud.classList.toggle('onfoot',foot);
  const detail=game.remainingTime?' · '+Math.floor(game.remainingTime/60)+':'+String(game.remainingTime%60).padStart(2,'0'):game.cargo!==null?' · Cargo '+game.cargo+'%':'';
  setText('missionTitle',game.valetActive?'LATE CHECKOUT':game.marinaActive?'LOW TIDE':game.fishingActive?'GONE FISHING  '+game.progress:statewide?'STATE DRIVE':gear.active?'GEAR UP':garage?'JUST A SCRATCH':game.missionTitle.toUpperCase()+' '+game.progress+detail);
- const custom=pin||calMeeting()||gear.target||garage&&garagePlace;let message=game.objective;
+ const custom=pin||photoGoal()||calMeeting()||gear.target||garage&&garagePlace;let message=game.objective;
+ const following=watch?.tracked&&!game.sideActive&&!pin;
  const nearOffice=statewide&&world.keyLento&&dist(game.player,world.keyLento.office)<250;
  if(statewide&&!game.sideActive)message=nearOffice?(game.marinaCompletions?'The marina launch is available at the pier.':'Mara is hiring at the Key Lento marina office.'):'Open the atlas to set a waypoint.';
  const nearHotel=world.oceanHotel&&dist(game.player,world.oceanHotel.door)<128;
  if(nearHotel&&!game.sideActive&&!pin&&!fishingTracked)message=game.valetCompletions?'Palm Court Hotel · Visit the front desk for another fare.':'Inez is looking for a valet at Palm Court Hotel.';
- visible('hotelOffer',nearHotel&&!fishingTracked&&!game.sideActive&&!pin&&!game.valetAtHotel&&!game.valetCompletions);
- visible('marinaOffer',nearOffice&&!fishingTracked&&!game.sideActive&&!pin&&!game.marinaCompletions&&!game.marinaAtOffice);
- visible('dockFishing',statewide&&!!game.canStartFishing&&!game.sideActive);
+ visible('hotelOffer',!following&&nearHotel&&!fishingTracked&&!game.sideActive&&!pin&&!game.valetAtHotel&&!game.valetCompletions);
+ visible('marinaOffer',!following&&nearOffice&&!fishingTracked&&!game.sideActive&&!pin&&!game.marinaCompletions&&!game.marinaAtOffice);
+ visible('dockFishing',!following&&statewide&&!!game.canStartFishing&&!game.sideActive);
  if(garage)message=game.protagonist!=='Jason'?'Switch to Jason in the pause menu.':garageEligible()?'Stop at Joey’s garage and choose a finish.':'Drive a car to Coastal Auto Care in Key Lento.';
  if(gear.active)message=gear.objective;
  if(pin&&!game.missionActive&&!game.sideActive&&!garage&&!gear.active)message=pin.name;
@@ -433,6 +471,8 @@ function refresh(){
  visible('hudAutoDrive',!!(roadDestination()||game.autoDriving)&&(game.canAutoDrive||game.autoDriving));
  setText('hudAutoDrive',game.autoDriving?'Stop auto-drive':'Auto-drive');
  $('hudAutoDrive').classList.toggle('engaged',game.autoDriving);
+ if(following){setText('missionTitle','STORM WATCH · '+watch.count+'/3');message=watch.tracked.hint}
+ visible('fieldCamera',!!watch?.canShoot&&!fallback);
  setText('objective',message);setText('region',game.district);setText('cash','$'+Math.round(game.cash).toLocaleString());setText('protag',game.protagonist);
  setText('heat',game.heat?'★'.repeat(game.heat)+(game.wantedState==='SEARCH'?' · SEARCH':''):'');$('health').style.width=clamp(game.health,0,100)+'%';
  setText('speed',Math.round(game.speedKmh*.621371));setText('carname',game.vehicleLabel);
@@ -484,7 +524,8 @@ function camera(dt,scene){
 function drawFrame(now){
  const dt=tLast?Math.min(.145,Math.max(.001,(now-tLast)/1000)):1/60;tLast=now;clock+=dt;
  if(game&&active&&!document.hidden){
-  const input=sample();if(!overlay&&game.status==='play'){game.update(dt,input);gear.tick(dt);if(pin&&!game.autoDriving&&dist(game.player,pin)<5){const name=pin.name;clearWaypoint();info('Arrived · '+name)}}
+  const input=sample();if(overlay==='photo'&&game.status==='play'){game.update(dt,{handbrake:true});if(game.status!=='play')closeAll()}
+  if(!overlay&&game.status==='play'){game.update(dt,input);gear.tick(dt);if(pin&&!game.autoDriving&&dist(game.player,pin)<5){const name=pin.name;clearWaypoint();info('Arrived · '+name)}}
   if(game.status==='failed'&&!overlay){overlay='menu';menu()}
   const sc=game.scene,tag=sc?sc.title+'|'+sc.index:'';
   if(tag!==sceneTag){
@@ -493,7 +534,7 @@ function drawFrame(now){
     if(sc){const line=voicedLine(sc);if(line)audio.speak(line.clip,line.take)}
     refresh();
   }sceneClock+=dt;
-  if(overlay!=='interior'&&(!overlay||hudTime<=0)){
+  if(overlay!=='interior'&&(!overlay||overlay==='photo'||hudTime<=0)){
    let people=game.people;
    if(gear.people.length)people=people.concat(gear.people);
    const harbor=world.keyLento;
@@ -501,12 +542,19 @@ function drawFrame(now){
    if(world.oceanHotel)people=people.concat(world.oceanHotel.peopleAt(game.time,game.valetPhase,game.player));
    if(world.hotelFrontages?.length&&Math.abs(game.player.z-world.spawn.z)<680&&Math.abs(game.player.x-world.spawn.x)<270)
      people=people.concat(hotelGuests(world.hotelFrontages,game.player,game.time));
-   const goal=pin||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:camera(dt,!!sc),player:game.player,cars:gear.truck?[...game.cars,gear.truck]:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
+   const goal=pin||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:gear.truck?[...game.cars,gear.truck]:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
    if(sc){
      stageCrewConversation(frame,sc,game.vehicle,game.stageIndex,sceneClock,world.heightAt);
      if(game.valetActive)stageValetScene(frame,sc,game,world,sceneClock);
    }
-   if(fallback)aerial(frame);else renderer.draw(frame)}
+   if(overlay==='photo'){
+     if(game.vehicle)frame.cars=frame.cars.filter(c=>c!==game.vehicle);
+     else frame.people=frame.people.filter(p=>p.lead!==game.protagonist);
+     frame.target=null;frame.forceRender=watch.needsFrame;
+   }
+   const drawn=fallback?aerial(frame):renderer.draw(frame);
+   if(overlay==='photo'&&drawn!==false)watch.capture($('world'));
+  }
   radioUpdate();audio.update(game,input.throttle,coast);
   hudTime-=dt;if(hudTime<=0){refresh();hudTime=.12}
  }else if(game)audio.update({status:'ready',player:{speed:0}},0);
@@ -522,24 +570,39 @@ async function initialize(){
 
   game=createGame(world,{event:gameEvent});maps=createMaps(world,$('mini'),$('bigmap'));gear=createLoadout(game,world,info);
   if(fallback){const c=document.createElement('canvas');c.id='world';$('world').replaceWith(c);aerial=createAerial(c,world,maps)}
+  if(statewide&&!fallback){
+    watch=createStormWatch(world,game,{
+      open(view){
+        clearInput();audio.stopVoice();
+        if(view==='photo'){if(game.autoDriving)game.stopAutoDrive();unpause()}else pauseAction();
+        overlay=view;refresh();
+      },leave:closeAll,notice:info,forecast,resetCamera(){cam=null;yaw=game.player.a},
+      clearRoute(){routeAt=0},route(){clearWaypoint();routeAt=0},sound(){audio.effect('collect')}
+    });
+    $('fieldCamera').onclick=()=>watch.openCamera(watch.nearest);
+  }
   garagePlace=world.places.find(p=>p.id==='garage')||world.places.find(p=>p.id==='marina');
   listPlaces();setText('loadstatus','');setText('storyText',game.canContinue?'Continue':'Play story');$('story').disabled=$('free').disabled=false;
   if(statewide){
     start('free');
     const url=new URL(location.href),destination=url.searchParams.get('place');
     const place=destination&&world.places.find(p=>p.id===destination);
-    const job=url.searchParams.get('job'),jobLink=['latecheckout','lowtide','gonefishing'].includes(job),resuming=jobLink&&game.sideActive;
-    if(place&&!resuming&&game.travelTo(place)){cam=null;yaw=game.player.a;refresh();info(place.name)}
+    const trip=url.searchParams.get('activity')==='stormwatch',weather=url.searchParams.get('weather');
+    const job=url.searchParams.get('job'),jobLink=['latecheckout','lowtide','gonefishing'].includes(job),resuming=(jobLink||trip)&&game.sideActive;
+    const continuingAlbum=trip&&(watch?.tracked||watch?.count);
+    if(place&&!resuming&&!continuingAlbum&&game.travelTo(place)){cam=null;yaw=game.player.a;refresh();info(place.name)}
     const time=url.searchParams.get('time');
     const driveTime=[...driveTimes].find(([name])=>name.toLowerCase()===time);
-    if(driveTime&&!resuming){game.day=driveTime[1];game.save()}
+    if(driveTime&&!resuming&&!continuingAlbum){game.day=driveTime[1];game.save()}
+    if(weather&&!resuming&&!continuingAlbum)game.setWeather(weather,true);
+    if(trip&&!resuming&&watch)watch.start();
     if(jobLink&&!resuming){
       if(job==='gonefishing')joinFishing();else if(job==='latecheckout')trackHotel();else trackMarina();
     }
     if(resuming)info('Resumed '+game.missionTitle);
     const atlas=url.searchParams.get('atlas')==='1';
     if(atlas)openMap();
-    if(destination||atlas||time||jobLink){url.searchParams.delete('job');url.searchParams.delete('place');url.searchParams.delete('atlas');url.searchParams.delete('time');history.replaceState(null,'',url)}
+    if(destination||atlas||time||jobLink||trip||weather){url.searchParams.delete('weather');url.searchParams.delete('activity');url.searchParams.delete('job');url.searchParams.delete('place');url.searchParams.delete('atlas');url.searchParams.delete('time');history.replaceState(null,'',url)}
   }
   nextFrame(drawFrame)
  }catch(err){console.error(err);setText('loadstatus','The city could not start. Tap here to reload.');$('loadstatus').onclick=()=>location.reload()}
