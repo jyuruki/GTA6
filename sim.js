@@ -1,4 +1,6 @@
 import {createRoadTrip} from './autodrive.js';
+import {laneCenter} from './road-network.js';
+import {stopForSignal} from './traffic-approach.js';
 import {scatterFragments,stepFragment} from './collision-fragments.js';
 import {bumperAllowance,damageVehicle,restoreVehicleDamage,repairVehicleDamage} from './damage.js';
 import {createCollisionWorld} from './physics.js';
@@ -77,19 +79,31 @@ function closestPoint(p, road) {
   return {x:road.x1+t*dx,z:road.z1+t*dz};
 }
 
+// At a slip road, the legal movement continues in the direction of travel.
+// Only the ramp mouth is directional; ordinary cross streets can turn either way.
+function permittedTurn(from,node,to,incoming,outgoing){
+  if(!node.rampGate||!incoming||!outgoing)return true;
+  if(incoming.roadClass!=='ramp'&&outgoing.roadClass!=='ramp')return true;
+  return (node.x-from.x)*(to.x-node.x)+(node.z-from.z)*(to.z-node.z)>=-.01;
+}
+
 function buildNetwork(world) {
   const nodes = [], byKey = new Map(), edges = [];
   function node(x,z) {
     const key = Math.round(x*10)+','+Math.round(z*10);
-    if (!byKey.has(key)) {byKey.set(key,nodes.length); nodes.push({x,z,i:nodes.length,neighbors:[]});}
+    if (!byKey.has(key)) {byKey.set(key,nodes.length); nodes.push({x,z,i:nodes.length,neighbors:[],roadCount:0,rampCount:0});}
     return nodes[byKey.get(key)];
   }
   for (const r of world.roads) {
     const a = node(r.x1,r.z1), b = node(r.x2,r.z2), length=distance(a,b);
     if (!length) continue;
-    const e = {...r,a,b,length,index:edges.length}; edges.push(e);
-    a.neighbors.push({node:b,edge:e}); b.neighbors.push({node:a,edge:e});
+    const e = {...r,a,b,length,index:edges.length};
+    if(r.roadClass==='ramp')e.exitInfo={roadClass:'ramp',exitName:r.exitName,exitNumber:r.exitNumber,direction:r.direction};
+    edges.push(e);a.roadCount++;b.roadCount++;
+    if(e.roadClass==='ramp'){a.rampCount++;b.rampCount++;}
+    a.neighbors.push({node:b,edge:e}); if(!e.oneWay)b.neighbors.push({node:a,edge:e});
   }
+  for(const n of nodes)n.rampGate=n.rampCount===1&&n.roadCount>=3;
   // Use the same spatial hierarchy for statewide map snapping, local traffic and
   // road lookup. Long highways can span several districts and still match exactly.
   function split(items) {
@@ -142,42 +156,68 @@ function buildNetwork(world) {
     visit(tree);
     return candidates;
   }
-  function route(from, to, connectedOnly=false, departureHeading) {
+  function route(from, to, connectedOnly=false, departureHeading, closures) {
     const first=nearestEdge(from), last=nearestEdge(to);
     if (!first.edge||!last.edge) return connectedOnly?[]:[point(from),point(to)];
     const driving=Number.isFinite(departureHeading);
     const sameEdge=first.edge===last.edge;
-    const direct=[point(from),first.point,last.point,point(to)];
+    const withRoad=(p,e)=>e?.exitInfo?{...point(p),viaRoad:e.exitInfo}:point(p);
+    const direct=[point(from),first.point,withRoad(last.point,last.edge),point(to)];
     // The driver will take a reasonable block loop in preference to turning
     // back into traffic. On a dead end, the ordinary three-point turn remains.
     function departureCost(p){
       const dx=p.x-first.point.x,dz=p.z-first.point.z,len=Math.hypot(dx,dz);
       if(!driving||len<.35)return 0;
       const alignment=(dx*Math.sin(departureHeading)-dz*Math.cos(departureHeading))/len;
-      return 230*clamp((-alignment-.32)/.68,0,1);
+      const reversalCost=first.edge.roadClass==='freeway'?1400:230;
+      return reversalCost*clamp((-alignment-.32)/.68,0,1);
     }
-    const directCost=sameEdge?distance(first.point,last.point)+departureCost(last.point):Infinity;
-    if(sameEdge&&(!driving||!departureCost(last.point)))return direct;
-    const costs=new Float64Array(nodes.length).fill(Infinity),prev=new Int32Array(nodes.length).fill(-1), heap=[];
+    // The origin and destination can be in the middle of a directed ramp.
+    // Only the legal portion of that segment may connect to the node graph.
+    function accessible(edge,a,b){
+      const begin=distance(edge.a,a),end=distance(edge.a,b);
+      if(edge.oneWay&&end<begin-.05)return false;
+      const obstruction=closures?.get(edge.index);
+      return obstruction==null||obstruction<Math.min(begin,end)-.03||obstruction>Math.max(begin,end)+.03;
+    }
+    const canGoDirect=sameEdge&&accessible(first.edge,first.point,last.point);
+    const directCost=canGoDirect?distance(first.point,last.point)+departureCost(last.point):Infinity;
+    if(canGoDirect&&(!driving||!departureCost(last.point)))return direct;
+    // A ramp junction can be reached from both carriageway directions, but
+    // only one approach is permitted to exit. Keep their costs independent.
+    const key=(n,e)=>n.rampGate&&e?nodes.length+2*e.index+(n===e.b?1:0):n.i;
+    function nodeFor(k){
+      if(k<nodes.length)return nodes[k];
+      const v=k-nodes.length,e=edges[Math.floor(v/2)];return v%2?e.b:e.a;
+    }
+    const count=nodes.length+edges.length*2;
+    const costs=new Float64Array(count).fill(Infinity),prev=new Int32Array(count).fill(-1),via=new Array(count),heap=[];
     const push=(n,c)=>{heap.push([n,c]);let i=heap.length-1;while(i>0){const j=(i-1)>>1;if(heap[j][1]<=c)break;heap[i]=heap[j];i=j;}heap[i]=[n,c];};
     const pop=()=>{const top=heap[0],end=heap.pop();if(heap.length){let i=0;while(2*i+1<heap.length){let j=i*2+1;if(j+1<heap.length&&heap[j+1][1]<heap[j][1])j++;if(end[1]<=heap[j][1])break;heap[i]=heap[j];i=j;}heap[i]=end;}return top;};
-    for(const n of [first.edge.a,first.edge.b]){const c=distance(first.point,n)+departureCost(n);costs[n.i]=c;push(n,c);}
+    for(const n of [first.edge.a,first.edge.b]){
+      if(!accessible(first.edge,first.point,n))continue;
+      const e=distance(first.point,n)<.05?null:first.edge,k=key(n,e);
+      const c=distance(first.point,n)+departureCost(n);costs[k]=c;via[k]=e;push(k,c);
+    }
     let finish=-1,bestScore=directCost;
-    while(heap.length){const [n,c]=pop();if(c!==costs[n.i])continue;if(c>=bestScore)break;
-      const atStart=prev[n.i]===-1&&distance(first.point,n)<.35;
-      if((n===last.edge.a||n===last.edge.b)&&(!sameEdge||prev[n.i]!==-1)){
+    while(heap.length){
+      const [k,c]=pop();if(c!==costs[k])continue;if(c>=bestScore)break;
+      const n=nodeFor(k),incoming=via[k],origin=prev[k]===-1?first.point:nodeFor(prev[k]);
+      const atStart=prev[k]===-1&&distance(first.point,n)<.35;
+      if((n===last.edge.a||n===last.edge.b)&&accessible(last.edge,n,last.point)&&(!sameEdge||prev[k]!==-1)&&
+        permittedTurn(origin,n,last.point,incoming,last.edge)){
         const score=c+distance(n,last.point)+(atStart?departureCost(last.point):0);
-        if(score<bestScore){bestScore=score;finish=n.i;}
+        if(score<bestScore){bestScore=score;finish=k;}
       }
       for(const {node:next,edge} of n.neighbors){
-        if(edge===first.edge)continue;
-        const nc=c+edge.length+(atStart?departureCost(next):0);
-        if(nc<costs[next.i]){costs[next.i]=nc;prev[next.i]=n.i;push(next,nc);}
+        if(edge===first.edge||closures?.has(edge.index)||!permittedTurn(origin,n,next,incoming,edge))continue;
+        const nc=c+edge.length+(atStart?departureCost(next):0),nextKey=key(next,edge);
+        if(nc<costs[nextKey]){costs[nextKey]=nc;prev[nextKey]=k;via[nextKey]=edge;push(nextKey,nc);}
       }
     }
-    if(finish<0)return sameEdge?direct:connectedOnly?[]:direct;
-    const path=[];for(let i=finish;i!==-1;i=prev[i])path.push(point(nodes[i]));
-    return [point(from),first.point,...path.reverse(),last.point,point(to)].filter((p,i,a)=>!i||distance(p,a[i-1])>0.3);
+    if(finish<0)return canGoDirect?direct:connectedOnly||first.edge.oneWay||last.edge.oneWay?[]:direct;
+    const path=[];for(let k=finish;k!==-1;k=prev[k])path.push(withRoad(nodeFor(k),via[k]||first.edge));
+    return [point(from),first.point,...path.reverse(),withRoad(last.point,last.edge),point(to)].filter((p,i,a)=>!i||distance(p,a[i-1])>0.3);
   }
   return {nodes,edges,nearestEdge,nearby,route};
 }
@@ -185,7 +225,8 @@ function buildNetwork(world) {
 export function createGame(world, callbacks={}) {
   const graph=buildNetwork(world), spatial=createCollisionWorld(world), origin=world.spawn;
   const regional=world.kind==='state', saveKey=regional?'leonida-drive.state.1':STORE;
-  let populationCenter=null,roadTrip=null;
+  let populationCenter=null,roadTrip=null,autoGoal=null,driveStatus='',retryRoadAt=0;
+  const closures=new Map();
   const recentContacts=new WeakMap();
   const locations=new Map(world.places.map(p=>[p.id,p]));
   const getPlace=id=>locations.get(id)||origin;
@@ -349,7 +390,7 @@ export function createGame(world, callbacks={}) {
     get canContinue(){return !!validSave();},get sideActive(){return !!side;},get fishingDone(){return fishingComplete;},get fishingActive(){return fishing();},get fishingProgress(){return fishing()?side.phase:-1;},get routeMode(){return fishing()?'direct':'road';},get safehouse(){return fishingComplete?getPlace('marina'):null;},get vehicleHealth(){return activeCar?Math.round((1-activeCar.damaged)*100):null;},
     get availableEpisodes(){return regional?[]:campaigns.map((c,i)=>({title:c.title,type:c.kind,completed:i<story}));},
     startAutoDrive,stopAutoDrive,
-    get autoDriving(){return !!roadTrip;},get canAutoDrive(){return !!activeCar&&!['boat','seaplane'].includes(activeCar.style);},
+    get autoDriving(){return !!roadTrip;},get autoDriveStatus(){return driveStatus;},get canAutoDrive(){return !!activeCar&&!['boat','seaplane'].includes(activeCar.style);},
     get autoDriveRoute(){return roadTrip?.remainingRoute(player)||[];},
     roadRoute:graph.route,waypointRoute:p=>graph.route(player,p,true,activeCar?.a),snapToRoad:p=>graph.nearestEdge(p).point,travelTo,
     update,act,start,resume,reset,save,destroy,serviceVehicle,fireWeapon:drawWeapon,anchor
@@ -415,19 +456,20 @@ export function createGame(world, callbacks={}) {
   }
   function addTraffic(e,t,parked=false,center=origin,alongEdge=false) {
     if(!e)return;
-    const reverse=rand()<.5,from=reverse?e.b:e.a,to=reverse?e.a:e.b,a=angleTo(from,to);
+    const reverse=rand()<.5&&!e.oneWay,from=reverse?e.b:e.a,to=reverse?e.a:e.b,a=angleTo(from,to);
     if(alongEdge&&reverse)t=1-t;
     const p={x:from.x+(to.x-from.x)*t,z:from.z+(to.z-from.z)*t};
     // Leave both traffic lanes and junction mouths clear of background parking.
     // An offshore bridge deck has no dry shoulder to park on.
-    const lane=e.w*.21,shoulder=Math.max(e.w*.47,lane+2.75);
+    const laneIndex=(serial+1)%Math.max(1,e.lanes||1);
+    const lane=laneCenter(e,laneIndex),shoulder=Math.max(e.w*.47,laneCenter(e,(e.lanes||1)-1)+2.75);
     const q=beside(p,a,parked?shoulder:lane);
-    if(parked&&(Math.min(t,1-t)*e.length<7||
+    if(parked&&(e.oneWay||e.roadClass==='freeway'||Math.min(t,1-t)*e.length<7||
       world.terrain?.(p.x,p.z)==='water'||world.terrain?.(q.x,q.z)==='water'))return;
     if(distance(center,q)<13||fleet.some(c=>distance(c,q)<11)||!safe(q,1)||isWater(q))return;
     const v=car(choice(['coupe','sedan','taxi','suv','van','sport']),q,a);
     if((regional||parked)&&!spatial.canPlace(v,fleet,'land'))return;
-    if(!parked){v.driver='traffic';v.nav={from,to,edge:e,t:t*e.length};v.cruise=8+rand()*6;v.speed=v.cruise;}
+    if(!parked){v.driver='traffic';v.nav={from,to,edge:e,t:t*e.length,laneIndex,lateralOffset:lane};v.cruise=(e.roadClass==='freeway'?15:8)+rand()*6;v.speed=v.cruise;}
     fleet.push(v);
   }
   function moorBoats() {
@@ -514,9 +556,28 @@ export function createGame(world, callbacks={}) {
     moorBoats();fleet.push(planeAt({x:-79,z:309},-1.1));refreshPeople();
   }
   function chooseNext(nav) {
-    const choices=nav.to.neighbors.filter(n=>n.node!==nav.from), next=choice(choices.length?choices:nav.to.neighbors);
+    const legal=nav.to.neighbors.filter(n=>permittedTurn(nav.from,nav.to,n.node,nav.edge,n.edge));
+    const choices=legal.filter(n=>n.node!==nav.from),next=choice(choices.length?choices:legal);
     if(!next)return false;
     nav.from=nav.to;nav.to=next.node;nav.edge=next.edge;nav.t=0;return true;
+  }
+  function chooseTravelLane(v,nav){
+    const road=nav.edge,lanes=road.lanes||1;
+    if(lanes<2||road.length-nav.t<36||v.signalWait)return;
+    const i=clamp(nav.laneIndex||0,0,lanes-1),fx=Math.sin(v.a),fz=-Math.cos(v.a);
+    const from=laneCenter(road,i),occupied=new Set();
+    let catchUp=false;
+    for(const o of fleet){
+      if(o===v||o.style==='boat'||o.style==='seaplane')continue;
+      const dx=o.x-v.x,dz=o.z-v.z,along=dx*fx+dz*fz;
+      if(along>35||along<-Math.max(12,(o.speed||0)*1.2))continue;
+      const side=(nav.lateralOffset??from)-dx*fz+dz*fx;
+      if(side<0||side>road.w/2+1)continue;
+      if(along>0&&along<29&&Math.abs(side-from)<2.1&&(o.speed||0)+1.25<v.cruise)catchUp=true;
+      if(along<19)for(let n=0;n<lanes;n++)if(Math.abs(side-laneCenter(road,n))<2.45)occupied.add(n);
+    }
+    const toward=catchUp?i-1:i+1;
+    if(toward>=0&&toward<lanes&&!occupied.has(toward))nav.laneIndex=toward;
   }
   function trafficTick(v,dt) {
     const nav=v.nav;if(!nav)return;
@@ -526,11 +587,19 @@ export function createGame(world, callbacks={}) {
       if(Math.abs(delta)<.65&&d<10)wanted=d<4?0:Math.min(wanted,(d-3)*1.3);
       if(hornTimer>0&&d<14)wanted=0;
     }
+    const arm=nav.to===nav.edge.a?nav.edge.signalAtStart:nav.edge.signalAtEnd;
+    const signalLimit=stopForSignal(v,arm,s.time,nav);
+    v.signalWait=Number.isFinite(signalLimit)&&signalLimit<3;
+    wanted=Math.min(wanted,signalLimit);
     const local=distance(v,player)<105;
     if(local){
+      if((nav.laneReview??0)<=s.time && (nav.edge.lanes||1)>1){
+        chooseTravelLane(v,nav);nav.laneReview=s.time+1.25+((v.id||0)%5)*.17;
+      }
       const fx=Math.sin(v.a),fz=-Math.cos(v.a);
       const remaining=nav.edge.length-nav.t;
-      const junction=nav.to.neighbors?.length>2&&remaining<28?nav.to:null;
+      const merging=nav.edge.direction==='entrance'&&nav.to.neighbors?.some(n=>n.edge.roadClass!=='ramp');
+      const junction=(nav.to.neighbors?.length>2||merging)&&remaining<28?nav.to:null;
       for(const o of fleet){
         // Hold the next approach back until the first vehicle clears an acute
         // merge or crossing. Cars in the same lane use the following gap below.
@@ -540,7 +609,8 @@ export function createGame(world, callbacks={}) {
           const leaving=n.from===junction&&n.t<10&&distance(o,junction)<14;
           const arriving=n.to===junction&&otherRemaining<22&&
             (otherRemaining<remaining-1||Math.abs(otherRemaining-remaining)<=1&&o.id<v.id);
-          if(!sameApproach&&(leaving||arriving))wanted=Math.min(wanted,Math.max(0,remaining-13)*.8);
+          const entering=merging&&n.to===junction&&n.edge.roadClass!=='ramp'&&otherRemaining<Math.max(16,o.speed*2.5);
+          if(!sameApproach&&(leaving||entering||(!arm&&arriving)))wanted=Math.min(wanted,Math.max(0,remaining-13)*.8);
         }
         if(o===v||o.style==='boat'||o.style==='seaplane'||Math.abs(o.x-v.x)>18||Math.abs(o.z-v.z)>18)continue;
         const dx=o.x-v.x,dz=o.z-v.z,ahead=dx*fx+dz*fz,side=Math.abs(dx*(-fz)+dz*fx);
@@ -554,9 +624,15 @@ export function createGame(world, callbacks={}) {
     v.speed+=clamp(wanted-v.speed,-9*dt,2.5*dt);
     const oldNav={from:nav.from,to:nav.to,edge:nav.edge,t:nav.t};
     nav.t+=v.speed*dt;
-    if(nav.t>nav.edge.length){const overflow=nav.t-nav.edge.length;if(!chooseNext(nav))return;nav.t=overflow;}
+    if(nav.t>nav.edge.length){
+      const overflow=nav.t-nav.edge.length;
+      if(!chooseNext(nav)){nav.t=nav.edge.length;v.speed=0;v.braking=true;return}
+      nav.t=overflow;
+    }
     const t=clamp(nav.t/nav.edge.length,0,1),a=angleTo(nav.from,nav.to),center={x:nav.from.x+(nav.to.x-nav.from.x)*t,z:nav.from.z+(nav.to.z-nav.from.z)*t};
-    const pos=beside(center,a,nav.edge.w*.21),blend=1-Math.exp(-dt*6);
+    const laneTarget=laneCenter(nav.edge,Math.min(nav.laneIndex||0,(nav.edge.lanes||1)-1));
+    nav.lateralOffset=(nav.lateralOffset??laneTarget)+clamp(laneTarget-(nav.lateralOffset??laneTarget),-dt*1.8,dt*1.8);
+    const pos=beside(center,a,nav.lateralOffset),blend=1-Math.exp(-dt*6);
     const dx=(pos.x-v.x)*blend,dz=(pos.z-v.z)*blend,angle=v.a+turn(a-v.a)*Math.min(1,dt*5);
     if(local){
       if(!activeCar&&near&&spatial.touchesVehicle(player,.38,{...v,x:v.x+dx,z:v.z+dz,a:angle})){
@@ -930,13 +1006,13 @@ export function createGame(world, callbacks={}) {
     }
     if(distance(player,last.point)<3){notify('Already at the waypoint.');return false;}
     const path=graph.route(first.point,last.point,true,activeCar.a);
-    roadTrip=createRoadTrip(path,p=>graph.nearestEdge(p).edge);
+    autoGoal=last.point;roadTrip=createRoadTrip(path,p=>graph.nearestEdge(p).edge);
     if(!roadTrip){notify('No connected road route to this waypoint.');return false;}
     notify('Auto-drive · '+(destination.name||'Waypoint'));return true;
   }
   function stopAutoDrive(message){
-    if(!roadTrip)return;
-    roadTrip=null;if(message)notify(message);
+    if(message&&roadTrip)notify(message);
+    roadTrip=null;autoGoal=null;closures.clear();retryRoadAt=0;driveStatus='';
   }
   function automaticInput(dt,input){
     if(!roadTrip)return input;
@@ -953,12 +1029,31 @@ export function createGame(world, callbacks={}) {
       const probe={x,z,a,style:activeCar.style};
       return spatial.canPlace(probe,fleet,'land',activeCar)&&pedTraffic.every(p=>p.fallen||Math.abs(x-p.x)>4||Math.abs(z-p.z)>4||!spatial.touchesVehicle(p,.50,probe));
     };
-    const control=roadTrip.controls(dt,activeCar,fleet,pedTraffic,safeLane,clearPose);
-    if(control.arrived||control.blocked){
-      activeCar.speed=0;activeCar.lateral=0;
-      stopAutoDrive(control.arrived?'Arrived at waypoint':'Road blocked · take the wheel');
-      if(control.arrived)signal('auto-arrived');
+    if(s.time<retryRoadAt)return {handbrake:true};
+    const control=roadTrip.controls(dt,activeCar,fleet,pedTraffic,safeLane,clearPose,s.time);
+    driveStatus=control.status||'';
+    if(control.blocked){
+      const block=graph.nearestEdge(roadTrip.obstruction());
+      if(block.edge){
+        closures.set(block.edge.index,distance(block.edge.a,block.point));
+        // A local closure can be on the very edge the car currently occupies.
+        // The virtual source can still depart along its unobstructed half.
+        if(closures.size>5)closures.delete(closures.keys().next().value);
+      }
+      const from=graph.nearestEdge(player).point;
+      const detour=graph.route(from,autoGoal,true,activeCar.a,closures);
+      const next=createRoadTrip(detour,p=>graph.nearestEdge(p).edge);
+      if(next){roadTrip=next;driveStatus='Taking a detour';notify(driveStatus,3);}
+      else{
+        driveStatus='Road obstructed · waiting for a gap';
+        retryRoadAt=s.time+2.5;
+        roadTrip.retry();
+      }
       return {handbrake:true};
+    }
+    if(control.arrived){
+      activeCar.speed=0;activeCar.lateral=0;stopAutoDrive('Arrived at waypoint');
+      signal('auto-arrived');return {handbrake:true};
     }
     return control;
   }
@@ -1057,8 +1152,9 @@ export function createGame(world, callbacks={}) {
       for(const offset of [0,7,-7,16,-16,29,-29,46,-46]){
         const at=clamp(along+offset,Math.min(3,e.length/2),Math.max(e.length-3,e.length/2));
         const line=forward(e.a,a,at);
-        for(const lane of [.22,-.22,0]){
-          const pos=beside(line,a,lane*e.w),heading=lane<0?turn(a+Math.PI):a;
+        const inner=laneCenter(e),outside=laneCenter(e,(e.lanes||1)-1);
+        for(const lane of (e.oneWay?[0]:[outside,-outside,inner,-inner,0])){
+          const pos=beside(line,a,lane),heading=lane<0?turn(a+Math.PI):a;
           if(vehicle){
             const probe={...vehicle,...pos,a:heading,y:0};
             if(!spatial.canPlace(probe,fleet,'land',ignore))continue;

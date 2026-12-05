@@ -1,3 +1,5 @@
+import {lensLit} from './road-signals.js';
+import {createPavementLighting} from './road-lighting.js';
 import {fragments} from './collision-fragments.js';
 import {createSceneryStream} from './state-scenery.js';
 import {createRoadPose} from './surface-pose.js';
@@ -192,7 +194,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const foliage=createSceneryStream(world,(x,z,lod)=>{
   const tile=makeBuilder();world.drawSceneryTile(tile,x,z,lod);return tile.tiles;
  },()=>{},2);
- const atlas=groundTexture(stage,world);
+ const atlas=groundTexture(stage,world),pavementLighting=createPavementLighting();
  const heightAt=world.heightAt||(()=>0),roadPose=createRoadPose(world);
  const materialTile=createSurfaceTexture(),trails=createVehicleTrails(world.heightAt),wheelPose=createWheelAnimation();
  const broad=atlas.s<1;
@@ -379,7 +381,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const far=performanceScale<.79?140:200,cut=performanceScale<.79?2.0:.65;
   const shadeCache=new Map(),{horizon,sun,light,dusk}=lighting;
   const shade=(id,shadeBin,fog,mat)=>{
-   const index=((id*24+shadeBin)*13+fog)*32+mat;
+   const index=((id*24+shadeBin)*13+fog)*192+mat;
    let c=shadeCache.get(index);if(c)return c;
    const source=materials[id],scatter=shadeBin/15,exposure=(.67+.39*scatter)*(.39+.63*light);
    let base=source.map((v,i)=>v*exposure*(1+[.08,.010,-.035][i]*dusk));
@@ -393,6 +395,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if(mat===19)base=source.map(v=>v*.85);
    if(mat===22)base=source.map(v=>Math.min(255,v*1.55+13));
    if(mat===4)base=mix(base,source,.77);
+   if(mat===29)base=mix(base,[255,233,186],1-light);
+   if(mat===30)base=mix(base,source.map(v=>v*.84),.78*(1-light));
+   if(mat>=40)base=lensLit(mat,frame.simTime??frame.time??0)?source.map(v=>Math.min(255,v*1.23+5)):source.map(v=>17+v*.08);
    c=px(mix(base,horizon,fog*.043));shadeCache.set(index,c);return c;
   };
   const cameraPoint=p=>{const x=p[0]-cam.x,y=p[1]-cam.y,z=p[2]-cam.z;return [x*right[0]+z*right[2],x*up[0]+y*up[1]+z*up[2],x*forward[0]+y*forward[1]+z*forward[2]]};
@@ -410,7 +415,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const xy=new Array(points3.length*2),iz=new Array(points3.length);let depth=0;
    for(let i=0;i<points3.length;i++){const v=points3[i],inv=lens/v[2];xy[i*2]=w*.5+v[0]*inv;xy[i*2+1]=h*.5-v[1]*inv;iz[i]=1/v[2];depth+=v[2]}
    let area2=0;for(let i=0,j=xy.length-2;i<xy.length;j=i,i+=2)area2+=xy[j]*xy[i+1]-xy[i]*xy[j+1];
-   if(Math.abs(area2)<cut || solid&&area2>0)return;
+   if(Math.abs(area2)<(mat>=40?.065:cut) || solid&&area2>0)return;
    const nd=solid?dot(n,sun):Math.abs(dot(n,sun));
    const fog=clamp(Math.floor(Math.max(0,cz-30)/17),0,12);
    const color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat);
@@ -474,7 +479,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    for(const p of tile.faces){
     const x=p.cx-cam.x,y=p.cy-cam.y,z=p.cz-cam.z,d=x*forward[0]+y*forward[1]+z*forward[2],r=p.rad;
     if(d+r<near||d-r>far||Math.abs(x*right[0]+z*right[2])>Math.max(0,d)*xlim+r*(1+xlim))continue;
-    if(p.area*lens*lens/Math.max(1,d*d)<cut*(d>80?4:1))continue;
+    if(p.mat<40&&p.area*lens*lens/Math.max(1,d*d)<cut*(d>80?4:1))continue;
     const side=p.n[0]*x+p.n[1]*y+p.n[2]*z;if(p.solid&&side>=.0001)continue;
     emit(p.points,p.id,p.n,p.mat,d,p.area,p.solid);
    }
@@ -590,6 +595,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour);
   }
   objectCtx.putImageData(objectImage,0,0);ctx.drawImage(objects,0,0);
+  if(light<.94)pavementLighting(ctx,w,h,lens,cam,forward,right,up,zBuffer,world.roadside?.lightsNear(cam.x,cam.z),1-light);
   visitRadiatorSteam(frame.cars,frame.time||0,camPos,(x,y,z,radius,opacity)=>{
    const [side,height,depth]=cameraPoint([x,y,z]);
    if(depth<=near||opacity<=0)return;

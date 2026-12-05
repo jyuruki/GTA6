@@ -1,6 +1,15 @@
 import {deformVehiclePoint,panelDepth,vehicleDamageProfile} from './bodywork.js';
 export function createMaps(world, mini, big){
   const bounds=world.bounds,roads=world.roads;
+  const roadInk={freeway:'#edb66f',highway:'#f3c888',arterial:'#edd3a4',ramp:'#c5dcc2',local:'#ddd9cb'};
+  const exitGroups=new Map();
+  for(const r of roads){
+    if(r.roadClass!=='ramp'||r.exitNumber==null)continue;
+    let group=exitGroups.get(r.exitNumber);
+    if(!group){group={number:r.exitNumber,x:0,z:0,weight:0};exitGroups.set(r.exitNumber,group);}
+    const metres=Math.hypot(r.x2-r.x1,r.z2-r.z1);
+    group.x+=(r.x1+r.x2)*.5*metres;group.z+=(r.z1+r.z2)*.5*metres;group.weight+=metres;
+  }
   const W=bounds.maxX-bounds.minX,H=bounds.maxZ-bounds.minZ;
   const sheet=document.createElement('canvas'),scale=Math.min(1.65,1600/Math.max(W,H));sheet.width=Math.ceil(W*scale);sheet.height=Math.ceil(H*scale);
   const c=sheet.getContext('2d'), base=document.createElement('canvas');
@@ -42,7 +51,7 @@ export function createMaps(world, mini, big){
   c.lineCap='round';
   for(const [width,color] of [[2,'#394658'],[-1,'#b3aba3']]){
     c.strokeStyle=color;
-    for(const r of roads){c.lineWidth=Math.max(world.kind==='state'?1.1/scale:1,r.w*.56+width);c.beginPath();c.moveTo(r.x1,r.z1);c.lineTo(r.x2,r.z2);c.stroke()}
+    for(const r of roads){if(width<0)c.strokeStyle=roadInk[r.roadClass]||color;c.lineWidth=Math.max(state?1.1/scale:1,r.w*.68+width);c.beginPath();c.moveTo(r.x1,r.z1);c.lineTo(r.x2,r.z2);c.stroke()}
   }
   function fit(canvas){const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);if(!w||!h)return null;const pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);return {ctx,w,h}}
   let atlasTransform=null,zoom=1,viewX=(bounds.minX+bounds.maxX)/2,viewZ=(bounds.minZ+bounds.maxZ)/2;
@@ -79,15 +88,38 @@ export function createMaps(world, mini, big){
       ctx.lineCap='round';
       for(const outline of streetDetail?[true,false]:[false]){
         for(const r of visibleRoads){
-          ctx.strokeStyle=outline?'#505c5f':r.w>=13?'#f4d7a9':'#e2ddcc';
+          ctx.strokeStyle=outline?'#505c5f':roadInk[r.roadClass]||'#e2ddcc';
           ctx.lineWidth=Math.max(1,r.w*k*.78)+(outline?1.5:0);
           ctx.beginPath();ctx.moveTo(px(r.x1),pz(r.z1));ctx.lineTo(px(r.x2),pz(r.z2));ctx.stroke();
+        }
+      }
+      if(streetDetail){
+        ctx.lineWidth=1.4;ctx.strokeStyle='#42665b';
+        for(const r of visibleRoads){
+          if(!r.oneWay)continue;
+          const dx=(r.x2-r.x1)*k,dz=(r.z2-r.z1)*k,len=Math.hypot(dx,dz);
+          if(len<16)continue;
+          const x=px((r.x1+r.x2)/2),z=pz((r.z1+r.z2)/2),u=dx/len,v=dz/len;
+          ctx.beginPath();ctx.moveTo(x-2.4*u-2.1*v,z-2.4*v+2.1*u);ctx.lineTo(x+2.8*u,z+2.8*v);
+          ctx.lineTo(x-2.4*u+2.1*v,z-2.4*v-2.1*u);ctx.stroke();
         }
       }
     }
     function line(points,col,width){if(points.length<2)return;ctx.beginPath();ctx.moveTo(px(points[0].x),pz(points[0].z));for(const q of points.slice(1))ctx.lineTo(px(q.x),pz(q.z));ctx.strokeStyle=col;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke()}
     const tint=pin?'#7aefd9':'#ffcf77';
     line(route,'#25263d',wide?5:5);line(route,tint,wide?2.7:2.6);
+    if(wide&&zoom>=4){
+      ctx.save();ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      const drawn=[];
+      for(const g of exitGroups.values()){
+        const tx=px(g.x/g.weight),ty=pz(g.z/g.weight)-13,label='EXIT '+g.number,bw=ctx.measureText(label).width+9;
+        if(tx-bw/2<2||tx+bw/2>w-2||ty<9||ty>h-9||drawn.some(p=>Math.abs(tx-p.x)<bw+4&&Math.abs(ty-p.y)<18))continue;
+        ctx.fillStyle='#215340';ctx.fillRect(tx-bw/2,ty-7,bw,14);
+        ctx.strokeStyle='#e4e8c6';ctx.lineWidth=1;ctx.strokeRect(tx-bw/2,ty-7,bw,14);
+        ctx.fillStyle='#f1f5df';ctx.fillText(label,tx,ty+.5);drawn.push({x:tx,y:ty});
+      }
+      ctx.restore();
+    }
     if(wide)for(const q of world.places){ctx.fillStyle='#e9d9c2';ctx.strokeStyle='#24334c';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(px(q.x),pz(q.z),3.2,0,Math.PI*2);ctx.fill();ctx.stroke()}
     if(wide&&state){
       const labels=[['park','MT. KALAGA'],['sugar','AMBROSIA'],['gellhorn','PORT GELLHORN'],['downtown','VICE CITY'],['marsh','GRASSRIVERS'],['marina','LEONIDA KEYS']];

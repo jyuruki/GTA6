@@ -26,7 +26,13 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 
 Jump to [Mount Kalaga](https://jyuruki.github.io/GTA6/?map=leonida&place=park), [Port Gellhorn’s shipping quay](https://jyuruki.github.io/GTA6/?map=leonida&place=gellhornquay), [Ambrosia](https://jyuruki.github.io/GTA6/?map=leonida&place=ambrosialake), [the Keys causeway](https://jyuruki.github.io/GTA6/?map=leonida&place=keybridge), or [Mile Zero Air Station](https://jyuruki.github.io/GTA6/?map=leonida&place=milezeroapron). [Open the statewide atlas](https://jyuruki.github.io/GTA6/?map=leonida&atlas=1) to see the full island chain.
 
-Tap the map or minimap to open the atlas. Tap a point to drop a waypoint on the nearest road, or pick a destination from the list. Choose **Auto-drive** to follow the route. Steering, accelerating, braking, or using the handbrake takes over immediately. You can also tap **Stop auto-drive**. If traffic leaves no clear path, the car stops and you can resume from the same waypoint after taking over. Use the zoom buttons and drag to move around the atlas. On iPhone, holding a game control suppresses text selection and Safari's touch callout. Lost touches and focus changes release held controls. Save data lives in the browser at the address where you play.
+Tap the map or minimap to open the atlas. Tap a point to drop a waypoint on the nearest road, or pick a destination from the list. Choose **Auto-drive** to follow the route. Steering, accelerating, braking, or using the handbrake takes over immediately. You can also tap **Stop auto-drive**. Auto-drive waits at red lights, can pass slower traffic in a neighboring lane traveling the same direction, and can find another route around a closure. If the only road is blocked, the car keeps your waypoint and resumes when a gap opens. Use the zoom buttons and drag to move around the atlas. On iPhone, holding a game control suppresses text selection and Safari's touch callout. Lost touches and focus changes release held controls. Save data lives in the browser at the address where you play.
+
+## Highways and city streets
+
+About 116 km of the state network have four or six lanes in total. Follow the painted lane arrows and overhead signs to take a one-way ramp at any of eight signed interchanges. The atlas shows the ramps and exit numbers when you zoom in. GPS names the exit as you approach. Traffic lights control major surface intersections, and a stop line marks where to wait.
+
+[Drive toward Exit 41 in Port Gellhorn](https://jyuruki.github.io/GTA6/?map=leonida&place=gellhornexit) or [approach Exit 12 in Vice City at night](https://jyuruki.github.io/GTA6/?map=leonida&place=viceexit&time=night). In free roam, pause and select **Time of day** to change the light while keeping your place.
 
 ## Driving and rendering
 
@@ -36,7 +42,7 @@ Road-car damage follows the speed lost into the obstacle. Parking taps leave the
 
 ## Map and story references
 
-State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The chart covers 14.44 × 20.14 km including offshore water. It has 46 named destinations and 1,888 unique road segments with about 273 km of drivable centerlines. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
+State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The chart covers 14.44 × 20.14 km including offshore water. It has 49 named destinations and about 275 km of road centerlines, including ramps. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
 
 The screenshot provides a plan view. Elevations, building footprints, vegetation, interiors and individual street details are reconstructions. The compact city retains the streets and staging used by the campaign. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.
 

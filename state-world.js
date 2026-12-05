@@ -1,3 +1,6 @@
+import {installRoadside} from './roadside.js';
+import {prepareStateRoads} from './road-network.js';
+import {paintRoadMarkings,paintExitApproach} from './road-markings.js';
 import {buildRoadbeds,roadbedHeight,paintRoadShoulders} from './state-roadbed.js';
 // The chart’s scale bar is 2 inches per mile at 300 dpi. Geometry is measured in metres.
 import {createStateRelief} from './state-relief.js';
@@ -128,7 +131,7 @@ export function buildStateWorld(geometry) {
     const cover=terrain(x,z);
     if(z>=beachZ0&&z<=beachZ1&&x>spawn.x-100&&x<spawn.x+350){
       const p=beachPoint(z),east=p?(x-p.x)*Math.cos(p.a):Infinity;
-      if((east>=-12.5&&east<=13.8)||(east>=30&&east<=35))return 'paved';
+      if(p&&((east>=-p.half-7.6&&east<=p.half+5.5)||(east>=30&&east<=35)))return 'paved';
       if(east>35&&cover!=='water')return 'sand';
     }
     return cover==='city'?'grass':cover;
@@ -148,32 +151,24 @@ export function buildStateWorld(geometry) {
       }else relief.drape(corners,color,surfaceHeight);
     }
   }
-  const joints=new Map();
   for(const [rank,...coords] of roadChains){
     for(let i=2;i<coords.length;i+=2){
       const x1=wx(coords[i-2]/80),z1=wz(coords[i-1]/80),x2=wx(coords[i]/80),z2=wz(coords[i+1]/80);
-      const w=[8.1,9.2,11.5,18][rank+1],type=['urban','regional','route','highway'][rank+1];
-      const road={x1,z1,x2,z2,w,type,rank};
-      roads.push(road);
-      const pad=w/2+49;
-      occupy(roadCells,road,Math.min(x1,x2)-pad,Math.min(z1,z2)-pad,Math.max(x1,x2)+pad,Math.max(z1,z2)+pad);
-      for(const j of [i-2,i]){
-        const key=coords[j]+','+coords[j+1];
-        const joint=joints.get(key)||{x:wx(coords[j]/80),z:wz(coords[j+1]/80),w:0,count:0};
-        joint.w=Math.max(joint.w,w);joint.count++;joints.set(key,joint);
-      }
+      const type=['urban','regional','route','highway'][rank+1];
+      roads.push({x1,z1,x2,z2,type,rank});
     }
+  }
+  const {joints,interchanges}=prepareStateRoads(roads);
+  for(const r of roads){
+    const pad=r.w/2+49;
+    occupy(roadCells,r,Math.min(r.x1,r.x2)-pad,Math.min(r.z1,r.z2)-pad,Math.max(r.x1,r.x2)+pad,Math.max(r.z1,r.z2)+pad);
   }
   const bridgeSections=buildBridgeProfiles(roads,terrain),piers=new Set();
   buildRoadbeds(roads,landHeightAt);
   for(const road of roads){
     if(road.bed)paintRoadShoulders(g,road,landHeightAt);
-    const {w,rank}=road;
+    const {w}=road;
     paintRoad(road,0,w+1.8,.005,'#a89e84');paintRoad(road,0,w,.035,'#545767');
-    if(rank>=0){
-      paintRoad(road,0,.17,.052,'#efc778');
-      for(const side of [-1,1])paintRoad(road,side*(w/2-.39),.13,.051,'#cecac0');
-    }
     paintBridge(g,road,solids,landHeightAt,piers);
   }
   // A short evenly sided junction patch connects lane surfaces at road bends.
@@ -185,6 +180,8 @@ export function buildStateWorld(geometry) {
       relief.drape([[j.x,.056,j.z],[j.x+Math.cos(b)*rad,.056,j.z+Math.sin(b)*rad],[j.x+Math.cos(a)*rad,.056,j.z+Math.sin(a)*rad]],'#565967',heightAt);
     }
   }
+  for(const r of roads)paintRoadMarkings(g,r,heightAt);
+  for(const j of interchanges)paintExitApproach(g,j,heightAt);
   const places=towns.map(([id,name,u,v])=>{
     const target={x:wx(u),z:wz(v)};
     let best=null,edge;
@@ -285,7 +282,8 @@ export function buildStateWorld(geometry) {
     if(!r)return null;
     const f=(z-r.z1)/(r.z2-r.z1),slope=(r.x2-r.x1)/(r.z2-r.z1);
     const a=-Math.atan(slope);
-    return {x:r.x1+(r.x2-r.x1)*f+east*Math.cos(a),z:z+east*Math.sin(a),a};
+    const offset=typeof east==='function'?east(r):east;
+    return {x:r.x1+(r.x2-r.x1)*f+offset*Math.cos(a),z:z+offset*Math.sin(a),a,half:r.w/2,road:r};
   }
   function strip(z0,z1,o1,o2,height,c){
     const a=beachPoint(z0,o1),b=beachPoint(z1,o1),c1=beachPoint(z1,o2),d=beachPoint(z0,o2);
@@ -314,7 +312,7 @@ export function buildStateWorld(geometry) {
   // Frontage follows the local heading, so window ribbons, awnings, signs and physics rotate together.
   function hotel(z,idx){
     const [shell,trim,glass]=frontageColors[idx%frontageColors.length],w=10.5+idx%3,d=17.3+idx%4*1.6,h=6.8+(idx*7%5)*2.9;
-    const p=beachPoint(z,-(12+w/2)),rad=Math.hypot(w,d)/2;
+    const p=beachPoint(z,r=>-(r.w/2+8+w/2)),rad=Math.hypot(w,d)/2;
     if(!p||!clearSite(p.x,p.z,rad))return;
     markSite(p.x,p.z,rad);blocks.push({x:p.x,z:p.z,w,d,h:h+1.3,a:p.a});
     const co=Math.cos(p.a),si=Math.sin(p.a);
@@ -358,23 +356,53 @@ export function buildStateWorld(geometry) {
         for(const s of [-1,1])g.tri(at(t,0,lv),at(t+.09,0,lv-.04),at(t+.17,s*(.67-j*.06),lv-.14),s<0?'#477951':'#649452');}
     }
   };
-  for(let z=beachZ0;z<beachZ1;z+=12){
-    const end=Math.min(z+12,beachZ1),l=beachPoint(z),r=beachPoint(end);
-    if(!l||!r)continue;
-    strip(z,end,-12.5,-4.7,.045,'#bcada5');strip(z,end,4.7,13.8,.045,'#bcada5');
-    strip(z,end,-5.05,-4.71,.048,'#e5cdba');strip(z,end,4.71,5.05,.048,'#e5cdba');
-    strip(z,end,13.8,30,-.010,'#8ba480');strip(z,end,30,35,.007,'#cfba9d');
+  // At side-street mouths the crossing road owns the pavement. Continue
+  // the sidewalk on the far side, including where the boulevard changes width.
+  const out=(side,extra)=>r=>side*(r.w/2+extra);
+  function openFrontage(z,offset){
+    const p=beachPoint(z,offset);
+    if(!p)return false;
+    const parallel=p.road;
+    return !(roadCells.get(bin(p.x,p.z))||[]).some(r=>{
+      if(r===parallel)return false;
+      const crossing=Math.abs((r.x2-r.x1)*(parallel.z2-parallel.z1)-(r.z2-r.z1)*(parallel.x2-parallel.x1));
+      return crossing>.18*r.lengthMetres*parallel.lengthMetres && project(p,r).dist<(r.w/2+.65)**2;
+    });
+  }
+  for(let z=beachZ0;z<beachZ1;z+=6){
+    const end=Math.min(z+6,beachZ1),mid=(z+end)*.5;
+    if(!beachPoint(z)||!beachPoint(end))continue;
+    for(const side of [-1,1]){
+      if(!openFrontage(mid,out(side,1.8)))continue;
+      strip(z,end,out(side,.10),out(side,side<0?7.6:5.5),.045,'#bcada5');
+      strip(z,end,out(side,.10),out(side,.43),.056,'#e5cdba');
+      strip(z,z+.08,out(side,.43),out(side,side<0?7.6:5.5),.058,'#978b85');
+    }
+    if(openFrontage(mid,21))strip(z,end,out(1,5.5),30,-.010,'#8ba480');
+    if(openFrontage(mid,32.5))strip(z,end,30,35,.007,'#cfba9d');
     const a=beachPoint(z,35),b=beachPoint(end,35),c=beachPoint(end,shoreWidth(end)),d=beachPoint(z,shoreWidth(z));
     quad([a.x,-.013,a.z],[b.x,-.013,b.z],[c.x,-.013,c.z],[d.x,-.013,d.z],'#efcda1');
   }
   for(let z=beachZ0+12,i=0;z<beachZ1-10;z+=26,i++){
-    hotel(z,i);palmAt(z+1,10.5);if(i%2===0)palmAt(z+7,23.5);
-    const lamp=beachPoint(z+9,8.2);
+    hotel(z,i);palmAt(z+1,out(1,2.6));if(i%2===0)palmAt(z+7,23.5);
+    const lamp=beachPoint(z+9,out(1,3.05));
     if(i%2===0&&lamp&&clearSite(lamp.x,lamp.z,.32)){
       markSite(lamp.x,lamp.z,.32);solids.push({x:lamp.x,z:lamp.z,r:.14,h:5.6});
       g.cyl(lamp.x,2.75,lamp.z,.14,.09,5.5,'#66837c',7);
       g.box(lamp.x-.55,5.52,lamp.z,1.23,.11,.13,'#66837c');
       g.box(lamp.x-.94,5.47,lamp.z,.67,.14,.42,'#ffe5be',0,4);
+    }
+    if(i%3===1){
+      const p=beachPoint(z+9,28.2);
+      if(p&&clearSite(p.x,p.z,1.3)){
+        markSite(p.x,p.z,1.3);
+        const co=Math.cos(p.a),si=Math.sin(p.a);
+        const seat=(u,y,v,w,h,d,color)=>g.box(p.x+u*co-v*si,y,p.z+u*si+v*co,w,h,d,color,p.a);
+        for(const v of [-.78,.78])seat(0,.23,v,.54,.38,.085,'#4c6261');
+        for(const u of [-.21,-.07,.07,.21])seat(u,.45,0,.115,.08,2.0,'#aa805b');
+        for(const y of [.63,.81])seat(-.27,y,0,.08,.13,2.0,'#b48b65');
+        solids.push({x:p.x,z:p.z,w:.61,d:2.0,a:p.a,h:.89});
+      }
     }
     if(i%2===0){
       const sun=beachPoint(z+4,39+i%4*3);if(!sun)continue;
@@ -462,8 +490,13 @@ export function buildStateWorld(geometry) {
     const habitat=scenery.habitat(x,z);
     return habitat==='pine'?'forest':habitat==='cypress'||habitat==='mangrove'?'marsh':base;
   }
-  return {kind:'state',bounds,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),harbors.support(x,z)),landHeightAt,
+  for(const j of interchanges){
+    if(!['viceexit','gellhornexit','keysexit'].includes(j.id))continue;
+    const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
+    places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
+  }
+  return installRoadside(g,{kind:'state',bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),harbors.support(x,z)),landHeightAt,
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
-    bridgeSections,runways,landmarks,docks:harbors.docks};
+    bridgeSections,runways,landmarks,docks:harbors.docks});
 
 }

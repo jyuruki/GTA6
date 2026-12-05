@@ -1,3 +1,4 @@
+import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
 import {createSceneryStream} from './state-scenery.js';
 import {createRoadPose} from './surface-pose.js';
@@ -268,7 +269,7 @@ vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,u
 const mainFrag=`
 precision highp float;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
-uniform vec3 uEye,uSun;uniform vec4 uHead;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
+uniform vec3 uEye,uSun;uniform vec4 uHead,uStreet[4];uniform float uSignalTime;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
 `+lightCode+`
 float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
 float shadow(vec3 n){
@@ -359,6 +360,23 @@ void main(){
     float cone=(1.-smoothstep(.85+ahead*.11,1.8+ahead*.29,side))*smoothstep(1.2,2.5,ahead)*(1.-smoothstep(6.,28.,ahead));
     c+=vColor*vec3(.52,.47,.35)*cone*uHead.w*(1.-smoothstep(1.1,3.3,vPos.y-uHeadY));
    }
+   if(uLight<.94&&dist<112.){
+    float power=0.;
+    for(int i=0;i<4;i++){
+      vec3 d=uStreet[i].xyz-vPos;
+      float radius=clamp(d.y*1.16+2.,1.,20.);
+      float inside=max(0.,1.-dot(d.xz,d.xz)/(radius*radius));
+      power+=inside*inside*smoothstep(0.,3.,d.y)*(1.-smoothstep(13.,16.,d.y))*uStreet[i].w;
+    }
+    c+=(.11+vColor*.35)*vec3(1.,.85,.60)*min(1.,power)*(1.-uLight);
+   }
+   if(vMat>28.5&&vMat<29.5)c=mix(c,vec3(1.,.92,.73),1.-uLight);
+   if(vMat>29.5&&vMat<30.5)c=mix(c,vColor*.84,.78*(1.-uLight));
+   if(vMat>39.5){
+     float tag=floor(vMat+.5)-40.,phase=floor(tag/3.),lamp=mod(tag,3.);
+     `+signalShader+`
+     c=abs(activeLamp-lamp)<.3?min(vec3(1.),vColor*1.25+.02):vec3(.065,.073,.073)+vColor*.08;
+   }
    if(vMat>3.5&&vMat<4.5){c=mix(c,vColor*1.18,.76);}
    if(vMat>5.5&&vMat<6.5){c=mix(vColor*.22,vColor*1.65,step(.52,fract(uTime*2.85)));}
    if(vMat>6.5&&vMat<7.5){c=mix(vColor*.22,vColor*1.65,step(fract(uTime*2.85),.52));}
@@ -366,7 +384,7 @@ void main(){
  float fog=(1.-exp(-dist*uFogDensity*(1.+.42*uDusk)))*.91;
  c=mix(c,fogCol(ray),fog);
  float alpha=1.;
- if(vMat>24.5){c=vMat<25.9?vec3(.105,.116,.134):mix(vec3(.58,.77,.78),horizon(),.38);alpha=fract(vMat);}
+ if(vMat>24.5&&vMat<27.){c=vMat<25.9?vec3(.105,.116,.134):mix(vec3(.58,.77,.78),horizon(),.38);alpha=fract(vMat);}
  gl_FragColor=vec4(c,alpha);
 }`;
 const skyVert=`attribute vec2 aScreen;varying vec2 vScreen;void main(){vScreen=aScreen;gl_Position=vec4(aScreen,.9999,1.);}`;
@@ -886,7 +904,7 @@ export function createRenderer(canvas,buildWorld){
     }
     g.map.clear();return result;
   }
-  const city=upload(stage);
+  const city=upload(stage),streetPositions=new Float32Array(16);
   const foliage=createSceneryStream(world,(x,z,lod)=>{
     const tile=builder();world.drawSceneryTile(tile,x,z,lod);return upload(tile,false);
   },chunks=>{for(const m of chunks)gl.deleteBuffer(m.buffer);},4);
@@ -1042,6 +1060,12 @@ export function createRenderer(canvas,buildWorld){
     gl.bindBuffer(gl.ARRAY_BUFFER,fullscreen);gl.vertexAttribPointer(sky.a.aScreen,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);bindProgram(solid);const u=solid.u;
     matrix(u.uView,view);matrix(u.uSunMat,sunMatrix);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uSun,sun);gl.uniform1f(u.uDusk,dusk);gl.uniform1f(u.uLight,light);gl.uniform1f(u.uTime,time);
+    gl.uniform1f(u.uSignalTime,(f.simTime??time)%44);
+    streetPositions.fill(0);
+    if(light<.94)(world.roadside?.lightsNear(cam.x,cam.z)||[]).forEach((p,i)=>{
+      const j=i*4;streetPositions[j]=p.x;streetPositions[j+1]=p.y;streetPositions[j+2]=p.z;streetPositions[j+3]=1;
+    });
+    gl.uniform4fv(u['uStreet[0]'],streetPositions);
     const playerCar=(f.cars||[]).find(v=>v.occupied);
     gl.uniform1f(u.uFogDensity,world.kind==='state'?.00032:.00086);
     gl.uniform1f(u.uHeadY,playerCar?roadPose(playerCar).height:0);

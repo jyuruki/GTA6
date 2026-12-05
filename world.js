@@ -1,3 +1,6 @@
+import {installRoadside} from './roadside.js';
+import {paintLaneArrow} from './lane-arrow.js';
+
 // A condensed, hand-laid interpretation of Leonida. Coordinates are metres, north is -Z.
 export function buildWorld(g) {
   const roads = [], blocks = [], solids = [], raw = [], surfaces = [];
@@ -118,7 +121,18 @@ export function buildWorld(g) {
     for(let j=0;j<vals.length-1;j++){
       const v=vals[j],u=vals[j+1],s=hor?{x1:v,z1:r.z1,x2:u,z2:r.z2}:{x1:r.x1,z1:v,x2:r.x2,z2:u};
       const key=[s.x1,s.z1,s.x2,s.z2].join(',');
-      if(!seen.has(key)){roads.push({...s,w:r.w,type:r.type});seen.add(key)}
+      if(seen.has(key))continue;
+      seen.add(key);
+      // The story streets keep their original centerlines. Widen the two
+      // cross-county highways and use the existing width of the main boulevards.
+      const highway=r.type==='highway',bayBridge=r.type==='causeway'&&hor&&s.x1>=140;
+      const arterial=(r.type==='urban'||r.type==='beach')&&r.w>=15;
+      const lanes=highway||bayBridge||arterial?2:1;
+      const roadClass=highway?'highway':lanes===2?'arterial':'local';
+      const w=highway?17.8:bayBridge?16.8:r.w;
+      const medianWidth=lanes===2?.55:0;
+      const laneWidth=lanes===2?Math.min(3.55,(w-medianWidth-1.4)/4):Math.min(4.25,w*.42);
+      roads.push({...s,w,type:r.type,roadClass,lanes,laneWidth,medianWidth,oneWay:false});
     }
   }
   const atRoad=(x,z,margin=0)=>roads.some(r=>x>=r.x1-r.w*.5-margin&&x<=r.x2+r.w*.5+margin&&z>=r.z1-r.w*.5-margin&&z<=r.z2+r.w*.5+margin);
@@ -162,10 +176,26 @@ export function buildWorld(g) {
     }
     const paved=r.type!=='park';
     if(paved){
-      if(['causeway','highway'].includes(r.type)||r.w>=14){
-        for(const gap of [-.2,.2])put(len/2,gap,.052,len,.12,'#efc778');
-      }else for(let t=5;t<len;t+=8)put(t,0,.053,Math.min(2.65,len-t),.15,'#e8cd8c');
-      for(const s of [-1,1])put(len/2,s*(r.w/2-.43),.051,len,.12,'#cecac0');
+      const start=nodeMap.get(r.x1+','+r.z1),end=nodeMap.get(r.x2+','+r.z2);
+      const lo=start.edges.length>=3?start.w/2+2:0,hi=len-(end.edges.length>=3?end.w/2+2:0);
+      if(hi>lo){
+        const middle=(lo+hi)/2;
+        if(r.lanes>1||r.type==='causeway'){
+          for(const gap of [-.23,.23])put(middle,gap,.064,hi-lo,.14,'#efc778');
+        }else for(let t=lo;t<hi;t+=8){
+          const dash=Math.min(2.7,hi-t);
+          put(t+dash/2,0,.064,dash,.14,'#e8cd8c');
+        }
+        for(const side of [-1,1]){
+          put(middle,side*(r.w/2-.43),.063,hi-lo,.12,'#cecac0');
+          if(r.lanes<2)continue;
+          const divider=side*(r.medianWidth/2+r.laneWidth);
+          for(let t=lo+1;t<hi;t+=9.5){
+            const dash=Math.min(3.2,hi-t);
+            put(t+dash/2,divider,.066,dash,.16,'#efece0');
+          }
+        }
+      }
     }
     if(r.type==='causeway'){
       for(let t=1;t<len;t+=5.5){
@@ -185,16 +215,27 @@ export function buildWorld(g) {
       }
     }
   }
+  const crossings=[];
   for(const n of nodeMap.values()){
-    rect(n.x,.058,n.z,n.w,n.w,'#565967');
+    rect(n.x,.058,n.z,n.w,n.w,n.edges.every(e=>e.type==='park')?'#a58e74':'#565967');
     const city=n.edges.every(r=>r.type==='urban'||r.type==='beach');
     if(!city||n.edges.length<3)continue;
     for(const r of n.edges){
       const hor=r.z1===r.z2,sgn=hor?(r.x1===n.x?1:-1):(r.z1===n.z?1:-1);
       const dis=sgn*(n.w/2+1.4);
-      for(let i=-r.w/2+1;i<r.w/2-.55;i+=1.35){
-        rect(n.x+(hor?dis:i),.066,n.z+(hor?i:dis),hor?1.65:.63,hor?.63:1.65,'#d9d0c3');
+      if(r.lanes>1){
+        const dx=hor?-sgn:0,dz=hor?0:-sgn;
+        const hasLeft=n.edges.some(e=>(e.x1+e.x2-2*n.x)*dz-(e.z1+e.z2-2*n.z)*dx>1);
+        const hasRight=n.edges.some(e=>-(e.x1+e.x2-2*n.x)*dz+(e.z1+e.z2-2*n.z)*dx>1);
+        const straight=n.edges.some(e=>(e.x1+e.x2-2*n.x)*dx+(e.z1+e.z2-2*n.z)*dz>1);
+        for(let lane=0;lane<r.lanes;lane++){
+          const lateral=r.medianWidth/2+(lane+.5)*r.laneWidth;
+          const x=n.x-dx*(n.w/2+10.2)-dz*lateral,z=n.z-dz*(n.w/2+10.2)+dx*lateral;
+          const bend=lane===0&&hasLeft?'left':lane===r.lanes-1&&hasRight?'right':'';
+          if(straight||bend)paintLaneArrow(g,{x,z,dx,dz},straight?(bend?'straight-'+bend:'straight'):bend,()=>.035);
+        }
       }
+      crossings.push({n,r,hor,dis});
     }
   }
   const lettering={
@@ -449,17 +490,12 @@ export function buildWorld(g) {
     const x=229;B(x,1.9,z,3.7,3.8,11,'#c7c5b5');footprint(x,z,3.7,11);
     B(x,4,z,4.8,.30,12,'#80bdb3');palm(223,z+12,7);
   }
-  const signal=(x,z)=>{
-    column(x,z,.13,4.9,'#5a6066');B(x,4.3,z,.39,1.14,.40,'#4e505a');
-    B(x,4.61,z+.205,.23,.21,.03,'#dd8b76');B(x,4.24,z+.205,.23,.21,.03,'#e8bf7e');
-    B(x,3.95,z+.205,.23,.21,.03,'#8cb9a1');
-  };
-  for(const x of [28,84,140])for(const z of [-100,-48,4,56,108]){
-    signal(x+8.45,z+8.55);if(z!==108)palm(x-9.4,z+12.3,range(6.5,9));
+  for(const x of [28,84,140])for(const z of [-100,-48,4,56]){
+    palm(x-9.4,z+12.3,range(6.5,9));
   }
   for(const z of [-100,108]){
     for(let x=150;x<235;x+=18){
-      lamp(x,z-7.2); if(!dry(x,z)){
+      lamp(x,z-9.45); if(!dry(x,z)){
         B(x,-1.02,z,1.9,1.75,15,'#a3a19a');
       }
     }
@@ -631,5 +667,12 @@ export function buildWorld(g) {
     ['marina','Key Lento Marina',-28,326],['tackle','Chuck’s Tackle & Shot',-57,331],['garage','Coastal Auto Care',-50,308],['marsh','Grassrivers',-210,172],['gellhorn','Port Gellhorn',-373,-123],
     ['motel','Starlet Motel',-340,-170],['sugar','Ambrosia',-167,-170],['park','Mount Kalaga National Park',-98,-353]
   ].map(([id,name,x,z])=>({id,name,x,z}));
-  return {kind:'campaign',roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface};
+  const world=installRoadside(g,{kind:'campaign',roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
+  for(const {n,r,hor,dis} of crossings){
+    if(r.x1===n.x&&r.z1===n.z?r.signalAtStart:r.signalAtEnd)continue;
+    for(let i=-r.w/2+1;i<r.w/2-.55;i+=1.35){
+      rect(n.x+(hor?dis:i),.066,n.z+(hor?i:dis),hor?1.65:.63,hor?.63:1.65,'#d9d0c3');
+    }
+  }
+  return world;
 }

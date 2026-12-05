@@ -73,6 +73,26 @@ export function buildBridgeProfiles(roads,terrain) {
       }
     }
   }
+  // A curved slip road peels off over several short spans. Its second and
+  // third spans can still share a deck with the through lane after the graph
+  // split. Cut rails wherever members of this same interchange overlap.
+  const ramps=new Map();
+  for(const r of roads)if(r.rampJunction){
+    const members=ramps.get(r.rampJunction)||[];
+    members.push(r);ramps.set(r.rampJunction,members);
+  }
+  for(const members of ramps.values())for(const r of members){
+    if(!r.deck)continue;
+    const gaps=r.railOpenings??=new Map([[-1,[]],[1,[]]]);
+    for(const [side,list] of gaps){
+      for(const other of members){
+        if(other===r||r.roadClass!=='ramp'&&other.roadClass!=='ramp')continue;
+        const interval=railOpening(r,side,other,{x:other.x1,z:other.z1});
+        if(interval)list.push(interval);
+      }
+      list.sort((a,b)=>a[0]-b[0]);
+    }
+  }
   return crossings;
 }
 export function deckLift(r,x,z){

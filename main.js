@@ -109,11 +109,25 @@ function routeDistance(points){
 function formatDistance(meters){return meters>=1000?(meters/1000).toFixed(1)+' km':Math.round(meters)+' m'}
 function navigation(){if(path.length<2)return '';const p=game.player;const total=routeDistance(path),range=formatDistance(total);
  if(directRoute())return 'Bearing '+Math.round((Math.atan2(path.at(-1).x-p.x,p.z-path.at(-1).z)*180/Math.PI+360)%360)+'°  ·  '+range;
- const pts=[p];for(const q of path.slice(1))if(dist(pts[pts.length-1],q)>3.1)pts.push(q);
- if(pts.length<3||total<16)return 'Destination  ·  '+range;
+ const pts=[p];
+ for(const q of path.slice(1))if(dist(pts.at(-1),q)>.35)pts.push(q);
  let run=0;
- for(let i=1;i<pts.length-1;i++){const a=pts[i-1],b=pts[i],c=pts[i+1],ang1=Math.atan2(b.x-a.x,a.z-b.z),ang2=Math.atan2(c.x-b.x,b.z-c.z),turn=dir(ang1,ang2);run+=dist(a,b);
- if(Math.abs(turn)>.60&&run>5){const way=Math.abs(turn)>2.55?'Turn around':turn>0?'Turn right':'Turn left';return way+' in '+Math.round(run)+' m  ·  '+range}}
+ for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],r=b.viaRoad;
+   if(r?.roadClass==='ramp'&&run<400){
+     const enter=r.direction==='entrance';
+     const action=enter?'Join the highway':'Exit '+r.exitNumber+(r.exitName?' · '+r.exitName:'');
+     return action+(run>=12?' in '+formatDistance(run):'')+'  ·  '+range;
+   }
+   run+=dist(a,b);
+   const c=pts[i+1];if(!c||dist(a,b)<3.1||dist(b,c)<3.1)continue;
+   const ang1=Math.atan2(b.x-a.x,a.z-b.z),ang2=Math.atan2(c.x-b.x,b.z-c.z),turn=dir(ang1,ang2);
+   if(Math.abs(turn)>.60&&run>5&&!(c.viaRoad?.roadClass==='ramp'&&run<400)){
+     const way=Math.abs(turn)>2.55?'Turn around':turn>0?'Turn right':'Turn left';
+     return way+' in '+formatDistance(run)+'  ·  '+range;
+   }
+ }
+ if(total<16)return 'Destination  ·  '+range;
  return 'Continue  ·  '+range}
 function drawAtlas(){maps.drawBig(game,path,pin||gear.target||(garage?garagePlace:null))}
 function mapPaint(){
@@ -218,6 +232,13 @@ function showActivities(){overlay='sub';setText('menuTitle','Side jobs');setText
 function loadoutMenu(){overlay='sub';setText('menuTitle','Loadout');setText('menuStatus',gear.ammo+'  ·  magazine / spare');const r=$('menuItems');r.replaceChildren();
  for(const k of gear.owned)button(r,(gear.equipped===k?'Equipped · ':'Equip · ')+gear.stock[k].name,()=>{gear.choose(k);loadoutMenu()});
  button(r,'Reload',()=>{closeAll();gear.reload()});button(r,'Back',()=>{overlay='menu';menu()});refresh()}
+const driveTimes=new Map([['Daylight',.50],['Sunset',.735],['Night',.92]]);
+function chooseDriveTime(){
+ overlay='sub';setText('menuTitle','Time of day');setText('menuStatus','');
+ const items=$('menuItems');items.replaceChildren();
+ for(const [name,value] of driveTimes)button(items,name,()=>{game.day=value;game.save();closeAll()});
+ button(items,'Back',()=>{overlay='menu';menu()});refresh();
+}
 function menu(){const row=$('menuItems');row.replaceChildren();setText('menuTitle',game.status==='failed'?'Checkpoint':'Paused');
  setText('menuStatus',game.status==='failed'?game.toast:game.district+' · '+game.protagonist+' · $'+Math.round(game.cash).toLocaleString());
  if(game.status==='failed'){button(row,'Retry checkpoint',()=>{game.act('retry');closeAll()},'strong');return}
@@ -225,6 +246,7 @@ function menu(){const row=$('menuItems');row.replaceChildren();setText('menuTitl
  if(!statewide&&(game.missionActive||game.sideActive||garage||gear.active)){button(row,'Return to free roam',()=>{setGarage(false);gear.stop();closeAll();game.act('roam');refresh()})}
  else if(!statewide){if(game.nextMission)button(row,'Story · '+game.nextMission,()=>{clearWaypoint();closeAll();game.act('mission');refresh()});button(row,'Side jobs',showActivities)}
  if(!statewide)button(row,'State drive',openState);
+ if(statewide||(!game.missionActive&&!game.sideActive&&!garage&&!gear.active))button(row,'Time of day',chooseDriveTime);
  button(row,'Loadout',loadoutMenu);
  button(row,'Switch to '+(game.protagonist==='Lucia'?'Jason':'Lucia'),()=>{closeAll();game.act('switch');refresh()});
  if(['boat','seaplane'].includes(game.vehicle?.style))button(row,'Anchor at the waterline',()=>{closeAll();game.act('anchor');refresh()});
@@ -290,7 +312,7 @@ function refresh(){
  setText('keyboard',foot?'WASD  Move    SPACE  Sprint    E  Interact    F  Fire    M  Map':'WASD  Drive    SPACE  Handbrake    E  Interact    F  Horn    M  Map');
  setText('toast',performance.now()<localNoticeUntil?localNotice:game.toast||'');
  const target=custom||game.target;if(routeAt<=clock){path=travelPath(target);routeAt=clock+.55}
- setText('navStep',target?navigation():'');
+ setText('navStep',game.autoDriving&&game.autoDriveStatus?game.autoDriveStatus:target?navigation():'');
  setText('ammo',foot?gear.ammo:'');maps.drawMini(game,path,custom||null);
 }
 function camera(dt,scene){
@@ -326,7 +348,7 @@ function drawFrame(now){
   if(game.status==='failed'&&!overlay){overlay='menu';menu()}
   const sc=game.scene,tag=sc?sc.title+'|'+sc.index:'';
   if(tag!==sceneTag){sceneTag=tag;sceneClock=0;cam=null;refresh()}sceneClock+=dt;
-  if(overlay!=='interior'&&(!overlay||hudTime<=0)){const goal=pin||gear.target||garage&&garagePlace||game.target,frame={cam:camera(dt,!!sc),player:game.player,cars:gear.truck?[...game.cars,gear.truck]:game.cars,people:gear.people.length?[...game.people,...gear.people]:game.people,day:game.day,time:clock,target:goal,items:game.items,fx:game.fx};
+  if(overlay!=='interior'&&(!overlay||hudTime<=0)){const goal=pin||gear.target||garage&&garagePlace||game.target,frame={cam:camera(dt,!!sc),player:game.player,cars:gear.truck?[...game.cars,gear.truck]:game.cars,people:gear.people.length?[...game.people,...gear.people]:game.people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
    if(fallback)aerial(frame);else renderer.draw(frame)}
   audio.update(game,input.throttle);
   hudTime-=dt;if(hudTime<=0){refresh();hudTime=.12}
@@ -350,9 +372,12 @@ async function initialize(){
     const url=new URL(location.href),destination=url.searchParams.get('place');
     const place=destination&&world.places.find(p=>p.id===destination);
     if(place&&game.travelTo(place)){cam=null;yaw=game.player.a;refresh();info(place.name)}
+    const time=url.searchParams.get('time');
+    const driveTime=[...driveTimes].find(([name])=>name.toLowerCase()===time);
+    if(driveTime){game.day=driveTime[1];game.save()}
     const atlas=url.searchParams.get('atlas')==='1';
     if(atlas)openMap();
-    if(destination||atlas){url.searchParams.delete('place');url.searchParams.delete('atlas');history.replaceState(null,'',url)}
+    if(destination||atlas||time){url.searchParams.delete('place');url.searchParams.delete('atlas');url.searchParams.delete('time');history.replaceState(null,'',url)}
   }
   nextFrame(drawFrame)
  }catch(err){console.error(err);setText('loadstatus','The city could not start. Tap here to reload.');$('loadstatus').onclick=()=>location.reload()}
