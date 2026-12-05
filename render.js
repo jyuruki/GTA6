@@ -1,3 +1,4 @@
+import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
 import {actorGeometry,actorKey,actorMovement} from './actor-model.js';
 import {signalShader} from './road-signals.js';
@@ -991,14 +992,16 @@ export function createRenderer(canvas,buildWorld){
     function marker(p,isItem){
       if(!p||!Number.isFinite(p.x))return;
       const floor=heightAt(p.x,p.z);if(!sphereVisible(planes,p.x,floor+(p.y||0)+1.4,p.z,4.1))return;
-      if(isItem&&p.type?.startsWith('sample-')){
-        const faces=samplerMesh(p.type,p.length);
-        const mesh=cached('sampler:'+p.type+Math.round((p.length||0)*4),()=>{
+      if(isItem&&(p.type==='hotel-case'||p.type?.startsWith('sample-'))){
+        const luggage=p.type==='hotel-case';
+        const faces=luggage?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
+        const key=luggage?'luggage:'+p.color:'sampler:'+p.type+Math.round((p.length||0)*4);
+        const mesh=cached(key,()=>{
           const g=builder();
           for(const face of faces)g[face.points.length===4?'quad':'tri'](...face.points,face.color);
           return g;
         });
-        gl.uniform4f(u.uModel,p.x,floor+p.y,p.z,p.a||0);drawMesh(shader,mesh);return;
+        gl.uniform4f(u.uModel,p.x,floor+(p.y||0),p.z,p.a||0);drawMesh(shader,mesh);return;
       }
       const pkg=isItem&&p.type==='package',falling=pkg&&p.y>1;
       const col=p.color||(isItem?'#95fff0':'#ffcb73'),m=pkg?cached('package:'+falling,()=>makePackage(falling)):cached('m:'+col+isItem,()=>makeMarker(col,isItem));

@@ -1,3 +1,4 @@
+import {buildHotelLobby} from './hotel-lobby.js';
 import {buildMarinaOffice,drawChannelChart,keysWindow} from './marina-office.js';
 // Hand-built walkable locations. The canvas renderer also works in WebViews without WebGL.
 const TAU=Math.PI*2;
@@ -304,10 +305,10 @@ const style=`
 `;
 
 export function enterInterior(kind,onClose,options={}){
-  const club=kind==='club',marina=kind==='marina',returning=options.phase===5;
-  const scene=marina?buildMarinaOffice(geometry(false),atlas(640,320,drawChannelChart),atlas(1600,490,(c,w,h)=>keysWindow(c,w,h,options.day)),returning):club?clubScene():apartmentScene();
+  const club=kind==='club',marina=kind==='marina',hotel=kind==='hotel',returning=options.phase===5;
+  const scene=hotel?buildHotelLobby(geometry(false),atlas,options.day):marina?buildMarinaOffice(geometry(false),atlas(640,320,drawChannelChart),atlas(1600,490,(c,w,h)=>keysWindow(c,w,h,options.day)),returning):club?clubScene():apartmentScene();
   const app=document.getElementById('app'),overlay=document.createElement('section');overlay.className='ld-room';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
-  const title=marina?'Key Lento Marina Office':club?'Jack of Hearts':'Bayside Apartment',goal=scene.nodes[0];
+  const title=hotel?'Palm Court Hotel':marina?'Key Lento Marina Office':club?'Jack of Hearts':'Bayside Apartment',goal=scene.nodes[0];
   overlay.setAttribute('aria-label',title);
   overlay.innerHTML='<style>'+style+'</style><canvas aria-label="First-person interior view"></canvas><div class="room-top"><div class="room-title"><small>Vice City</small><b></b><span></span></div><button class="room-exit" type="button">Exit</button></div><div class="room-pad" role="application" aria-label="Movement pad"><i></i></div><span class="room-hint"></span><button class="room-use" hidden type="button"></button><div class="room-msg" role="status" hidden></div>';
   const q=s=>overlay.querySelector(s),canvas=q('canvas'),subtitle=q('.room-title span'),hint=q('.room-hint'),use=q('.room-use'),pad=q('.room-pad'),knob=q('.room-pad i'),msg=q('.room-msg'),exit=q('.room-exit');
@@ -315,14 +316,14 @@ export function enterInterior(kind,onClose,options={}){
     const fish=document.createElement('button');fish.className='room-fishing';fish.textContent='Meet Cal · Gone Fishing';fish.hidden=true;
     fish.onclick=()=>close('goneFishing');overlay.append(fish);
   }
-  q('.room-title b').textContent=title;if(marina)q('.room-title small').textContent='Key Lento · Waterfront';app.append(overlay);
+  q('.room-title b').textContent=title;if(hotel)q('.room-title small').textContent='Ocean Beach';if(marina)q('.room-title small').textContent='Key Lento · Waterfront';app.append(overlay);
   const fine=window.matchMedia?.('(pointer:fine)').matches;
   hint.textContent=fine?'WASD move · ← → turn · E interact':'Move with the pad · Swipe to look';
   let id=0,closed=false,last=0,lastDraw=-1,start=0,padId=null,look=null,ax=0,ay=0,song=0,tone=null,mute=false,messageUntil=0,lastNear=null;
   try{mute=localStorage.getItem('ld-muted')==='1';}catch{}
   let chatting=false;
   const held=new Set(),p=stateFor(scene),paint=renderer(canvas,scene);
-  const prefix=marina?'Find Mara at the counter':club?'Meet Dre’Quan':'Collect the keys';
+  const prefix=hotel?'Meet Inez at the front desk':marina?'Find Mara at the counter':club?'Meet Dre’Quan':'Collect the keys';
   function close(done){
     if(closed)return;closed=true;cancelAnimationFrame(id);
     window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',clear);
@@ -340,6 +341,20 @@ export function enterInterior(kind,onClose,options={}){
   }
   function interact(){
     const n=nearest(scene,p);
+    if(hotel&&n?.kind==='ferry'){announce('Pelican Pier · The passenger ferry boards beside the terminal clock.');return}
+    if(hotel&&n?.kind==='terrace'){announce('Guest · I always ask for the terrace. You can watch the ferry come in from this table.');return}
+    if(hotel&&n?.kind==='goal'){
+      const available=!(options.phase>0)&&options.available!==false;
+      if(chatting){close(available);return}
+      chatting=true;clear();
+      const message=available?'Our ferry guest is checking out. Pick up the claim tags by the luggage cart. One of you can bring the coupe around while the other stays with the bags.':
+        options.phase>0?'Your claim tags are on the curbside ticket. The guest is going to Pelican Pier.':'Come back after your current job. We can always use another pair of hands on the curb.';
+      msg.textContent='Inez · '+message;msg.hidden=false;messageUntil=Infinity;
+      subtitle.textContent=available?'Late Checkout · Valet desk':'Palm Court · Front desk';
+      use.textContent=available?'Take the valet job':'Back to the hotel entrance';
+      if(available)options.speak?.('hotel-inez');
+      return;
+    }
     if(marina&&n?.kind==='chart'){announce('Follow the marked channel from the pier to the sample buoy.');return}
     if(marina&&n?.kind==='goal'){
       if(chatting){close(true);return}

@@ -10,7 +10,15 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 | --- | --- |
 | Play story | Follow six playable episodes through a compact city as Lucia and Jason. Two episodes adapt documented missions and four are original. The episode log identifies each. |
 | City free roam | Drive, walk, switch characters, enter vehicles, collect film rolls, and take cab fares. Optional jobs include Gone Fishing, Just a Scratch and Gear Up. |
-| State drive | Explore a poster-scale reconstruction of Leonida's coastline, islands, settlements and main roads. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. **Fast travel** jumps to a named destination. The Key Lento waterfront includes two playable jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
+| State drive | Explore a poster-scale reconstruction of Leonida's coastline, islands, settlements and main roads. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. **Fast travel** jumps to a named destination. Pick up a hotel valet shift at Ocean Beach, or head down to Key Lento for two waterfront jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
+
+## Late Checkout at Ocean Beach
+
+[Start Late Checkout at Palm Court Hotel](https://jyuruki.github.io/GTA6/?map=leonida&place=oceanhotel&job=latecheckout&time=daylight). Exit your car, follow the gold marker into the lobby, and use the walking pad to reach Inez at the front desk. Take the valet ticket. One partner tags the luggage while the other retrieves the guest’s pearl coupe from the north motor court. Bring it to the marked loading bay and carry both cases to the trunk.
+
+Drive the guest along Ocean Beach Boulevard to [Pelican Pier Ferry](https://jyuruki.github.io/GTA6/?map=leonida&place=pelicanpier&time=sunset). Auto-drive can follow the road to the approach. Pull into the signed drop-off, stop, and tap **Let guest out**. The fare pays $220 plus a condition tip of up to $80. Both roles work with either starting character. The outing saves the guest’s car and your original parked vehicle.
+
+To pick up the job from elsewhere, open the State Drive pause menu and choose **Late Checkout · Palm Court Hotel**. An outing link resumes a State Drive job already underway. Choose **Leave** followed by that job’s name in the pause menu to change jobs.
 
 ## A working afternoon in the Keys
 
@@ -18,7 +26,7 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 
 [Meet Cal for Gone Fishing](https://jyuruki.github.io/GTA6/?map=leonida&place=keyquay&job=gonefishing&time=daylight). Start on foot at the office or Slip 1 using **Gone Fishing · Cast off**. Follow the airdrops, go ashore at the creek camp, and fly a floatplane back to unlock the crew cottage. Both waterfront outings save their progress. The compact version of Gone Fishing is available in city side jobs.
 
-The waterfront has local workers and customers who carry crates, handle lines and fish. Ocean Beach has shaded patios and hotel guests. A stronger traffic collision can draw onlookers, hazard lights and a driver inspecting the damage. The original marina radio and dialogue use locally served synthesized voice clips. Sound and radio controls are in the pause menu.
+The waterfront has local workers and customers who carry crates, handle lines and fish. Ocean Beach has shaded patios and hotel guests. A stronger traffic collision can draw onlookers, hazard lights and a driver inspecting the damage. The original marina and Ocean Beach radio and dialogue use locally served synthesized voice clips. Sound and radio controls are in the pause menu.
 
 ## Controls
 
@@ -50,7 +58,7 @@ Road-car damage follows the speed lost into the obstacle. Parking taps leave the
 
 ## Map and story references
 
-State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The chart covers 14.44 × 20.14 km including offshore water. It has 49 named destinations and about 275 km of road centerlines, including ramps. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
+State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The chart covers 14.44 × 20.14 km including offshore water. It has 51 named destinations and about 275 km of road centerlines, including ramps. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
 
 The screenshot provides a plan view. Elevations, building footprints, vegetation, interiors and individual street details are reconstructions. The compact city retains the streets and staging used by the campaign. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.
 

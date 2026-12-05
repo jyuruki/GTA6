@@ -1,3 +1,4 @@
+import {buildOceanHotel} from './ocean-hotel.js';
 import {dressHotel} from './beach-frontage.js';
 import {installRoadside} from './roadside.js';
 import {prepareStateRoads} from './road-network.js';
@@ -66,6 +67,7 @@ function project(p,r) {
 export function buildStateWorld(geometry) {
   const g=geometry.quad?geometry:{...geometry,quad(a,b,c,d,col,mat){geometry.tri(a,b,c,col,mat);geometry.tri(a,c,d,col,mat);}};
   const facades=new Map();
+  let oceanHotel=null;
   const blocks=[],solids=[],roads=[],roadCells=new Map(),buildingCells=new Map();
   const groundRaster=new Uint8Array(mapWidth*mapHeight);
   const cell=100,bin=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
@@ -126,9 +128,9 @@ export function buildStateWorld(geometry) {
     }
     return top;
   }
-  const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)||harbors.support(x,z)>0?'land':'water';
+  const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)||harbors.support(x,z)>0||oceanHotel?.pierHeight(x,z)>0?'land':'water';
   function surface(x,z){
-    if(nearbyRoad(x,z)||airstripAt(x,z,0))return 'paved';
+    if(nearbyRoad(x,z)||airstripAt(x,z,0)||oceanHotel?.pavement(x,z))return 'paved';
     const cover=terrain(x,z);
     if(z>=beachZ0&&z<=beachZ1&&x>spawn.x-100&&x<spawn.x+350){
       const p=beachPoint(z),east=p?(x-p.x)*Math.cos(p.a):Infinity;
@@ -222,7 +224,7 @@ export function buildStateWorld(geometry) {
       stripe(start,start+22,side*(3+i*2.7),1.6,.026,'#e6e4d6');
   }
   function clearSite(x,z,radius){
-    if(harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
+    if(oceanHotel?.reserved(x,z,radius)||harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
     const corners=[[1,0],[-1,0],[0,1],[0,-1]];
     if(corners.some(([dx,dz])=>terrain(x+dx*radius,z+dz*radius)==='water'))return false;
     return !(buildingCells.get(bin(x,z))||[]).some(b=>(x-b.x)**2+(z-b.z)**2<(b.r+radius+3)**2);
@@ -387,6 +389,14 @@ export function buildStateWorld(geometry) {
     const a=beachPoint(z,35),b=beachPoint(end,35),c=beachPoint(end,shoreWidth(end)),d=beachPoint(z,shoreWidth(z));
     quad([a.x,-.013,a.z],[b.x,-.013,b.z],[c.x,-.013,c.z],[d.x,-.013,d.z],'#efcda1');
   }
+  // The existing PALM hotel faces Ocean Beach Boulevard. Its motor court and the
+  // ferry terminal share southbound access, while beach access reaches real water.
+  const hotelRoad=beachPoint(spawn.z+12),ferryRoad=beachPoint(spawn.z+505);
+  if(hotelRoad&&ferryRoad){
+    oceanHotel=buildOceanHotel(g,{hotel:hotelRoad,ferry:ferryRoad,blocks,solids,terrain});
+    places.push({...oceanHotel.road,id:'oceanhotel',name:'Palm Court Hotel · Ocean Beach',grid:origin.grid},
+      {...oceanHotel.ferryRoad,id:'pelicanpier',name:'Pelican Pier · Ferry terminal',grid:origin.grid});
+  }
   for(let z=beachZ0+12,i=0;z<beachZ1-10;z+=26,i++){
     hotel(z,i);palmAt(z+1,out(1,2.6));if(i%2===0)palmAt(z+7,23.5);
     const lamp=beachPoint(z+9,out(1,3.05));
@@ -499,8 +509,8 @@ export function buildStateWorld(geometry) {
     const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
     places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
   }
-  return installRoadside(g,{kind:'state',hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),harbors.support(x,z)),landHeightAt,
+  return installRoadside(g,{kind:'state',hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
-    bridgeSections,runways,landmarks,docks:harbors.docks,keyLento:harbors.keyLento,siteLights:harbors.keyLento?.lights});
+    bridgeSections,runways,landmarks,docks:harbors.docks,keyLento:harbors.keyLento,oceanHotel,siteLights:[...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
 
 }

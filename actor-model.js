@@ -1,3 +1,4 @@
+import {suitcaseMesh} from './hotel-luggage.js';
 // One lightweight rig supplies both renderers. Meshes are built once per outfit,
 // pose and detail level; walking, gestures and neck turns are animated at draw time.
 const TAU=2*Math.PI, geometry=new Map();
@@ -43,6 +44,7 @@ export function actorGeometry(p,detail=true){
     loft([ring(a,r1),ring(b,r2)],col,bone,detail);
   }
   const seed=parseInt((p.color||'#9c7875').slice(1),16)||0,skinId=(seed^(seed>>8))%5;
+  const concierge=p.role==='concierge';
   const lucia=p.lead==='Lucia',jason=p.lead==='Jason',cop=!!p.officer,worker=p.role==='deckhand'||p.role==='owner';
   const skin=lucia?'#c48d70':jason?'#d3a07e':hues[skinId],hair=lucia?'#392927':jason?'#513c31':hairs[skinId];
   const coat=cop?'#33495c':lucia?'#b1574c':jason?'#b5b99e':p.color||'#ca8074';
@@ -64,7 +66,7 @@ export function actorGeometry(p,detail=true){
   const headN=detail?9:5;
   loft([section(0,headStart,headZ-.021,.071,.082,headN),section(0,headStart+.087,headZ-.016,.119,.108,headN),section(0,headStart+.194,headZ,.132,.122,headN),section(0,headStart+.257,headZ+.006,.111,.111,headN)],skin,headBone);
   loft([section(0,headStart+.179,headZ+.018,.132,.123,headN),section(0,headStart+.246,headZ+.013,.133,.127,headN),section(0,headStart+.288,headZ+.015,.088,.086,headN)],hair,headBone);
-  if(lucia){tube([0,headStart+.19,headZ+.111],[.018,headStart+.058,headZ+.179],.065,.051,hair,headBone);tube([.018,headStart+.058,headZ+.179],[.04,headStart-.045,headZ+.159],.052,.025,hair,headBone)}
+  if(lucia||concierge){tube([0,headStart+.19,headZ+.111],[.018,headStart+.058,headZ+.179],.065,.051,hair,headBone);tube([.018,headStart+.058,headZ+.179],[.04,headStart-.045,headZ+.159],.052,.025,hair,headBone)}
   if(cop||worker||jason){const c=cop?'#233948':worker?'#52767c':'#696e55';
     loft([section(0,headStart+.204,headZ,.144,.142),section(0,headStart+.276,headZ,.127,.122),section(0,headStart+.297,headZ,.061,.063)],c,headBone);
     box(0,headStart+.21,headZ-.132,.204,.018,.134,c,headBone);
@@ -79,6 +81,11 @@ export function actorGeometry(p,detail=true){
     box(0,headStart+.069,headZ-.118,.046,.009,.007,'#975f54',headBone);
     face([[.079,1.465+base,depth-.113],[0,1.355+base,depth-.15],[-.079,1.465+base,depth-.113]],lucia?skin:'#d9d4bd');
     box(0,1.0+base,-.133,.061,.046,.015,'#a58d6a');if(cop)box(-.10,1.365+base,-.131,.05,.074,.015,'#e2b86c');
+    if(concierge){
+      face([[0,1.35,-.155],[-.09,1.463,-.12],[-.153,1.38,-.131]],'#d5b586');
+      face([[0,1.35,-.155],[.153,1.38,-.131],[.09,1.463,-.12]],'#d5b586');
+      box(.127,1.312,-.142,.066,.025,.012,'#e2ca8d');
+    }
     if(worker)for(const s of [-1,1])box(s*.134,1.29+base,depth-.117,.034,.29,.014,'#dfb972');
   }
   for(const s of [-1,1]){
@@ -90,7 +97,9 @@ export function actorGeometry(p,detail=true){
       elbow=[.352,shoulderY-.160,depth-.064];hand=[.152,shoulderY+.124,depth-.043];
     }else if(pose==='wave'&&s>0){
       elbow=[.366,shoulderY+.074,depth-.04];hand=[.378,shoulderY+.341,depth-.088];
-    }else if(pose==='carry'||pose==='helm'||pose==='line'||pose==='fish'){
+    }else if(pose==='luggage'&&s>0){
+      elbow=[.286,shoulderY-.254,.102];hand=[.332,shoulderY-.532,.166];
+    }else if(pose==='handlebags'||pose==='carry'||pose==='helm'||pose==='line'||pose==='fish'){
       elbow=[s*.279,shoulderY-.232,depth-.058];hand=[s*(pose==='fish'?.091:.177),shoulderY-.231,depth-.344];
     }else if(seated){elbow=[s*.246,shoulderY-.259,depth+.016];hand=[s*.161,shoulderY-.365,depth-.245]}
     const cuff=mix(shoulder,elbow,.64);
@@ -99,6 +108,12 @@ export function actorGeometry(p,detail=true){
     tube(elbow,hand,.060,.040,skin,bone);
     if(s>0&&pose==='phone'){box(hand[0]-.016,hand[1]+.021,hand[2]-.017,.02,.138,.076,'#242d37',bone)}
     if(s<0&&pose==='fish'){tube(hand,add(hand,[.12,.94,-1.36]),.018,.007,'#75513a',bone);tube(add(hand,[.12,.94,-1.36]),add(hand,[.11,-.17,-1.64]),.004,.004,'#c3cfb9',bone,3)}
+  }
+  if(pose==='luggage'){
+    const caseFaces=suitcaseMesh(seed%2?'#718e8d':'#aa7456',true);
+    const co=.9523,si=.3052;
+    for(const f of caseFaces)
+      face(f.points.map(([x,y,z])=>[x+.332,Math.max(.012,y*co+z*si),.415+z*co-y*si]),f.color);
   }
   if(pose==='carry'){box(0,shoulderY-.356,depth-.345,.43,.219,.33,'#aa805b');for(const s of [-1,1])box(s*.13,shoulderY-.24,depth-.35,.03,.014,.33,'#e4b877')}
   if(pose==='line')for(let j=0;j<(detail?3:1);j++){
@@ -110,7 +125,7 @@ export function actorGeometry(p,detail=true){
 export function actorMovement(p,time){
   const phase=p.walk||time*2.15+(p.x%4)*.7;
   const goal=p.pose,staged=goal&&goal!=='idle';
-  const amount=staged?({wave:.26,talk:.19,line:.25,fish:.13,phone:.035,watch:.065,helm:.035,sit:.04,carry:.11}[goal]||.10):p.walk?1:.065;
+  const amount=staged?({wave:.26,talk:.19,line:.25,fish:.13,phone:.035,watch:.065,helm:.035,sit:.04,carry:.11,luggage:.05,handlebags:.15}[goal]||.10):p.walk?1:.065;
   const gaze=(goal==='talk'?.17:goal==='watch'?.28:goal==='helm'?.07:.11)*Math.sin(time*.85+(p.z%6));
   const swing=Math.sin(phase),leg=swing*.53*(p.walk?1:0),arm=-swing*.39*amount;
   return {phase,gaze,amount,legs:p.walk?1:0,legCos:Math.cos(leg),legSin:Math.sin(leg),

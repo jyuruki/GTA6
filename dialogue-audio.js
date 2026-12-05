@@ -81,4 +81,53 @@ const takes={
     }
   ]
 };
-export function crewTake(scene){return takes[scene?.title]?.[scene.index-1]?.[scene.speaker]}
+const hotelTakes={
+  "The valet ticket": [
+    {
+      "Lucia": [
+        0.0,
+        2.37
+      ],
+      "Jason": [
+        2.55,
+        2.735
+      ]
+    },
+    {
+      "Lucia": [
+        5.465,
+        3.295
+      ],
+      "Jason": [
+        8.94,
+        3.39
+      ]
+    }
+  ],
+  "Bound for the pier": [
+    {
+      "Lucia": [
+        12.51,
+        3.08
+      ],
+      "Jason": [
+        15.77,
+        3.39
+      ]
+    },
+    {
+      "Lucia": [
+        19.34,
+        3.05
+      ],
+      "Jason": [
+        22.57,
+        3.07
+      ]
+    }
+  ]
+};
+export function voicedLine(scene){
+  const hotel=hotelTakes[scene.title],line=(hotel||takes[scene.title])?.[scene.index-1]?.[scene.speaker];
+  return line?{clip:hotel?'valet-crew':'dock-crew',take:line}:null;
+}

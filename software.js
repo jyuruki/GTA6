@@ -1,3 +1,4 @@
+import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
 import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 import {lensLit} from './road-signals.js';
@@ -584,10 +585,11 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){
    if(!p)continue;const floor=heightAt(p.x,p.z),c=cameraPoint([p.x,floor+1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
-   if(item&&p.type?.startsWith('sample-')){
+   if(item&&(p.type==='hotel-case'||p.type?.startsWith('sample-'))){
      const si=Math.sin(p.a||0),co=Math.cos(p.a||0);
-     for(const f of samplerMesh(p.type,p.length)){
-       dynamic(f.points.map(([x,y,z])=>[p.x+x*co-z*si,floor+p.y+y,p.z+x*si+z*co]),f.color,0);
+     const faces=p.type==='hotel-case'?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
+     for(const f of faces){
+       dynamic(f.points.map(([x,y,z])=>[p.x+x*co-z*si,floor+(p.y||0)+y,p.z+x*si+z*co]),f.color,0);
      }
      continue;
    }

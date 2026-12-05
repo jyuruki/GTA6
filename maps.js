@@ -133,6 +133,19 @@ export function createMaps(world, mini, big){
       }
       ctx.restore();
     }
+    if(streetDetail&&world.oceanHotel&&(!wide||k>.44)){
+      // Show the footprint and orientation of each marked bay on close street views.
+      const site=world.oceanHotel;
+      for(const bay of [site.garage,site.curb,site.dropoff]){
+        const x=px(bay.x),z=pz(bay.z);
+        if(x<-10||x>w+10||z<-10||z>h+10)continue;
+        ctx.save();ctx.translate(x,z);ctx.rotate(bay.a);
+        ctx.fillStyle='#577b73';ctx.strokeStyle='#fff3ca';ctx.lineWidth=1;
+        const bw=Math.max(4,3.2*k),bl=Math.max(7,6.8*k);
+        ctx.fillRect(-bw/2,-bl/2,bw,bl);ctx.strokeRect(-bw/2,-bl/2,bw,bl);
+        ctx.restore();
+      }
+    }
     for(const [q,color] of [[game.target,'#ffca78'],[pin,'#7aefd9']]){
       if(!q)continue;ctx.save();ctx.translate(px(q.x),pz(q.z));ctx.rotate(Math.PI/4);ctx.fillStyle=color;ctx.strokeStyle='#2e2630';ctx.lineWidth=1.8;const r=wide&&q===pin?6:4.5;ctx.fillRect(-r,-r,2*r,2*r);ctx.strokeRect(-r,-r,2*r,2*r);ctx.restore()
     }
