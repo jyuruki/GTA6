@@ -28,6 +28,7 @@ const icons={
 function icon(id,name){$(id).innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>'}
 [['locate','locate'],['mapBtn','map'],['pauseBtn','pause'],['closeMap','close'],['closeMenu','close'],['left','left'],['right','right'],['gas','gas'],['brake','brake'],['hand','hand'],['aux','horn']].forEach(([id,name])=>icon(id,name));
 const statewide=new URLSearchParams(location.search).get('map')==='leonida';
+let fishingTracked=false;
 let clipCamera,coast=null,nextCoast=0,radioDue=0,heardMarina=false,heardUpdate=false;
 const stationReports={
  beach:['beach-report','Vice Pulse · The patio tables are out on Ocean Beach.'],
@@ -90,7 +91,7 @@ function clearWaypoint(){
  pin=null;path=[];routeAt=0;
 }
 function choosePin(p,place=null){
- clearWaypoint();
+ fishingTracked=false;clearWaypoint();
  const road=game.snapToRoad(p);
  pin={x:road.x,z:road.z,name:place?.name||'Map waypoint',place,snapDistance:dist(p,road),color:'#7aefd9'};
  mapPaint();
@@ -112,23 +113,27 @@ function roadDestination(){
  return null;
 }
 function trackMarina(){
- clearWaypoint();closeAll();game.act('keyLento');routeAt=0;refresh();
+ fishingTracked=false;clearWaypoint();closeAll();game.act('keyLento');routeAt=0;refresh();
 }
 function joinFishing(){
  clearWaypoint();closeAll();
- if(game.canStartFishing){game.act('goneFishing');refresh();return}
+ if(game.canStartFishing){fishingTracked=false;game.act('goneFishing');refresh();return}
  const dock=world.places.find(p=>p.id==='keyquay');
- choosePin(dock,dock);info('Meet Cal on foot at Key Lento’s marina office or Slip 1.');
+ choosePin(dock,dock);fishingTracked=true;routeAt=0;info('Meet Cal on foot at Key Lento’s marina office or Slip 1.');
+}
+function calMeeting(){
+ if(!fishingTracked||game.sideActive)return null;
+ return game.vehicle?world.keyLento.parking:world.keyLento.office;
 }
 function leaveDockJob(){
- closeAll();clearWaypoint();game.act('roam');refresh();
+ fishingTracked=false;closeAll();clearWaypoint();game.act('roam');refresh();
 }
 function radioUpdate(){
  if(!statewide||!world.keyLento||overlay||game.status!=='play')return;
  if(clock>=nextCoast){coast=coastalRegion(world,game.player);nextCoast=clock+.8}
  if(!audio.ready||game.heat>0||clock<radioDue)return;
  const near=dist(game.player,world.keyLento.office)<820;
- if(!game.fishingActive&&!heardMarina&&near&&!game.marinaCompletions&&game.marinaPhase<1&&(audio.station==='Keys FM'||game.marinaPhase===0||!game.vehicle&&dist(game.player,world.keyLento.office)<75)){
+ if(!fishingTracked&&!game.fishingActive&&!heardMarina&&near&&!game.marinaCompletions&&game.marinaPhase<1&&(audio.station==='Keys FM'||game.marinaPhase===0||!game.vehicle&&dist(game.player,world.keyLento.office)<75)){
    heardMarina=true;radioDue=clock+50;
    audio.speak('keys-broadcast');info('Keys FM · Mara needs two hands on the water. Ask at Key Lento marina.');return;
  }
@@ -142,7 +147,7 @@ function radioUpdate(){
    radioDue=clock+90;audio.speak(report[0]);info(report[1]);
  }
 }
-function directRoute(){return ['boat','seaplane'].includes(game.vehicle?.style)||(!pin&&game.routeMode==='direct')}
+function directRoute(){return ['boat','seaplane'].includes(game.vehicle?.style)||(!pin&&(game.routeMode==='direct'||fishingTracked&&!game.vehicle))}
 function travelPath(target){
  if(game.autoDriving)return game.autoDriveRoute;
  if(!target)return [];
@@ -184,10 +189,10 @@ function navigation(){if(path.length<2)return '';const p=game.player;const total
  }
  if(total<16)return 'Destination  ·  '+range;
  return 'Continue  ·  '+range}
-function drawAtlas(){maps.drawBig(game,path,pin||gear.target||(garage?garagePlace:null))}
+function drawAtlas(){maps.drawBig(game,path,pin||calMeeting()||gear.target||(garage?garagePlace:null))}
 function mapPaint(){
  if(!maps||!game)return;
- path=travelPath(pin||gear.target||garage&&garagePlace||game.target);
+ path=travelPath(pin||calMeeting()||gear.target||garage&&garagePlace||game.target);
  drawAtlas();
  for(const el of $('placeList').children){
    const selected=el.dataset.place===pin?.place?.id;
@@ -205,6 +210,7 @@ function mapPaint(){
    if(!game.canAutoDrive&&!game.autoDriving)detail+=' · Enter a road vehicle to auto-drive.';
  }
  if(!pin&&game.marinaActive)detail=game.objective;
+ if(!pin&&calMeeting())detail='Meet Cal on foot at the marked marina office or at Slip 1.';
  setText('mapInstruction',detail);
 }
 function toggleAutoDrive(){
@@ -274,7 +280,7 @@ async function goInside(kind,objective){
    enterInterior(kind,done=>{
      audio.stopVoice();closeAll();
      if(done==='goneFishing'){joinFishing();return}
-     if(done&&kind==='marina'){clearWaypoint();game.marinaOfficeVisit();routeAt=0;refresh()}
+     if(done&&kind==='marina'){fishingTracked=false;clearWaypoint();game.marinaOfficeVisit();routeAt=0;refresh()}
      else if(done&&objective){game.act('interact');refresh()}
      else if(done&&kind==='apartment'){game.health=100;game.save();info('Rested at Bayside · progress saved')}
    },{day:game.day,phase:game.marinaPhase,canFish:!!game.canStartFishing&&!game.marinaActive,speak:clip=>audio.speak(clip)});
@@ -369,16 +375,20 @@ function refresh(){
  const p=game.player,foot=!game.vehicle;hud.classList.toggle('onfoot',foot);
  const detail=game.remainingTime?' · '+Math.floor(game.remainingTime/60)+':'+String(game.remainingTime%60).padStart(2,'0'):game.cargo!==null?' · Cargo '+game.cargo+'%':'';
  setText('missionTitle',game.marinaActive?'LOW TIDE':game.fishingActive?'GONE FISHING  '+game.progress:statewide?'STATE DRIVE':gear.active?'GEAR UP':garage?'JUST A SCRATCH':game.missionTitle.toUpperCase()+' '+game.progress+detail);
- const custom=pin||gear.target||garage&&garagePlace;let message=game.objective;
+ const custom=pin||calMeeting()||gear.target||garage&&garagePlace;let message=game.objective;
  const nearOffice=statewide&&world.keyLento&&dist(game.player,world.keyLento.office)<250;
  if(statewide&&!game.sideActive)message=nearOffice?(game.marinaCompletions?'The marina launch is available at the pier.':'Mara is hiring at the Key Lento marina office.'):'Open the atlas to set a waypoint.';
- visible('marinaOffer',nearOffice&&!game.sideActive&&!pin&&!game.marinaCompletions&&!game.marinaAtOffice);
+ visible('marinaOffer',nearOffice&&!fishingTracked&&!game.sideActive&&!pin&&!game.marinaCompletions&&!game.marinaAtOffice);
  visible('dockFishing',statewide&&!!game.canStartFishing&&!game.sideActive);
  if(garage)message=game.protagonist!=='Jason'?'Switch to Jason in the pause menu.':garageEligible()?'Stop at Joey’s garage and choose a finish.':'Drive a car to Coastal Auto Care in Key Lento.';
  if(gear.active)message=gear.objective;
  if(pin&&!game.missionActive&&!game.sideActive&&!garage&&!gear.active)message=pin.name;
+ if(calMeeting()){
+   message=game.vehicle?'Park at Key Lento Boat Yard and meet Cal at the office or Slip 1.':'Meet Cal at the marina office or Slip 1. Choose Gone Fishing to cast off.';
+   setText('missionTitle','GONE FISHING');
+ }
  if(game.autoDriving)setText('missionTitle','AUTO-DRIVE');
- else if(pin&&!game.missionActive&&!game.sideActive&&!garage&&!gear.active)setText('missionTitle','WAYPOINT');
+ else if(pin&&!calMeeting()&&!game.missionActive&&!game.sideActive&&!garage&&!gear.active)setText('missionTitle','WAYPOINT');
  visible('hudAutoDrive',!!(roadDestination()||game.autoDriving)&&(game.canAutoDrive||game.autoDriving));
  setText('hudAutoDrive',game.autoDriving?'Stop auto-drive':'Auto-drive');
  $('hudAutoDrive').classList.toggle('engaged',game.autoDriving);
@@ -449,7 +459,7 @@ function drawFrame(now){
    if(harbor&&dist(game.player,harbor.office)<210)people=people.concat(harbor.peopleAt(game.time,game.marinaBusyHarbor));
    if(world.hotelFrontages?.length&&Math.abs(game.player.z-world.spawn.z)<680&&Math.abs(game.player.x-world.spawn.x)<270)
      people=people.concat(hotelGuests(world.hotelFrontages,game.player,game.time));
-   const goal=pin||gear.target||garage&&garagePlace||game.target,frame={cam:camera(dt,!!sc),player:game.player,cars:gear.truck?[...game.cars,gear.truck]:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
+   const goal=pin||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:camera(dt,!!sc),player:game.player,cars:gear.truck?[...game.cars,gear.truck]:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
    if(sc)stageCrewConversation(frame,sc,game.vehicle,game.stageIndex,sceneClock,world.heightAt);
    if(fallback)aerial(frame);else renderer.draw(frame)}
   radioUpdate();audio.update(game,input.throttle,coast);
