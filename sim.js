@@ -1,4 +1,4 @@
-import {damageVehicle} from './damage.js';
+import {damageVehicle,restoreVehicleDamage} from './damage.js';
 import {createCollisionWorld} from './physics.js';
 // Planar simulation. World distances are metres, speeds are metres per second.
 const TAU = Math.PI * 2;
@@ -164,6 +164,7 @@ export function createGame(world, callbacks={}) {
   const graph=buildNetwork(world), spatial=createCollisionWorld(world), origin=world.spawn;
   const regional=world.kind==='state', saveKey=regional?'leonida-drive.state.1':STORE;
   let populationCenter=null;
+  const recentContacts=new WeakMap();
   const locations=new Map(world.places.map(p=>[p.id,p]));
   const getPlace=id=>locations.get(id)||origin;
   let seed=0x6ad359, serial=0;
@@ -501,6 +502,12 @@ export function createGame(world, callbacks={}) {
         Object.assign(nav,oldNav);v.speed=0;v.braking=true;return;
       }
       const contacts=spatial.move(v,angle,dx,dz,fleet,null);
+      // Lane centering can request large corrections after a car gets pushed off its route.
+      // Use the approach direction but cap that correction at the traffic car's road speed.
+      if(contacts.length){
+        const scale=Math.min(1/dt,Math.abs(v.speed)/(Math.hypot(dx,dz)||1));
+        for(const h of contacts)recordImpact(v,h,dx*scale,dz*scale);
+      }
       const blocked=contacts.some(h=>dx*h.nx+dz*h.nz<-.009);
       if(blocked){Object.assign(nav,oldNav);v.speed=Math.max(0,v.speed-dt*14);wanted=0}
     }else{v.x+=dx;v.z+=dz;v.a=angle}
@@ -513,6 +520,7 @@ export function createGame(world, callbacks={}) {
     const contacts=spatial.move(v,v.a,x*dt,z*dt,fleet,medium);
     let vx=x,vz=z;
     for(const h of contacts){
+      recordImpact(v,h,vx,vz);
       const inward=Math.min(0,vx*h.nx+vz*h.nz);
       vx-=inward*h.nx;vz-=inward*h.nz;
     }
@@ -550,7 +558,7 @@ export function createGame(world, callbacks={}) {
     missionVan=car('van',q,a,'#ded4ad');fleet.push(missionVan);
   }
   function routeLength(){let n=0;for(let i=1;i<route.length;i++)n+=distance(route[i-1],route[i]);return n;}
-  function markCheckpoint(){checkpoint={...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,cargo,crew};}
+  function markCheckpoint(){checkpoint={...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,damage:activeCar?.damaged||0,crush:activeCar?.crush?.slice()||null,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,cargo,crew};}
   function enterStage(retry=false){
     if(fishing()){setupFishingPhase();if(!retry)markCheckpoint();refreshContext();save();return;}
     const st=currentStep();if(!st){chooseTarget();return;}
@@ -620,11 +628,15 @@ export function createGame(world, callbacks={}) {
     v.speed+=clamp(wanted-v.speed,-dt*13,dt*4.5);
     const q=forward(v,desiredA,v.speed*dt);
     const contacts=spatial.move(v,desiredA,q.x-v.x,q.z-v.z,fleet,'land');
-    if(contacts.length){v.wait=0;v.speed*=Math.exp(-dt*5)}
+    if(contacts.length){
+      const vx=Math.sin(desiredA)*v.speed,vz=-Math.cos(desiredA)*v.speed;
+      for(const h of contacts)recordImpact(v,h,vx,vz);
+      v.wait=0;v.speed*=Math.exp(-dt*5);
+    }
 
     if(d<4.7&&(activeCar?.y||0)<3&&invisibleGrace<=0){
       if(Math.abs(player.speed)<4){s.health=Math.max(0,s.health-dt*(activeCar?4.4:7));}
-      if(activeCar&&contactDelay<=0&&Math.abs(v.speed-player.speed)>5){bump(4);v.speed*=.35;}
+      if(activeCar&&contacts.length&&Math.abs(v.speed-player.speed)>5)v.speed*=.35;
     }
   }
   function tickHeat(dt){
@@ -641,11 +653,42 @@ export function createGame(world, callbacks={}) {
     if(spotted)unseen=Math.max(0,unseen-dt*1.1);else unseen+=dt;
     if(unseen>=12&&invisibleGrace<=0){setHeat(0);notify('Pursuit lost',2.4);signal('clear');}
   }
-  function bump(power){
+  function contactMap(vehicle){
+    let map=recentContacts.get(vehicle);
+    if(!map){map=new WeakMap();recentContacts.set(vehicle,map);}
+    return map;
+  }
+  function recordImpact(v,h,vx,vz){
+    const other=h.obstacle?.actor;
+    if(other){
+      const sin=Math.sin(other.a),cos=Math.cos(other.a),side=other.lateral||0;
+      vx-=sin*other.speed+cos*side+(other.impactX||0);
+      vz-=-cos*other.speed+sin*side+(other.impactZ||0);
+    }
+    const closing=Math.max(0,-vx*h.nx-vz*h.nz);
+    // A swept contact may be reported by both movers and in consecutive substeps.
+    // Apply only increases in peak closing speed until the pair separates.
+    const key=other||h.obstacle||spatial,map=contactMap(v);
+    let contact=map.get(key);
+    if(!contact||s.time-contact.time>.12){
+      if(closing<=2.5)return closing;
+      contact={time:s.time,peak:0};map.set(key,contact);
+      if(other)contactMap(other).set(v,contact);
+    }
+    contact.time=s.time;
+    if(closing>contact.peak){
+      damageVehicle(v,closing,h.nx,h.nz,contact.peak);
+      if(other)damageVehicle(other,closing,-h.nx,-h.nz,contact.peak);
+      if(closing>4.4&&(v===activeCar||other===activeCar))bump(closing,true);
+      contact.peak=closing;
+    }
+    return closing;
+  }
+  function bump(power,bodyDamageApplied=false){
     if(contactDelay>0||!activeCar)return;
     contactDelay=.68;const impact=Math.max(0,power-3.8);
     if(impact<.6)return;
-    activeCar.damaged=clamp(activeCar.damaged+impact*.004,0,.99);
+    if(!bodyDamageApplied)activeCar.damaged=clamp(activeCar.damaged+impact*.004,0,.99);
     s.health=Math.max(0,s.health-impact*.28);
     if(step()?.mode==='fragile')cargo=Math.max(0,cargo-impact*1.2);
     fx.push({type:'spark',x:player.x,z:player.z,life:.3});signal('bump');
@@ -696,10 +739,8 @@ export function createGame(world, callbacks={}) {
     const hits=spatial.move(v,desiredA,vx*dt,vz*dt,fleet,boat?'water':'land');
     for(const h of hits){
       const other=h.obstacle?.actor;
-      const ox=other?Math.sin(other.a)*other.speed+(other.impactX||0):0;
-      const oz=other?-Math.cos(other.a)*other.speed+(other.impactZ||0):0;
-      const closing=Math.max(0,-((vx-ox)*h.nx+(vz-oz)*h.nz));
-      if(closing>4.4){if(contactDelay<=0){damageVehicle(v,closing,h.nx,h.nz);if(other)damageVehicle(other,closing,-h.nx,-h.nz);}bump(closing);if(other?.driver==='police'&&closing>12||other?.driver==='traffic'&&closing>17)crime(1)}
+      const closing=recordImpact(v,h,vx,vz);
+      if(other?.driver==='police'&&closing>12||other?.driver==='traffic'&&closing>17)crime(1);
       // Remove only the component into the contact. A scraped kerb or side mirror
       // must not reverse the car or apply head-on damage at its full road speed.
       if(other&&closing>0){
@@ -915,7 +956,7 @@ export function createGame(world, callbacks={}) {
       if(style!=='boat'&&style!=='seaplane'&&!spatial.canPlace(v,fleet)){
         const pos=arrivalOnRoad(v,v);if(pos)Object.assign(v,pos);
       }
-      v.damaged=0;sit(v);
+      restoreVehicleDamage(v,cp);sit(v);
       if(style==='seaplane'){v.y=cp?.y||0;v.speed=cp?.flightSpeed||0;v.pitch=0;v.bank=0;player.speed=v.speed;}
     }else{
       activeCar=null;setPlayer(p,p.a||0);makePartner();refreshPeople();
@@ -969,7 +1010,7 @@ export function createGame(world, callbacks={}) {
   }
   function save(){
     if(s.status==='ready'||!active)return;
-    const data={v:3,...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,damage:activeCar?.damaged||0,crush:activeCar?.crush||null,
+    const data={v:3,...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,damage:activeCar?.damaged||0,crush:activeCar?.crush?.slice()||null,
       fishingComplete,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,health:s.health,cash:s.cash,crew,day:s.day,story,stage,missionOn,checkpoint,cargo,side,completedSide,films:[...found],shelved,timer,heat:Math.ceil(heatMeter),elapsed:s.elapsedSeconds};
     saved=data;try{globalThis.localStorage?.setItem(saveKey,JSON.stringify(data));}catch{}
   }
@@ -986,7 +1027,7 @@ export function createGame(world, callbacks={}) {
       if(!data.style)activeCar=null;
       fleet.splice(0,fleet.length,...(activeCar?[activeCar]:[]));pedTraffic.length=0;
     }
-    respawn(data);if(regional)populateRegion();if(activeCar){activeCar.damaged=clamp(data.damage||0,0,.95);activeCar.crush=Array.isArray(data.crush)?[0,1,2,3].map(i=>clamp(Number(data.crush[i])||0,0,1)):[0,0,0,0];}
+    respawn(data);if(regional)populateRegion();
     if(fishing())setupFishingPhase();
     if(step()?.mode==='van')createTransfer();
     chooseTarget();timer=step()?.mode==='timed'?Math.max(4,data.timer||45+routeLength()/8):0;

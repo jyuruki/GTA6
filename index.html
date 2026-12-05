@@ -32,4 +32,15 @@
 <section id="scene" class="screen" hidden><div class="letter top"></div><div class="letter low"></div><div class="dialog"><div class="fine" id="sceneTitle"></div><b id="speaker"></b><p id="line"></p><button class="primary" id="next">Continue</button></div></section>
 <section id="menu" class="screen overlay" hidden><div class="sheet"><div class="sheetTop"><span class="kicker">LEONIDA DRIVE</span><button id="closeMenu" class="iconbtn" aria-label="Resume game"></button></div><h2 id="menuTitle">Paused</h2><div id="menuStatus" class="menuStatus"></div><div class="menuitems" id="menuItems"></div></div></section>
 <section id="atlas" class="screen overlay" hidden><div class="mapSheet"><div class="mapHead"><div><span class="kicker">ROAD ATLAS</span><h2>Leonida</h2></div><div class="mapTools"><button id="zoomOut" class="iconbtn" aria-label="Zoom out">−</button><button id="zoomIn" class="iconbtn" aria-label="Zoom in">+</button><button id="closeMap" class="iconbtn" aria-label="Close road map"></button></div></div><div class="mapBody"><canvas id="bigmap" aria-label="Interactive road map. Tap a road to set a waypoint."></canvas><div class="places"><p class="fine">DESTINATIONS</p><div id="placeList"></div></div></div><div class="mapFoot"><span id="mapInstruction">Tap a road or choose a destination.</span><button id="visitPlace" class="glass" hidden>Travel here</button><button id="clearPin" class="glass">Clear pin</button></div></div></section>
-</main><script type="module" src="./main.js"></script></body></html>
+</main>
+<script type="importmap">
+{"imports":{
+  "./main.js":"./main.js?v=bodywork-1",
+  "./maps.js":"./maps.js?v=bodywork-1",
+  "./sim.js":"./sim.js?v=bodywork-1",
+  "./damage.js":"./damage.js?v=bodywork-1",
+  "./render.js":"./render.js?v=bodywork-1",
+  "./software.js":"./software.js?v=bodywork-1"
+}}
+</script>
+<script type="module" src="./main.js?v=bodywork-1"></script></body></html>

@@ -30,6 +30,8 @@ The atlas supports road pins, named destinations, zoom buttons and dragging whil
 
 Cars use separate longitudinal and lateral speeds. Grip, steering response and the handbrake affect cornering. Swept vehicle footprints check the car's full width and length against buildings, posts, rails, shorelines and nearby traffic. A glancing impact preserves motion along the surface, and the chase camera shortens its distance near obstacles. Vehicle models show suspension movement and brake lights. The WebGL and software renderers share the vehicle geometry.
 
+Collisions deform the front, rear and sides of both cars. A hard hit can fold a hood or trunk, crease a door, break lamps, or crack the glass nearest the impact. A crushed radiator releases steam above the hood. Park and drag the scenery to inspect the bodywork from another angle. Vehicle service straightens the panels and replaces the damaged lamps and glass.
+
 ## Map and story references
 
 State drive uses the scale printed on Rockstar's Leonida map. The playable chart covers 14.44 × 20.14 km including offshore water. It has 33 named destinations and 1,229 connected road segments with about 208.5 km of drivable centerlines. Terrain and road geometry are generalized from the chart. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture. Ground elevation is flat. Building footprints, props, interiors and individual intersections are approximations. The compact city retains the streets and staging used by the campaign. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.

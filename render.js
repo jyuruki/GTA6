@@ -1,3 +1,5 @@
+import {createSteamRenderer} from './steam.js';
+
 // Buildless WebGL renderer. Static geometry is partitioned for view and sun-frustum culling.
 const TAU = Math.PI * 2;
 const identity = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
@@ -209,15 +211,10 @@ const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;
 uniform mat4 uView,uSunMat;uniform vec4 uModel;
-uniform float uWalk,uMotion,uBodyPivot;uniform vec3 uFlight;uniform vec4 uWheel,uCrush;
+uniform float uWalk,uMotion,uBodyPivot;uniform vec3 uFlight;uniform vec4 uWheel;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
 void main(){
  vec3 p=aPos,n=aNorm;
- float front=uCrush.x*smoothstep(.65,2.4,-p.z),rear=uCrush.y*smoothstep(.65,2.4,p.z);
- float left=uCrush.z*smoothstep(.35,1.05,-p.x),right=uCrush.w*smoothstep(.35,1.05,p.x);
- float dent=max(max(front,rear),max(left,right));
- if(aMat<22.5){p.z+=(front-rear)*.75;p.x+=(left-right)*.32;p.y+=dent*.16*sin(p.z*8.+p.x*5.);}
-
  if(aMat>22.5&&aMat<24.5){
   bool frontWheel=p.z<0.;
   float axle=uWheel.z*(frontWheel?-.59:.58);
@@ -249,7 +246,7 @@ void main(){
  }
  mat2 spin=mat2(cos(uModel.w),sin(uModel.w),-sin(uModel.w),cos(uModel.w));
  p.xz=spin*p.xz;n.xz=spin*n.xz;p+=uModel.xyz;
- vPos=p;vNorm=n;vColor=aColor*(1.-dent*.38);vMat=aMat;vShadow=uSunMat*vec4(p,1.);gl_Position=uView*vec4(p,1.);
+ vPos=p;vNorm=n;vColor=aColor;vMat=aMat;vShadow=uSunMat*vec4(p,1.);gl_Position=uView*vec4(p,1.);
 }`;
 const depthFrag=`precision highp float;void main(){float d=gl_FragCoord.z;vec3 e=fract(d*vec3(1.,255.,65025.));e.xy-=e.yz/255.;gl_FragColor=vec4(e,1.);}`;
 const lightCode=`
@@ -466,7 +463,7 @@ function makePackage(falling){
   return g;
 }
 
-function makeVehicle(style,color) {
+function makeVehicle(style,color,crush) {
   if(style==='seaplane'||style==='plane')return makeSeaplane(color);
   const g=builder(),steel='#a8b6c0',black='#19232c',glass='#203d4e';
   if(style==='boat'){
@@ -489,11 +486,23 @@ function makeVehicle(style,color) {
     bodyRing(-half*.61,1,belt-.025,.09),bodyRing(-.55,.96,belt+.018,0),
     bodyRing(.69,.97,belt-.014,.028),bodyRing(half*.61,1.04,belt+.007,.115),
     bodyRing(half-.28,1,belt-.012,.071),bodyRing(half,.88,belt-.083,.01)];
+  if(hasPanelDamage(crush)){
+    // More longitudinal sections around the axle than on a pristine panel:
+    // each folded ridge can catch light without splitting the bumper or lights.
+    for(const [a,b,t] of [[5,6,.42],[1,2,.52]]){
+      const section=rings[a].map((p,i)=>p.map((v,j)=>v+(rings[b][i][j]-v)*t));
+      rings.splice(b,0,section);
+    }
+  }
   for(let j=0;j<rings.length-1;j++)for(let i=0;i<12;i++){
     const next=(i+1)%12;
-    const pane=cop&&j>=3&&j<5&&(i===2||i===8)?'#e6e8e3':paint;
+    const pane=cop&&rings[j][0][2]>=-.55&&rings[j][0][2]<half*.61&&(i===2||i===8)?'#e6e8e3':paint;
     const col=i===11?black:i===0||i===10?tint(pane,.60):i===1||i===9?tint(pane,.86):pane;
-    g.quad(rings[j][i],rings[j+1][i],rings[j+1][next],rings[j][next],col,1);
+    const a=rings[j][i],b=rings[j+1][i],c=rings[j+1][next],d=rings[j][next];
+    if(i===5&&hasPanelDamage(crush)){
+      const midA=[0,a[1],a[2]],midB=[0,b[1],b[2]];
+      g.quad(a,b,midB,midA,col,1);g.quad(midA,midB,c,d,col,1);
+    }else g.quad(a,b,c,d,col,1);
   }
   for(let k=1;k<11;k++){
     const nose=rings[0],tail=rings[rings.length-1];
@@ -599,6 +608,188 @@ function makeVehicle(style,color) {
   return g;
 }
 
+// Impact energy is stored in vehicle space, with the nose toward negative Z.
+// Apply the same displacement to the shell, its trim and the surface details
+// so buckles and stress marks stay attached when the vehicle turns or rolls.
+export function deformVehiclePoint([x,y,z], crush){
+  if(!crush)return [x,y,z];
+  const end=z<0?0:1,side=x<0?2:3,az=Math.abs(z),ax=Math.abs(x);
+  const endForce=Math.sqrt(crush[end]||0),sideForce=Math.sqrt(crush[side]||0);
+  const endWeight=ease(.48,2.30,az),sideWeight=ease(.26,1.00,ax);
+  const endDent=endForce*endWeight;
+  // The leading edge concertinas around the axle while the upper sheet
+  // folds upward into a broken ridge. The reinforced floor travels less.
+  const upper=ease(.47,.77,y),offCentre=.84+.14*x*(end===0?-1:1);
+  const ridge=Math.max(0,1-Math.abs(az-(1.63+.23*x))/.48);
+  const hood=ease(1.06,1.40,az)*(1-ease(1.98,2.17,az));
+  const across=Math.max(0,1-ax*.56);
+  const fold=endForce*upper*hood*(.08+ridge*(.27+.41*across))*offCentre;
+  const flank=ease(.08,.60,y)*(1-ease(1.07,1.76,y));
+  const doorBend=1-.60*ease(.20,1.78,Math.abs(z-.06));
+  const sideDent=sideForce*sideWeight*flank*doorBend;
+  const sway=endDent*(.10*x+.045)*(end===0?1:-1);
+  const buckle=sideDent*(.23-.45*ease(.26,.84,Math.abs(z+.48)));
+  return [x-Math.sign(x)*sideDent*.58+sway,
+    y+fold+buckle-endDent*(.035+.070*ease(.50,1,ax)),
+    z-Math.sign(z)*endDent*(.77+.045*upper)*offCentre];
+}
+
+// Each end lamp fails as a unit, including the beam it casts. Broad frontal
+// or rear hits reach both sockets; side damage only reaches the nearer lamp.
+function lampBroken(crush,x,z){
+  if(!crush)return false;
+  const end=crush[z<0?0:1]||0,corner=Math.abs(x)>.25?(crush[x<0?2:3]||0)*.53:0;
+  const threshold=(x<0)===(z<0)?.26:.48;
+  return Math.max(end,corner)>threshold;
+}
+
+function damageVehicleMesh(mesh,style,crush){
+  const raw=mesh.map.values().next().value.v;
+  const tall=style==='suv'||style==='van',sport=style==='sport'||style==='coupe';
+  const half=tall?2.47:sport?2.31:2.365,w=tall?1.07:sport?1.06:1;
+  const belt=sport?.85:tall?1.02:.95,roof=sport?1.40:style==='van'?2.04:tall?1.85:1.56;
+  const front=tall?-1.38:-1.13,frontRoof=sport?-.40:tall?-.81:-.54;
+  const rear=tall?1.96:sport?1.46:1.45,rearRoof=style==='van'?1.8:tall?1.52:sport?.46:.76;
+  const roofW=w*(tall?.79:.69),lowW=w*.86;
+  const surfaceFaces=[[],[],[],[]],scrapeFaces=[[],[],[],[]];
+  const lengthDamage=(x,z)=>Math.max(crush[z<0?0:1]*ease(.69,half*.90,Math.abs(z)),
+    crush[x<0?2:3]*ease(.46,w,Math.abs(x))*(1-.45*ease(.75,half,Math.abs(z))));
+
+  for(let i=0;i<raw.length;i+=30){
+    let mat=raw[i+9];
+    if(mat===23||mat===24)continue;
+    const x=(raw[i]+raw[i+10]+raw[i+20])/3,z=(raw[i+2]+raw[i+12]+raw[i+22])/3;
+    const y=(raw[i+1]+raw[i+11]+raw[i+21])/3;
+    const nx=Math.abs(raw[i+3]),nz=Math.abs(raw[i+5]);
+    let panel=null,zoneIndex=-1;
+    if(mat===2){
+      if(nx>.66&&Math.abs(x)<w*.9)zoneIndex=x<0?2:3;
+      else if(nz>.12&&Math.abs(z)>.50&&Math.abs(x)<w*.84)zoneIndex=z<0?0:1;
+      if(zoneIndex>=0)panel=surfaceFaces[zoneIndex];
+    }else if(mat===1&&nx>.76&&Math.abs(x)>.84*w&&y>.4&&y<belt&&Math.abs(z)<1.2){
+      zoneIndex=x<0?2:3;panel=scrapeFaces[zoneIndex];
+    }
+    const old=panel?[0,10,20].map(j=>[raw[i+j],raw[i+j+1],raw[i+j+2]]):null;
+    const zone=lengthDamage(x,z);
+    let shade=1,socket=false;
+    if((mat===4||mat===19)&&Math.abs(z)>half-.22){
+      // One lamp goes first. Brake lights stay live on the undamaged side.
+      socket=lampBroken(crush,x,z);
+      if(socket)mat=0;
+    }else if(mat===1)shade=1-Math.round(zone*6)*.028;
+    for(let j=i;j<i+30;j+=10){
+      const px=raw[j],py=raw[j+1],pz=raw[j+2];
+      const p=deformVehiclePoint([px,py,pz],crush);
+      // Pull one end of the lower fascia from its mounts after harder hits.
+      if(mat===0&&Math.abs(pz)>half-.15&&py<=.511){
+        const end=crush[pz<0?0:1];
+        const drop=ease(.22,.94,end)*(.015+.14*ease(-.77,.77,px));
+        p[1]=Math.max(.085,p[1]-drop);
+        p[2]+=Math.sign(pz)*drop*.29;
+      }
+      raw[j]=p[0];raw[j+1]=p[1];raw[j+2]=p[2];
+      if(socket){
+        raw[j+6]=.11;raw[j+7]=.14;raw[j+8]=.15;raw[j+9]=mat;
+      }else{
+        raw[j+6]*=shade;raw[j+7]*=shade;raw[j+8]*=shade;
+      }
+    }
+    if(panel)panel.push({old,final:[0,10,20].map(j=>[raw[i+j],raw[i+j+1],raw[i+j+2]])});
+    const normal=unit(cross([raw[i+10]-raw[i],raw[i+11]-raw[i+1],raw[i+12]-raw[i+2]],
+      [raw[i+20]-raw[i],raw[i+21]-raw[i+1],raw[i+22]-raw[i+2]]));
+    for(let j=i;j<i+30;j+=10){raw[j+3]=normal[0];raw[j+4]=normal[1];raw[j+5]=normal[2];}
+  }
+
+  // Clip each mark to the original triangles of its panel. Barycentric
+  // coordinates carry it onto the actual folded surface, including where
+  // sharp creases split a formerly flat pane or door into angled facets.
+  function stamp(points,faces,index,color){
+    const axis=index<2?0:2,depth=index<2?2:0,sign=index%2?1:-1;
+    const uv=p=>[p[axis],p[1]];
+    const cross2=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+    const source=points.map(uv);
+    for(const f of faces){
+      const tri=f.old.map(uv),area=cross2(...tri);
+      if(Math.abs(area)<1e-6)continue;
+      let polygon=source;
+      for(let i=0;i<3&&polygon.length;i++){
+        const a=tri[i],b=tri[(i+1)%3],cut=[];
+        let prev=polygon[polygon.length-1],da=cross2(a,b,prev)*Math.sign(area);
+        for(const point of polygon){
+          const db=cross2(a,b,point)*Math.sign(area);
+          if((db>=0)!==(da>=0)){
+            const t=da/(da-db);cut.push([prev[0]+(point[0]-prev[0])*t,prev[1]+(point[1]-prev[1])*t]);
+          }
+          if(db>=0)cut.push(point);
+          prev=point;da=db;
+        }
+        polygon=cut;
+      }
+      if(polygon.length<3)continue;
+      const placed=polygon.map(q=>{
+        const a=cross2(q,tri[1],tri[2])/area,b=cross2(q,tri[2],tri[0])/area;
+        const pos=f.final[0].map((v,i)=>a*v+b*f.final[1][i]+(1-a-b)*f.final[2][i]);
+        pos[depth]+=sign*.014;return pos;
+      });
+      for(let i=1;i<placed.length-1;i++)mesh.tri(placed[0],placed[i],placed[i+1],color);
+    }
+  }
+  function fracture(pane,index,severity,cx,cy){
+    if(severity<.17)return;
+    const radius=.20+.38*severity;
+    const xy=(u,v)=>pane(clamp(u,-.96,.96),clamp(v,.025,.97));
+    const rays=[[-.79,-.67],[-1,.09],[-.66,.75],[-.09,1.15],[.54,.84],[1,.27],[.63,-.55],[.05,-.87]];
+    const draw=(points,color)=>stamp(points,surfaceFaces[index],index,color);
+    const stroke=(a,b,thickness,color)=>{
+      const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+      const ex=-dy/len*thickness,ey=dx/len*thickness;
+      draw([xy(a[0]+ex,a[1]+ey),xy(b[0]+ex*.52,b[1]+ey*.52),
+        xy(b[0]-ex*.52,b[1]-ey*.52),xy(a[0]-ex,a[1]-ey)],color);
+    };
+    for(let i=0;i<rays.length;i++){
+      const [dx,dy]=rays[i],bend=i%2?1:-1;
+      const mid=[cx+radius*(dx*.43-dy*.095*bend),cy+radius*(dy*.44+dx*.09*bend)];
+      const tip=[cx+radius*dx,cy+radius*dy],base=[cx,cy];
+      stroke(base,mid,.021,'#d8e2df');stroke(mid,tip,.014,'#b8cbd2');
+      if(severity>.50&&i%2===0)stroke(mid,[mid[0]+radius*(dx*.15-dy*.27),mid[1]+radius*(dy*.15+dx*.27)],.013,'#d3dbd7');
+    }
+    if(severity>.48){
+      const chip=radius*(.25+.28*severity);
+      const hole=rays.map(([x,y])=>xy(cx+x*chip,cy+y*chip));
+      draw(hole,'#1b262c');
+    }
+  }
+  for(const end of [0,1]){
+    const lower=end===0?front:rear,upper=end===0?frontRoof:rearRoof,sign=end===0?-1:1;
+    const pane=(u,t)=>[u*(lowW+(roofW-lowW)*t),
+      belt+.02+(roof-belt-.02)*t+(1-Math.abs(u))*(.05+.03*t)+.014,
+      lower+(upper-lower)*t+sign*.018];
+    fracture(pane,end,crush[end],end===0?-.32:.31,.43);
+  }
+  for(const index of [2,3]){
+    const side=index===2?-1:1,force=crush[index];
+    const sidePane=(u,t)=>{
+      const head=front+(frontRoof-front)*t,tail=rear+(rearRoof-rear)*t;
+      return [side*(lowW+(roofW-lowW)*t+.018),belt+.02+(roof-belt-.02)*t,
+        head+(tail-head)*(u*.5+.5)];
+    };
+    // The cargo van's rear wall is sheet metal; its door glass is forward.
+    fracture(sidePane,index,force,style==='van'?-.61:-.34,.49);
+    if(force>.08){
+      const surface=scrapeFaces[index],reach=.30+.81*force;
+      const scuff=(profile,color)=>stamp(profile.map(([z,h])=>[0,belt-.12+h,z*reach]),surface,index,color);
+      scuff([[-1,-.06],[-.61,.022],[.10,-.017],[.85,-.065],[.51,-.055],[-.23,-.036]],'#726e6b');
+      scuff([[-.85,-.083],[-.26,-.046],[.12,-.047],[.93,-.084],[.15,-.058],[-.35,-.057]],'#bac1bb');
+      scuff([[-.64,-.14],[-.28,-.11],[.47,-.14],[-.19,-.12]],'#a5aca7');
+    }
+  }
+  return mesh;
+}
+
+function hasPanelDamage(crush){
+  return crush&&(crush[0]>0||crush[1]>0||crush[2]>0||crush[3]>0);
+}
+
 function makePerson(p) {
   const g=builder(),lucia=p.lead==='Lucia',jason=p.lead==='Jason',cop=p.officer;
   const coat=cop?'#2f4960':lucia?'#b66456':jason?'#b8bd9d':p.color||'#d48074';
@@ -681,6 +872,7 @@ export function createRenderer(canvas,buildWorld){
   const allBuffers=[],programs=[],modelCache=new Map();
   const solid=createProgram(gl,vert,mainFrag),depth=createProgram(gl,vert,depthFrag),sky=createProgram(gl,skyVert,skyFrag);
   programs.push(solid,depth,sky);
+  const steam=createSteamRenderer(gl);
   function upload(g){
     const result=[];
     for(const part of g.map.values()){
@@ -731,24 +923,41 @@ export function createRenderer(canvas,buildWorld){
     if(shader.a.aMat!==undefined)gl.vertexAttribPointer(shader.a.aMat,1,gl.FLOAT,false,40,36);
     gl.drawArrays(gl.TRIANGLES,0,m.count);
   }
+  // Pristine paint/style meshes are shared. A damaged car owns one buffer,
+  // reused until the car leaves the fleet or is repaired.
+  const damagedModels=new Map();
+  function vehicleModel(v){
+    const key='v:'+v.style+v.color;
+    const d=v.crush;
+    if(!hasPanelDamage(d)||v.style==='boat'||v.style==='plane'||v.style==='seaplane')
+      return cached(key,()=>makeVehicle(v.style,v.color||'#9c6f69'));
+    let entry=damagedModels.get(v);
+    if(!entry){
+      entry={buffer:gl.createBuffer()};damagedModels.set(v,entry);
+    }
+    if(entry.key!==key||d.some((n,i)=>n!==entry.crush[i])){
+      const raw=getSoftwareVehicleGeometry(v.style,v.color||'#9c6f69',d);
+      gl.bindBuffer(gl.ARRAY_BUFFER,entry.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(raw),gl.DYNAMIC_DRAW);
+      entry.count=raw.length/10;entry.key=key;entry.crush=d.slice();
+    }
+    return entry;
+  }
   function drawObjects(shader,planes,f,eye,markers){
     const u=shader.u;
-    gl.uniform4f(u.uCrush,0,0,0,0);
     gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);gl.uniform1f(u.uMotion,0);gl.uniform1f(u.uWalk,0);
     for(const chunk of city)if(boxVisible(planes,chunk))drawMesh(shader,chunk);
     for(const v of f.cars||[]){
       const plane=v.style==='plane'||v.style==='seaplane', boat=v.style==='boat';
       const y=(v.y||0)+(plane||boat?-.65+(v.y>1?0:.035*Math.sin((f.time||0)*1.65+v.x)):.012);
       if(!sphereVisible(planes,v.x,y+1,v.z,plane?6.5:3.3))continue;
-      gl.uniform4fv(u.uCrush,plane||boat?[0,0,0,0]:(v.crush||[0,0,0,0]));
       if(!plane&&!boat)gl.uniform4fv(u.uWheel,wheelPose(v,f.time||0));
       gl.uniform1f(u.uBodyPivot,plane?1.9:.47);
       gl.uniform3f(u.uFlight,plane?v.bank||0:-(v.roll||0),plane?v.pitch||0:v.bodyPitch||0,plane&&v.occupied?(f.time||0)*(19+Math.abs(v.speed||0)*.13):0);
-      const key='v:'+v.style+v.color,m=cached(key,()=>makeVehicle(v.style,v.color||'#9c6f69'));
+      const m=vehicleModel(v);
       if(u.uBrake)gl.uniform1f(u.uBrake,v.braking||v.brake?1:0);
       gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m);
     }
-    gl.uniform4f(u.uCrush,0,0,0,0);
     gl.uniform3f(u.uFlight,0,0,0);
     for(const p of f.people||[]){
       if(p.fallen>0||!sphereVisible(planes,p.x,(p.y||0)+.9,p.z,1.2))continue;
@@ -776,6 +985,11 @@ export function createRenderer(canvas,buildWorld){
   }
   function draw(f){
     if(contextLost||!f.cam)return;
+    for(const [car,model] of damagedModels){
+      if(!hasPanelDamage(car.crush)||!f.cars?.includes(car)){
+        gl.deleteBuffer(model.buffer);damagedModels.delete(car);
+      }
+    }
     const now=performance.now()/1000,dt=now-lastWall;lastWall=now;frameNum++;
     if(dt>0&&dt<.14)avgDt=avgDt*.97+dt*.03;
     if(frameNum%75===0){if(avgDt>.039)scale=Math.max(.59,scale-.12);else if(avgDt<.023)scale=Math.min(1,scale+.06);}
@@ -810,7 +1024,13 @@ export function createRenderer(canvas,buildWorld){
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);bindProgram(solid);const u=solid.u;
     matrix(u.uView,view);matrix(u.uSunMat,sunMatrix);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uSun,sun);gl.uniform1f(u.uDusk,dusk);gl.uniform1f(u.uLight,light);gl.uniform1f(u.uTime,time);
     const playerCar=(f.cars||[]).find(v=>v.occupied);
-    if(playerCar)gl.uniform4f(u.uHead,playerCar.x,playerCar.z,playerCar.a||0,clamp(1.-light+.19*dusk,0,1));else gl.uniform4f(u.uHead,0,0,0,0);
+    if(playerCar){
+      const angle=playerCar.a||0,d=playerCar.crush;
+      const roadCar=playerCar.style!=='boat'&&playerCar.style!=='plane'&&playerCar.style!=='seaplane';
+      const left=Number(!roadCar||!lampBroken(d,-1,-1)),rightLamp=Number(!roadCar||!lampBroken(d,1,-1));
+      const side=(rightLamp-left)*.72,brightness=clamp(1.-light+.19*dusk,0,1)*(left+rightLamp)*.5;
+      gl.uniform4f(u.uHead,playerCar.x+side*Math.cos(angle),playerCar.z+side*Math.sin(angle),angle,brightness);
+    }else gl.uniform4f(u.uHead,0,0,0,0);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadows,shadows?1:0);
     drawObjects(solid,planes,f,eye,true);
@@ -828,15 +1048,22 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
       drawMesh(solid,{buffer:trailBuffer,count:offset/10});gl.depthMask(true);gl.disable(gl.BLEND);
     }
+    steam.draw(f.cars,f.time||0,view,right,up,eye);
   }
   function dispose(){
+    steam.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
+    for(const model of damagedModels.values())gl.deleteBuffer(model.buffer);
+    damagedModels.clear();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
   return {world,draw,dispose,mode:'WebGL'};
 }
 
 // Reuse the authored vehicle mesh on browsers without a GPU canvas.
-export function getSoftwareVehicleGeometry(style,color){
-  return makeVehicle(style,color).map.values().next().value.v;
+export function getSoftwareVehicleGeometry(style,color,crush){
+  const mesh=makeVehicle(style,color,crush);
+  if(hasPanelDamage(crush)&&style!=='boat'&&style!=='plane'&&style!=='seaplane')
+    damageVehicleMesh(mesh,style,crush);
+  return mesh.map.values().next().value.v;
 }

@@ -1,10 +1,24 @@
-// Local impact zones: front, rear, left, right.
-export function damageVehicle(v,power,nx,nz){
- if(!v||!Number.isFinite(power)||power<4.4)return;
- const d=v.crush||(v.crush=[0,0,0,0]);
- const forward=nx*Math.sin(v.a)-nz*Math.cos(v.a),side=nx*Math.cos(v.a)+nz*Math.sin(v.a);
- const energy=Math.min(.85,Math.pow(Math.max(0,power-3.8)/27,1.45)*.55);
- const add=(i,w)=>d[i]=Math.min(1,d[i]+energy*w);
- add(forward<0?0:1,Math.abs(forward));add(side>0?2:3,Math.abs(side));
- v.damaged=Math.min(.99,(v.damaged||0)+energy*.24);
+// A contact normal points away from the obstacle. Car-local +x is right, -z is forward.
+const crushAtSpeed = speed => speed <= 2.5 ? 0 : Math.min(.95, ((speed - 2) / 25) ** 1.06);
+
+export function damageVehicle(vehicle, speed, nx, nz, previousSpeed = 0) {
+  if (!vehicle || !Number.isFinite(speed)) return;
+  const increase = crushAtSpeed(speed) - crushAtSpeed(previousSpeed);
+  if (increase <= 0) return;
+
+  const sin = Math.sin(vehicle.a), cos = Math.cos(vehicle.a);
+  const forward = nx * sin - nz * cos, right = nx * cos + nz * sin;
+  const zones = vehicle.crush || (vehicle.crush = [0, 0, 0, 0]);
+  const end = forward < 0 ? 0 : 1, side = right > 0 ? 2 : 3;
+  zones[end] = Math.min(1, zones[end] + Math.abs(forward) * increase);
+  zones[side] = Math.min(1, zones[side] + Math.abs(right) * increase);
+  vehicle.damaged = Math.min(.99, (vehicle.damaged || 0) + increase * .28);
+}
+
+export function restoreVehicleDamage(vehicle, snapshot) {
+  vehicle.damaged = Math.max(0, Math.min(.99, Number(snapshot?.damage) || 0));
+  const savedZones = snapshot?.crush;
+  const zones = [0, 1, 2, 3].map(i => Math.max(0, Math.min(1, Number(savedZones?.[i]) || 0)));
+  // Old saves only know overall wear. Spread it evenly when no struck panel was recorded.
+  vehicle.crush = Array.isArray(savedZones) ? zones : zones.fill(vehicle.damaged);
 }
