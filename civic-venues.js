@@ -137,6 +137,7 @@ function roadsideShop(k,name,isGas){
     box(-6.32,1.42,-1.67,.75,.61,.17,'#687466');sign(-6.32,1.44,-1.564,.71,.57,'01  02','PUMPS','#405b53','#f0d59f');
     for(let i=0;i<3;i++){const x=-4.2+i*.37;box(x,1.19,-1.33,.28,.16,.19,'#d2bb76');box(x,1.20,-1.218,.18,.037,.016,'#6f8468');}
     node(-4.6,-.4,'Pay for fuel','The attendant checks your parked vehicle.','fuel','Fuel counter');
+    node(-6.9,-1.1,'Rob the till','', 'till','Register end');
     sign(-6.4,1.62,z+.22,2.53,1.05,'Pump tickets','01  •  02  •  03','#435853','#f1cc7a');
   }else{
     // Countertop warmer, rolling franks and a glowing late-night window sign.

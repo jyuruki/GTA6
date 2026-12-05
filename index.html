@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
-<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-1.7">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=55131b78c09f">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-1.8">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=876ea8446c7c">
 </head>
 <body><main id="app">
 <canvas id="world" aria-label="Game world"></canvas>
@@ -63,8 +63,16 @@
     "./beach-frontage.js": "./beach-frontage.js?v=b5af1dde99a8",
     "./bodywork.js": "./bodywork.js?v=21ebdb872f3f",
     "./camera.js": "./camera.js?v=f50b4300e89f",
-    "./city-services.js": "./city-services.js?v=d49aeee14df9",
-    "./civic-venues.js": "./civic-venues.js?v=01cbf23e235d",
+    "./campus-distances.js": "./campus-distances.js?v=472cd4cf56a0",
+    "./campus-fixtures.js": "./campus-fixtures.js?v=d6009c9203f3",
+    "./campus-floor.js": "./campus-floor.js?v=46754e2d0227",
+    "./campus-network.js": "./campus-network.js?v=0683574e07db",
+    "./campus-plan.js": "./campus-plan.js?v=c782c62c012a",
+    "./campus-wayfinding.js": "./campus-wayfinding.js?v=dae6fbde7098",
+    "./care-campus.js": "./care-campus.js?v=ea720688240d",
+    "./care-floors.js": "./care-floors.js?v=221f522ba4d1",
+    "./city-services.js": "./city-services.js?v=c1bd81279fbb",
+    "./civic-venues.js": "./civic-venues.js?v=5673b3ca2006",
     "./coastal-audio.js": "./coastal-audio.js?v=73634b1ae13b",
     "./collision-fragments.js": "./collision-fragments.js?v=c52eb51e1b82",
     "./crew-conversation.js": "./crew-conversation.js?v=43db70fb1a07",
@@ -74,17 +82,19 @@
     "./hotel-lobby.js": "./hotel-lobby.js?v=1bc04f273123",
     "./hotel-luggage.js": "./hotel-luggage.js?v=3d0f4a562b64",
     "./hotel-presentation.js": "./hotel-presentation.js?v=897a9ab8b4b3",
-    "./interior.js": "./interior.js?v=957085bef2ee",
+    "./interior.js": "./interior.js?v=897067db78b5",
     "./key-lento-job.js": "./key-lento-job.js?v=b7660fa8dd42",
     "./key-lento-waterfront.js": "./key-lento-waterfront.js?v=a4e3a13af463",
     "./lane-arrow.js": "./lane-arrow.js?v=020ef2be805b",
     "./loadout.js": "./loadout.js?v=420a2041f4d2",
-    "./main.js": "./main.js?v=4761b97a354c",
+    "./main.js": "./main.js?v=b1b8c8391915",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
+    "./mall-campus.js": "./mall-campus.js?v=fe3fba46d428",
     "./mall-interior.js": "./mall-interior.js?v=3acf053f78b3",
-    "./maps.js": "./maps.js?v=2c8ea9ac0d41",
+    "./maps.js": "./maps.js?v=d16af57e6b76",
     "./marina-office.js": "./marina-office.js?v=9df92feea93c",
     "./marina-sampler.js": "./marina-sampler.js?v=95f6c1eb367d",
+    "./market-campus.js": "./market-campus.js?v=1f712255a047",
     "./ocean-hotel.js": "./ocean-hotel.js?v=c4d7c082ee70",
     "./photo-route.js": "./photo-route.js?v=98c74aa1f468",
     "./physics.js": "./physics.js?v=890eee47810f",
@@ -95,7 +105,7 @@
     "./road-network.js": "./road-network.js?v=9640bff96639",
     "./road-signals.js": "./road-signals.js?v=000f6677e6cb",
     "./roadside.js": "./roadside.js?v=e14f593171f6",
-    "./sim.js": "./sim.js?v=ca2012252ab7",
+    "./sim.js": "./sim.js?v=64e184c1c794",
     "./software.js": "./software.js?v=e02c0d83e1bd",
     "./sound.js": "./sound.js?v=2be0069904aa",
     "./state-architecture.js": "./state-architecture.js?v=e404a00da84d",
@@ -115,18 +125,26 @@
     "./valet-job.js": "./valet-job.js?v=30a630f2f2b7",
     "./vehicle-hull.js": "./vehicle-hull.js?v=8d6562fab887",
     "./venue-ambience.js": "./venue-ambience.js?v=b2335208bcf7",
-    "./venue-directory.js": "./venue-directory.js?v=a2e3e1c76624",
-    "./venue-fittings.js": "./venue-fittings.js?v=4acf1903c2b8",
-    "./venue-routes.js": "./venue-routes.js?v=3c780be437a5",
-    "./venue-sites.js": "./venue-sites.js?v=d6ec9d357e4e",
-    "./venue-visit.js": "./venue-visit.js?v=4a3de7a92866",
+    "./venue-campus.js": "./venue-campus.js?v=b8956baa84c9",
+    "./venue-directory.js": "./venue-directory.js?v=11b861d69810",
+    "./venue-fittings.js": "./venue-fittings.js?v=77da8212e6dd",
+    "./venue-map-controls.js": "./venue-map-controls.js?v=23abf1421681",
+    "./venue-routes.js": "./venue-routes.js?v=9b6488c24a8f",
+    "./venue-sites.js": "./venue-sites.js?v=319dece6b76a",
+    "./venue-symbols.js": "./venue-symbols.js?v=36be66112b4a",
+    "./venue-visit.js": "./venue-visit.js?v=5ccdc729a94c",
     "./weather-audio.js": "./weather-audio.js?v=561607bbb5e7",
     "./weather-effects.js": "./weather-effects.js?v=e831bb8f4863",
     "./weather.js": "./weather.js?v=878315ddd57b",
-    "./wildlife-models.js": "./wildlife-models.js?v=37abe45c1a8c",
-    "./wildlife-venues.js": "./wildlife-venues.js?v=1ce2a714a7a0",
+    "./wildlife-campus-art.js": "./wildlife-campus-art.js?v=5dc879dd7f38",
+    "./wildlife-campus.js": "./wildlife-campus.js?v=00e6d5eba560",
+    "./wildlife-models.js": "./wildlife-models.js?v=95550f27c160",
+    "./wildlife-regions.js": "./wildlife-regions.js?v=bce6e431534b",
+    "./wildlife-species.js": "./wildlife-species.js?v=9b0e48e083ad",
+    "./wildlife-trails.js": "./wildlife-trails.js?v=d228db52ed23",
+    "./wildlife-venues.js": "./wildlife-venues.js?v=e06c09ac7cdd",
     "./world.js": "./world.js?v=5cc0006c6bfd"
   }
 }
 </script>
-<script type="module" src="./main.js?v=4761b97a354c"></script></body></html>
+<script type="module" src="./main.js?v=b1b8c8391915"></script></body></html>

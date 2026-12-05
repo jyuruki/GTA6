@@ -9,12 +9,13 @@ const goods={
 export const roadFuel=v=>v&&!['seaplane','boat','plane'].includes(v.style);
 export const fuelLevel=v=>Number.isFinite(v?.fuel)?Math.max(0,Math.min(1,v.fuel)):.72;
 
-export function createCityServices(game,carAt,save){
+export function createCityServices(game,carAt,save,stationAlarm=()=>{}){
   let record;
   function restore(d={}){
-    const source=d||{},ids=a=>Array.isArray(a)?[...new Set(a.filter(id=>typeof id==='string'&&id.length<140))].slice(0,650):[];
+    const source=d||{},ids=a=>Array.isArray(a)?[...new Set(a.filter(id=>typeof id==='string'&&id.length<140))].slice(0,6000):[];
     record={visits:ids(source.visits),stops:ids(source.stops),provisions:bounded(source.provisions,999),drinks:bounded(source.drinks,999),
       keepsakes:bounded(source.keepsakes,999),books:bounded(source.books,999),shirts:bounded(source.shirts,999),best:bounded(source.best,5),
+      tills:Object.fromEntries(Object.entries(source.tills||{}).filter(([id,until])=>['gulfstar','keysfuel'].includes(id)&&Number.isFinite(until)&&until>=0)),
       reports:bounded(source.reports,99999),lastReport:typeof source.lastReport==='string'?source.lastReport.slice(0,140):''};
   }
   restore();
@@ -35,6 +36,14 @@ export function createCityServices(game,carAt,save){
     if(action==='fuel'){
       if(!fuelCar(venue))return 'Pull your car onto this forecourt to fill the tank.';
       if(!cost)return 'Your tank is full.';
+    }
+    if(action==='till'){
+      if(venue?.type!=='gas')return '';
+      const now=game.elapsedSeconds||0;
+      if((record.tills[venue.id]||0)>now)return 'The till is empty.';
+      if(game.sideActive)return 'Finish the current job first.';
+      record.tills[venue.id]=now+900;game.cash+=35;stationAlarm();save();
+      return 'Till job · $35 collected. The alarm raised your wanted level.';
     }
     if(action==='report'){
       const condition=roadFuel(car)?Math.round((1-(car.damaged||0))*100)+'% vehicle condition':'on foot';

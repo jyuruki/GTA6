@@ -83,7 +83,7 @@ function geometry(club){
   }
   function plaque(x,y,z,w,h,img,opt={}){
     // Subdivision keeps artwork perspective-correct when viewed obliquely.
-    const ux=opt.side==='left'?0:w,uz=opt.side==='left'?-w:0;
+    const ux=opt.side==='back'?-w:opt.side==='left'||opt.side==='right'?0:w,uz=opt.side==='left'?-w:opt.side==='right'?w:0;
     for(let j=0;j<4;j++){const a=j/4,b=(j+1)/4,p=(u,v)=>[x+ux*(u-.5),y+h*(.5-v),z+uz*(u-.5)];
       face([p(a,0),p(b,0),p(b,1),p(a,1)],'#ffffff',{tex:img,uv:[[a,0],[b,0],[b,1],[a,1]],emit:true,order:-.015,...opt});}
   }
@@ -237,11 +237,16 @@ function renderer(canvas,scene){
         if(curr.z>.13)out.push(curr);prev=curr;
       }return out;
     }
-    function paint(list){
+    const expansive=!!scene.walkPaths?.length;
+    function paint(list,shell=false){
       const queue=[];
       for(const s of list){
         if(scene.viewDistance){
-          const dx=s.ctr[0]-p.x,dz=s.ctr[2]-p.z,r=s.radius||0,far=scene.viewDistance+r;
+          const dx=s.ctr[0]-p.x,dz=s.ctr[2]-p.z,r=s.radius||0;
+          // Keep distant structure in view along a concourse or trail. Small fittings
+          // and articulated meshes only need to be drawn in the immediate area.
+          const range=expansive?(shell?205:r>3.4?145:r>1.1?85:scene.viewDistance):scene.viewDistance;
+          const far=range+r;
           if(dx*dx+dz*dz>far*far)continue;
           const ahead=sn*dx-cs*dz,across=cs*dx+sn*dz;
           if(ahead+r<0||Math.abs(across)>Math.max(0,ahead)*(w/focal*.5+.23)+r*2+2)continue;
@@ -270,7 +275,7 @@ function renderer(canvas,scene){
       const y=horizon-ph*230/pano.height;
       for(let x=off;x<w;x+=pw)c.drawImage(pano,x,y,pw+.5,ph);
     }
-    scene.animate?.(t,p);paint(scene.walls);paint(scene.faces);
+    scene.animate?.(t,p);paint(scene.walls,true);paint(scene.faces);
     if(club){
       for(const side of [-1,1]){
         const apex=project([side*4.14,4.57,-7.9]),foot=project([side*(1.75+.48*Math.sin(t*(playing?1.2:.48)+side)),.02,-3.6]);

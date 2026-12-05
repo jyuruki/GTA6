@@ -19,8 +19,19 @@ const seaStops=[
  ['Turtle Shoals','turtle','Meet the turtle keeper','The aquarist draws your eye to the sand shelf. The turtles pass on long, even flipper strokes.','#4f7977'],
  ['Octopus Grotto','octopus','Visit the octopus den','Give the den a moment. An octopus feels its way across the rust-coloured rocks.','#745a63']
 ];
-const artCache=new Map();
+// Room summaries may request placeholder art. Keep that atlas isolated from
+// rendered canvases, and release old district signs as the visitor moves on.
+const caches=new WeakMap();
+export function wildlifeTextures(atlas){
+  if(!caches.has(atlas))caches.set(atlas,new Map());
+  return caches.get(atlas);
+}
+export function rememberTexture(cache,key,image){
+  if(cache.size>=40)cache.delete(cache.keys().next().value);
+  cache.set(key,image);return image;
+}
 function signage(atlas,name,sub,sea,accent){
+  const artCache=wildlifeTextures(atlas);
   const key=[name,sub,accent].join('|');
   if(artCache.has(key))return artCache.get(key);
   const picture=atlas(544,132,(c,w,h)=>{
@@ -31,9 +42,10 @@ function signage(atlas,name,sub,sea,accent){
     do{c.font='bold '+size+'px Georgia,serif';size--}while(c.measureText(name).width>w-40&&size>22);
     c.fillText(name,w/2,68);c.font='600 20px system-ui';c.fillStyle=sea?'#b7ddd7':'#d0d9ad';c.fillText(sub,w/2,104);
   });
-  artCache.set(key,picture);return picture;
+  return rememberTexture(artCache,key,picture);
 }
 function backdrop(atlas,sea){
+  const artCache=wildlifeTextures(atlas);
   const key=sea?'aquarium-pano':'zoo-pano';
   if(artCache.has(key))return artCache.get(key);
   const pic=atlas(1344,460,(c,w,h)=>{
@@ -51,10 +63,11 @@ function backdrop(atlas,sea){
       for(let i=0;i<20;i++){const x=next()*w,dx=(next()-.5)*70;c.beginPath();c.moveTo(x,0);c.lineTo(x+12,0);c.lineTo(x+dx+35,h);c.lineTo(x+dx,h);c.fill();}
       c.globalAlpha=1;
     }
-  });artCache.set(key,pic);return pic;
+  });return rememberTexture(artCache,key,pic);
 }
 // Each tank has its own distant water volume behind its sculpted foreground.
 function tankLandscape(atlas,index){
+  const artCache=wildlifeTextures(atlas);
   const key='habitat-tank-'+index;
   if(artCache.has(key))return artCache.get(key);
   const colours=[
@@ -83,11 +96,12 @@ function tankLandscape(atlas,index){
       c.fillStyle='rgba(26,66,76,.40)';c.beginPath();c.ellipse(x,y,sz*1.5,sz*.48,-.10,0,tau);c.fill();
       c.beginPath();c.moveTo(x-sz,y);c.lineTo(x-2.3*sz,y-sz*.67);c.lineTo(x-2.3*sz,y+sz*.64);c.fill();
     }
-  });artCache.set(key,picture);return picture;
+  });return rememberTexture(artCache,key,picture);
 }
 // Underwater light patterns are baked once. Four small floor panels keep the
 // distant detail stable when the visitor looks across the tank at an angle.
 function waterLight(atlas,ceiling){
+  const artCache=wildlifeTextures(atlas);
   const key=ceiling?'water-surface':'lit-seabed';
   if(artCache.has(key))return artCache.get(key);
   const image=atlas(480,320,(c,w,h)=>{
@@ -110,7 +124,7 @@ function waterLight(atlas,ceiling){
       c.fillRect(x,y,1+r()*(ceiling?6:2),.7+r());
     }
   });
-  artCache.set(key,image);return image;
+  return rememberTexture(artCache,key,image);
 }
 function tankSurface(g,atlas,cx,z,dx,dz,ceiling){
   const y=ceiling?5.17:.305,tex=waterLight(atlas,ceiling);
@@ -319,3 +333,4 @@ function assemble(g,atlas,sea,venue){
 export function buildWildlifeVenue(type,g,atlas,venue){
   return assemble(g,atlas,type==='aquarium',venue);
 }
+export {tree,rock,sprig,coral,guest,signage,tankLandscape,waterLight};

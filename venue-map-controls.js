@@ -1,0 +1,47 @@
+import {venueIcon} from './venue-symbols.js';
+import {venueNames} from './venue-directory.js';
+
+export function bindVenueMapControls(world,maps,{open,select,refresh,redraw}){
+  if(!world.venues?.length)return;
+  const venues=new Map(world.venues.map(v=>[v.id,v])),mini=document.getElementById('miniBtn'),canvas=document.getElementById('mini');
+  const list=document.getElementById('placeList'),hud=document.getElementById('hud');
+  const filter=document.createElement('select');filter.id='venueMapFilter';filter.setAttribute('aria-label','Map destinations');
+  const option=(id,text)=>{const o=document.createElement('option');o.value=id;o.textContent=text;filter.append(o)};
+  option('all','All destinations');option('venues','All '+venues.size+' venues');
+  for(const [type,name] of Object.entries(venueNames))option(type,name);
+  list.parentElement.classList.add('venueMapPlaces');list.before(filter);
+  for(const b of list.children){
+    const v=venues.get(b.dataset.place);if(!v)continue;
+    b.dataset.venueType=v.type;b.setAttribute('aria-label',v.name+' · '+venueNames[v.type]+' · '+v.area);
+    const chip=document.createElement('canvas');chip.width=chip.height=40;chip.className='venueListIcon';chip.setAttribute('aria-hidden','true');
+    venueIcon(chip.getContext('2d'),v.type,20,20,17);b.prepend(chip);
+  }
+  function apply(value){
+    filter.value=value;
+    for(const b of list.children)b.hidden=value!=='all'&&!(value==='venues'?b.dataset.venueType:b.dataset.venueType===value);
+    list.scrollTop=0;maps.setVenueFilter(value);redraw();
+  }
+  filter.onchange=()=>apply(filter.value);
+
+  const mode=document.createElement('button');mode.id='venueRadarMode';mode.type='button';mode.setAttribute('aria-controls','miniBtn');
+  mini.after(mode);let statewide=false;
+  function placeSwitch(){
+    const r=mini.getBoundingClientRect(),parent=hud.getBoundingClientRect();if(!r.width)return;
+    mode.style.left=(r.right-parent.left+5)+'px';mode.style.top=(r.top-parent.top+4)+'px';
+  }
+  function updateRadar(){
+    maps.setRadar(statewide);mini.classList.toggle('venueRadar',statewide);mode.setAttribute('aria-pressed',String(statewide));
+    mode.textContent=statewide?'Street view':venues.size+' places';
+    mode.setAttribute('aria-label',statewide?'Return to the street minimap':'Show all '+venues.size+' venues on the minimap');
+    mini.setAttribute('aria-label',statewide?'Open the venue atlas, or tap a marker to select a venue':'Open road map');
+    placeSwitch();refresh();
+  }
+  mode.onclick=()=>{statewide=!statewide;updateRadar()};
+  mini.onclick=e=>{
+    if(!statewide){open();return}
+    const r=canvas.getBoundingClientRect(),v=maps.radarVenueAt(e.clientX-r.left,e.clientY-r.top);
+    open();apply('venues');if(v)select(v);
+  };
+  new ResizeObserver(placeSwitch).observe(mini);new MutationObserver(placeSwitch).observe(hud,{attributes:true,attributeFilter:['class','hidden']});
+  window.addEventListener('resize',placeSwitch);updateRadar();
+}

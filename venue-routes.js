@@ -5,10 +5,61 @@ export function openFloor(scene,x,z){
   const [l,r,n,s]=scene.bounds;
   return x>=l&&x<=r&&z>=n&&z<=s&&!scene.obstacles.some(b=>x+radius>b.l&&x-radius<b.r&&z+radius>b.n&&z-radius<b.s);
 }
-function clearLeg(scene,a,b){
-  const count=Math.max(1,Math.ceil(distance(a,b)/.28));
-  for(let i=1;i<=count;i++){const f=i/count;if(!openFloor(scene,a.x+(b.x-a.x)*f,a.z+(b.z-a.z)*f))return false}
+// Clip the segment against each furniture footprint expanded by the pedestrian radius.
+export function clearLeg(scene,a,b){
+  if(!openFloor(scene,b.x,b.z))return false;
+  const dx=b.x-a.x,dz=b.z-a.z;
+  for(const box of scene.obstacles){
+    const l=box.l-radius,r=box.r+radius,n=box.n-radius,s=box.s+radius;
+    if(Math.max(a.x,b.x)<=l||Math.min(a.x,b.x)>=r||Math.max(a.z,b.z)<=n||Math.min(a.z,b.z)>=s)continue;
+    const tx0=dx?(l-a.x)/dx:-Infinity,tx1=dx?(r-a.x)/dx:Infinity;
+    const tz0=dz?(n-a.z)/dz:-Infinity,tz1=dz?(s-a.z)/dz:Infinity;
+    if(Math.max(0,Math.min(tx0,tx1),Math.min(tz0,tz1))<Math.min(1,Math.max(tx0,tx1),Math.max(tz0,tz1)))return false;
+  }
   return true;
+}
+const networks=new WeakMap();
+function pathNetwork(scene){
+  if(networks.has(scene))return networks.get(scene);
+  const vertices=[],edges=[],ids=new Map();
+  function index(p){
+    const key=Math.round(p.x*100)+','+Math.round(p.z*100);
+    if(!ids.has(key)){ids.set(key,vertices.length);vertices.push(p);edges.push([])}
+    return ids.get(key);
+  }
+  for(const path of scene.walkPaths){
+    let prev=null;
+    for(const point of path){
+      const id=index(point);
+      if(prev!==null&&prev!==id&&clearLeg(scene,vertices[prev],point)){
+        const weight=distance(vertices[prev],point);
+        edges[id].push([prev,weight]);edges[prev].push([id,weight]);
+      }
+      prev=id;
+    }
+  }
+  const result={vertices,edges};networks.set(scene,result);return result;
+}
+function networkRoute(scene,from,to){
+  const {vertices,edges}=pathNetwork(scene),count=vertices.length;
+  const best=new Float64Array(count).fill(Infinity),end=new Float64Array(count).fill(Infinity);
+  const parent=new Int32Array(count).fill(-1),used=new Uint8Array(count);
+  for(let i=0;i<count;i++){
+    if(clearLeg(scene,from,vertices[i]))best[i]=distance(from,vertices[i]);
+    if(clearLeg(scene,vertices[i],to))end[i]=distance(to,vertices[i]);
+  }
+  let finish=-1,bound=Infinity;
+  for(;;){
+    let i=-1,low=bound;
+    for(let j=0;j<count;j++)if(!used[j]&&best[j]<low){i=j;low=best[j]}
+    if(i<0)break;used[i]=1;
+    if(low+end[i]<bound){bound=low+end[i];finish=i}
+    for(const [j,cost] of edges[i])if(low+cost<best[j]){best[j]=low+cost;parent[j]=i}
+  }
+  if(finish<0)return null;
+  const path=[to];
+  for(let i=finish;i>=0;i=parent[i])path.unshift(vertices[i]);
+  return path.filter((p,i)=>distance(i?path[i-1]:from,p)>.02);
 }
 function gridFor(scene){
   if(maps.has(scene))return maps.get(scene);
@@ -19,8 +70,14 @@ function gridFor(scene){
   const grid={point,mask,cols,rows,left,north};maps.set(scene,grid);return grid;
 }
 export function routeToNode(scene,from,node){
-  if(distance(from,node)<1.65)return [];
+  if(distance(from,node)<.08)return [];
   if(clearLeg(scene,from,node))return [{x:node.x,z:node.z}];
+  if(scene.walkPaths?.length){
+    const route=networkRoute(scene,from,node);
+    if(route)return route;
+  }
+  const [l,r,n,s]=scene.bounds;
+  if((r-l)*(s-n)>140000)return null;
   const {point,mask,cols,rows,left,north}=gridFor(scene);
   const ix=Math.floor((from.x-left)/cell),iz=Math.floor((from.z-north)/cell);
   let start=-1,best=Infinity;

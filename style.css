@@ -118,3 +118,23 @@
 .publicVenue .room-top .room-title b{font-size:clamp(16px,3vw,24px)}.publicVenue .room-top .room-title span{font-size:12px}
 @media(orientation:portrait){.publicVenue .floorBody{grid-template-columns:1fr;grid-template-rows:minmax(100px,1fr) minmax(90px,1fr)}}
 @media(orientation:landscape) and (max-height:480px){.directorySheet{max-width:640px}.directoryActions{padding-top:6px}.directoryDetail{margin:.2em 0}.directorySheet h2,.publicVenue .floorSheet h2{font-size:24px;margin:1px 0 4px}.directoryList{min-height:64px}.publicVenue .room-hint{max-width:35%}}
+
+#venueRadarMode{position:absolute;z-index:2;min-height:33px;min-width:58px;padding:3px 9px;border:1px solid #c6d8c49e;border-radius:7px;background:#20373bea;color:#f8efd8;font:700 11px/1.1 -apple-system,system-ui,sans-serif;box-shadow:0 2px 8px #101e2444}
+#venueRadarMode[aria-pressed=true]{color:#203b3c;background:#e8d4a9;border-color:#f6dfad}
+#miniBtn.venueRadar{width:clamp(135px,36vw,167px);height:clamp(145px,24vh,185px);border-radius:10px;overflow:visible}
+#miniBtn.venueRadar #mini{border-radius:8px}
+.venueMapPlaces{display:flex;flex-direction:column;overflow:hidden}.venueMapPlaces>.fine{display:none}.venueMapPlaces #placeList{overflow:auto;min-height:0;scrollbar-width:thin;overscroll-behavior:contain}
+#venueMapFilter{flex:none;max-width:100%;height:36px;margin:0 0 5px;padding:2px 5px;border:1px solid #849990;border-radius:6px;color:#f9eedb;background:#253d43;font:650 13px/1.1 -apple-system,system-ui,sans-serif}
+#placeList .venueListIcon{width:19px;height:19px;vertical-align:middle;margin:-2px 4px -1px 0;pointer-events:none}
+@media(orientation:portrait){.mapBody .places.venueMapPlaces{height:clamp(100px,17vh,146px)}#venueMapFilter{height:34px}.venueMapPlaces #placeList{align-content:flex-start}}
+@media(orientation:landscape) and (max-height:460px){#miniBtn.venueRadar{width:142px;height:132px}#venueRadarMode{min-height:31px}#venueMapFilter{height:32px}}
+
+.publicVenue .campusBrowse,.publicVenue .tourBar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:4px 0 8px}
+.publicVenue .campusBrowse label{flex:1;display:flex;align-items:center;gap:7px;color:#c6d9d0;font-size:12px}
+.publicVenue .campusBrowse select{min-width:0;flex:1;max-width:100%;width:100px;font:600 13px system-ui;background:#23434a;color:#f8f2dd;border:1px solid #738e87;border-radius:7px;padding:8px}
+.publicVenue .campusBrowse button,.publicVenue .tourToggle,.publicVenue .pace{border:1px solid #6d9088;background:#26474b;color:#f4ebd9;border-radius:7px;padding:8px 11px;font:600 13px system-ui}
+.publicVenue .tourBar{border-top:1px solid #72908b66;padding-top:8px;margin:8px 0 0}
+.publicVenue .tourStats{font:500 12px system-ui;color:#c8dbd1}
+.publicVenue .pace{position:absolute;bottom:max(21px,env(safe-area-inset-bottom));left:max(122px,calc(env(safe-area-inset-left) + 110px));min-height:42px;background:#23383edb}
+.publicVenue .pace[aria-pressed=true]{background:#debc7f;color:#26373a}
+@media(orientation:landscape) and (max-height:480px){.publicVenue .campusBrowse,.publicVenue .tourBar{margin-top:2px;margin-bottom:3px}.publicVenue .tourBar{padding-top:3px}.publicVenue .floorSheet footer{margin-top:4px}.publicVenue .campusBrowse select,.publicVenue .tourToggle,.publicVenue .campusBrowse button{padding:5px 9px}}

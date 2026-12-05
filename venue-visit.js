@@ -1,70 +1,117 @@
 import {geometry,atlas,stateFor,move,nearest,renderer,roomStyle} from './interior.js';
 import {openFloor,routeToNode} from './venue-routes.js';
+import {loadCampus} from './venue-campus.js';
+import {viaSection,walkingPace,joggingPace} from './campus-network.js';
+import {planMarkup,bindCampusPlan} from './campus-plan.js';
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-const wildlife=type=>type==='zoo'||type==='aquarium';
+// Floor-plan previews use the same walls, stops and passages without allocating a second wing of textures.
+const planAtlas=(width,height)=>({width,height,getContext:()=>null});
+function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
+function write(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 
 export async function openVenue(venue,game,onExit,audio,resume=null){
-  const library=wildlife(venue.type)?await import('./wildlife-venues.js'):await import('./civic-venues.js');
-  const build=library.buildWildlifeVenue||library.buildCivicVenue;
-  const scene=build(venue.type,geometry(false),atlas,venue);
-  scene.venueScene=true;scene.viewDistance??=54;
-  const p=stateFor(scene),held=new Set(),root=document.createElement('section');
-  if(resume?.id===venue.id&&Number.isFinite(resume.x)&&Number.isFinite(resume.z)&&openFloor(scene,resume.x,resume.z)){
-    p.x=resume.x;p.z=resume.z;if(Number.isFinite(resume.a))p.a=wrap(resume.a);
-    if(Number.isFinite(resume.pitch))p.pitch=Math.max(-.78,Math.min(.78,resume.pitch));
-  }
-  const saveRoom=()=>{try{localStorage.setItem('ld-public-room',JSON.stringify({id:venue.id,x:p.x,z:p.z,a:p.a,pitch:p.pitch}))}catch{}};
+  const campus=await loadCampus(venue),byId=new Map(campus.sections.map(s=>[s.id,s]));
+  const held=new Set(),root=document.createElement('section'),tourKey='ld-campus-tour-'+venue.id;
+  const savedTour=read(tourKey),validTour=savedTour&&Number.isInteger(savedTour.i)&&savedTour.i>=0&&savedTour.i<=campus.sections.length;
+  let tour=validTour?{i:savedTour.i,j:Number.isFinite(savedTour.j)?Math.max(0,Math.floor(savedTour.j)):0,metres:Number.isFinite(savedTour.metres)?Math.max(0,savedTour.metres):0,started:true,done:!!savedTour.done,active:false}:{i:0,j:0,metres:0,started:false,active:false,done:false};
   root.className='ld-room publicVenue';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',venue.name);
-  root.innerHTML='<style>'+roomStyle+'</style><canvas class="venueWorld" aria-label="First-person venue"></canvas><div class="room-top"><div class="room-title"><small></small><b></b><span></span></div><div class="venueTools"><button class="room-exit floorOpen">Floor plan</button><button class="room-exit outside">Exit</button></div></div><div class="room-pad" aria-label="Walk" role="application"><i></i></div><div class="room-hint">Move with the pad · Drag to look</div><button class="room-use" hidden></button><p class="room-msg" role="status" hidden></p><section class="floorSheet" hidden><header><div><small></small><h2>Floor plan</h2></div><button class="floorClose">Back</button></header><div class="floorBody"><canvas class="floorMap" aria-label="Venue floor plan"></canvas><div class="floorList"></div></div><footer><span class="floorCaption"></span><button class="walkTo" disabled>Walk there</button></footer></section>';
-  const el=s=>root.querySelector(s),canvas=el('.venueWorld'),subtitle=el('.room-title span'),pad=el('.room-pad'),knob=el('.room-pad i'),use=el('.room-use'),msg=el('.room-msg'),plan=el('.floorSheet'),list=el('.floorList'),map=el('.floorMap'),walk=el('.walkTo'),caption=el('.floorCaption');
-  el('.room-title small').textContent=venue.area;el('.room-title b').textContent=venue.name;el('.floorSheet small').textContent=venue.name;
-  const paint=renderer(canvas,scene);
-  let alive=true,id,stamp=0,simTime=0,drawAt=0,msgUntil=0,padId=null,look=null,joyX=0,joyY=0,target=null,trail=null,next=0,chosen=null,preview=null,near=null,arcade=null,loadingArcade=false,nextSound=1.4,soundIndex=0;
-  const visited=n=>game.city.record.stops.includes(venue.id+'/'+n.label);
-  function notice(s,seconds=6){msg.hidden=false;msg.textContent=s;msgUntil=performance.now()+seconds*1000}
+  root.innerHTML='<style>'+roomStyle+'</style><canvas class="venueWorld" aria-label="First-person venue"></canvas><div class="room-top"><div class="room-title"><small></small><b></b><span></span></div><div class="venueTools"><button class="room-exit floorOpen">Floor plan</button><button class="room-exit outside">Exit</button></div></div><div class="room-pad" aria-label="Walk" role="application"><i></i></div><button class="pace" aria-pressed="false">Jog</button><div class="room-hint">Move with the pad · Drag to look</div><button class="room-use" hidden></button><p class="room-msg" role="status" hidden></p>'+planMarkup;
+  const el=s=>root.querySelector(s),canvas=el('.venueWorld'),subtitle=el('.room-title span'),pad=el('.room-pad'),knob=el('.room-pad i'),use=el('.room-use'),msg=el('.room-msg'),pace=el('.pace');
+  el('.room-title b').textContent=venue.name;
+  let alive=true,frameId,stamp=0,simTime=0,drawAt=0,saveAt=0,msgUntil=0,padId=null,look=null,joyX=0,joyY=0,trail=null,next=0,target=null,near=null,arcade=null,loadingArcade=false,nextSound=1.4,soundIndex=0;
+  let section,scene,p,paint,trip=null,arrivedGate=null,jog=false,noProgress=0,pending=false;
+  const current=()=>({scene,section,player:p});
+  const stopKey=(id,n)=>id==='entry'?n.label:id+'/'+(n.zone||'')+'/'+n.label;
+  const visited=(id,n)=>!n.to&&game.city.record.stops.includes(venue.id+'/'+stopKey(id,n));
+  function save(){
+    if(!alive||!p)return;
+    write('ld-public-room',{id:venue.id,section:section.id,x:p.x,z:p.z,a:p.a,pitch:p.pitch});
+    if(tour.started)write(tourKey,{i:tour.i,j:tour.j,metres:tour.metres,done:tour.done});
+  }
+  function notice(s,seconds=5){msg.hidden=false;msg.textContent=s;msgUntil=performance.now()+seconds*1000}
   function clear(){held.clear();joyX=joyY=0;look=null;padId=null;knob.style.transform=''}
-  function cancelWalk(){trail=null;scene.marker=null;target=null}
-  function close(){
-    if(!alive)return;alive=false;cancelAnimationFrame(id);arcade?.();clear();
-    window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);
-    window.removeEventListener('blur',clear);window.removeEventListener('resize',planPaint);
-    window.removeEventListener('pagehide',saveRoom);document.removeEventListener('visibilitychange',onHide);
-    try{localStorage.removeItem('ld-public-room')}catch{}
-    root.remove();onExit();
-  }
-  function planPaint(){
-    if(plan.hidden)return;
-    const rect=map.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
-    const dpi=Math.min(2,devicePixelRatio||1);map.width=Math.round(w*dpi);map.height=Math.round(h*dpi);
-    const c=map.getContext('2d');c.scale(dpi,dpi);const [l,r,n,s]=scene.bounds,k=Math.min((w-24)/(r-l),(h-24)/(s-n));
-    const px=x=>(w-(r-l)*k)/2+(x-l)*k,pz=z=>(h-(s-n)*k)/2+(z-n)*k;
-    c.fillStyle='#172f36';c.fillRect(0,0,w,h);c.fillStyle='#bfd0bf';c.fillRect(px(l),pz(n),(r-l)*k,(s-n)*k);
-    c.fillStyle='#618475';for(const o of scene.obstacles)c.fillRect(px(o.l),pz(o.n),Math.max(1,(o.r-o.l)*k),Math.max(1,(o.s-o.n)*k));
-    if(preview?.length){c.lineWidth=3;c.strokeStyle='#f9b842';c.beginPath();c.moveTo(px(p.x),pz(p.z));for(const v of preview)c.lineTo(px(v.x),pz(v.z));c.stroke()}
-    for(const node of scene.nodes){
-      c.beginPath();c.fillStyle=node===chosen?'#ffb957':visited(node)?'#557364':'#f9f1d6';c.strokeStyle='#263f3f';c.lineWidth=1.5;c.arc(px(node.x),pz(node.z),node===chosen?5.5:3.8,0,Math.PI*2);c.fill();c.stroke();
+  function dropTrail(){trail=target=null;next=noProgress=0;if(scene)scene.marker=null}
+  function takeOver(){dropTrail();trip=null;tour.active=false;pending=false}
+  function enter(id,from,snapshot){
+    const dest=byId.get(id);
+    if(!dest)return false;
+    const nextScene=dest.build(geometry(false),atlas,venue);
+    const gates=nextScene.gates||[],landing=gates.find(g=>g.to===from);
+    nextScene.venueScene=true;nextScene.viewDistance??=65;
+    const nextPlayer=stateFor(nextScene);
+    if(landing)Object.assign(nextPlayer,{x:landing.x,z:landing.z,a:landing.a||0});
+    if(snapshot&&Number.isFinite(snapshot.x)&&Number.isFinite(snapshot.z)&&openFloor(nextScene,snapshot.x,snapshot.z)){
+      nextPlayer.x=snapshot.x;nextPlayer.z=snapshot.z;
+      if(Number.isFinite(snapshot.a))nextPlayer.a=wrap(snapshot.a);
+      if(Number.isFinite(snapshot.pitch))nextPlayer.pitch=Math.max(-.78,Math.min(.78,snapshot.pitch));
     }
-    c.save();c.translate(px(p.x),pz(p.z));c.rotate(p.a);c.fillStyle='#153f77';c.strokeStyle='#fff';c.lineWidth=1.6;c.beginPath();c.moveTo(0,-7);c.lineTo(4.8,4.8);c.lineTo(0,2.5);c.lineTo(-4.8,4.8);c.closePath();c.fill();c.stroke();c.restore();
-    map.onclick=e=>{const box=map.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top;const best=scene.nodes.reduce((a,b)=>Math.hypot(px(b.x)-x,pz(b.z)-y)<Math.hypot(px(a.x)-x,pz(a.z)-y)?b:a);select(best)};
+    const draw=renderer(canvas,nextScene);
+    dropTrail();clear();section=dest;scene=nextScene;p=nextPlayer;paint=draw;simTime=0;stamp=0;drawAt=0;saveAt=performance.now()+8000;nextSound=2;near=null;use.hidden=true;use.textContent='';arrivedGate=gates.find(g=>dist(g,p)<2.8)||null;
+    el('.room-title small').textContent=campus.sections.length>1?section.name+' · '+section.level:venue.area;
+    root.dataset.section=section.id;save();return true;
   }
-  function select(n){
-    chosen=n;preview=routeToNode(scene,p,n);walk.disabled=preview===null;
-    for(const b of list.children)b.setAttribute('aria-pressed',String(scene.nodes[Number(b.dataset.index)]===n));
-    caption.textContent=preview===null?'This approach is blocked.':(n.zone||n.label)+' · '+Math.ceil(preview.reduce((d,v,i)=>d+dist(i?preview[i-1]:p,v),0))+' m';
-    planPaint();
+  function preview(id){
+    if(section.id===id)return scene;
+    const other=byId.get(id).build(geometry(false),planAtlas,venue);
+    const {bounds,obstacles,nodes,gates,walkPaths}=other;return {bounds,obstacles,nodes,gates,walkPaths};
   }
-  function openPlan(){
-    clear();cancelWalk();msg.hidden=true;plan.hidden=false;chosen=null;preview=null;list.replaceChildren();caption.textContent='Choose a stop on the floor plan.';walk.disabled=true;
-    scene.nodes.forEach((node,i)=>{const b=document.createElement('button');b.textContent=(visited(node)?'✓ ':'')+(node.zone?node.zone+' · ':'')+node.label;b.dataset.index=i;b.onclick=()=>select(node);list.append(b)});
-    planPaint();
+  function setTarget(n,kind){
+    if(!n)return false;const path=routeToNode(scene,p,n);if(path===null)return false;
+    target={node:n,kind};scene.marker={...n,y:n.y??1.25};trail=path;next=0;noProgress=0;return true;
   }
-  el('.floorOpen').onclick=openPlan;el('.floorClose').onclick=()=>{plan.hidden=true;root.focus({preventScroll:true})};el('.outside').onclick=close;
-  walk.onclick=()=>{if(preview===null||!chosen)return;plan.hidden=true;target=chosen;scene.marker=chosen;trail=preview;next=0;root.focus({preventScroll:true})};
+  function guide(){
+    pending=false;
+    if(tour.active&&tour.i>=campus.sections.length){tour.done=true;tour.active=false;save();notice('Full walking tour complete.',8);return}
+    const to=tour.active?campus.sections[tour.i].id:trip?.id;
+    if(!to)return;
+    let ok=false;
+    if(to!==section.id){
+      const via=viaSection(campus,section.id,to);
+      ok=setTarget(scene.gates?.find(g=>g.to===via),'cross');
+    }else if(tour.active){
+      const points=scene.tour||[];
+      if(tour.j>=points.length){tour.i++;tour.j=0;save();pending=true;return}
+      ok=setTarget(points[tour.j],'tour');
+    }else if(trip.n){
+      const goal=trip.n,n=goal.to?scene.gates?.find(v=>v.to===goal.to):scene.nodes.find(v=>v.x===goal.x&&v.z===goal.z&&v.label===goal.label);
+      ok=setTarget(n,n?.to?'gate':'stop');
+    }else{trip=null;return}
+    if(!ok){takeOver();notice('The route is unavailable from here. Choose another passage on the floor plan.')}
+  }
+  function finishLeg(){
+    const {node:n,kind}=target;dropTrail();
+    if(kind==='gate'||kind==='cross'){
+      const from=section.id;enter(n.to,from);
+      if(kind==='gate')trip=null;
+      pending=!!trip||tour.active;return;
+    }
+    const face=n.focus||n;if(dist(p,face)>.08)p.a=Math.atan2(face.x-p.x,p.z-face.z);
+    if(kind==='tour'){tour.j++;save();pending=true}else trip=null;
+  }
+  const plan=bindCampusPlan(root,{campus,venue,current,visited,preview,tour:()=>tour,pauseWalk(){clear();msg.hidden=true},resumeWalk(){},
+    jump(id){takeOver();enter(id,section.id);notice(section.name)},
+    navigate(id,n=null){takeOver();trip={id,n};guide()},
+    toggleTour(){
+      const was=tour.active;takeOver();
+      if(was){save();notice('Walking tour paused. Resume it from the floor plan.');return}
+      if(tour.done)tour={i:0,j:0,metres:0,done:false};
+      tour.active=tour.started=true;guide();save();
+    }
+  });
+  function close(){
+    if(!alive)return;save();alive=false;cancelAnimationFrame(frameId);arcade?.();clear();plan.destroy();
+    window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',clear);window.removeEventListener('resize',plan.paint);
+    window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',onHide);
+    try{localStorage.removeItem('ld-public-room')}catch{}root.remove();onExit();
+  }
+  el('.floorOpen').onclick=plan.open;el('.outside').onclick=close;
+  pace.onclick=()=>{jog=!jog;pace.setAttribute('aria-pressed',String(jog));pace.textContent=jog?'Walk':'Jog'};
   async function interact(){
-    if(!alive||!plan.hidden||arcade||loadingArcade)return;
-    const n=near;if(!n)return;
-    game.city.stop(venue.id,n.label);cancelWalk();
+    if(!alive||plan.visible||arcade||loadingArcade||!near)return;
+    const n=near;takeOver();
+    if(n.to){enter(n.to,section.id);return}
+    game.city.stop(venue.id,stopKey(section.id,n));
     if(n.action==='arcade'){
       clear();loadingArcade=true;
       try{
@@ -74,60 +121,71 @@ export async function openVenue(venue,game,onExit,audio,resume=null){
       return;
     }
     if(n.focus){p.a=Math.atan2(n.focus.x-p.x,p.z-n.focus.z);if(Number.isFinite(n.focus.y))p.pitch=Math.max(-.45,Math.min(.5,Math.atan2(n.focus.y-1.59,Math.max(1,dist(p,n.focus)))))}
-    scene.present?.(n,simTime);
-    audio?.venueSound?.(venue.type,'use');
-    const reply=n.action?game.city.use(n.action,venue):'';
-    notice(reply||n.message||n.label,7);use.blur();
+    scene.present?.(n,simTime);audio?.venueSound?.(venue.type,'use');
+    notice((n.action?game.city.use(n.action,venue):'')||n.message||n.label,7);use.blur();
   }
   use.onclick=interact;
   function key(e){
-    if(!alive||arcade||loadingArcade||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if(k==='tab')return;
+    if(!alive||arcade||loadingArcade||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
+    if(k==='tab'||(plan.visible&&document.activeElement?.tagName==='SELECT'&&k!=='escape'&&k!=='m'))return;
     if((k==='enter'||k===' ')&&document.activeElement?.tagName==='BUTTON')return;
     e.stopImmediatePropagation();e.preventDefault();if(e.type==='keyup'){held.delete(k);return}if(e.repeat)return;
-    if(k==='escape'){if(!plan.hidden){plan.hidden=true;return}close();return}
-    if(k==='m'){if(plan.hidden)openPlan();else plan.hidden=true;return}if(!plan.hidden)return;
-    if(k==='e'||k===' '){interact();return}if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)){cancelWalk();held.add(k)}
+    if(k==='escape'){if(plan.visible){plan.close();return}close();return}
+    if(k==='m'){if(plan.visible)plan.close();else plan.open();return}if(plan.visible)return;
+    if(k==='e'||k===' '){interact();return}
+    if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)){takeOver();held.add(k)}
   }
   function padMove(e){if(e.pointerId!==padId)return;const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.37),y=(r.top+r.height/2-e.clientY)/(r.height*.37),m=Math.max(1,Math.hypot(x,y));joyX=x/m;joyY=y/m;knob.style.transform='translate('+joyX*23+'px,'+(-joyY*23)+'px)'}
-  pad.onpointerdown=e=>{if(padId!==null)return;e.preventDefault();cancelWalk();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e)};pad.onpointermove=padMove;
+  pad.onpointerdown=e=>{if(padId!==null)return;e.preventDefault();takeOver();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e)};pad.onpointermove=padMove;
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===padId){padId=null;joyX=joyY=0;knob.style.transform=''}};
-  canvas.onpointerdown=e=>{if(look)return;cancelWalk();e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};
+  canvas.onpointerdown=e=>{if(look)return;takeOver();e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};
   canvas.onpointermove=e=>{if(look?.id!==e.pointerId)return;p.a-=.006*(e.clientX-look.x);p.pitch=Math.max(-.78,Math.min(.78,p.pitch+(e.clientY-look.y)*.0046));look.x=e.clientX;look.y=e.clientY};
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(look?.id===e.pointerId)look=null};
-  let lastLabel='',noProgress=0;
   function frame(now){
-    if(!alive)return;const dt=stamp?Math.min(.12,(now-stamp)/1000):0;stamp=now;
-    if(plan.hidden&&!document.hidden&&!arcade&&!loadingArcade){
-      simTime+=dt;if(simTime>nextSound){audio?.venueSound?.(venue.type,soundIndex++);nextSound=simTime+3.8+Math.random()*2.6}let dx=0,dz=0;
+    if(!alive)return;const dt=stamp?Math.max(0,Math.min(.12,(now-stamp)/1000)):0;stamp=now;
+    if(!plan.visible&&!document.hidden&&!arcade&&!loadingArcade){
+      if(pending)guide();
+      simTime+=dt;if(simTime>nextSound){audio?.venueSound?.(venue.type,soundIndex++);nextSound=simTime+3.8+Math.random()*2.6}
+      const speed=jog||held.has('shift')?joggingPace:walkingPace;
+      let dx=0,dz=0;
       if(trail&&target){
         const q=trail[next];
-        if(!q||dist(p,target)<.72){
-          const face=target.focus||target;if(dist(p,face)>.08)p.a=Math.atan2(face.x-p.x,p.z-face.z);
-          cancelWalk();noProgress=0;
-        }else{
-          const d=dist(p,q),step=Math.min(d,dt*6.8);
-          if(d<.16)next++;else{dx=(q.x-p.x)*step/d;dz=(q.z-p.z)*step/d;p.a+=wrap(Math.atan2(dx,-dz)-p.a)*Math.min(1,dt*7)}
+        if(!q)finishLeg();
+        else{
+          const d=dist(p,q),m=Math.min(d,dt*speed);
+          if(d<.025)next++;
+          else{dx=(q.x-p.x)*m/d;dz=(q.z-p.z)*m/d;p.a+=wrap(Math.atan2(dx,-dz)-p.a)*Math.min(1,dt*7)}
         }
       }else{
-        const f=joyY+Number(held.has('w')||held.has('arrowup'))-Number(held.has('s')||held.has('arrowdown')),s=joyX+Number(held.has('d'))-Number(held.has('a')),v=dt*(held.has('shift')?6:4.6)/Math.max(1,Math.hypot(f,s));
+        const f=joyY+Number(held.has('w')||held.has('arrowup'))-Number(held.has('s')||held.has('arrowdown')),s=joyX+Number(held.has('d'))-Number(held.has('a')),v=dt*speed/Math.max(1,Math.hypot(f,s));
         p.a+=(Number(held.has('arrowright'))-Number(held.has('arrowleft')))*dt*1.75;
         dx=(Math.sin(p.a)*f+Math.cos(p.a)*s)*v;dz=(-Math.cos(p.a)*f+Math.sin(p.a)*s)*v;
       }
-      const x=p.x,z=p.z;const sub=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.17));for(let i=0;i<sub;i++)move(scene,p,dx/sub,dz/sub);
-      p.walking=Math.hypot(x-p.x,z-p.z)>.002;if(p.walking)p.step+=dt*8;
-      if(trail&&Math.hypot(dx,dz)>.02){noProgress=p.walking?0:noProgress+dt;if(noProgress>1){cancelWalk();notice('Path obstructed. Choose another approach.');noProgress=0}}
-      near=nearest(scene,p);const price=near?.action?game.city.price(near.action,venue):0;
-      const label=near?(near.label+(price?' · $'+price:'')):'';
-      if(label!==lastLabel){lastLabel=label;use.hidden=!near;use.textContent=label}
-      subtitle.textContent=target?'Walking to '+(target.zone||target.label):near?(near.zone||near.label):venue.area+' · $'+Math.floor(game.cash);
+      const start={x:p.x,z:p.z},sub=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.14));for(let i=0;i<sub;i++)move(scene,p,dx/sub,dz/sub);
+      const moved=dist(p,start);p.walking=moved>.001;if(p.walking){p.step+=moved*5.3;if(tour.active)tour.metres+=moved}
+      if(trail&&Math.hypot(dx,dz)>.01){noProgress=p.walking?0:noProgress+dt;if(noProgress>1){takeOver();notice('Path obstructed. Choose another approach.')}}
+      const service=nearest(scene,p),gates=scene.gates||[];
+      if(arrivedGate&&dist(arrivedGate,p)>3)arrivedGate=null;
+      const gate=gates.reduce((best,g)=>dist(g,p)<2.12&&(!best||dist(g,p)<dist(best,p))?g:best,null);
+      near=gate&&(!service||dist(p,gate)<dist(p,service))?gate:service;
+      if(gate&&gate!==arrivedGate&&!trail&&!trip&&!tour.active&&p.walking&&dist(gate,p)<.86){enter(gate.to,section.id);near=null}
+      const price=near?.action?game.city.price(near.action,venue):0;
+      const label=near?(near.to?'Enter '+byId.get(near.to).name:near.label+(price?' · $'+price:'')):'';
+      if(use.textContent!==label){use.hidden=!near;use.textContent=label}
+      const n=target?.node;
+      const status=n?(tour.active?'Tour · ':'Walking to ')+(n.to?byId.get(n.to).name:n.name||n.zone||n.label||section.name):near?(near.zone||near.label||byId.get(near.to)?.name):'$'+Math.floor(game.cash)+' · '+(campus.sections.length>1?'Explore on foot':venue.area);
+      if(subtitle.textContent!==status)subtitle.textContent=status;
       if(now>msgUntil)msg.hidden=true;if(simTime>7)el('.room-hint').hidden=true;
       if(now-drawAt>=31){paint(p,simTime,false);drawAt=now}
+      if(now>saveAt){save();saveAt=now+8000}
     }
-    id=requestAnimationFrame(frame);
+    frameId=requestAnimationFrame(frame);
   }
-  function onHide(){clear();if(document.hidden)saveRoom()}
-  window.addEventListener('pagehide',saveRoom);document.addEventListener('visibilitychange',onHide);
-  window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);window.addEventListener('blur',clear);window.addEventListener('resize',planPaint);
-  document.getElementById('app').append(root);root.tabIndex=-1;root.focus({preventScroll:true});game.city.visit(venue.id);saveRoom();id=requestAnimationFrame(frame);
+  function onHide(){clear();if(document.hidden)save()}
+  const remembered=resume?.id===venue.id?resume:null;
+  enter(byId.has(remembered?.section)?remembered.section:campus.sections[0].id,null,remembered);
+  window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',onHide);
+  window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);window.addEventListener('blur',clear);window.addEventListener('resize',plan.paint);
+  document.getElementById('app').append(root);root.tabIndex=-1;root.focus({preventScroll:true});game.city.visit(venue.id);frameId=requestAnimationFrame(frame);
   return close;
 }

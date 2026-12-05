@@ -106,13 +106,17 @@ export function venueFittings(g,atlas,style){
     solid(x,z,w,.95,1.00,col);box(x,1.03,z,w+.14,.11,1.08,'#d7c7a8');box(x,.23,z+.485,w-.2,.15,.035,'#8d8269');
     box(x+w*.23,1.27,z,.56,.33,.10,'#3f4b4d');box(x+w*.23,1.26,z+.053,.46,.23,.012,'#92aeac');box(x+w*.23,1.10,z,.10,.16,.13,'#6c7776');
   }
-  function shelf(x,z,w,h,kind,side=false){
+  function shelf(x,z,w,h,kind,side=false,both=false){
     if(!products.has(kind))products.set(kind,goodsTexture(atlas,kind));
     const depth=.92;
     solid(x,z,side?depth:w,side?w:depth,h,kind==='books'?wood:'#696f66');
     box(x,h+.03,z,side?depth+.11:w+.12,.10,side?w+.12:depth+.11,'#b8a484');
     if(side)plaque(x+depth*.51,h*.50,z,w-.13,h-.1,products.get(kind),{side:'left'});
     else plaque(x,h*.50,z+depth*.51,w-.13,h-.10,products.get(kind));
+    if(both){
+      if(side)plaque(x-depth*.51,h*.50,z,w-.13,h-.10,products.get(kind),{side:'right'});
+      else plaque(x,h*.50,z-depth*.51,w-.13,h-.10,products.get(kind),{side:'back'});
+    }
   }
   function node(x,z,label,message,action,zone,focus){
     g.node(x,z,1.25,'service',label);Object.assign(g.nodes.at(-1),{message,action,zone,focus:focus||{x,z:z-2,y:1.42}});
@@ -127,6 +131,7 @@ export function venueFittings(g,atlas,style){
     let last=-10;
     anim.push((t,p)=>{
       const wave=path?Math.sin(t*path.rate+(path.phase||0)):0,ox=x+(path?.dx||0)*wave,oz=z+(path?.dz||0)*wave;
+      if(p&&Math.hypot(ox-p.x,oz-p.z)>65)return;
       if(t-last<(p&&Math.hypot(ox-p.x,oz-p.z)>22?.25:.095))return;
       last=t;const going=path?Math.cos(t*path.rate+(path.phase||0)):0,a=path?Math.atan2(path.dx,-path.dz)+(going<0?Math.PI:0):yaw;
       person.walk=path?t*6:0;const m=actorMovement(person,t);

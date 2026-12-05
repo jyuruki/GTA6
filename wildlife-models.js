@@ -1,3 +1,4 @@
+import {regionalSpecies} from './wildlife-species.js';
 // Local Z is the animal's nose. Parts share pivoted vertices so that a stride,
 // fin stroke or tentacle wave moves the silhouette as well as the body.
 const tau=2*Math.PI;
@@ -156,7 +157,7 @@ function octopus(m){
     m.limb(pt(.56,.10,.13),pt(.89,.065,.31),.106,.056,terr,b);
     m.limb(pt(.89,.065,.31),pt(1.06,.19,.49),.055,.016,'#d69b79',b);}
 }
-const builders={giraffe,elephant,zebra,flamingo,gator,tortoise:m=>shellback(m),shark:m=>fish(m,true),reef:m=>fish(m),ray,jelly,octopus,turtle:m=>shellback(m,true)};
+const builders={...regionalSpecies(foot,eyes),giraffe,elephant,zebra,flamingo,gator,tortoise:m=>shellback(m),shark:m=>fish(m,true),reef:m=>fish(m),ray,jelly,octopus,turtle:m=>shellback(m,true)};
 const meshes=new Map();
 export function placeAnimal(g,kind,site){
   if(!meshes.has(kind)){const m=sculpt();builders[kind](m);meshes.set(kind,m);}

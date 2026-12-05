@@ -1,5 +1,7 @@
 export const venueNames={zoo:'Zoo',aquarium:'Aquarium',mall:'Mall',hospital:'Hospital',police:'Police station',grocery:'Grocery store',convenience:'Convenience store',gas:'Gas station'};
-const details={zoo:'Walk the habitat trails and meet the keepers at the viewing rails.',aquarium:'Explore the galleries and meet the aquarists at the tanks.',mall:'Browse the shops, eat in the food court, or play the arcade cabinet.',hospital:'Visit the reception desk for a health check or treatment.',police:'Visit the public counter to file a traffic report.',grocery:'Pick up groceries for the road.',convenience:'Stock your bag with snacks and drinks.',gas:'Pull up beside a pump to refuel, or visit the station shop.'};
+import {campusDistances} from './campus-distances.js';
+import {displayMetres,walkTime} from './campus-network.js';
+const details={zoo:'Follow the habitat trails through wetlands, savanna, forest and field stations.',aquarium:'Explore the shore, reef, kelp forests, open water and deep-sea galleries.',mall:'Explore four shopping levels with open storefronts, anchor courts, a cinema and an arcade.',hospital:'Visit reception, the outpatient clinics, rehabilitation gardens and patient pavilions.',police:'Visit the public counter, records offices, community classrooms and civic forum.',grocery:'Explore the market hall, fresh-food pavilion, bakehouse and food court.',convenience:'Visit the neighborhood shop, roadside market and lunch terrace.',gas:'A compact station with pumps, a store and an optional till robbery.'};
 export function bindDirectory(world,game,ui){
   const root=document.querySelector('#cityDirectory'),filter=root.querySelector('select'),list=root.querySelector('.directoryList'),name=root.querySelector('.directoryName'),detail=root.querySelector('.directoryDetail'),tools=root.querySelector('.directoryActions');
   const dist=v=>Math.hypot(game.player.x-v.parking.x,game.player.z-v.parking.z);
@@ -7,7 +9,7 @@ export function bindDirectory(world,game,ui){
   option('all','All places');for(const [id,type] of Object.entries(venueNames))option(id,type);
   let selected=null;
   function choose(v){
-    selected=v;name.textContent=v.name;detail.textContent=v.area+' · '+details[v.type];tools.hidden=false;
+    selected=v;name.textContent=v.name;const metres=campusDistances[v.id];detail.textContent=v.area+' · '+details[v.type]+(metres?' Full walk '+displayMetres(metres)+' · '+walkTime(metres)+'.':'');tools.hidden=false;
     for(const b of list.children)b.setAttribute('aria-pressed',String(b.dataset.id===v.id));
     const t=root.querySelector('.directoryTravel');t.disabled=game.sideActive;t.textContent=game.sideActive?'Finish current job to travel':'Travel here';
   }

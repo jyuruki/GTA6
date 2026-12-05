@@ -31,3 +31,13 @@ test('refueling checks the actual forecourt and restores the purchased fuel on r
     game.vehicle.fuel=0;assert.ok(game.emergencyFuel());assert.equal(game.fuel,12);assert.equal(game.emergencyFuel(),false);
   }finally{game.destroy();if(previous)globalThis.localStorage=previous;else delete globalThis.localStorage}
 });
+
+test('the optional station till job triggers a wanted star and cannot be collected twice on reload',()=>{
+  const g={cash:50,elapsedSeconds:15,sideActive:false};let alarms=0,saves=0;
+  const service=createCityServices(g,()=>null,()=>saves++,()=>alarms++);
+  const venue={id:'gulfstar',type:'gas'};
+  service.use('till',venue);assert.equal(g.cash,85);assert.equal(alarms,1);
+  service.restore(JSON.parse(JSON.stringify(service.record)));service.use('till',venue);assert.equal(g.cash,85);
+  g.elapsedSeconds=950;g.sideActive=true;service.use('till',venue);assert.equal(g.cash,85);
+  g.sideActive=false;service.use('till',venue);assert.equal(g.cash,120);assert.equal(saves,2);
+});

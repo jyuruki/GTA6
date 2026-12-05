@@ -7,6 +7,7 @@ import {createCameraClip} from './camera.js';
 import {createRenderer} from './render.js';
 import {createGame} from './sim.js';
 import {createMaps,createAerial} from './maps.js';
+import {bindVenueMapControls} from './venue-map-controls.js';
 import {createSound} from './sound.js';
 import {voicedLine} from './dialogue-audio.js';
 import {stageValetScene,walkingDirection} from './hotel-presentation.js';
@@ -101,6 +102,9 @@ function choosePin(p,place=null){
  const road=game.snapToRoad(p);
  pin={x:road.x,z:road.z,name:place?.name||'Map waypoint',place,snapDistance:dist(p,road),color:'#7aefd9'};
  mapPaint();
+}
+function pinVenue(v){
+ const place=world.places.find(p=>p.id===v.id);maps.focusPlace(v.door);choosePin(v.road,place);
 }
 function listPlaces(){
  const list=$('placeList');list.replaceChildren();
@@ -299,7 +303,9 @@ atlasCanvas.onpointerup=e=>{
  if(atlasDrag?.id!==e.pointerId)return;
  const d=atlasDrag;atlasDrag=null;
  if(d.dragged)return;
- const rect=atlasCanvas.getBoundingClientRect(),q=maps.pick(e.clientX-rect.left,e.clientY-rect.top);
+ const rect=atlasCanvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+ const venue=maps.venueAt(x,y);if(venue){pinVenue(venue);return}
+ const q=maps.pick(x,y);
  if(q)choosePin(q);else setText('mapInstruction','Tap inside the map to place a road waypoint.');
 };
 atlasCanvas.onlostpointercapture=atlasCanvas.onpointercancel=e=>{if(atlasDrag?.id===e.pointerId)atlasDrag=null};
@@ -632,6 +638,7 @@ async function initialize(){
   garagePlace=world.places.find(p=>p.id==='garage')||world.places.find(p=>p.id==='marina');
   listPlaces();setText('loadstatus','');setText('storyText',game.canContinue?'Continue':'Play story');$('story').disabled=$('free').disabled=false;
   if(statewide){
+    bindVenueMapControls(world,maps,{open:openMap,select:pinVenue,refresh,redraw:mapPaint});
     start('free');
     const url=new URL(location.href),destination=url.searchParams.get('place');
     const place=destination&&world.places.find(p=>p.id===destination);

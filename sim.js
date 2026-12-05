@@ -433,7 +433,7 @@ export function createGame(world, callbacks={}) {
   const signal=name=>callbacks.event?.(name);
   const isWater=p=>world.ground(p.x,p.z)==='water';
   const inBounds=(p,r=1)=>p.x>=world.bounds.minX+r&&p.x<=world.bounds.maxX-r&&p.z>=world.bounds.minZ+r&&p.z<=world.bounds.maxZ-r;
-  const city=createCityServices(s,()=>activeCar||parkedCar,save);
+  const city=createCityServices(s,()=>activeCar||parkedCar,save,()=>setHeat(Math.min(5,Math.ceil(heatMeter)+1)));
   const safe=(p,r=.4)=>inBounds(p,r)&&!spatial.hit(p,r);
   const step=()=>missionOn?campaigns[story]?.steps[stage]:null;
   const currentStep=()=>side||step();

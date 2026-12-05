@@ -12,24 +12,32 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 | City free roam | Drive, walk, switch characters, enter vehicles, collect film rolls, and take cab fares. Optional jobs include Gone Fishing, Just a Scratch and Gear Up. |
 | State drive | Explore a poster-scale reconstruction of Leonida's coastline, islands, settlements and main roads. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. **Fast travel** jumps to a named destination. Pick up a hotel valet shift at Ocean Beach, or head down to Key Lento for two waterfront jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
 
-## City directory and public interiors
+## Minimap, public campuses and walking tours
 
-[Open the city directory](https://jyuruki.github.io/GTA6/?map=leonida&directory=1) to find 13 public destinations. Filter by type, select a location, and set a waypoint or travel to its visitor parking. Exit the car and walk to the signed entrance. The directory is also available from the title screen and the State Drive pause menu.
+[Open the city directory](https://jyuruki.github.io/GTA6/?map=leonida&directory=1) to set a driving waypoint or travel to customer parking. All 13 venues have category icons on the street minimap and road atlas. Tap **13 places** beside the street minimap for a statewide view. Tap a venue symbol to select its named route, or filter the road atlas by category. Both Keys locations have their own pins.
 
-| Destination | Activities |
-| --- | --- |
-| [Sundown Wildlife Park](https://jyuruki.github.io/GTA6/?map=leonida&place=sundownzoo&time=daylight) in Rockridge | Walk six habitats with giraffes, flamingos, elephants, zebras, alligators and tortoises. Join a keeper presentation at a viewing rail. |
-| [Blue Current Aquarium](https://jyuruki.github.io/GTA6/?map=leonida&place=bluecurrent&time=daylight) in Washington Beach | Visit six galleries with sharks, reef fish, rays, moon jellies, sea turtles and octopuses. Use the viewing window prompts to watch an aquarist presentation. |
-| [Palmetto Galleria](https://jyuruki.github.io/GTA6/?map=leonida&place=palmettomall&time=daylight) in Downtown Vice City | Explore eight walk-in tenants. Buy a book or shirt, eat in the food court, see the original short film *Night Ferry*, or play five rounds of *Tide Runner* at Pulse Arcade. |
-| Vice City Medical Center and Gellhorn Community Hospital | Check in at reception for a free health check or $18 treatment when injured. |
-| Vice Beach Police Station and Ambrosia County Station | File a traffic report at the public counter and receive a numbered reference. |
-| Palm Grove Market and Harbor Fresh Grocery | Buy three grocery servings for $12. Keep food in your bag and use it later to regain health. |
-| Corner 24 and The Key Pantry | Pick up snacks and coffee for the road. |
-| Gulfstar Service and Overseas Fuel & Bait | Refuel from the parked car using the separate pump button, or walk inside and pay the cashier. |
+| Place | Public layout | Full walking tour |
+| --- | --- | --- |
+| [Palmetto Galleria](https://jyuruki.github.io/GTA6/?map=leonida&place=palmettomall&time=daylight) in Downtown Vice City | Entry atrium with eight tenants and 12 additional wings across four levels. The wings hold 96 enterable fitted retail and leisure spaces, including Harbour Arcade, Makers’ Court, Food Terraces, Picture Palace and Sky Gardens. Tide Runner at Pulse Arcade and the animated short Night Ferry at Beacon Cinema remain playable in the entry atrium. | 11.92 km · 2 h 17 min |
+| [Sundown Wildlife Park](https://jyuruki.github.io/GTA6/?map=leonida&place=sundownzoo&time=daylight) in Rockridge | Welcome court and eleven connected districts. Walk geographic habitat loops through wetlands, tropical canopy, African grasslands and alpine terrain, with keeper stations, viewing rails and cross-trails. | 12.08 km · 2 h 19 min |
+| [Blue Current Aquarium](https://jyuruki.github.io/GTA6/?map=leonida&place=bluecurrent&time=daylight) in Washington Beach | Welcome galleries plus eleven coastal and ocean districts. Follow kelp galleries, open-water viewing windows, reef exhibits and deep-sea galleries. | 12.31 km · 2 h 22 min |
+| Vice City Medical Center and Gellhorn Community Hospital | Ground-floor reception and twelve wings, including urgent care, medical imaging, outpatient clinics, rehabilitation, family areas and roof terraces. The clinical corridors have connected patient and day rooms. The nurse offers a free health check or $18 treatment when injured. | 11.84 km · 2 h 16 min each |
+| Vice Beach Police Station and Ambrosia County Station | Public lobby and twelve wings with records, traffic services, public meetings, a history gallery and community rooms. Follow the service street from records windows to the public hearing hall. The desk officer issues numbered reports. | 11.74 km · 2 h 15 min each |
+| Palm Grove Market and Harbor Fresh Grocery | Entrance shop and three larger halls with fresh-food counters, stocked aisles, a bakehouse and food court. A $12 basket contains three servings. | 3.23 km · 37 min each |
+| Corner 24 and The Key Pantry | Neighborhood shop, roadside market, lunch counter and terrace. | 713 m · 8 min each |
+| Gulfstar Service and Overseas Fuel & Bait | Compact station shop and pump forecourt. The pump quotes a refill price before purchase. An optional till robbery awards $35 and raises the wanted level. | Compact stop |
 
-Inside, use the thumb pad to walk and drag to look. **Floor plan** displays counters, shops and viewing stations. Select a stop, tap **Walk there**, and your character follows the walkways. Touch the pad or drag the view to take over. Tap the action at the destination to buy an item or join the presentation. **Exit** returns you to the same doorway. Reloading while inside resumes your visit. Purchases, visits, attended stops and arcade high scores are stored with your State Drive progress.
+[Compare the in-game mall, hospital and police floor plans](docs/civic-floor-plans.webp). Each example traces a walk through the modeled rooms of one ground-floor wing.
 
-Road cars use fuel while moving in State Drive. The dashboard shows the tank percentage. The pump quotes the refill price before purchase, works independently of the Exit button, and stops charging once the tank is full. An empty tank unlocks **Call roadside fuel assistance** in Pause for a 12% reserve. **Pause → Your bag & visits** lets you use provisions, check purchases and review your visit totals.
+After parking, exit the car and walk to the signed public entrance. Inside, use the thumb pad to walk and drag to look. The standard indoor pace is **1.45 m/s**. The **Jog** button switches to **4.6 m/s**. On the keyboard, use WASD to walk or hold Shift to jog.
+
+**Floor plan** shows the current section’s public paths, obstacles, services and connecting passages. **Wing map** shows how corridors, lifts and passages connect the whole venue. Choose a floor or wing to preview its layout. **Follow signs** walks through linked passages to reach a wing. **Walk there** guides you to a particular shop, department or exhibit. **Go now** is a fast transfer. You can also walk through a marked passage or use its entrance prompt yourself.
+
+**Start full walking tour** follows the actual paths through all the sections and their sights. Distances above include the walks into shops and galleries. Times are calculated from those collision-checked distances at normal pace. Touring progress is saved per venue. Reloading while inside restores your wing and position, and **Continue full tour** resumes a paused tour. Exit returns you to the original street entrance. Your parked vehicle, purchases, visits and arcade score stay with your State Drive save.
+
+The original fictional layouts draw on real visitor planning conventions. Mall of America uses multi-level retail circuits and anchor courts, Zoo Miami groups habitats by region, Georgia Aquarium organizes galleries by environment, and Mayo Clinic’s Jacksonville campus connects public buildings with enclosed walkways. [Mall of America visitor map](https://www.mallofamerica.com/sites/default/files/2026-03/MOA_SensoryGuide2026.pdf) · [Zoo Miami map](https://www.zoomiami.org/zoo-map) · [Georgia Aquarium visitor map](https://www.georgiaaquarium.org/wp-content/uploads/2022/04/GAQ_Map_v20_2022Update_MainMap_FINAL_8.5x11.pdf) · [Mayo Clinic campus guide](https://www.mayoclinic.org/patient-visitor-guide/florida/campus-buildings-maps)
+
+Road cars use fuel while moving in State Drive. The dashboard shows the tank percentage. A full tank stops further charges, and an empty tank unlocks **Call roadside fuel assistance** in Pause for a 12% reserve. **Pause → Your bag & visits** lets you use provisions, check purchases and review your visit totals.
 
 ## Storm Watch and tropical weather
 

@@ -7,7 +7,7 @@ import {openFloor,routeToNode} from '../venue-routes.js';
 const atlas=(width,height)=>({width,height,getContext:()=>null});
 const services={
   hospital:['treatment'],police:['report'],grocery:['groceries','snack'],
-  convenience:['snack','coffee','drink'],gas:['fuel','coffee','drink'],
+  convenience:['snack','coffee','drink'],gas:['fuel','coffee','drink','till'],
   mall:['book','apparel','arcade','shopping','meal','coffee']
 };
 
