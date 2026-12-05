@@ -163,7 +163,7 @@ export function installRoadside(mesh,world){
     occupy(o,o.r||Math.hypot(o.w||0,o.d||0)/2);
   }
   function fits(x,z,r=0.26,allowWater=false){
-    if(world.oceanHotel?.reserved(x,z,r))return false;
+    if(world.venueReserved?.(x,z,r)||world.oceanHotel?.reserved(x,z,r))return false;
     if((roadIndex.get(key(x,z))||[]).some(e=>roadDistance(x,z,e)<e.w/2+r+.12))return false;
     if(!allowWater&&(world.terrain?.(x,z)||world.ground?.(x,z))==='water')return false;
     return !(occupied.get(key(x,z))||[]).some(({o,r:bound})=>{

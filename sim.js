@@ -1,3 +1,4 @@
+import {createCityServices,roadFuel,fuelLevel} from './city-services.js';
 import {createWeather} from './weather.js';
 import {createValetJob} from './valet-job.js';
 import {createMarinaOuting} from './key-lento-job.js';
@@ -391,6 +392,9 @@ export function createGame(world, callbacks={}) {
   const player={...point(origin),a:origin.a||0,speed:0};
   const s={
     player,cars:fleet,people:[],fx,get items(){return packageDrop?films.concat(packageDrop):marina.active?marina.items:valet.active?valet.items:films;},status:'ready',health:100,cash:180,day:lastDay,time:0,elapsedSeconds:0,
+    get city(){return city},
+    get fuel(){return regional&&roadFuel(activeCar)?Math.round(fuelLevel(activeCar)*100):null},
+    emergencyFuel(){if(!regional||!roadFuel(activeCar)||fuelLevel(activeCar)>.015)return false;activeCar.fuel=.12;save();return true},
     get weather(){return weather.state;},
     setWeather(mode,immediate=false){
       if(!weather.setMode(mode,immediate))return false;
@@ -429,6 +433,7 @@ export function createGame(world, callbacks={}) {
   const signal=name=>callbacks.event?.(name);
   const isWater=p=>world.ground(p.x,p.z)==='water';
   const inBounds=(p,r=1)=>p.x>=world.bounds.minX+r&&p.x<=world.bounds.maxX-r&&p.z>=world.bounds.minZ+r&&p.z<=world.bounds.maxZ-r;
+  const city=createCityServices(s,()=>activeCar||parkedCar,save);
   const safe=(p,r=.4)=>inBounds(p,r)&&!spatial.hit(p,r);
   const step=()=>missionOn?campaigns[story]?.steps[stage]:null;
   const currentStep=()=>side||step();
@@ -453,7 +458,7 @@ export function createGame(world, callbacks={}) {
     if(!['coupe','sedan','sport','van','suv','taxi','police'].includes(data?.style)||!Number.isFinite(data.x)||!Number.isFinite(data.z))return null;
     const existing=fleet.find(c=>!c.driver&&c.style===data.style&&c.color===data.color&&distance(c,data)<.7);
     if(existing)return existing;
-    const v=car(data.style,data,data.a||0,data.color);restoreVehicleDamage(v,data);
+    const v=car(data.style,data,data.a||0,data.color);restoreVehicleDamage(v,data);v.fuel=fuelLevel(data);
     if(!spatial.canPlace(v,fleet,'land')){
       const spot=arrivalOnRoad(data,v);if(!spot)return null;Object.assign(v,spot);
     }
@@ -794,7 +799,7 @@ export function createGame(world, callbacks={}) {
   }
   function routeLength(){let n=0;for(let i=1;i<route.length;i++)n+=distance(route[i-1],route[i]);return n;}
   function bodySnapshot(v){
-    return {damage:v?.damaged||0,crush:v?.crush?.slice()||null,panelDepths:v?.panelDepths?.slice()||null};
+    return {fuel:roadFuel(v)?fuelLevel(v):undefined,damage:v?.damaged||0,crush:v?.crush?.slice()||null,panelDepths:v?.panelDepths?.slice()||null};
   }
   function parkedSnapshot(){
     if(activeCar||!parkedCar)return null;
@@ -952,7 +957,8 @@ export function createGame(world, callbacks={}) {
   function tickCar(dt,input) {
     if(activeCar.style==='seaplane'){fly(dt,input);return;}
     const v=activeCar,stats=handling[v.style]||handling.sedan;
-    const boat=v.style==='boat',throttle=clamp(+input.throttle||0,0,1),brake=clamp(+input.brake||0,0,1);
+    const powered=!regional||!roadFuel(v)||fuelLevel(v)>0;
+    const boat=v.style==='boat',throttle=powered?clamp(+input.throttle||0,0,1):0,brake=clamp(+input.brake||0,0,1);
     const hand=!!input.handbrake;
     steerNow+=(clamp(input.steer||0,-1,1)-steerNow)*(1-Math.exp(-dt*8.8));
     const onRoad=roadUnder(v),surface=boat?'water':onRoad?'paved':world.surface?.(v.x,v.z)||'grass';
@@ -962,7 +968,7 @@ export function createGame(world, callbacks={}) {
     const limit=stats[0]*(1-v.damaged*.27)*(boat||onRoad?1:v.style==='suv'?.88:.70);
     const before=v.speed,abs=Math.abs(before);
     if(throttle)v.speed+=dt*throttle*(before<0?15*(1-.37*wet):stats[1]*(1-.12*wet)*(1-.55*clamp(before/limit,0,1))*(1-.72*(v.crush?.[0]||0)));
-    if(brake)v.speed-=dt*brake*(before>0?17*grip:4.8);
+    if(brake){if(powered)v.speed-=dt*brake*(before>0?17*grip:4.8);else v.speed=Math.sign(v.speed)*Math.max(0,abs-dt*brake*17*grip)}
     if(world.heightAt&&!boat&&!hand&&(throttle||brake||abs>.18)){
       const dx=1.4*Math.sin(v.a),dz=-1.4*Math.cos(v.a);
       const grade=(world.heightAt(v.x+dx,v.z+dz)-world.heightAt(v.x-dx,v.z-dz))/2.8;
@@ -1024,6 +1030,10 @@ export function createGame(world, callbacks={}) {
     if(Math.abs(v.speed)>8&&contactDelay<=0){
       for(const n of pedTraffic)if(!(n.fallen>0)&&Math.abs(n.x-v.x)<3&&Math.abs(n.z-v.z)<3&&spatial.touchesVehicle(n,.28,v)){
         n.fallen=3;n.walk=0;v.speed*=.94;crime();contactDelay=.8;break;}
+    }
+    if(regional&&!boat){
+      const level=fuelLevel(v);v.fuel=Math.max(0,level-Math.hypot(v.x-player.x,v.z-player.z)/55000);
+      if(level>0&&v.fuel===0){stopAutoDrive();notify('Tank empty · roadside fuel is available in Pause.',5)}
     }
     player.x=v.x;player.z=v.z;player.a=v.a;player.speed=v.speed;
   }
@@ -1290,8 +1300,8 @@ export function createGame(world, callbacks={}) {
     if(fishing()){notify('Finish the fishing trip or return to free roam before fast travel.',2);return false;}
     if(activeCar?.style==='boat'||activeCar?.style==='seaplane'){notify('Go ashore before traveling to a road.',2);return false;}
     let pos=null;
-    if(dest.id==='oceanhotel'&&world.oceanHotel){
-      const bay=world.oceanHotel.parking;
+    const bay=dest.id==='oceanhotel'?world.oceanHotel?.parking:world.venues?.find(v=>v.id===dest.id)?.parking;
+    if(bay){
       if(activeCar?spatial.canPlace({...activeCar,...bay},fleet,'land',activeCar):safe(bay,.45)&&!insideVehicle(bay,.45)&&!isWater(bay))pos=bay;
     }
     pos=pos||arrivalOnRoad(dest,activeCar);
@@ -1320,7 +1330,7 @@ export function createGame(world, callbacks={}) {
       if(current?.style===style){v=current;v.x=p.x;v.z=p.z;v.a=p.a||0;}
       else{v=car(style,p,p.a||0,cp?.color||'#b52a42');fleet.push(v);}
       if(cp?.color)v.color=cp.color;
-      restoreVehicleDamage(v,cp);
+      restoreVehicleDamage(v,cp);v.fuel=fuelLevel(cp);
       if(style!=='boat'&&style!=='seaplane'&&!spatial.canPlace(v,fleet)){
         const pos=arrivalOnRoad(v,v);if(pos)Object.assign(v,pos);
       }
@@ -1334,7 +1344,7 @@ export function createGame(world, callbacks={}) {
         const v=[parkedCar,current].find(c=>c?.style===parked.style&&fleet.includes(c)) ||
           car(parked.style,parked,parked.a||0,parked.color);
         Object.assign(v,point(parked),{a:parked.a||0,color:parked.color||v.color,occupied:false,driver:null,speed:0});
-        restoreVehicleDamage(v,parked);
+        restoreVehicleDamage(v,parked);v.fuel=fuelLevel(parked);
         if(!spatial.canPlace(v,fleet)){
           const spot=arrivalOnRoad(v,v);
           if(spot)Object.assign(v,spot);
@@ -1398,12 +1408,12 @@ export function createGame(world, callbacks={}) {
   }
   function save(){
     if(s.status==='ready'||!active)return;
-    const data={v:3,weather:weather.save(),...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,...bodySnapshot(activeCar),parkedCar:parkedSnapshot(),
+    const data={v:3,city:city.record,weather:weather.save(),...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,...bodySnapshot(activeCar),parkedCar:parkedSnapshot(),
       valet:valet.save(),marina:marina.save(),marinaId:activeCar?.marinaId,fishingComplete,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,health:s.health,cash:s.cash,crew,day:s.day,story,stage,missionOn,checkpoint,cargo,side,completedSide,films:[...found],shelved,timer,heat:Math.ceil(heatMeter),elapsed:s.elapsedSeconds};
     saved=data;try{globalThis.localStorage?.setItem(saveKey,JSON.stringify(data));}catch{}
   }
   function restore(data){
-    weather.restore(data.weather);
+    city.restore(data.city);weather.restore(data.weather);
     crew=data.crew==='Jason'?'Jason':'Lucia';s.cash=Math.max(0,Number(data.cash)||0);s.health=clamp(data.health||100,1,100);
     s.elapsedSeconds=Math.max(0,data.elapsed||0);s.day=Number.isFinite(data.day)?data.day:lastDay;
     story=clamp(Math.floor(data.story)||0,0,campaigns.length);missionOn=!!data.missionOn&&story<campaigns.length;
@@ -1452,7 +1462,7 @@ export function createGame(world, callbacks={}) {
     if(s.status==='ready'){if(validSave())restore(saved);else start();return;}
   }
   function reset(){
-    weather.restore();incidents.clear();
+    city.restore();weather.restore();incidents.clear();
     try{globalThis.localStorage?.removeItem(saveKey);}catch{}
     saved=null;missionPlane=null;packageDrop=null;fishingComplete=false;encounterActors=[];found.clear();fleet.length=0;pedTraffic.length=0;fx.length=0;films.length=0;missionVan=null;activeCar=parkedCar=null;
     story=0;stage=0;side=null;missionOn=false;checkpoint=null;shelved=null;heatMeter=0;unseen=0;crew='Lucia';cargo=100;

@@ -12,6 +12,25 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 | City free roam | Drive, walk, switch characters, enter vehicles, collect film rolls, and take cab fares. Optional jobs include Gone Fishing, Just a Scratch and Gear Up. |
 | State drive | Explore a poster-scale reconstruction of Leonida's coastline, islands, settlements and main roads. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. **Fast travel** jumps to a named destination. Pick up a hotel valet shift at Ocean Beach, or head down to Key Lento for two waterfront jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
 
+## City directory and public interiors
+
+[Open the city directory](https://jyuruki.github.io/GTA6/?map=leonida&directory=1) to find 13 public destinations. Filter by type, select a location, and set a waypoint or travel to its visitor parking. Exit the car and walk to the signed entrance. The directory is also available from the title screen and the State Drive pause menu.
+
+| Destination | Activities |
+| --- | --- |
+| [Sundown Wildlife Park](https://jyuruki.github.io/GTA6/?map=leonida&place=sundownzoo&time=daylight) in Rockridge | Walk six habitats with giraffes, flamingos, elephants, zebras, alligators and tortoises. Join a keeper presentation at a viewing rail. |
+| [Blue Current Aquarium](https://jyuruki.github.io/GTA6/?map=leonida&place=bluecurrent&time=daylight) in Washington Beach | Visit six galleries with sharks, reef fish, rays, moon jellies, sea turtles and octopuses. Use the viewing window prompts to watch an aquarist presentation. |
+| [Palmetto Galleria](https://jyuruki.github.io/GTA6/?map=leonida&place=palmettomall&time=daylight) in Downtown Vice City | Explore eight walk-in tenants. Buy a book or shirt, eat in the food court, see the original short film *Night Ferry*, or play five rounds of *Tide Runner* at Pulse Arcade. |
+| Vice City Medical Center and Gellhorn Community Hospital | Check in at reception for a free health check or $18 treatment when injured. |
+| Vice Beach Police Station and Ambrosia County Station | File a traffic report at the public counter and receive a numbered reference. |
+| Palm Grove Market and Harbor Fresh Grocery | Buy three grocery servings for $12. Keep food in your bag and use it later to regain health. |
+| Corner 24 and The Key Pantry | Pick up snacks and coffee for the road. |
+| Gulfstar Service and Overseas Fuel & Bait | Refuel from the parked car using the separate pump button, or walk inside and pay the cashier. |
+
+Inside, use the thumb pad to walk and drag to look. **Floor plan** displays counters, shops and viewing stations. Select a stop, tap **Walk there**, and your character follows the walkways. Touch the pad or drag the view to take over. Tap the action at the destination to buy an item or join the presentation. **Exit** returns you to the same doorway. Reloading while inside resumes your visit. Purchases, visits, attended stops and arcade high scores are stored with your State Drive progress.
+
+Road cars use fuel while moving in State Drive. The dashboard shows the tank percentage. The pump quotes the refill price before purchase, works independently of the Exit button, and stops charging once the tank is full. An empty tank unlocks **Call roadside fuel assistance** in Pause for a 12% reserve. **Pause → Your bag & visits** lets you use provisions, check purchases and review your visit totals.
+
 ## Storm Watch and tropical weather
 
 [Start Storm Watch](https://jyuruki.github.io/GTA6/?map=leonida&place=oceanhotel&activity=stormwatch&weather=storm&time=sunset). A fresh album opens in the visitor bay at Palm Court Hotel during a sunset squall. Stop the car and tap the camera beside the map button. Drag to frame the scene, tap **1×** for a closer shot, then press the shutter. The album keeps three pictures taken from the actual game. Choose a photo in the album to track its destination, drive or fast-travel to its district, and follow the walking directions.
@@ -72,7 +91,7 @@ Road-car damage follows the speed lost into the obstacle. Parking taps leave the
 
 ## Map and story references
 
-State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The chart covers 14.44 × 20.14 km including offshore water. It has 51 named destinations and about 275 km of road centerlines, including ramps. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
+State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The chart covers 14.44 × 20.14 km including offshore water. It has 64 named destinations and about 275 km of road centerlines, including ramps. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
 
 The screenshot provides a plan view. Elevations, building footprints, vegetation, interiors and individual street details are reconstructions. The compact city retains the streets and staging used by the campaign. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.
 

@@ -1,3 +1,4 @@
+import {buildVenueSites} from './venue-sites.js';
 import {buildOceanHotel} from './ocean-hotel.js';
 import {dressHotel} from './beach-frontage.js';
 import {installRoadside} from './roadside.js';
@@ -67,7 +68,7 @@ function project(p,r) {
 export function buildStateWorld(geometry) {
   const g=geometry.quad?geometry:{...geometry,quad(a,b,c,d,col,mat){geometry.tri(a,b,c,col,mat);geometry.tri(a,c,d,col,mat);}};
   const facades=new Map();
-  let oceanHotel=null;
+  let oceanHotel=null,venueSites=null;
   const blocks=[],solids=[],roads=[],roadCells=new Map(),buildingCells=new Map();
   const groundRaster=new Uint8Array(mapWidth*mapHeight);
   const cell=100,bin=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
@@ -130,7 +131,7 @@ export function buildStateWorld(geometry) {
   }
   const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)||harbors.support(x,z)>0||oceanHotel?.pierHeight(x,z)>0?'land':'water';
   function surface(x,z){
-    if(nearbyRoad(x,z)||airstripAt(x,z,0)||oceanHotel?.pavement(x,z))return 'paved';
+    if(nearbyRoad(x,z)||airstripAt(x,z,0)||oceanHotel?.pavement(x,z)||venueSites?.reserved(x,z))return 'paved';
     const cover=terrain(x,z);
     if(z>=beachZ0&&z<=beachZ1&&x>spawn.x-100&&x<spawn.x+350){
       const p=beachPoint(z),east=p?(x-p.x)*Math.cos(p.a):Infinity;
@@ -224,7 +225,7 @@ export function buildStateWorld(geometry) {
       stripe(start,start+22,side*(3+i*2.7),1.6,.026,'#e6e4d6');
   }
   function clearSite(x,z,radius){
-    if(oceanHotel?.reserved(x,z,radius)||harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
+    if(venueSites?.reserved(x,z,radius)||oceanHotel?.reserved(x,z,radius)||harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
     const corners=[[1,0],[-1,0],[0,1],[0,-1]];
     if(corners.some(([dx,dz])=>terrain(x+dx*radius,z+dz*radius)==='water'))return false;
     return !(buildingCells.get(bin(x,z))||[]).some(b=>(x-b.x)**2+(z-b.z)**2<(b.r+radius+3)**2);
@@ -493,6 +494,9 @@ export function buildStateWorld(geometry) {
       }
     }
   }
+  // These surveyed parcels are clear of the original town and harbor geometry.
+  venueSites=buildVenueSites(g,blocks,solids);
+  for(const venue of venueSites.venues)places.push({...venue.road,id:venue.id,name:venue.name,grid:venue.grid});
   const scenery=createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ,mapCoverAt});
   const drawSceneryTile=(mesh,i,j,lod)=>{
     scenery.drawSceneryTile(mesh,i,j,lod);
@@ -509,8 +513,8 @@ export function buildStateWorld(geometry) {
     const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
     places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
   }
-  return installRoadside(g,{kind:'state',hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
+  return installRoadside(g,{kind:'state',venues:venueSites.venues,venueReserved:venueSites.reserved,venuePeopleAt:venueSites.peopleAt,hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
-    bridgeSections,runways,landmarks,docks:harbors.docks,keyLento:harbors.keyLento,oceanHotel,siteLights:[...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
+    bridgeSections,runways,landmarks,docks:harbors.docks,keyLento:harbors.keyLento,oceanHotel,siteLights:[...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
 
 }

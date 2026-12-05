@@ -220,7 +220,8 @@ function renderer(canvas,scene){
     const k=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(850000/(w*h)));
     if(canvas.width!==Math.round(w*k)||canvas.height!==Math.round(h*k)){canvas.width=Math.round(w*k);canvas.height=Math.round(h*k);}
     c.setTransform(k,0,0,k,0,0);
-    const focal=h/(2*Math.tan((h>w?75:64)*Math.PI/360)),cx=w/2,cy=h*.51;
+    const baselineFocal=h/(2*Math.tan((h>w?75:64)*Math.PI/360));
+    const focal=scene.venueScene?Math.min(baselineFocal,w*.84):baselineFocal,cx=w/2,cy=h*.51;
     const cs=Math.cos(p.a),sn=Math.sin(p.a),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch),eye=1.59+(p.walking?.025*Math.sin(p.step):0);
     const project=(a,uv)=>{
       const dx=a[0]-p.x,dz=a[2]-p.z,dy=a[1]-eye,forward=sn*dx-cs*dz;
@@ -239,6 +240,12 @@ function renderer(canvas,scene){
     function paint(list){
       const queue=[];
       for(const s of list){
+        if(scene.viewDistance){
+          const dx=s.ctr[0]-p.x,dz=s.ctr[2]-p.z,r=s.radius||0,far=scene.viewDistance+r;
+          if(dx*dx+dz*dz>far*far)continue;
+          const ahead=sn*dx-cs*dz,across=cs*dx+sn*dz;
+          if(ahead+r<0||Math.abs(across)>Math.max(0,ahead)*(w/focal*.5+.23)+r*2+2)continue;
+        }
         if(s.back&&dot(s.n,[p.x-s.ctr[0],eye-s.ctr[1],p.z-s.ctr[2]])<0)continue;
         if(sn*(s.ctr[0]-p.x)-cs*(s.ctr[2]-p.z)<-Math.max(1,s.radius||0))continue;
         let arr=s.pts.map((v,i)=>project(v,s.uv?.[i]));
@@ -255,14 +262,15 @@ function renderer(canvas,scene){
     }
     const club=scene.club;
     if(club){const base=c.createLinearGradient(0,0,0,h);base.addColorStop(0,'#33223e');base.addColorStop(1,'#543548');c.fillStyle=base;c.fillRect(0,0,w,h);}
+    else if(!scene.panorama){c.fillStyle=scene.sky==='aquarium'?'#193e50':scene.sky==='zoo'?'#b8d5d6':'#777e79';c.fillRect(0,0,w,h)}
     else{
       const pano=scene.panorama,horizon=cy+Math.tan(p.pitch)*focal,ph=Math.max(h*1.11,focal*.83),pw=ph*pano.width/pano.height;
-      c.fillStyle='#b2b5af';c.fillRect(0,0,w,h);
+      c.fillStyle=scene.sky==='zoo'?'#77aeba':scene.sky==='aquarium'?'#254456':'#b2b5af';c.fillRect(0,0,w,h);
       let off=cx-pw*.55-(p.a/TAU)*pw*2-p.x*1.3;off=((off%pw)+pw)%pw-pw;
       const y=horizon-ph*230/pano.height;
       for(let x=off;x<w;x+=pw)c.drawImage(pano,x,y,pw+.5,ph);
     }
-    scene.animate?.(t);paint(scene.walls);paint(scene.faces);
+    scene.animate?.(t,p);paint(scene.walls);paint(scene.faces);
     if(club){
       for(const side of [-1,1]){
         const apex=project([side*4.14,4.57,-7.9]),foot=project([side*(1.75+.48*Math.sin(t*(playing?1.2:.48)+side)),.02,-3.6]);
@@ -271,7 +279,7 @@ function renderer(canvas,scene){
         c.fillStyle=grad;c.beginPath();c.moveTo(apex.sx-2,apex.sy);c.lineTo(foot.sx-radius,foot.sy);c.quadraticCurveTo(foot.sx,foot.sy+radius*.42,foot.sx+radius,foot.sy);c.lineTo(apex.sx+2,apex.sy);c.fill();
       }
     }
-    const goal=scene.nodes[0],d=Math.hypot(goal.x-p.x,goal.z-p.z);
+    const goal=scene.venueScene?scene.marker:scene.nodes[0],d=goal?Math.hypot(goal.x-p.x,goal.z-p.z):0;
     if(d>1.78){
       const v=project([goal.x,goal.y+.13*Math.sin(t*2),goal.z]);if(v.z>.18){screen(v);const rr=clamp(focal*.14/v.z,5,12);
         if(v.sx>15&&v.sx<w-15&&v.sy>33&&v.sy<h-51){
@@ -403,3 +411,5 @@ export function enterInterior(kind,onClose,options={}){
   overlay.tabIndex=-1;overlay.focus({preventScroll:true});id=requestAnimationFrame(frame);
   return ()=>close(false);
 }
+
+export {geometry,atlas,stateFor,move,nearest,renderer,style as roomStyle};
