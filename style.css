@@ -36,3 +36,8 @@
  .mapActions .glass,.mapActions .driveButton{height:40px;min-height:40px}
  .mapTools .iconbtn{height:40px;width:40px}
 }
+
+.marinaStart{display:inline-flex;align-items:center;gap:.6em;min-height:35px;margin:4px 0 0;padding:3px 0;border:0;background:transparent;color:#ffe4be;text-shadow:0 1px 5px #301e24;font-size:14px;font-weight:650;touch-action:manipulation}
+.loadingState .marinaStart{visibility:hidden}
+#marinaOffer,#dockFishing{pointer-events:auto}
+@media(orientation:landscape) and (max-height:440px){.marinaStart{font-size:12px;min-height:30px;margin:0}}

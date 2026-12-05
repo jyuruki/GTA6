@@ -173,7 +173,8 @@ export function installRoadside(mesh,world){
     });
   }
   const counts={lamp:0,signal:0,shelter:0,bend:0,guide:0,tree:0,sidewalk:0};
-  const lights=[];
+  const lights=[...(world.siteLights||[])];
+  for(const source of lights)add(lightIndex,key(source.x,source.z),source);
   function place(item,r,h,baseY){
     item.y=baseY??height(item.x,item.z);
     add(byTile,key(item.x,item.z),item);counts[item.kind]++;

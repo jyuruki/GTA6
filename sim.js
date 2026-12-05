@@ -1,5 +1,7 @@
+import {createMarinaOuting} from './key-lento-job.js';
 import {createRoadTrip} from './autodrive.js';
 import {laneCenter} from './road-network.js';
+import {createStreetIncidents} from './street-incidents.js';
 import {stopForSignal} from './traffic-approach.js';
 import {scatterFragments,stepFragment} from './collision-fragments.js';
 import {bumperAllowance,damageVehicle,restoreVehicleDamage,repairVehicleDamage} from './damage.js';
@@ -227,7 +229,7 @@ export function createGame(world, callbacks={}) {
   const regional=world.kind==='state', saveKey=regional?'leonida-drive.state.1':STORE;
   let populationCenter=null,roadTrip=null,autoGoal=null,driveStatus='',retryRoadAt=0;
   const closures=new Map();
-  const recentContacts=new WeakMap();
+  const recentContacts=new WeakMap(),incidents=createStreetIncidents();
   const locations=new Map(world.places.map(p=>[p.id,p]));
   const getPlace=id=>locations.get(id)||origin;
   let seed=0x6ad359, serial=0;
@@ -255,13 +257,23 @@ export function createGame(world, callbacks={}) {
     {x:-231,z:386,name:'Keys flight corridor',text:'Hold gas to take off. Fly through the marker over the Keys.'},
     {x:-83,z:313,name:'Brian’s marina',text:'Fly to Brian’s marina. Hold brake over the water to land, then stop.'}
   ];
-  const fishingStart={x:-87,z:315}, campLanding={x:-192,z:241};
+  const coast=regional?world.keyLento?.fishingRoute:null;
+  if(coast)for(let i=0;i<fishingSteps.length;i++)Object.assign(fishingSteps[i],coast.stages[i]);
+  const fishingStart=coast?.start||{x:-87,z:315},campLanding=coast?.campLanding||{x:-192,z:241};
+  function fishingHome(){return coast?.safehouse||getPlace('marina');}
+  function canStartFishing(){
+    if(missionOn||side||marina.active)return false;
+    return !regional||!!coast&&!activeCar&&[world.keyLento.door,world.keyLento.boarding].some(p=>distance(player,p)<7.4);
+  }
   let missionPlane=null,packageDrop=null,dropTime=0,landedTime=0,fishingComplete=false;
   const fishing=()=>side?.kind==='fishing';
   function planeAt(p,a){const v=car('seaplane',p,a,'#d8cdb1');v.y=0;v.bank=0;v.pitch=0;return v;}
   function cleanupFishing(){
-    if(missionPlane&&missionPlane!==activeCar&&missionPlane.driver==='display'){
+    if(missionPlane&&missionPlane!==activeCar&&(coast||missionPlane.driver==='display')){
       const idx=fleet.indexOf(missionPlane);if(idx!==-1)fleet.splice(idx,1);
+    }
+    if(coast)for(let i=fleet.length-1;i>=0;i--){
+      if(fleet[i].fishingBoat&&fleet[i]!==activeCar)fleet.splice(i,1);
     }
     missionPlane=null;packageDrop=null;landedTime=0;
     encounterActors=[];makePartner();refreshPeople();
@@ -281,16 +293,18 @@ export function createGame(world, callbacks={}) {
       const q=forward(st,a,-30);Object.assign(missionPlane,{...q,a,y:14,driver:'display',speed:22,pitch:0,bank:0});
     }else if(phase<=5){
       const p=fishingSteps[5];if(!missionPlane){missionPlane=planeAt(p,Math.PI);fleet.push(missionPlane);}
-      Object.assign(missionPlane,{x:p.x,z:p.z,a:Math.PI,y:0,driver:null,speed:0,bank:0,pitch:0});
+      Object.assign(missionPlane,{x:p.x,z:p.z,a:coast?angleTo(p,fishingSteps[6]):Math.PI,y:0,driver:null,speed:0,bank:0,pitch:0});
     }else if(activeCar?.style==='seaplane'){missionPlane=activeCar;}
     setFishingTarget();
   }
   function startFishing(){
-    if(missionOn||side||!['play','pause'].includes(s.status))return;
+    if(!['play','pause'].includes(s.status)||!canStartFishing())return;
+    if(coast)marina.rememberShoreCar?.();
     s.status='play';crew='Jason';setHeat(0);
-    side={kind:'fishing',title:'Gone Fishing',phase:0,id:'marina',mode:'fishing',text:''};
-    const boat=fleet.find(v=>v.style==='boat'&&distance(v,fishingStart)<60)||car('boat',fishingStart,0,'#a4b9ad');
+    side={kind:'fishing',title:'Gone Fishing',phase:0,id:'marina',mode:'fishing',text:'',...(coast?{marina:'key-lento'}:{})};
+    const boat=fleet.find(v=>v.style==='boat'&&!v.marinaId&&distance(v,fishingStart)<60)||car('boat',fishingStart,0,'#a4b9ad');
     if(!fleet.includes(boat))fleet.push(boat);
+    if(coast)boat.fishingBoat=true;
     Object.assign(boat,point(fishingStart),{a:angleTo(fishingStart,fishingSteps[0]),speed:0});sit(boat);
     setupFishingPhase();markCheckpoint();save();
     makeScene('Gone Fishing',[['Cal','Look up. Donnie is lining up the first drop.'],['Jason','I’ll bring us alongside. You take the rope.']],()=>notify(s.objective,4));
@@ -324,7 +338,7 @@ export function createGame(world, callbacks={}) {
       return;
     }
     if(phase===6&&activeCar?.style==='seaplane'&&activeCar.y>=7&&d<25)nextFishing();
-    else if(phase===7&&activeCar?.style==='seaplane'&&d<14&&activeCar.y<1&&Math.abs(player.speed)<4)nextFishing();
+    else if(phase===7&&activeCar?.style==='seaplane'&&d<14&&activeCar.y<.18&&Math.abs(player.speed)<4)nextFishing();
   }
   function fishingInteraction(){
     const phase=side.phase,d=distance(player,target);
@@ -373,22 +387,26 @@ export function createGame(world, callbacks={}) {
 
   const player={...point(origin),a:origin.a||0,speed:0};
   const s={
-    player,cars:fleet,people:[],fx,get items(){return packageDrop?films.concat(packageDrop):films;},status:'ready',health:100,cash:180,day:lastDay,time:0,elapsedSeconds:0,
+    player,cars:fleet,people:[],fx,get items(){return packageDrop?films.concat(packageDrop):marina.active?marina.items:films;},status:'ready',health:100,cash:180,day:lastDay,time:0,elapsedSeconds:0,
     get vehicle(){return activeCar;},get protagonist(){return crew;},get role(){return crew==='Lucia'?'Driver':'Partner';},
     get speedKmh(){return Math.round(Math.abs(player.speed)*3.6);},get district(){return district||'Vice City';},
     get heat(){return Math.ceil(heatMeter);},get heatEscape(){return Math.min(1,unseen/12);},
     get wantedState(){return heatMeter>0?(unseen>1?'SEARCH':'PURSUIT'):'';},
     get missionIndex(){return story;},get completed(){return story;},get sideCount(){return completedSide;},get filmsFound(){return found.size;},
-    get progress(){if(fishing())return (side.phase+1)+' / '+fishingSteps.length;return missionOn?(stage+1)+' / '+campaigns[story].steps.length:'';},
-    get missionTitle(){return side?side.title:missionOn?campaigns[story].title:'Free roam';},
+    get progress(){if(marina.active)return (marina.phase+1)+' / 6';if(fishing())return (side.phase+1)+' / '+fishingSteps.length;return missionOn?(stage+1)+' / '+campaigns[story].steps.length:'';},
+    get missionTitle(){return marina.active?'Low Tide':side?side.title:missionOn?campaigns[story].title:'Free roam';},
     get episodeType(){if(fishing())return 'Adapted episode';return missionOn?campaigns[story].kind:'Free roam';},get stageIndex(){return stage;},get missionActive(){return missionOn;},
-    get objective(){if(regional)return 'Explore Leonida or choose a destination on the map.';if(side)return side.text;if(missionOn)return campaigns[story].steps[stage].text;return story<campaigns.length?'Explore Leonida or start '+campaigns[story].title+'.':'Explore Leonida, collect film rolls, or take a side job.';},
+    get objective(){if(marina.active)return marina.objective;if(fishing())return side.text;if(regional)return 'Explore Leonida or choose a destination on the map.';if(side)return side.text;if(missionOn)return campaigns[story].steps[stage].text;return story<campaigns.length?'Explore Leonida or start '+campaigns[story].title+'.':'Explore Leonida, collect film rolls, or take a side job.';},
     get nextMission(){return regional?'':campaigns[story]?.title||'';},get target(){return target;},get targetName(){return targetName;},get route(){return route;},
     get vehicleLabel(){return activeCar?names[activeCar.style]:(world.ground(player.x,player.z)==='water'?'Swimming':'On foot');},
     get scene(){return s.status==='scene'?{speaker:lines[lineIndex][0],text:lines[lineIndex][1],title:currentSceneTitle,index:lineIndex+1,count:lines.length}:null;},
     get actionLabel(){return currentAction;},get toast(){return eventMessage;},get remainingTime(){return Math.max(0,Math.ceil(timer));},get cargo(){return missionOn&&step()?.mode==='fragile'?Math.round(cargo):null;},
-    get canContinue(){return !!validSave();},get sideActive(){return !!side;},get fishingDone(){return fishingComplete;},get fishingActive(){return fishing();},get fishingProgress(){return fishing()?side.phase:-1;},get routeMode(){return fishing()?'direct':'road';},get safehouse(){return fishingComplete?getPlace('marina'):null;},get vehicleHealth(){return activeCar?Math.round((1-activeCar.damaged)*100):null;},
+    get canContinue(){return !!validSave();},get sideActive(){return !!side||marina.active;},get canStartFishing(){return canStartFishing()},get fishingDone(){return fishingComplete;},get fishingActive(){return fishing();},get fishingProgress(){return fishing()?side.phase:-1;},get routeMode(){return fishing()||marina.active&&!marina.roadApproach?'direct':'road';},get safehouse(){return fishingComplete?fishingHome():null;},get vehicleHealth(){return activeCar?Math.round((1-activeCar.damaged)*100):null;},
     get availableEpisodes(){return regional?[]:campaigns.map((c,i)=>({title:c.title,type:c.kind,completed:i<story}));},
+    get marinaActive(){return marina.active},get marinaPhase(){return marina.phase},get marinaBusy(){return marina.busy},
+    get marinaCompletions(){return marina.completed},get marinaAtOffice(){return !side&&marina.atOffice},get marinaBusyHarbor(){return marina.busyHarbor},
+    get marinaWalkRoute(){return marina.walkRoute()},
+    marinaOfficeVisit(){return !side&&marina.visit()},
     startAutoDrive,stopAutoDrive,
     get autoDriving(){return !!roadTrip;},get autoDriveStatus(){return driveStatus;},get canAutoDrive(){return !!activeCar&&!['boat','seaplane'].includes(activeCar.style);},
     get autoDriveRoute(){return roadTrip?.remainingRoute(player)||[];},
@@ -402,6 +420,29 @@ export function createGame(world, callbacks={}) {
   const safe=(p,r=.4)=>inBounds(p,r)&&!spatial.hit(p,r);
   const step=()=>missionOn?campaigns[story]?.steps[stage]:null;
   const currentStep=()=>side||step();
+  const marina=createMarinaOuting(world.keyLento,{
+    player:()=>player,vehicle:()=>activeCar,parked:()=>parkedCar,crew:()=>crew,water:isWater,
+    roadCar:v=>!!v&&Object.prototype.hasOwnProperty.call(handling,v.style)&&!['boat','seaplane'].includes(v.style),
+    spawnCraft(style,p,a,color){
+      const v=style==='seaplane'?planeAt(p,a):car('boat',p,a,color||'#6cafa8');
+      if(color)v.color=color;fleet.push(v);return v;
+    },
+    restoreShoreCar(data){
+      const existing=parkedCar&&parkedCar.style===data.style&&distance(parkedCar,data)<2;
+      if(existing)return parkedCar;
+      const v=car(data.style,data,data.a||0,data.color);restoreVehicleDamage(v,data);
+      if(!spatial.canPlace(v,fleet,'land')){const q=arrivalOnRoad(data,v);if(!q)return null;Object.assign(v,q)}
+      fleet.push(v);return v;
+    },
+    restoreDamage:restoreVehicleDamage, sit, anchor, signal, notify, save,
+    pay:n=>{s.cash+=n;completedSide++},setCrew:name=>{crew=name;makePartner();refreshPeople();signal('switch')},
+    changed:()=>{chooseTarget();refreshPeople();refreshContext()},
+    scene:(title,lines)=>makeScene(title,lines,()=>notify(marina.objective,3)),
+    land(p){
+      if(activeCar){activeCar.occupied=false;activeCar.speed=0;activeCar=null}
+      setPlayer(p,p.a||0);makePartner();refreshPeople();refreshContext();
+    }
+  });
   function setPlayer(p,a){stopAutoDrive();player.x=p.x;player.z=p.z;player.a=a;player.speed=0;feet=0;mapTimer=0;}
   function makePartner(){footPerson={...point(player),a:player.a,lead:crew,color:crewColors[crew],walk:0};const other=crew==='Lucia'?'Jason':'Lucia';
     partner={...beside(player,player.a,-1),a:player.a,lead:other,color:crewColors[other],walk:0};}
@@ -425,7 +466,14 @@ export function createGame(world, callbacks={}) {
       partner.lead=fishing()?null:other;partner.color=fishing()?(side.phase>=5?'#bac9aa':'#b9a06f'):crewColors[other];
     }
     const walkers=activeCar?[]:fishing()&&(side.phase===3||side.phase===4)?[footPerson]:[partner,footPerson];
-    s.people=pedTraffic.concat(encounterActors,walkers);
+    const crewAboard=marina.crewActors();
+    if(coast&&fishing()&&activeCar?.style==='boat'&&!activeCar.marinaId){
+      const pilot=beside(forward(activeCar,activeCar.a,-.20),activeCar.a,.40);
+      const deck=beside(forward(activeCar,activeCar.a,.55),activeCar.a,-.39);
+      crewAboard.push({...pilot,y:.10,a:activeCar.a,lead:'Jason',color:crewColors.Jason,pose:'helm'},
+        {...deck,y:.10,a:activeCar.a-.36,role:'deckhand',color:'#c6aa79',pose:side.phase<3?'line':'watch'});
+    }
+    s.people=pedTraffic.concat(incidents.drivers,encounterActors,walkers,crewAboard);
   }
   function contacts(id,colors,reference=null){
     const location=reference||getPlace(id),n=graph.nearestEdge(location);
@@ -496,7 +544,7 @@ export function createGame(world, callbacks={}) {
     populationCenter=center;
     for(let i=fleet.length-1;i>=0;i--){
       const v=fleet[i];
-      if(v!==activeCar&&v!==parkedCar&&distance(v,center)>radius*1.3)fleet.splice(i,1);
+      if(v!==activeCar&&v!==parkedCar&&v!==missionPlane&&!marina.keeps(v)&&distance(v,center)>radius*1.3)fleet.splice(i,1);
     }
     for(let i=pedTraffic.length-1;i>=0;i--)if(distance(pedTraffic[i],center)>radius)pedTraffic.splice(i,1);
     // Distribute traffic along the metres of road that are actually inside the
@@ -523,7 +571,8 @@ export function createGame(world, callbacks={}) {
       const {edge,hi,end}=spans.find(span=>span.end>=n);
       return {edge,t:(hi-(end-n))/edge.length};
     }
-    for(let i=0;i<90&&fleet.length<carCount;i++){
+    const outsideFleet=fleet.filter(v=>marina.keeps(v)&&distance(v,center)>radius).length;
+    for(let i=0;i<90&&fleet.length-outsideFleet<carCount;i++){
       const {edge,t}=sample();addTraffic(edge,t,i%4===0,center,true);
     }
     for(let i=0;i<55&&pedTraffic.length<walkerCount;i++){
@@ -576,11 +625,12 @@ export function createGame(world, callbacks={}) {
       if(along>0&&along<29&&Math.abs(side-from)<2.1&&(o.speed||0)+1.25<v.cruise)catchUp=true;
       if(along<19)for(let n=0;n<lanes;n++)if(Math.abs(side-laneCenter(road,n))<2.45)occupied.add(n);
     }
-    const toward=catchUp?i-1:i+1;
+    const toward=catchUp&&!v.incident?i-1:i+1;
     if(toward>=0&&toward<lanes&&!occupied.has(toward))nav.laneIndex=toward;
   }
   function trafficTick(v,dt) {
     const nav=v.nav;if(!nav)return;
+    if(v.incident?.driver){v.speed=0;v.braking=true;return}
     const near=distance(v,player)<20;let wanted=v.cruise;
     if(near&&v!==activeCar){
       const delta=turn(angleTo(v,player)-v.a),d=distance(v,player);
@@ -590,7 +640,7 @@ export function createGame(world, callbacks={}) {
     const arm=nav.to===nav.edge.a?nav.edge.signalAtStart:nav.edge.signalAtEnd;
     const signalLimit=stopForSignal(v,arm,s.time,nav);
     v.signalWait=Number.isFinite(signalLimit)&&signalLimit<3;
-    wanted=Math.min(wanted,signalLimit);
+    wanted=Math.min(wanted,signalLimit,incidents.speedLimit(v,s.time));
     const local=distance(v,player)<105;
     if(local){
       if((nav.laneReview??0)<=s.time && (nav.edge.lanes||1)>1){
@@ -630,7 +680,7 @@ export function createGame(world, callbacks={}) {
       nav.t=overflow;
     }
     const t=clamp(nav.t/nav.edge.length,0,1),a=angleTo(nav.from,nav.to),center={x:nav.from.x+(nav.to.x-nav.from.x)*t,z:nav.from.z+(nav.to.z-nav.from.z)*t};
-    const laneTarget=laneCenter(nav.edge,Math.min(nav.laneIndex||0,(nav.edge.lanes||1)-1));
+    const laneTarget=incidents.pullOver(v,laneCenter(nav.edge,Math.min(nav.laneIndex||0,(nav.edge.lanes||1)-1)));
     nav.lateralOffset=(nav.lateralOffset??laneTarget)+clamp(laneTarget-(nav.lateralOffset??laneTarget),-dt*1.8,dt*1.8);
     const pos=beside(center,a,nav.lateralOffset),blend=1-Math.exp(-dt*6);
     const dx=(pos.x-v.x)*blend,dz=(pos.z-v.z)*blend,angle=v.a+turn(a-v.a)*Math.min(1,dt*5);
@@ -668,6 +718,7 @@ export function createGame(world, callbacks={}) {
     for(const p of pedTraffic){
       if(distance(p,player)>218)continue;
       if(p.fallen>0){p.fallen-=dt;p.walk=0;continue;}
+      if(incidents.watch(p,s.time))continue;
       const path=p.path,alarm=(heatMeter>0||hornTimer>0)&&distance(p,player)<19,
         t=path.t+path.sign*dt*p.pace*(alarm?2.7:1), q=forward(path.anchor,path.dir,t);
       if(Math.abs(t)>path.max||!safe(q,.3)||isWater(q)){path.sign*=-1;continue;}
@@ -682,8 +733,9 @@ export function createGame(world, callbacks={}) {
   function advanceScene(skip=false){if(s.status!=='scene')return;
     if(!skip&&lineIndex+1<lines.length){lineIndex++;return;}
     const next=afterScene;afterScene=()=>{};lines=[];s.status='play';next();refreshContext();}
-  function routeTo(p){if(!p){route=[];return;}route=fishing()?[point(player),point(p)]:graph.route(player,p);}
+  function routeTo(p){if(!p){route=[];return;}route=marina.walkRoute()||(s.routeMode==='direct'?[point(player),point(p)]:graph.route(player,p));}
   function chooseTarget(){
+    if(marina.active){target=marina.target;targetName=marina.name;mapTimer=0;routeTo(target);return;}
     if(fishing()){setFishingTarget();return;}
     const st=currentStep();refreshEncounters();target=st?(st.mode==='van'&&missionVan?missionVan:getPlace(st.id)):null;
     targetName=target?(getPlace(st.id).name||'Destination'):'';mapTimer=0;routeTo(target);
@@ -811,6 +863,7 @@ export function createGame(world, callbacks={}) {
       vz-=-cos*other.speed+sin*side+(other.impactZ||0);
     }
     const closing=Math.max(0,-vx*h.nx-vz*h.nz);
+    incidents.react(v,other,closing,h.point||v,s.time,player,pedTraffic,signal);
     // A swept contact may be reported by both movers and in consecutive substeps.
     // Apply only increases in peak closing speed until the pair separates.
     const key=other||h.obstacle||spatial,map=contactMap(v);
@@ -960,6 +1013,7 @@ export function createGame(world, callbacks={}) {
     }
   }
   function tickMission(dt){
+    if(marina.active){marina.tick(dt);return;}
     if(fishing()){tickFishing(dt);return;}
     const st=currentStep();if(!st||s.status!=='play')return;
     if(st.mode==='timed'){
@@ -982,11 +1036,12 @@ export function createGame(world, callbacks={}) {
       }
     }
     const st=currentStep(),near=target&&distance(player,target)<11.5;
-    if(fishing()&&target&&distance(player,target)<8&&side.phase<3&&activeCar?.style==='boat'&&packageDrop?.y===0)currentAction='Lift package';
+    if(!side&&marina.action)currentAction=marina.action;
+    else if(fishing()&&target&&distance(player,target)<8&&side.phase<3&&activeCar?.style==='boat'&&packageDrop?.y===0)currentAction='Lift package';
     else if(fishing()&&near&&distance(player,target)<11&&side.phase===3&&activeCar?.style==='boat')currentAction='Go ashore';
     else if(fishing()&&near&&side.phase===4&&!activeCar&&distance(player,target)<7)currentAction='Free Donnie';
     else if(fishing()&&near&&side.phase===5&&!activeCar&&distance(player,target)<7.5)currentAction='Board plane';
-    else if(fishingComplete&&!missionOn&&!side&&!activeCar&&distance(player,getPlace('marina'))<8)currentAction='Rest at home';
+    else if(fishingComplete&&!missionOn&&!side&&!activeCar&&distance(player,fishingHome())<(coast?4.5:8))currentAction='Rest at home';
     else if(!activeCar&&near&&st?.mode==='foot')currentAction=st.label;
     else if(!activeCar&&st?.mode==='van'&&missionVan&&distance(player,missionVan)<7.4)currentAction='Board van';
     else if(activeCar?.style==='seaplane'&&(activeCar.y||0)>1)currentAction='';
@@ -1072,7 +1127,10 @@ export function createGame(world, callbacks={}) {
       if(c!==activeCar&&(c.impactX||c.impactZ))contactDrift(c,dt);
       if(c.driver==='traffic')trafficTick(c,dt);
     }
-    if(activeCar)tickCar(dt,automaticInput(dt,input));else tickFoot(dt,input);
+    if(marina.busy&&activeCar?.marinaId==='boat')anchor();
+    else if(activeCar)tickCar(dt,automaticInput(dt,input));else tickFoot(dt,input);
+    if(activeCar?.marinaId==='boat'||coast&&fishing()&&activeCar?.style==='boat')refreshPeople();
+    if(incidents.update(s.time,player,fleet,p=>safe(p,.4)&&!isWater(p)&&!insideVehicle(p,.4)))refreshPeople();
     citizens(dt);tickHeat(dt);
     if(s.health<=0){fail(heatMeter?'Busted. The patrol caught the crew.':'The crew needs a fresh start.');return;}
     tickMission(dt);refreshContext();
@@ -1118,6 +1176,7 @@ export function createGame(world, callbacks={}) {
   }
   function interact() {
     refreshContext();const st=currentStep();
+    if(!side&&marina.interact()){refreshContext();return;}
     if(fishing()&&fishingInteraction()){refreshContext();return;}
     if(currentAction==='Rest at home'){s.health=100;s.day=.30;setHeat(0);notify('Key Lento · rested and saved',3);save();return;}
     if(activeCar){stand();refreshContext();save();return;}
@@ -1134,6 +1193,7 @@ export function createGame(world, callbacks={}) {
     save();
   }
   function switchCrew(){
+    if(marina.busy){notify('Finish hauling the sample to swap places.',2);return;}
     if(fishing()){notify('Jason is leading this episode.',2);return;}
     const last=crew;crew=last==='Lucia'?'Jason':'Lucia';
     if(!activeCar&&partner){
@@ -1173,11 +1233,14 @@ export function createGame(world, callbacks={}) {
   function travelTo(place){
     const dest=locations.get(typeof place==='string'?place:place?.id);
     if(!regional||!dest||!['play','pause'].includes(s.status))return false;
+    if(fishing()){notify('Finish the fishing trip or return to free roam before fast travel.',2);return false;}
+    if(activeCar?.style==='boat'||activeCar?.style==='seaplane'){notify('Go ashore before traveling to a road.',2);return false;}
     const pos=arrivalOnRoad(dest,activeCar);
     if(!pos){notify('No clear arrival spot near '+dest.name+'.',2);return false}
     arrive(pos);district=dest.name;populateRegion();notify(dest.name,2);save();return true;
   }
   function recover() {
+    if(marina.recover())return;
     if(fishing()){retry();return}
     const leaveCraft=activeCar?.style==='boat'||activeCar?.style==='seaplane';
     const pos=arrivalOnRoad(player,leaveCraft?null:activeCar);
@@ -1229,10 +1292,12 @@ export function createGame(world, callbacks={}) {
   }
   function retry(){
     s.status='play';s.health=100;setHeat(0);cargo=checkpoint?.cargo??100;
+    if(marina.recover())return;
     respawn(checkpoint);contactDelay=1;shotDelay=0;enterStage(true);notify('Checkpoint restored.',2);
   }
   let shelved=null;
   function leaveStory(){
+    marina.cancel();
     stopAutoDrive();
     if(fishing())cleanupFishing();
     if(missionOn)shelved={index:story,stage,checkpoint,cargo};
@@ -1247,7 +1312,8 @@ export function createGame(world, callbacks={}) {
     launch();
   }
   function act(action){
-    if(regional&&['mission','job','goneFishing'].includes(action))return;
+    if(action==='keyLento'&&regional&&!side&&['play','pause'].includes(s.status)){s.status='play';marina.start();return;}
+    if(regional&&['mission','job'].includes(action))return;
     if(action==='goneFishing'){startFishing();return;}
     if(action==='anchor'){anchor();return;}
     if(action==='pause'&&['play','scene'].includes(s.status)){preScene=s.status;s.status='pause';save();return;}
@@ -1273,7 +1339,7 @@ export function createGame(world, callbacks={}) {
   function save(){
     if(s.status==='ready'||!active)return;
     const data={v:3,...point(player),a:player.a,style:activeCar?.style||null,color:activeCar?.color||null,...bodySnapshot(activeCar),parkedCar:parkedSnapshot(),
-      fishingComplete,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,health:s.health,cash:s.cash,crew,day:s.day,story,stage,missionOn,checkpoint,cargo,side,completedSide,films:[...found],shelved,timer,heat:Math.ceil(heatMeter),elapsed:s.elapsedSeconds};
+      marina:marina.save(),marinaId:activeCar?.marinaId,fishingComplete,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,health:s.health,cash:s.cash,crew,day:s.day,story,stage,missionOn,checkpoint,cargo,side,completedSide,films:[...found],shelved,timer,heat:Math.ceil(heatMeter),elapsed:s.elapsedSeconds};
     saved=data;try{globalThis.localStorage?.setItem(saveKey,JSON.stringify(data));}catch{}
   }
   function restore(data){
@@ -1285,11 +1351,20 @@ export function createGame(world, callbacks={}) {
     for(const id of data.films||[])found.add(id);
     for(let i=films.length-1;i>=0;i--)if(found.has(films[i].id))films.splice(i,1);
     if(regional){
-      missionOn=false;story=0;stage=0;checkpoint=null;shelved=null;side=null;fishingComplete=false;
+      missionOn=false;story=0;stage=0;shelved=null;
+      const validFishing=coast&&side?.kind==='fishing'&&side.marina==='key-lento'&&Number.isInteger(side.phase)&&side.phase>=0&&side.phase<fishingSteps.length;
+      if(!validFishing){side=null;checkpoint=null;}
+      if(!coast)fishingComplete=false;
       if(!data.style)activeCar=null;
       fleet.splice(0,fleet.length,...(activeCar?[activeCar]:[]));pedTraffic.length=0;
     }
-    respawn(data);if(regional)populateRegion();
+    if(regional)marina.restore(data.marina);
+    respawn(data);
+    if(regional){
+      if(activeCar){delete activeCar.marinaId;if(data.marinaId==='boat'&&activeCar.style==='boat'||data.marinaId==='plane'&&activeCar.style==='seaplane')activeCar.marinaId=data.marinaId}
+      if(fishing()&&activeCar?.style==='boat'&&!activeCar.marinaId)activeCar.fishingBoat=true;
+      marina.installCraft(data.marina);populateRegion();
+    }
     if(fishing())setupFishingPhase();
     if(step()?.mode==='van')createTransfer();
     chooseTarget();timer=step()?.mode==='timed'?Math.max(4,data.timer||45+routeLength()/8):0;
@@ -1316,14 +1391,15 @@ export function createGame(world, callbacks={}) {
     if(s.status==='ready'){if(validSave())restore(saved);else start();return;}
   }
   function reset(){
+    incidents.clear();
     try{globalThis.localStorage?.removeItem(saveKey);}catch{}
     saved=null;missionPlane=null;packageDrop=null;fishingComplete=false;encounterActors=[];found.clear();fleet.length=0;pedTraffic.length=0;fx.length=0;films.length=0;missionVan=null;activeCar=parkedCar=null;
     story=0;stage=0;side=null;missionOn=false;checkpoint=null;shelved=null;heatMeter=0;unseen=0;crew='Lucia';cargo=100;
     lines=[];preScene=null;timer=0;completedSide=0;contactDelay=0;autoSaveTimer=0;eventMessage='';messageTimer=0;
-    s.cash=180;s.health=100;s.day=lastDay;s.time=0;s.elapsedSeconds=0;s.status='ready';target=null;route=[];baseCar();populate();refreshContext();
+    s.cash=180;s.health=100;s.day=lastDay;s.time=0;s.elapsedSeconds=0;s.status='ready';target=null;route=[];marina.restore();baseCar();marina.installCraft();populate();refreshContext();
   }
   function destroy(){save();active=false;globalThis.removeEventListener?.('pagehide',save);}
-  baseCar();populate();nearestRoad=graph.nearestEdge(player);district=(regional?world.places.reduce((a,b)=>!a||distance(player,b)<distance(player,a)?b:a,null):getPlace('beach'))?.name||'Vice City';refreshContext();
+  baseCar();marina.installCraft();populate();nearestRoad=graph.nearestEdge(player);district=(regional?world.places.reduce((a,b)=>!a||distance(player,b)<distance(player,a)?b:a,null):getPlace('beach'))?.name||'Vice City';refreshContext();
   globalThis.addEventListener?.('pagehide',save);
   return s;
 }

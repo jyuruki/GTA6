@@ -1,3 +1,5 @@
+import {samplerMesh} from './marina-sampler.js';
+import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 import {lensLit} from './road-signals.js';
 import {createPavementLighting} from './road-lighting.js';
 import {fragments} from './collision-fragments.js';
@@ -78,7 +80,7 @@ function makeBuilder(){
  }
  return {ground,tiles,relief,shadows,box,cyl,quad,terrainTri:(a,b,c,col)=>add([a,b,c],col,0,false,true),tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
 }
-function groundTexture(builder,world){
+function groundTexture(builder,world,filterEdges=false){
  const b=world.bounds,spanX=b.maxX-b.minX,spanZ=b.maxZ-b.minZ;
  const s=Math.min(2.1,3100/Math.max(spanX,spanZ),Math.sqrt(3900000/(spanX*spanZ)));
  const w=Math.ceil(spanX*s),h=Math.ceil(spanZ*s);
@@ -115,7 +117,14 @@ function groundTexture(builder,world){
  }
  types[sea]=3;
  const seaKey=(93>>3)*1024+(159>>3)*32+(162>>3);
- return {indices,types,w,h,s,x:b.minX,z:b.minZ,sea:cache.get(seaKey)??sea};
+ // A local texel covers almost half a metre. Blend just boundary texels
+ // around a road or pier so diagonal edges stay smooth at walking distance.
+ const edges=filterEdges?new Uint8Array(indices.length):null;
+ if(edges)for(let z=0;z<h-1;z++)for(let x=0;x<w-1;x++){
+  const i=z*w+x,id=indices[i];
+  if(id!==indices[i+1]||id!==indices[i+w]||id!==indices[i+w+1])edges[i]=1;
+ }
+ return {indices,types,edges,w,h,s,x:b.minX,z:b.minZ,sea:cache.get(seaKey)??sea};
 }
 function distantVehicle(car,crush){
  const faces=[],body=car.color||'#b95554',dark='#292c39',glass='#587c92';
@@ -210,7 +219,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const radius=150,minX=x-radius,maxX=x+radius,minZ=z-radius,maxZ=z+radius;
   const ground=localSources.filter(f=>f.maxX>=minX&&f.minX<=maxX&&f.maxZ>=minZ&&f.minZ<=maxZ).map(s=>s.f);
   const shadows=localShadows.filter(p=>Math.abs(p.x-x)<radius+p.w/2+14&&Math.abs(p.z-z)<radius+p.d/2+14);
-  localAtlas=groundTexture({ground,shadows},{bounds:{minX,maxX,minZ,maxZ}});
+  localAtlas=groundTexture({ground,shadows},{bounds:{minX,maxX,minZ,maxZ}},true);
  }
  const stripes=stage.ground.filter(f=>f.cy>=.048&&f.cy<.082 || f.col==='#958d8e').map(f=>{
   const mid=f.points.reduce((v,p)=>[v[0]+p[0]/f.points.length,v[1]+p[2]/f.points.length],[0,0]);
@@ -237,7 +246,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if(!ids.has(key)){ids.set(key,vertices.length);vertices.push([raw[i],raw[i+1],raw[i+2],prop]);}return ids.get(key);
   };
   for(let i=0;i<raw.length;i+=30){
-   const mat=raw[i+9],prop=mat===20?1:mat>=23?2:0, col='#'+[6,7,8].map(j=>clamp(Math.round(raw[i+j]*255),0,255).toString(16).padStart(2,'0')).join('');
+   const mat=raw[i+9],prop=mat===20?1:mat===23||mat===24?2:0, col='#'+[6,7,8].map(j=>clamp(Math.round(raw[i+j]*255),0,255).toString(16).padStart(2,'0')).join('');
    faces.push({idx:[vertex(i,prop),vertex(i+10,prop),vertex(i+20,prop)],n:[raw[i+3],raw[i+4],raw[i+5]],mat,id:colorIndex(col)});
   }
   return {faces,vertices};
@@ -358,6 +367,18 @@ export function createSoftwareRenderer(canvas,buildWorld){
    for(let j=0;j<gw;j++,xx+=dx,zz+=dz){
     const ix=Math.floor(xx),iz=Math.floor(zz);const idx=ix>=0&&iz>=0&&ix<tw&&iz<th?ti[iz*tw+ix]:sea;
     let packedColor=shades[base+idx];
+    if(current.edges){
+     const x0=Math.floor(xx-.5),z0=Math.floor(zz-.5),i=z0*tw+x0;
+     if(current.edges[i]){
+      const u=xx-.5-x0,v=zz-.5-z0;
+      const a=shades[base+ti[i]],b=shades[base+ti[i+1]],c=shades[base+ti[i+tw]],d=shades[base+ti[i+tw+1]];
+      const w0=(1-u)*(1-v),w1=u*(1-v),w2=(1-u)*v,w3=u*v;
+      const r=(a&255)*w0+(b&255)*w1+(c&255)*w2+(d&255)*w3;
+      const g=(a>>8&255)*w0+(b>>8&255)*w1+(c>>8&255)*w2+(d>>8&255)*w3;
+      const blue=(a>>16&255)*w0+(b>>16&255)*w1+(c>>16&255)*w2+(d>>16&255)*w3;
+      packedColor=0xff000000|blue<<16|g<<8|r;
+     }
+    }
     const mat=types[idx];
     if(mat===3||nearTexture>0&&mat){
      const u=Math.floor(xx*texScale+current.x*8),v=Math.floor(zz*texScale+current.z*8);
@@ -393,6 +414,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
    if(mat===15)base=mix(base,source,.35+.45*(1-light));
    if(mat===19)base=source.map(v=>v*.85);
+   if(mat===31)base=source.map(v=>v*.60);
    if(mat===22)base=source.map(v=>Math.min(255,v*1.55+13));
    if(mat===4)base=mix(base,source,.77);
    if(mat===29)base=mix(base,[255,233,186],1-light);
@@ -523,11 +545,12 @@ export function createSoftwareRenderer(canvas,buildWorld){
      if(pose.bank||pose.pitch){[u,h]=[bc*u+bs*h,-bs*u+bc*h];[h,z]=[pcos*h-psin*z,psin*h+pcos*z]}
      return [v.x+u*co-z*si,yy+h,v.z+u*si+z*co];
     });
+    const blink=v.hazards&&Math.floor((frame.simTime??frame.time??0)*2.6)%2===0;
     for(const f of model.faces){
      const p=f.idx.map(i=>pts[i]),nn=f.n,n=[nn[0]*co-nn[2]*si,nn[1],nn[0]*si+nn[2]*co];
      // The mesh includes two-sided glazing, wing plates, spokes and coachwork.
      // Per-pixel depth selects their visible side, as in the GPU path.
-     const mat=f.mat===19&&v.braking?22:(f.mat===6||f.mat===7)?4:f.mat;
+     const mat=f.mat===31&&blink?22:f.mat===19&&v.braking?22:(f.mat===6||f.mat===7)?4:f.mat;
      emit(p,f.id,n,mat,pc[2],1,false);
     }
    }else{
@@ -537,26 +560,37 @@ export function createSoftwareRenderer(canvas,buildWorld){
     const beacon=Math.sin((frame.time||0)*13);
     for(const face of vehicleModel(v,false)){
      const col=face.col==='policeRed'?(beacon>0?'#ff6378':'#b96875'):
-      face.col==='policeBlue'?(beacon<0?'#80c2ff':'#5d789f'):face.col;
+      face.col==='policeBlue'?(beacon<0?'#80c2ff':'#5d789f'):face.col==='hazardAmber'?
+       (v.hazards&&Math.floor((frame.simTime??frame.time??0)*2.6)%2===0?'#ffc04b':'#97632e'):face.col;
      dynamic(face.pts.map(worldPoint),col);
     }
    }
   }
   for(const p of frame.people||[]){
    if(p.fallen>0)continue;const y=(p.swimming?0:heightAt(p.x,p.z))+(Number.isFinite(p.y)?p.y:p.swimming?-1.34:0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
-   const a=p.a||0,co=Math.cos(a),si=Math.sin(a),pnt=(u,v,w)=>[p.x+u*co-w*si,y+v,p.z+u*si+w*co];
-   function part(u,v,t,wx,hy,dz,col){
-    const bb=[[-wx/2,-dz/2],[wx/2,-dz/2],[wx/2,dz/2],[-wx/2,dz/2]];
-    for(let j=0;j<4;j++){const b=bb[j],e=bb[(j+1)%4];dynamic([pnt(u+b[0],v,t+b[1]),pnt(u+e[0],v,t+e[1]),pnt(u+e[0],v+hy,t+e[1]),pnt(u+b[0],v+hy,t+b[1])],col)}
-    dynamic(bb.map(([x,z])=>pnt(u+x,v+hy,t+z)),col);
+   const a=p.a||0,co=Math.cos(a),si=Math.sin(a),range=Math.hypot(p.x-cam.x,p.z-cam.z);
+   const mesh=actorGeometry(p,range<20),motion=actorMovement(p,frame.time||0);
+   const transformed=mesh.vertices.map(v=>{
+    const [x,h,z]=articulatePoint(v,motion,mesh.headZ);
+    return [p.x+x*co-z*si,y+h,p.z+x*si+z*co];
+   });
+   if(range<30&&!p.swimming)shadow(p.x+.07,p.z+.05,.31,.41);
+   for(const f of mesh.faces){
+    const points=f.ids.map(i=>transformed[i]);
+    const normal=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
+    if(normal[0]*(cam.x-points[0][0])+normal[1]*(cam.y-points[0][1])+normal[2]*(cam.z-points[0][2])<=0)continue;
+    emit(points,colorIndex(f.color),normal,0,c[2],1,false);
    }
-   shadow(p.x+.09,p.z+.07,.38,.45);
-   const walk=p.walk?Math.sin(typeof p.walk==='number'?p.walk:(frame.time||0)*7)*.13:0,skin=p.lead==='lucia'?'#b88569':'#bd8c73';
-   for(const s of [-1,1]){if(!p.swimming)part(s*.11,.035,s*walk,.16,.77,.21,'#414959');part(s*.26,.92,-s*walk,.105,.43,.15,skin)}
-   part(0,.78,0,.40,.68,.254,p.color||'#cc9884');part(0,1.45,-.01,.239,.28,.211,skin);part(0,1.72,0,.254,.079,.22,'#504a46');
   }
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){
    if(!p)continue;const floor=heightAt(p.x,p.z),c=cameraPoint([p.x,floor+1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
+   if(item&&p.type?.startsWith('sample-')){
+     const si=Math.sin(p.a||0),co=Math.cos(p.a||0);
+     for(const f of samplerMesh(p.type,p.length)){
+       dynamic(f.points.map(([x,y,z])=>[p.x+x*co-z*si,floor+p.y+y,p.z+x*si+z*co]),f.color,0);
+     }
+     continue;
+   }
    const col=p.color||(item?'#9cf5d4':'#ffce71'),t=frame.time||0,r=item?.72:3.28;
    for(let j=0;j<24;j++){const a=TAU*j/24,b=TAU*(j+1)/24,pp=(k,u)=>[p.x+Math.cos(u)*k,floor+.13,p.z+Math.sin(u)*k];dynamic([pp(r*.92,a),pp(r,a),pp(r,b),pp(r*.92,b)],col,4)}
    for(let j=0;j<4;j++){const a=t*.8+j*Math.PI/2,b=a+Math.PI/2,rr=item?.34:.55,v=item?1.1:2.9;

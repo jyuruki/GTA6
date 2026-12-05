@@ -1,3 +1,5 @@
+import {samplerMesh} from './marina-sampler.js';
+import {actorGeometry,actorKey,actorMovement} from './actor-model.js';
 import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
 import {createSceneryStream} from './state-scenery.js';
@@ -217,7 +219,7 @@ const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;
 uniform mat4 uView,uSunMat;uniform vec4 uModel;
-uniform float uWalk,uMotion,uBodyPivot;uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;
+uniform float uWalk,uMotion,uBodyPivot;uniform vec3 uActor;uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
 void main(){
  vec3 p=aPos,n=aNorm;
@@ -236,10 +238,14 @@ void main(){
  }
  if(aMat>=10.0&&aMat<14.0){
   bool leg=aMat<12.0;bool even=mod(aMat,2.0)<0.5;
-  float ang=sin(uWalk)*(even?1.0:-1.0)*uMotion*(leg?0.53:-0.39);
+  float ang=sin(uWalk)*(even?1.0:-1.0)*(leg?uActor.z*.53:-uMotion*.39);
   vec2 pivot=vec2(leg?0.87:1.46,0.);
   mat2 rot=mat2(cos(ang),sin(ang),-sin(ang),cos(ang));
   p.yz=rot*(p.yz-pivot)+pivot;n.yz=rot*n.yz;
+ }
+ if(aMat>31.5&&aMat<32.5){
+  mat2 neck=mat2(cos(uActor.x),sin(uActor.x),-sin(uActor.x),cos(uActor.x));
+  p.xz=neck*(p.xz-vec2(0.,uActor.y))+vec2(0.,uActor.y);n.xz=neck*n.xz;
  }
  if(aMat>19.5&&aMat<20.5){
   mat2 blade=mat2(cos(uFlight.z),sin(uFlight.z),-sin(uFlight.z),cos(uFlight.z));
@@ -269,7 +275,7 @@ vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,u
 const mainFrag=`
 precision highp float;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
-uniform vec3 uEye,uSun;uniform vec4 uHead,uStreet[4];uniform float uSignalTime;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
+uniform vec3 uEye,uSun;uniform vec4 uHead,uStreet[4];uniform float uSignalTime;uniform float uHazards;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
 `+lightCode+`
 float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
 float shadow(vec3 n){
@@ -372,6 +378,7 @@ void main(){
    }
    if(vMat>28.5&&vMat<29.5)c=mix(c,vec3(1.,.92,.73),1.-uLight);
    if(vMat>29.5&&vMat<30.5)c=mix(c,vColor*.84,.78*(1.-uLight));
+   if(vMat>30.5&&vMat<31.5)c=mix(vColor*.53,vec3(1.,.68,.16),uHazards);
    if(vMat>39.5){
      float tag=floor(vMat+.5)-40.,phase=floor(tag/3.),lamp=mod(tag,3.);
      `+signalShader+`
@@ -586,7 +593,8 @@ function makeVehicle(style,color,crush) {
     g.box(side*(W+.059),belt+.15,front+.282,.19,.073,.015,'#aac8cf',0,2);
     g.box(side*W*.87,belt-.15,half-.045,.21,.095,.15,'#fa493f',0,4);
     g.box(side*W*.71,belt-.19,-half-.017,sports?.46:.41,.115,.041,'#ffebba',0,4);
-    if(!sports)g.box(side*W*.9,belt-.2,-half+.047,.12,.13,.12,'#efaa56',0,4);
+    g.box(side*W*.9,belt-.2,-half-.023,.127,.085,.05,'#d18a47',0,31);
+    g.box(side*W*.86,belt-.22,half+.064,.095,.074,.032,'#c98345',0,31);
   }
   // The lens, grille, plate and exhaust face the trailing camera on the rear fascia.
   g.box(0,.42,half-.012,W*1.76,.18,.16,black);
@@ -684,7 +692,7 @@ function damageVehicleMesh(mesh,style,crush){
     const old=panel?[0,10,20].map(j=>[raw[i+j],raw[i+j+1],raw[i+j+2]]):null;
     const zone=lengthDamage(x,z);
     let shade=1,socket=false;
-    if((mat===4||mat===19)&&Math.abs(z)>half-.22){
+    if((mat===4||mat===19||mat===31)&&Math.abs(z)>half-.22){
       // One lamp goes first. Brake lights stay live on the undamaged side.
       socket=lampBroken(crush,x,z);
       if(socket)mat=0;
@@ -812,35 +820,12 @@ function hasPanelDamage(crush){
   return crush&&(crush[0]>0||crush[1]>0||crush[2]>0||crush[3]>0);
 }
 
-function makePerson(p) {
-  const g=builder(),lucia=p.lead==='Lucia',jason=p.lead==='Jason',cop=p.officer;
-  const coat=cop?'#2f4960':lucia?'#b66456':jason?'#b8bd9d':p.color||'#d48074';
-  const skin=lucia?'#c58b67':jason?'#dcb08a':['#b67b56','#e3b695','#965f43','#cea07e'][(parseInt((p.color||'#888888').slice(-2),16)||0)%4];
-  const hair=lucia?'#37292b':jason?'#553d34':'#463431', pants=cop?'#263545':lucia?'#405060':jason?'#4a5c62':'#344454';
-  for(const s of [-1,1]){
-    const leg=s<0?10:11,arm=s<0?12:13;
-    g.box(s*.112,.65,0,.175,.43,.20,pants,0,leg);
-    g.box(s*.114,.291,.007,.146,.37,.164,tint(pants,.91),0,leg);
-    g.box(s*.114,.09,-.046,.154,.122,.283,lucia?'#e1d1b3':'#38383b',0,leg);
-    g.box(s*.114,.043,-.04,.158,.044,.284,'#64574e',0,leg);
-    g.box(s*.25,1.30,0,.133,.30,.178,coat,0,arm);
-    g.box(s*.259,1.055,-.007,.101,.245,.127,skin,0,arm);
-    g.box(s*.259,.915,-.026,.107,.102,.128,skin,0,arm);
+function makePerson(p,detail) {
+  const g=builder(),mesh=actorGeometry(p,detail);
+  for(const f of mesh.faces){
+    const points=f.ids.map(i=>mesh.vertices[i]);
+    for(let i=1;i+1<points.length;i++)g.tri(points[0],points[i],points[i+1],f.color,f.bone);
   }
-  g.box(0,.861,0,.396,.20,.236,pants);g.box(0,.97,0,.39,.074,.244,lucia?'#83574f':'#433e3d');
-  const torsoTop=[[-.22,1.47,-.126],[.22,1.47,-.126],[.22,1.47,.117],[-.22,1.47,.117]], torsoBottom=[[-.179,.997,-.12],[.179,.997,-.12],[.179,.997,.114],[-.179,.997,.114]];
-  for(let i=0;i<4;i++)g.quad(torsoBottom[i],torsoTop[i],torsoTop[(i+1)%4],torsoBottom[(i+1)%4],coat);
-  g.quad(...torsoTop,coat);
-  g.tri([-.09,1.47,-.13],[.083,1.47,-.13],[.004,1.337,-.131],lucia?skin:'#e8dcc2');
-  g.box(0,1.495,-.008,.12,.125,.13,skin);
-  g.box(0,1.653,-.014,.242,.262,.214,skin);
-  g.box(0,1.785,-.004,.255,.093,.225,hair);
-  g.box(0,1.706,.083,.247,.144,.07,hair);
-  for(const side of [-1,1]){g.box(side*.062,1.68,-.125,.047,.014,.01,hair);g.box(side*.124,1.653,.005,.027,.058,.058,skin);}
-  g.box(0,1.646,-.131,.038,.05,.041,skin);
-  if(lucia){g.box(0,1.653,.153,.131,.166,.122,hair);g.box(0,1.55,.163,.091,.124,.085,hair);}
-  if(cop||jason){g.box(0,1.807,.006,.258,.075,.236,cop?'#293e52':'#7b785e');g.box(0,1.779,-.133,.234,.033,.12,cop?'#293e52':'#7b785e');}
-  if(cop)g.box(-.105,1.352,-.131,.054,.07,.012,'#d8b669',0,1);
   return g;
 }
 function makeMarker(col,isItem) {
@@ -984,6 +969,7 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform1f(u.uBodyPivot,plane?1.9:.47);
       gl.uniform3f(u.uFlight,plane?v.bank||0:-(v.roll||0),plane?v.pitch||0:v.bodyPitch||0,plane&&v.occupied?(f.time||0)*(19+Math.abs(v.speed||0)*.13):0);
       const m=vehicleModel(v);
+      if(u.uHazards)gl.uniform1f(u.uHazards,v.hazards&&Math.floor((f.simTime??f.time??0)*2.6)%2===0?1:0);
       if(u.uBrake)gl.uniform1f(u.uBrake,v.braking||v.brake?1:0);
       gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m);
     }
@@ -992,16 +978,28 @@ export function createRenderer(canvas,buildWorld){
       const floor=p.swimming?0:heightAt(p.x,p.z);
       if(p.fallen>0||!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
       if(Math.hypot(p.x-eye[0],p.z-eye[2])>230)continue;
-      const m=cached('p:'+(p.lead||'')+(p.officer||'')+p.color,()=>makePerson(p));
+      const detail=Math.hypot(p.x-eye[0],p.z-eye[2])<32;
+      const m=cached('p:'+actorKey(p,detail),()=>makePerson(p,detail));
+      const motion=actorMovement(p,f.time||0);
+      gl.uniform3f(u.uActor,motion.gaze,actorGeometry(p,detail).headZ,motion.legs);
       const py=Number.isFinite(p.y)?p.y:p.swimming?-1.96+.065*Math.sin((f.time||0)*2.7):0;
-      gl.uniform4f(u.uModel,p.x,floor+py,p.z,p.a||0);gl.uniform1f(u.uMotion,p.walk?1:0);
-      gl.uniform1f(u.uWalk,typeof p.walk==='number'?p.walk:(f.time||0)*6);drawMesh(shader,m);
+      gl.uniform4f(u.uModel,p.x,floor+py,p.z,p.a||0);gl.uniform1f(u.uMotion,motion.amount);
+      gl.uniform1f(u.uWalk,motion.phase);drawMesh(shader,m);
     }
     if(!markers)return;
     gl.uniform1f(u.uMotion,0);
     function marker(p,isItem){
       if(!p||!Number.isFinite(p.x))return;
       const floor=heightAt(p.x,p.z);if(!sphereVisible(planes,p.x,floor+(p.y||0)+1.4,p.z,4.1))return;
+      if(isItem&&p.type?.startsWith('sample-')){
+        const faces=samplerMesh(p.type,p.length);
+        const mesh=cached('sampler:'+p.type+Math.round((p.length||0)*4),()=>{
+          const g=builder();
+          for(const face of faces)g[face.points.length===4?'quad':'tri'](...face.points,face.color);
+          return g;
+        });
+        gl.uniform4f(u.uModel,p.x,floor+p.y,p.z,p.a||0);drawMesh(shader,mesh);return;
+      }
       const pkg=isItem&&p.type==='package',falling=pkg&&p.y>1;
       const col=p.color||(isItem?'#95fff0':'#ffcb73'),m=pkg?cached('package:'+falling,()=>makePackage(falling)):cached('m:'+col+isItem,()=>makeMarker(col,isItem));
       const y=floor+(p.y||0)+(pkg&&world.ground(p.x,p.z)==='water'?-.61:0);

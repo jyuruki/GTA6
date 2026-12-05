@@ -1,4 +1,5 @@
-// Two hand-built walkable locations. The canvas renderer also works in WebViews without WebGL.
+import {buildMarinaOffice,drawChannelChart,keysWindow} from './marina-office.js';
+// Hand-built walkable locations. The canvas renderer also works in WebViews without WebGL.
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,k)=>a+(b-a)*k;
@@ -260,7 +261,7 @@ function renderer(canvas,scene){
       const y=horizon-ph*230/pano.height;
       for(let x=off;x<w;x+=pw)c.drawImage(pano,x,y,pw+.5,ph);
     }
-    paint(scene.walls);paint(scene.faces);
+    scene.animate?.(t);paint(scene.walls);paint(scene.faces);
     if(club){
       for(const side of [-1,1]){
         const apex=project([side*4.14,4.57,-7.9]),foot=project([side*(1.75+.48*Math.sin(t*(playing?1.2:.48)+side)),.02,-3.6]);
@@ -297,25 +298,31 @@ const style=`
 .ld-room .room-hint{position:absolute;bottom:max(25px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border-radius:20px;background:#211c2ba8;color:#f5e6d7;font-size:12px;padding:6px 11px;max-width:38%;text-align:center;pointer-events:none}
 .ld-room .room-use{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));padding:14px 16px;max-width:42%;border:1px solid #f5d5aa82;border-radius:12px;background:#f4c485;color:#33263a;font-weight:800;box-shadow:0 3px 13px #170f2040}
 .ld-room .room-msg{position:absolute;left:50%;top:61%;transform:translate(-50%,-50%);padding:10px 16px;max-width:86%;border-radius:9px;background:#241f31e8;color:#f2d6b3;text-align:center;font-size:14px;pointer-events:none}
-.ld-room [hidden]{display:none!important}
+.ld-room .room-fishing{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(95px,calc(env(safe-area-inset-bottom) + 84px));background:#203638e8;border:1px solid #e0d7b46b;border-radius:9px;padding:9px 12px;font-size:13px}.ld-room .room-msg{max-width:min(78%,520px);width:max-content;line-height:1.35}.ld-room [hidden]{display:none!important}
 @media(pointer:fine){.ld-room .room-pad{opacity:.63}.ld-room .room-hint{max-width:62%}}
 @media(max-width:520px){.ld-room .room-pad{width:82px;height:82px;left:16px;bottom:max(18px,env(safe-area-inset-bottom))}.ld-room .room-hint{bottom:max(112px,calc(env(safe-area-inset-bottom) + 89px));max-width:90%;white-space:nowrap}}
 `;
 
-export function enterInterior(kind,onClose){
-  const club=kind==='club',scene=club?clubScene():apartmentScene();
+export function enterInterior(kind,onClose,options={}){
+  const club=kind==='club',marina=kind==='marina',returning=options.phase===5;
+  const scene=marina?buildMarinaOffice(geometry(false),atlas(640,320,drawChannelChart),atlas(1600,490,(c,w,h)=>keysWindow(c,w,h,options.day)),returning):club?clubScene():apartmentScene();
   const app=document.getElementById('app'),overlay=document.createElement('section');overlay.className='ld-room';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
-  const title=club?'Jack of Hearts':'Bayside Apartment',goal=scene.nodes[0];
+  const title=marina?'Key Lento Marina Office':club?'Jack of Hearts':'Bayside Apartment',goal=scene.nodes[0];
   overlay.setAttribute('aria-label',title);
   overlay.innerHTML='<style>'+style+'</style><canvas aria-label="First-person interior view"></canvas><div class="room-top"><div class="room-title"><small>Vice City</small><b></b><span></span></div><button class="room-exit" type="button">Exit</button></div><div class="room-pad" role="application" aria-label="Movement pad"><i></i></div><span class="room-hint"></span><button class="room-use" hidden type="button"></button><div class="room-msg" role="status" hidden></div>';
   const q=s=>overlay.querySelector(s),canvas=q('canvas'),subtitle=q('.room-title span'),hint=q('.room-hint'),use=q('.room-use'),pad=q('.room-pad'),knob=q('.room-pad i'),msg=q('.room-msg'),exit=q('.room-exit');
-  q('.room-title b').textContent=title;app.append(overlay);
+  if(marina&&options.canFish){
+    const fish=document.createElement('button');fish.className='room-fishing';fish.textContent='Meet Cal · Gone Fishing';fish.hidden=true;
+    fish.onclick=()=>close('goneFishing');overlay.append(fish);
+  }
+  q('.room-title b').textContent=title;if(marina)q('.room-title small').textContent='Key Lento · Waterfront';app.append(overlay);
   const fine=window.matchMedia?.('(pointer:fine)').matches;
   hint.textContent=fine?'WASD move · ← → turn · E interact':'Move with the pad · Swipe to look';
   let id=0,closed=false,last=0,lastDraw=-1,start=0,padId=null,look=null,ax=0,ay=0,song=0,tone=null,mute=false,messageUntil=0,lastNear=null;
   try{mute=localStorage.getItem('ld-muted')==='1';}catch{}
+  let chatting=false;
   const held=new Set(),p=stateFor(scene),paint=renderer(canvas,scene);
-  const prefix=club?'Meet Dre’Quan':'Collect the keys';
+  const prefix=marina?'Find Mara at the counter':club?'Meet Dre’Quan':'Collect the keys';
   function close(done){
     if(closed)return;closed=true;cancelAnimationFrame(id);
     window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',clear);
@@ -331,7 +338,21 @@ export function enterInterior(kind,onClose){
       for(let i=0;i<12;i++){const osc=tone.createOscillator(),vol=tone.createGain(),at=t+i*.205;osc.type=i%3?'sine':'triangle';osc.frequency.value=root*[1,1.5,1.25,1.875,1.5,2][i%6];vol.gain.setValueAtTime(.0001,at);vol.gain.exponentialRampToValueAtTime(.032,at+.013);vol.gain.exponentialRampToValueAtTime(.0001,at+.20);osc.connect(vol);vol.connect(tone.destination);osc.start(at);osc.stop(at+.22);}
     }catch{}
   }
-  function interact(){const n=nearest(scene,p);if(n?.kind==='goal')close(true);else if(n?.kind==='music')cue();else announce(prefix+' · follow the gold diamond');}
+  function interact(){
+    const n=nearest(scene,p);
+    if(marina&&n?.kind==='chart'){announce('Follow the marked channel from the pier to the sample buoy.');return}
+    if(marina&&n?.kind==='goal'){
+      if(chatting){close(true);return}
+      chatting=true;clear();const fish=q('.room-fishing');if(fish)fish.hidden=true;
+      const onJob=options.phase>0&&!returning;
+      const words=returning?'That will do it. I can get this over to the lab before they close. Your pay is on the counter.':onJob?'The launch is yours. Bring the channel sample back here when you’re finished.':'Good, there are two of you. I need a sample from the channel buoy. One of you keep the launch steady. The other can take the line.';
+      msg.textContent='Mara · '+words;msg.hidden=false;messageUntil=Infinity;
+      subtitle.textContent=returning?'Low Tide · Job complete':'Low Tide · Channel survey';
+      use.textContent=returning?'Collect $260':onJob?'Back to the dock':'Take the job';
+      if(!onJob)options.speak?.(returning?'office-return':'office-outbound');
+      return;
+    }
+    if(n?.kind==='goal')close(true);else if(n?.kind==='music')cue();else announce(prefix+' · follow the gold diamond');}
   function key(e){
     if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
     if((k==='tab'||k==='enter'||k===' ')&&document.activeElement?.tagName==='BUTTON')return;
@@ -344,22 +365,22 @@ export function enterInterior(kind,onClose){
     if(e.pointerId!==padId)return;const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.38),y=(r.top+r.height/2-e.clientY)/(r.height*.38),m=Math.max(1,Math.hypot(x,y));
     ax=x/m;ay=y/m;knob.style.transform='translate('+ax*23+'px,'+(-ay*23)+'px)';
   }
-  pad.onpointerdown=e=>{if(padId!==null)return;e.preventDefault();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e);};pad.onpointermove=padMove;
+  pad.onpointerdown=e=>{if(padId!==null||chatting)return;e.preventDefault();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e);};pad.onpointermove=padMove;
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId!==padId)return;padId=null;ax=ay=0;knob.style.transform='';};
-  canvas.onpointerdown=e=>{if(look)return;e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);};
+  canvas.onpointerdown=e=>{if(look||chatting)return;e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);};
   canvas.onpointermove=e=>{if(!look||look.id!==e.pointerId)return;const scale=Math.min(.009,4.5/Math.max(360,canvas.clientWidth));p.a-=(e.clientX-look.x)*scale;p.pitch=clamp(p.pitch+(e.clientY-look.y)*scale*.79,-.68,.75);look.x=e.clientX;look.y=e.clientY;};
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(look?.id===e.pointerId)look=null;};
   exit.onclick=()=>close(false);use.onclick=interact;
   window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);window.addEventListener('blur',clear);
   function frame(now){
-    if(closed)return;if(!start)start=now;const dt=Math.min(.055,(now-(last||now))/1000);last=now;
+    if(closed)return;if(chatting){if(now-lastDraw>=40){paint(p,(now-start)/1000,song);lastDraw=now}id=requestAnimationFrame(frame);return}if(!start)start=now;const dt=Math.min(.055,(now-(last||now))/1000);last=now;
     const f=ay+Number(held.has('w')||held.has('arrowup'))-Number(held.has('s')||held.has('arrowdown')),s=ax+Number(held.has('d'))-Number(held.has('a')),m=Math.max(1,Math.hypot(f,s));
     p.a+=(Number(held.has('arrowright'))-Number(held.has('arrowleft')))*dt*1.79;p.a=Math.atan2(Math.sin(p.a),Math.cos(p.a));
     const v=dt*(held.has('shift')?4.9:3.48)/m,cs=Math.cos(p.a),sn=Math.sin(p.a);
     move(scene,p,(sn*f+cs*s)*v,(-cs*f+sn*s)*v);p.walking=!!(Math.abs(f)+Math.abs(s)>.04);if(p.walking)p.step+=dt*8.6;
     const d=Math.hypot(goal.x-p.x,goal.z-p.z),n=nearest(scene,p);
     subtitle.textContent=prefix+' · '+Math.max(1,Math.ceil(d))+' m';
-    if(n!==lastNear){lastNear=n;use.hidden=!n;if(n)use.textContent=n.label;}
+    if(n!==lastNear){lastNear=n;const fish=q('.room-fishing');if(fish)fish.hidden=n?.kind!=='goal';use.hidden=!n;if(n)use.textContent=n.label;}
     if(now>messageUntil)msg.hidden=true;if(now-start>8500)hint.hidden=true;
     if(now-lastDraw>=29){paint(p,(now-start)/1000,song);lastDraw=now;}
     id=requestAnimationFrame(frame);

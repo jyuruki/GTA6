@@ -1,3 +1,4 @@
+import {dressHotel} from './beach-frontage.js';
 import {installRoadside} from './roadside.js';
 import {prepareStateRoads} from './road-network.js';
 import {paintRoadMarkings,paintExitApproach} from './road-markings.js';
@@ -221,7 +222,7 @@ export function buildStateWorld(geometry) {
       stripe(start,start+22,side*(3+i*2.7),1.6,.026,'#e6e4d6');
   }
   function clearSite(x,z,radius){
-    if(harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
+    if(harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
     const corners=[[1,0],[-1,0],[0,1],[0,-1]];
     if(corners.some(([dx,dz])=>terrain(x+dx*radius,z+dz*radius)==='water'))return false;
     return !(buildingCells.get(bin(x,z))||[]).some(b=>(x-b.x)**2+(z-b.z)**2<(b.r+radius+3)**2);
@@ -299,6 +300,7 @@ export function buildStateWorld(geometry) {
     }
     return east;
   }
+  const hotelFrontages=[];
   const frontageColors=[
     ['#f1c5ad','#77b9af','#416d81'],['#eaa3aa','#f9ddbb','#537980'],
     ['#acd2c6','#f3c08d','#507883'],['#c1bed3','#f6d7ba','#67678a'],['#efc398','#92c8b2','#4d7081']
@@ -330,6 +332,8 @@ export function buildStateWorld(geometry) {
     box(w/2+.61,h*.51,d*.27,.86,h*1.08,.83,trim);box(w/2+1.08,h*.56,d*.27,.1,h*.99,.23,'#ffdfae',4);
     box(w/2+.09,1.18,.04,.19,2.28,1.45,'#364b5d');
     box(w/2+1.25,2.92,0,2.8,.29,d*.62,trim);
+    const sidewalkPoint=(u,v)=>({x:p.x+u*co-v*si,z:p.z+u*si+v*co,a:p.a});
+    dressHotel(idx,w,d,box,sidewalkPoint,solids,hotelFrontages);
     const name=['PALM','SURF','LUNA','CORAL','SOL'][idx%5],px=.205;
     const letters=Array.from(name,k=>glyph[k]),length=(letters.reduce((s,v)=>s+v[0].length+1,0)-1)*px;
     box(w/2+1.0,4.17,-d*.19,.36,1.55,length+.85,'#585a68');
@@ -417,7 +421,7 @@ export function buildStateWorld(geometry) {
     ['gellhornquay','gantry',12,17.5],['sugar','mill',10,15],['park','lookout',6,14.5],
     ['northlook','lookout',6,14.5],['marina','lighthouse',6,15.6],['milezeroapron','air',5.5,15.7],
     ['airportservice','air',5.5,15.7],['marsh','market',8.5,10],['capri','market',8.5,10],
-    ['draper','gantry',12,17.5],['keyquay','market',8.5,10]
+    ['draper','gantry',12,17.5]
   ]){
     const p=places.find(place=>place.id===id);if(!p)continue;
     let site;
@@ -495,8 +499,8 @@ export function buildStateWorld(geometry) {
     const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
     places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
   }
-  return installRoadside(g,{kind:'state',bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),harbors.support(x,z)),landHeightAt,
+  return installRoadside(g,{kind:'state',hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),harbors.support(x,z)),landHeightAt,
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
-    bridgeSections,runways,landmarks,docks:harbors.docks});
+    bridgeSections,runways,landmarks,docks:harbors.docks,keyLento:harbors.keyLento,siteLights:harbors.keyLento?.lights});
 
 }

@@ -10,7 +10,15 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 | --- | --- |
 | Play story | Follow six playable episodes through a compact city as Lucia and Jason. Two episodes adapt documented missions and four are original. The episode log identifies each. |
 | City free roam | Drive, walk, switch characters, enter vehicles, collect film rolls, and take cab fares. Optional jobs include Gone Fishing, Just a Scratch and Gear Up. |
-| State drive | Explore a poster-scale reconstruction of Leonida's coastline, islands, settlements and main roads. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. **Fast travel** jumps to a named destination. State drive and the city campaign have separate local saves. |
+| State drive | Explore a poster-scale reconstruction of Leonida's coastline, islands, settlements and main roads. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. **Fast travel** jumps to a named destination. The Key Lento waterfront includes two playable jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
+
+## A working afternoon in the Keys
+
+[Start Low Tide in Key Lento](https://jyuruki.github.io/GTA6/?map=leonida&place=keyquay&job=lowtide&time=daylight). The link starts at the waterfront road on a fresh State Drive save, or resumes a waterfront job already in progress. To drive there yourself, choose **Low Tide · Track the marina** in the State Drive pause menu. On arrival, park and tap **Exit**. Follow the gold marker to the signed marina office. Walk to the counter, speak to Mara, then take the launch at Slip 1. The crew trades jobs at the buoy. Tie up at the pier and bring the sample back to Mara for $260. The launch and floatplane are also available for free roam.
+
+[Meet Cal for Gone Fishing](https://jyuruki.github.io/GTA6/?map=leonida&place=keyquay&job=gonefishing&time=daylight). Start on foot at the office or Slip 1 using **Gone Fishing · Cast off**. Follow the airdrops, go ashore at the creek camp, and fly a floatplane back to unlock the crew cottage. Both waterfront outings save their progress. The compact version of Gone Fishing is available in city side jobs.
+
+The waterfront has local workers and customers who carry crates, handle lines and fish. Ocean Beach has shaded patios and hotel guests. A stronger traffic collision can draw onlookers, hazard lights and a driver inspecting the damage. The original marina radio and dialogue use locally served synthesized voice clips. Sound and radio controls are in the pause menu.
 
 ## Controls
 

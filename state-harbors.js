@@ -1,7 +1,9 @@
+import {buildKeyLentoWaterfront} from './key-lento-waterfront.js';
 // Shore infrastructure is aligned to a real water edge instead of the nearest
 // street centre. Boats use simple welded hulls with wheelhouses or outboards.
 export function buildHarbors(g,{places,terrain,nearbyRoad,landHeightAt,blocks,solids}){
   const docks=[],areas=new Map(),cell=128;
+  let keyLento=null;
   function index(d) {
     for(let ix=Math.floor((Math.min(d.x,d.x+d.fx*d.len)-d.w)/cell);ix<=Math.floor((Math.max(d.x,d.x+d.fx*d.len)+d.w)/cell);ix++)
       for(let iz=Math.floor((Math.min(d.z,d.z+d.fz*d.len)-d.w)/cell);iz<=Math.floor((Math.max(d.z,d.z+d.fz*d.len)+d.w)/cell);iz++){
@@ -60,6 +62,7 @@ export function buildHarbors(g,{places,terrain,nearbyRoad,landHeightAt,blocks,so
       g.quad(point(s*w/2,-.42,0),q(s*w/2,0),q(s*w/2,6),point(s*w/2,-.42,6),'#776c5b');
       g.quad(point(s*w/2,-.42,6),q(s*w/2,6),q(s*w/2,len),point(s*w/2,-.42,len),'#776c5b');
       for(let v=5;v<len;v+=7.8){
+        if(id==='keyquay'&&s<0&&Math.abs(v-20.8)<2)continue;
         const [xx,yy,zz]=point(s*w*.50,.13,v);
         g.cyl(xx,yy,zz,.24,.20,2.5,'#827862',5);solids.push({x:xx,z:zz,r:.23,h:1.4,baseY:0});
       }
@@ -93,11 +96,15 @@ export function buildHarbors(g,{places,terrain,nearbyRoad,landHeightAt,blocks,so
         const [xx,,zz]=point(u,0,t);blocks.push({x:xx,z:zz,a,w:2.49,d:6.15,h:2.7,baseY:y});
       }
     }
+    if(id==='keyquay'){
+      keyLento=buildKeyLentoWaterfront(g,d,{blocks,solids,index});
+      continue;
+    }
     for(const side of (industrial?[1]:[-1,1])){
       const beam=industrial?6:2.6,length=industrial?26:9,v=industrial?28:18;
       const at=point(side*((industrial?25:w)/2+beam*.54+.4),0,v);
       if([-.44,0,.44].every(k=>terrain(at[0]+fx*k*length,at[2]+fz*k*length)==='water'))boat(at[0],at[2],a,length,beam,industrial);
     }
   }
-  return {docks,support};
+  return {docks,support,keyLento};
 }

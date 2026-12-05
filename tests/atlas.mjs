@@ -109,8 +109,9 @@ test('an open-water causeway carries traffic with dry roadside parking and walke
     g.start('free');g.travelTo('downtown');const townCars=g.cars.length;
     assert.ok(g.travelTo('keybridge'));
     assert.ok(g.cars.length>=2 && g.cars.length<townCars);
-    for(const c of g.cars)if(c!==g.vehicle&&!c.driver && c.style!=='boat'){
-      assert.notEqual(world.terrain(c.x,c.z),'water');
+    for(const c of g.cars)if(c!==g.vehicle&&!c.driver){
+      if(c.style==='boat'||c.style==='seaplane')assert.equal(world.ground(c.x,c.z),'water');
+      else assert.notEqual(world.terrain(c.x,c.z),'water');
     }
     for(const p of g.people)assert.notEqual(world.terrain(p.x,p.z),'water');
   }finally{g.destroy()}
