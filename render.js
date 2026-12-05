@@ -1,3 +1,4 @@
+import {drawWildlife} from './wildlife-draw.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
 import {actorGeometry,actorKey,actorMovement} from './actor-model.js';
@@ -84,6 +85,7 @@ export function createSurfaceTexture() {
   return {size,data};
 }
 export function surfaceMaterial(col,tag=0){
+  if(tag===36||tag===37)return tag;
   if(tag===2||glazing.has(col))return 14;
   if(col==='#599989'||col==='#749990'||col==='#439da1')return 3;
   if(asphalt.has(col)||col==='#565967')return 8;
@@ -364,6 +366,23 @@ void main(){
         float ripple=texture2D(uSurface,p*vec2(.17,.28)+vec2(uTime*.018,0.)).b;
         c+=film*(ripple-.5)*.09*close;
       }
+    }
+   }
+   if(vMat>35.5&&vMat<37.5){
+    // The same world-space grain runs across triangle and scenery tile edges.
+    vec2 ground=vPos.xz+vPos.y*vec2(.31,-.16);
+    vec3 fine=texture2D(uSurface,ground*.39).rgb;
+    vec3 patch=texture2D(uSurface,ground*.012).rgb;
+    float nearGround=1.-smoothstep(24.,115.,dist);
+    float grit=(fine.r-.5)*.56+(fine.g-.5)*.23;
+    if(vMat<36.5){
+      float rock=max(smoothstep(.35,.70,1.-abs(n.y)),smoothstep(400.,680.,vPos.y));
+      float bedding=sin(vPos.y*.81+patch.g*5.+dot(vPos.xz,vec2(.13,-.08)));
+      float mineral=rock*smoothstep(.62,.95,bedding)*(.10+.16*fine.r);
+      float turf=(1.-rock)*(patch.g-.5);
+      c=c*(1.+(patch.r-.5)*.29+nearGround*(grit+mineral))+turf*vec3(.050,.092,.024)*uLight;
+    }else{
+      c*=1.+(patch.r-.5)*.28+grit*nearGround;
     }
    }
    if(vMat>13.5&&vMat<14.5){
@@ -1024,10 +1043,31 @@ export function createRenderer(canvas,buildWorld){
     }
     return entry;
   }
+  let faunaVertices=new Float32Array(0),faunaMesh=null,gpuBytes=0;
+  function prepareFauna(frame,eye,planes){
+    if(faunaMesh)faunaMesh.count=0;
+    if(!frame.wildlife?.animals.length)return;
+    let n=0;
+    drawWildlife(frame.wildlife,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),(a,b,c,color)=>{
+      if(n+30>faunaVertices.length){
+        const next=new Float32Array(Math.max(30*256,faunaVertices.length*2));next.set(faunaVertices);faunaVertices=next;
+      }
+      const normal=unit(cross(sub(b,a),sub(c,a))),tint=rgb(color);
+      for(const point of [a,b,c]){
+        faunaVertices.set(point,n);faunaVertices.set(normal,n+3);faunaVertices.set(tint,n+6);faunaVertices[n+9]=0;n+=10;
+      }
+    });
+    if(!n)return;
+    if(!faunaMesh){faunaMesh={buffer:gl.createBuffer(),count:0};allBuffers.push(faunaMesh.buffer)}
+    gl.bindBuffer(gl.ARRAY_BUFFER,faunaMesh.buffer);
+    if(gpuBytes<faunaVertices.byteLength){gpuBytes=faunaVertices.byteLength;gl.bufferData(gl.ARRAY_BUFFER,gpuBytes,gl.DYNAMIC_DRAW)}
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,faunaVertices.subarray(0,n));faunaMesh.count=n/10;
+  }
   function drawObjects(shader,planes,f,eye,markers){
     const u=shader.u;
     gl.uniform2f(u.uSlope,0,0);
     gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);gl.uniform1f(u.uMotion,0);gl.uniform1f(u.uWalk,0);
+    if(faunaMesh?.count)drawMesh(shader,faunaMesh);
     for(const chunk of city)if(boxVisible(planes,chunk))drawMesh(shader,chunk);
     foliage?.forEach(chunks=>{for(const chunk of chunks)if(boxVisible(planes,chunk))drawMesh(shader,chunk);});
     for(const v of f.cars||[]){
@@ -1108,6 +1148,7 @@ export function createRenderer(canvas,buildWorld){
     const right=unit(cross(forward,[0,1,0])),up=cross(right,forward);
     const fov=clamp(cam.fov||61,32,100),aspect=width/height;
     const view=multiply(perspective(fov,aspect,.24,world.kind==='state'?6500:2700),lookAt(eye,target)),planes=clipPlanes(view);
+    prepareFauna(f,eye,planes);
     const day=Number.isFinite(f.day)?f.day:.72;
     const elevation=-Math.cos(day*TAU),angle=(day-.5)*TAU;
     const sun=unit([-Math.sin(angle)*.53,elevation*.97,-.78]);

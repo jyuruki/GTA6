@@ -37,14 +37,9 @@
  .mapTools .iconbtn{height:40px;width:40px}
 }
 
-.outingStart{display:inline-flex;align-items:center;gap:.6em;min-height:35px;margin:4px 0 0;padding:3px 0;border:0;background:transparent;color:#ffe4be;text-shadow:0 1px 5px #301e24;font-size:14px;font-weight:650;touch-action:manipulation}
-.loadingState .outingStart{visibility:hidden}
 #marinaOffer,#dockFishing,#hotelOffer{pointer-events:auto}
-@media(orientation:landscape) and (max-height:440px){.outingStart{font-size:12px;min-height:30px;margin:0}}
 
-.outingLinks{display:flex;align-items:center;flex-wrap:wrap;gap:0 20px}
-@media(max-width:520px){.outingLinks{gap:0 12px}.outingStart{font-size:12px}}
-@media(orientation:portrait) and (max-width:520px){.mapActions:has(#atlasHotel:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row}}
+
 
 @media(orientation:landscape) and (max-height:530px){
   #hud.onfoot #miniBtn{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 102px)}
@@ -138,3 +133,34 @@
 .publicVenue .pace{position:absolute;bottom:max(21px,env(safe-area-inset-bottom));left:max(122px,calc(env(safe-area-inset-left) + 110px));min-height:42px;background:#23383edb}
 .publicVenue .pace[aria-pressed=true]{background:#debc7f;color:#26373a}
 @media(orientation:landscape) and (max-height:480px){.publicVenue .campusBrowse,.publicVenue .tourBar{margin-top:2px;margin-bottom:3px}.publicVenue .tourBar{padding-top:3px}.publicVenue .floorSheet footer{margin-top:4px}.publicVenue .campusBrowse select,.publicVenue .tourToggle,.publicVenue .campusBrowse button{padding:5px 9px}}
+
+
+/* Keep the paused world visible behind a short, thumb-sized navigation list. */
+.coverbody .launch{margin-top:clamp(18px,3.2vh,32px)}
+#menu .sheet{width:min(430px,100%);background:linear-gradient(140deg,#272432fa,#171a24fa);border-color:#eee3cf33}
+#menu .menuStatus:empty{display:none}
+#menu[data-page="pause"] .menuitems{grid-template-columns:1fr;gap:0;margin-top:11px}
+#menu[data-page="pause"] .menuitems button{min-height:48px;border:0;border-radius:0;border-bottom:1px solid #ffffff24;background:transparent;color:#fff8e8;padding:11px 13px;font-size:17px;line-height:1.2}
+#menu[data-page="pause"] .menuitems button.strong{border-radius:5px;background:#f3e4c7;color:#302836}
+#menu[data-page="pause"] .menuitems button:last-child{border-bottom:0}
+#menu .menuitems button:focus-visible,#mapBrowse:focus-visible{outline:2px solid #81dbc8;outline-offset:-3px}
+#menu .menuitems>.menuBack{grid-column:1/-1;background:transparent;color:#ddcdbf;text-align:center}
+#mapBrowse{min-height:40px;padding:0 13px}
+#mapBrowse[aria-expanded="true"]{color:#9ae1cb;border-color:#9ae1cb}
+@media(orientation:portrait){
+ .mapBody #bigmap{min-height:125px}
+ .mapBody .places,.mapBody .places.venueMapPlaces{height:clamp(138px,27vh,230px);flex-shrink:0}
+ #mapBrowse{padding:0 9px}
+}
+@media(orientation:landscape) and (max-height:470px){
+ #menu[data-page="pause"] .menuitems button{min-height:41px;font-size:15px}
+ #menu .sheet{padding:11px 18px}
+ .coverbody .launch{margin-top:15px}
+}
+@media(orientation:portrait) and (max-width:375px){
+ .mapHead{flex-wrap:wrap;gap:6px}
+ .mapHead>div:first-child{display:flex;align-items:baseline;gap:9px}
+ .mapHead h2{font-size:26px;margin:0}
+ .mapTools{width:100%;justify-content:space-between;gap:4px}
+ .mapTools .iconbtn,#mapBrowse{min-width:40px;min-height:40px}
+}

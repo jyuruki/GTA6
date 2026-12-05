@@ -8,6 +8,8 @@ import {buildRoadbeds,roadbedHeight,paintRoadShoulders} from './state-roadbed.js
 // The chart’s scale bar is 2 inches per mile at 300 dpi. Geometry is measured in metres.
 import {createStateRelief} from './state-relief.js';
 import {createStateScenery} from './state-scenery.js';
+import {buildWildernessTrails} from './state-trails.js';
+import {summits} from './state-mountains.js';
 import {buildHarbors} from './state-harbors.js';
 import {townStyle,drawTownBuilding,drawRegionalLandmark} from './state-architecture.js';
 import {buildBridgeProfiles,deckLift,paintBridge} from './state-bridges.js';
@@ -68,7 +70,7 @@ function project(p,r) {
 export function buildStateWorld(geometry) {
   const g=geometry.quad?geometry:{...geometry,quad(a,b,c,d,col,mat){geometry.tri(a,b,c,col,mat);geometry.tri(a,c,d,col,mat);}};
   const facades=new Map();
-  let oceanHotel=null,venueSites=null;
+  let oceanHotel=null,venueSites=null,wilderness=null;
   const blocks=[],solids=[],roads=[],roadCells=new Map(),buildingCells=new Map();
   const groundRaster=new Uint8Array(mapWidth*mapHeight);
   const cell=100,bin=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
@@ -99,7 +101,7 @@ export function buildStateWorld(geometry) {
   for(let v=125;v<640;v+=4){
     let first=null,previous='';
     for(let u=98;u<=476;u+=4){
-      const kind=mapCoverAt(u+2,v+2);
+      const kind=relief.isMountainAt(wx(u+2),wz(v+2))?'':mapCoverAt(u+2,v+2);
       const cover=kind&&[[-2,-2],[2,-2],[-2,2],[2,2],[0,0]].every(([a,b])=>terrain(wx(u+2+a),wz(v+2+b))==='grass')?kind:'';
       if(cover!==previous||u>=474){
         if(first!==null){
@@ -129,9 +131,10 @@ export function buildStateWorld(geometry) {
     }
     return top;
   }
-  const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)||harbors.support(x,z)>0||oceanHotel?.pierHeight(x,z)>0?'land':'water';
+  const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)||wilderness?.support(x,z)>-Infinity||harbors.support(x,z)>0||oceanHotel?.pierHeight(x,z)>0?'land':'water';
   function surface(x,z){
     if(nearbyRoad(x,z)||airstripAt(x,z,0)||oceanHotel?.pavement(x,z)||venueSites?.reserved(x,z))return 'paved';
+    if(wilderness?.near(x,z))return 'dirt';
     const cover=terrain(x,z);
     if(z>=beachZ0&&z<=beachZ1&&x>spawn.x-100&&x<spawn.x+350){
       const p=beachPoint(z),east=p?(x-p.x)*Math.cos(p.a):Infinity;
@@ -193,6 +196,13 @@ export function buildStateWorld(geometry) {
     const row=Math.max(0,Math.min(12,Math.floor((v-69.4)/64.46)+1));
     return {id,name,x:best.x,z:best.z,a:Math.atan2(edge.x2-edge.x1,edge.z1-edge.z2),grid:String.fromCharCode(65+row)+(1+Math.floor((u-21)/64.46))};
   });
+  wilderness=buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight:heightAt,nearbyRoad,solids});
+  for(const trail of wilderness.trails){
+    const {road}=trail,u=road.x/scaleX+310,v=road.z/scaleZ+425;
+    const grid=String.fromCharCode(65+Math.max(0,Math.min(12,Math.floor((v-69.4)/64.46)+1)))+(1+Math.floor((u-21)/64.46));
+    places.push({...road,id:trail.id,name:trail.name,grid});
+  }
+  const peaks=summits.map(({id,name,u,v})=>{const x=wx(u),z=wz(v);return {id,name,x,z,y:landHeightAt(x,z)};});
   const harbors=buildHarbors(g,{places,terrain,nearbyRoad,landHeightAt,blocks,solids});
   const origin=places.find(p=>p.id==='beach');
   const spawn={x:origin.x+Math.cos(origin.a)*2,z:origin.z+Math.sin(origin.a)*2,a:origin.a};
@@ -225,7 +235,7 @@ export function buildStateWorld(geometry) {
       stripe(start,start+22,side*(3+i*2.7),1.6,.026,'#e6e4d6');
   }
   function clearSite(x,z,radius){
-    if(venueSites?.reserved(x,z,radius)||oceanHotel?.reserved(x,z,radius)||harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
+    if(wilderness.near(x,z,radius+2)||venueSites?.reserved(x,z,radius)||oceanHotel?.reserved(x,z,radius)||harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
     const corners=[[1,0],[-1,0],[0,1],[0,-1]];
     if(corners.some(([dx,dz])=>terrain(x+dx*radius,z+dz*radius)==='water'))return false;
     return !(buildingCells.get(bin(x,z))||[]).some(b=>(x-b.x)**2+(z-b.z)**2<(b.r+radius+3)**2);
@@ -500,6 +510,7 @@ export function buildStateWorld(geometry) {
   const scenery=createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ,mapCoverAt});
   const drawSceneryTile=(mesh,i,j,lod)=>{
     scenery.drawSceneryTile(mesh,i,j,lod);
+    wilderness.draw(mesh,i,j,lod);
     if(lod===0)for(const house of facades.get(i+','+j)||[])drawTownBuilding(mesh,house,true);
   };
   function coverAt(x,z){
@@ -513,7 +524,8 @@ export function buildStateWorld(geometry) {
     const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
     places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
   }
-  return installRoadside(g,{kind:'state',venues:venueSites.venues,venueReserved:venueSites.reserved,venuePeopleAt:venueSites.peopleAt,hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
+  return installRoadside(g,{kind:'state',venues:venueSites.venues,venueReserved:venueSites.reserved,venuePeopleAt:venueSites.peopleAt,hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
+    trails:wilderness.trails,trailAt:wilderness.at,peaks,
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
     bridgeSections,runways,landmarks,docks:harbors.docks,keyLento:harbors.keyLento,oceanHotel,siteLights:[...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
 

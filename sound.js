@@ -4,7 +4,7 @@ import {playCoast} from './coastal-audio.js';
 const stations=['Radio off','Keys FM','Vice Pulse','Gulf Nights'];
 export function createSound(){
  const voices=new Map();
- let voice=null,voiceId=0,voiceLoading=false,nextAmbient=0;
+ let voice=null,voiceId=0,voiceLoading=false,nextAmbient=0,nextWild=0;
  function stopVoice(){
    voiceId++;voiceLoading=false;
    if(voice){try{voice.stop()}catch{}voice=null}
@@ -48,8 +48,23 @@ export function createSound(){
   else if(name==='marina-radio'){tone(760,t,.075,.06);tone(1010,t+.095,.095,.05)}
   else if(name==='checkpoint')tone(410,t,.12,.045)
  }
+ function wilderness(animals,game){
+   if(!ac||mute||ac.state!=='running'||document.hidden||!animals.length||ac.currentTime<nextWild)return;
+   const t=ac.currentTime,day=game.day>.23&&game.day<.77;
+   nextWild=t+3.1+Math.random()*4.2;
+   const caller=animals.find(a=>Math.hypot(a.x-game.player.x,a.z-game.player.z)<72&&
+      (day?/woodpecker|jay|warbler|cardinal|osprey|eagle|crane|heron|egret/i:/frog|owl|cricket/i).test(a.name));
+   if(!caller)return;
+   const distance=Math.hypot(caller.x-game.player.x,caller.z-game.player.z);
+   const gain=.055*(1-distance/95)*(game.vehicle?.34:1)*(1-(game.weather?.rain||0)*.64);
+   if(/woodpecker/i.test(caller.name)){for(let i=0;i<6;i++)noise(t+i*.055,.028,gain*1.5,1050);}
+   else if(/owl/i.test(caller.name)){tone(345,t,.26,gain);tone(288,t+.36,.39,gain*.9);}
+   else if(/frog/i.test(caller.name)){for(let i=0;i<3;i++)tone(410-i*38,t+i*.12,.085,gain,'triangle');}
+   else if(/heron|crane|egret/i.test(caller.name)){noise(t,.18,gain,1080,'bandpass');tone(710,t,.16,gain*.5,'triangle');}
+   else{const base=/eagle|osprey/i.test(caller.name)?1880:2380;tone(base,t,.085,gain);tone(base*1.24,t+.08,.07,gain*.82);tone(base*1.08,t+.23,.12,gain*.86);}
+ }
  const notes=[[0,4,7,11,9,7,4,2,0,7,12,14,11,7,4,2],[0,0,7,3,0,10,7,5,0,3,7,12,10,7,3,5],[0,7,10,14,12,10,7,3,5,12,15,19,15,12,10,7]];
- return {unlock,effect,speak,stopVoice,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
+ return {unlock,effect,speak,stopVoice,wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
  cycle(){unlock();radio=(radio+1)%4;step=0;next=0;try{localStorage.setItem('ld-radio',radio)}catch{}},horn(){unlock();if(!ac)return;tone(255,ac.currentTime,.22,.13,'sawtooth');tone(321,ac.currentTime,.25,.085,'triangle')},
  update(game,throttle,region){if(!ac||ac.state!=='running')return;const now=ac.currentTime,driving=!!game.vehicle&&game.status==='play'&&!document.hidden;
  const s=Math.abs(game.player.speed)||0,air=game.vehicle?.style==='seaplane',boat=game.vehicle?.style==='boat';

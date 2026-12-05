@@ -11,7 +11,6 @@ export function bindDirectory(world,game,ui){
   function choose(v){
     selected=v;name.textContent=v.name;const metres=campusDistances[v.id];detail.textContent=v.area+' · '+details[v.type]+(metres?' Full walk '+displayMetres(metres)+' · '+walkTime(metres)+'.':'');tools.hidden=false;
     for(const b of list.children)b.setAttribute('aria-pressed',String(b.dataset.id===v.id));
-    const t=root.querySelector('.directoryTravel');t.disabled=game.sideActive;t.textContent=game.sideActive?'Finish current job to travel':'Travel here';
   }
   function render(){
     selected=null;list.replaceChildren();tools.hidden=true;name.textContent='';detail.textContent='';
@@ -23,7 +22,6 @@ export function bindDirectory(world,game,ui){
     }
     if(list.children.length===1)list.firstChild.click();
   }
-  root.querySelector('.directoryTravel').onclick=()=>{if(!selected)return;if(ui.travel(selected)===false)detail.textContent='Go ashore or reach a clear parking area to travel.'};
   root.querySelector('.directoryPin').onclick=()=>{if(selected)ui.pin(selected)};
   root.querySelector('.directoryClose').onclick=ui.close;filter.onchange=render;
   return ()=>{filter.value='all';render();list.scrollTop=0;ui.open()};

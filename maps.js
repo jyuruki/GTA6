@@ -3,8 +3,12 @@ import {venueIcon,layoutVenueMarkers,hitVenue} from './venue-symbols.js';
 export function createMaps(world, mini, big){
   const bounds=world.bounds,roads=world.roads;
   const roadInk={freeway:'#edb66f',highway:'#f3c888',arterial:'#edd3a4',ramp:'#c5dcc2',local:'#ddd9cb'};
+  const trailExtents=new Map((world.trails||[]).map(t=>[t.id,{
+    x0:Math.min(...t.points.map(p=>p.x)),x1:Math.max(...t.points.map(p=>p.x)),
+    z0:Math.min(...t.points.map(p=>p.z)),z1:Math.max(...t.points.map(p=>p.z))
+  }]));
   const venues=world.venues||[],venueIds=new Set(venues.map(v=>v.id));
-  let atlasMarkers=[],miniMarkers=[],radar=false,venueFilter='all';
+  let trailMarkers=[],atlasMarkers=[],miniMarkers=[],radar=false,venueFilter='all';
   const exitGroups=new Map();
   for(const r of roads){
     if(r.roadClass!=='ramp'||r.exitNumber==null)continue;
@@ -112,6 +116,22 @@ export function createMaps(world, mini, big){
       }
     }
     function line(points,col,width){if(points.length<2)return;ctx.beginPath();ctx.moveTo(px(points[0].x),pz(points[0].z));for(const q of points.slice(1))ctx.lineTo(px(q.x),pz(q.z));ctx.strokeStyle=col;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke()}
+    if(wide)trailMarkers=[];
+    if(world.trails&&(streetMini||wide&&(venueFilter==='trails'||venueFilter==='all'))){
+      ctx.save();
+      for(const trail of world.trails){
+        const q=trail.road,x=px(q.x),y=pz(q.z);
+        const b=trailExtents.get(trail.id);
+        if((streetMini||zoom>1||venueFilter==='trails')&&px(b.x1)>=0&&px(b.x0)<=w&&pz(b.z1)>=0&&pz(b.z0)<=h){
+          ctx.setLineDash([3,3]);line(trail.points,'#f3d99c',wide?1.5:2);ctx.setLineDash([]);
+        }
+        if(x<0||x>w||y<0||y>h)continue;
+        const r=wide?6:4;ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y+r*.72);ctx.lineTo(x-r,y+r*.72);ctx.closePath();
+        ctx.fillStyle='#244c42';ctx.fill();ctx.strokeStyle='#ffe6ac';ctx.lineWidth=1.6;ctx.stroke();
+        if(wide)trailMarkers.push({id:trail.id,x,y});
+      }
+      ctx.restore();
+    }
     const tint=pin?'#7aefd9':'#ffcf77';
     line(route,'#25263d',wide?5:5);line(route,tint,wide?2.7:2.6);
     if(wide&&zoom>=4){
@@ -126,7 +146,7 @@ export function createMaps(world, mini, big){
       }
       ctx.restore();
     }
-    if(wide&&venueFilter==='all')for(const q of world.places){if(venueIds.has(q.id))continue;ctx.fillStyle='#e9d9c2';ctx.strokeStyle='#24334c';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(px(q.x),pz(q.z),3.2,0,Math.PI*2);ctx.fill();ctx.stroke()}
+    if(wide&&venueFilter==='all')for(const q of world.places){if(venueIds.has(q.id)||world.trails?.some(t=>t.id===q.id))continue;ctx.fillStyle='#e9d9c2';ctx.strokeStyle='#24334c';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(px(q.x),pz(q.z),3.2,0,Math.PI*2);ctx.fill();ctx.stroke()}
     if(wide&&state){
       const labels=[['park','MT. KALAGA'],['sugar','AMBROSIA'],['gellhorn','PORT GELLHORN'],['downtown','VICE CITY'],['marsh','GRASSRIVERS'],['marina','LEONIDA KEYS']];
       ctx.save();ctx.font='bold '+(zoom>1?12:9)+'px sans-serif';ctx.textAlign='center';ctx.lineWidth=2.7;ctx.lineJoin='round';
@@ -184,6 +204,7 @@ export function createMaps(world, mini, big){
   }
   return {
     zoomBy,pan,pick,
+    trailAt:(x,y)=>trailMarkers.find(t=>Math.hypot(t.x-x,t.y-y)<10)?.id,
     venueAt:(x,y)=>hitVenue(atlasMarkers,x,y,4),
     radarVenueAt:(x,y)=>radar?hitVenue(miniMarkers,x,y,4):null,
     setRadar(value){radar=value;miniMarkers=[]},
@@ -227,6 +248,19 @@ export function createAerial(canvas,world,maps){
  ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#1d3948';ctx.fillRect(0,0,w,h);const k=Math.max(3,Math.min(w,h)/59),b=world.bounds;
  ctx.save();ctx.translate(w/2,h*.60);ctx.scale(k,k);ctx.rotate(-p.a);ctx.translate(-p.x,-p.z);ctx.drawImage(maps.sheet,b.minX,b.minZ,b.maxX-b.minX,b.maxZ-b.minZ);
  const dot=(q,r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(q.x,q.z,r,0,Math.PI*2);ctx.fill()};
+ if(frame.wildlife){
+   const triangles=[];
+   for(const animal of frame.wildlife.animals){
+     if(Math.hypot(animal.x-p.x,animal.z-p.z)>Math.hypot(w,h)/k*.62)continue;
+     frame.wildlife.triangles(animal,frame.wildlife.time,1,(a,b,c,col)=>{
+       triangles.push([(a[1]+b[1]+c[1])/3,a[0],a[2],b[0],b[2],c[0],c[2],col]);
+     });
+   }
+   triangles.sort((a,b)=>a[0]-b[0]);
+   for(const [,x,z,x2,z2,x3,z3,col] of triangles){
+     ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x2,z2);ctx.lineTo(x3,z3);ctx.closePath();ctx.fill();
+   }
+ }
  if(frame.target){ctx.strokeStyle='#ffd47a';ctx.lineWidth=.7;ctx.beginPath();ctx.arc(frame.target.x,frame.target.z,3.5,0,Math.PI*2);ctx.stroke()}
  for(const q of frame.items||[])dot(q,.6,'#ffd47a');for(const q of frame.people)dot(q,.42,q.color||'#ffb198');
  for(const car of frame.cars){ctx.save();ctx.translate(car.x,car.z);ctx.rotate(car.a);drawCar(car);ctx.restore()}ctx.restore()}

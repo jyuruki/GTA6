@@ -1,3 +1,4 @@
+import {horizontalLook} from './look-controls.js';
 import {geometry,atlas,stateFor,move,nearest,renderer,roomStyle} from './interior.js';
 import {openFloor,routeToNode} from './venue-routes.js';
 import {loadCampus} from './venue-campus.js';
@@ -139,7 +140,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null){
   pad.onpointerdown=e=>{if(padId!==null)return;e.preventDefault();takeOver();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e)};pad.onpointermove=padMove;
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===padId){padId=null;joyX=joyY=0;knob.style.transform=''}};
   canvas.onpointerdown=e=>{if(look)return;takeOver();e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};
-  canvas.onpointermove=e=>{if(look?.id!==e.pointerId)return;p.a-=.006*(e.clientX-look.x);p.pitch=Math.max(-.78,Math.min(.78,p.pitch+(e.clientY-look.y)*.0046));look.x=e.clientX;look.y=e.clientY};
+  canvas.onpointermove=e=>{if(look?.id!==e.pointerId)return;p.a+=horizontalLook(e.clientX-look.x,.006);p.pitch=Math.max(-.78,Math.min(.78,p.pitch+(e.clientY-look.y)*.0046));look.x=e.clientX;look.y=e.clientY};
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(look?.id===e.pointerId)look=null};
   function frame(now){
     if(!alive)return;const dt=stamp?Math.max(0,Math.min(.12,(now-stamp)/1000)):0;stamp=now;

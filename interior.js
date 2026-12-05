@@ -1,3 +1,4 @@
+import {horizontalLook} from './look-controls.js';
 import {buildHotelLobby} from './hotel-lobby.js';
 import {buildMarinaOffice,drawChannelChart,keysWindow} from './marina-office.js';
 // Hand-built walkable locations. The canvas renderer also works in WebViews without WebGL.
@@ -396,7 +397,7 @@ export function enterInterior(kind,onClose,options={}){
   pad.onpointerdown=e=>{if(padId!==null||chatting)return;e.preventDefault();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e);};pad.onpointermove=padMove;
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId!==padId)return;padId=null;ax=ay=0;knob.style.transform='';};
   canvas.onpointerdown=e=>{if(look||chatting)return;e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);};
-  canvas.onpointermove=e=>{if(!look||look.id!==e.pointerId)return;const scale=Math.min(.009,4.5/Math.max(360,canvas.clientWidth));p.a-=(e.clientX-look.x)*scale;p.pitch=clamp(p.pitch+(e.clientY-look.y)*scale*.79,-.68,.75);look.x=e.clientX;look.y=e.clientY;};
+  canvas.onpointermove=e=>{if(!look||look.id!==e.pointerId)return;const scale=Math.min(.009,4.5/Math.max(360,canvas.clientWidth));p.a+=horizontalLook(e.clientX-look.x,scale);p.pitch=clamp(p.pitch+(e.clientY-look.y)*scale*.79,-.68,.75);look.x=e.clientX;look.y=e.clientY;};
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(look?.id===e.pointerId)look=null;};
   exit.onclick=()=>close(false);use.onclick=interact;
   window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);window.addEventListener('blur',clear);

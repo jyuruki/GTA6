@@ -7,10 +7,11 @@ export function bindVenueMapControls(world,maps,{open,select,refresh,redraw}){
   const list=document.getElementById('placeList'),hud=document.getElementById('hud');
   const filter=document.createElement('select');filter.id='venueMapFilter';filter.setAttribute('aria-label','Map destinations');
   const option=(id,text)=>{const o=document.createElement('option');o.value=id;o.textContent=text;filter.append(o)};
-  option('all','All destinations');option('venues','All '+venues.size+' venues');
+  option('all','All destinations');if(world.trails?.length)option('trails','Trailheads');option('venues','All '+venues.size+' venues');
   for(const [type,name] of Object.entries(venueNames))option(type,name);
   list.parentElement.classList.add('venueMapPlaces');list.before(filter);
   for(const b of list.children){
+    if(world.trails?.some(t=>t.id===b.dataset.place))b.dataset.trail='true';
     const v=venues.get(b.dataset.place);if(!v)continue;
     b.dataset.venueType=v.type;b.setAttribute('aria-label',v.name+' · '+venueNames[v.type]+' · '+v.area);
     const chip=document.createElement('canvas');chip.width=chip.height=40;chip.className='venueListIcon';chip.setAttribute('aria-hidden','true');
@@ -18,7 +19,7 @@ export function bindVenueMapControls(world,maps,{open,select,refresh,redraw}){
   }
   function apply(value){
     filter.value=value;
-    for(const b of list.children)b.hidden=value!=='all'&&!(value==='venues'?b.dataset.venueType:b.dataset.venueType===value);
+    for(const b of list.children)b.hidden=value!=='all'&&!(value==='trails'?b.dataset.trail:value==='venues'?b.dataset.venueType:b.dataset.venueType===value);
     list.scrollTop=0;maps.setVenueFilter(value);redraw();
   }
   filter.onchange=()=>apply(filter.value);

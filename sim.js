@@ -264,10 +264,11 @@ export function createGame(world, callbacks={}) {
   const coast=regional?world.keyLento?.fishingRoute:null;
   if(coast)for(let i=0;i<fishingSteps.length;i++)Object.assign(fishingSteps[i],coast.stages[i]);
   const fishingStart=coast?.start||{x:-87,z:315},campLanding=coast?.campLanding||{x:-192,z:241};
+  const campaignPier={x:-87,z:318.7,name:'Key Lento fishing pier'};
   function fishingHome(){return coast?.safehouse||getPlace('marina');}
   function canStartFishing(){
     if(missionOn||side||marina.active||valet.active)return false;
-    return !regional||!!coast&&!activeCar&&[world.keyLento.door,world.keyLento.boarding].some(p=>distance(player,p)<7.4);
+    return !activeCar&&(regional?!!coast&&[world.keyLento.door,world.keyLento.boarding].some(p=>distance(player,p)<7.4):distance(player,campaignPier)<5.4);
   }
   let missionPlane=null,packageDrop=null,dropTime=0,landedTime=0,fishingComplete=false;
   const fishing=()=>side?.kind==='fishing';
@@ -409,6 +410,12 @@ export function createGame(world, callbacks={}) {
     get missionTitle(){return valet.active?'Late Checkout':marina.active?'Low Tide':side?side.title:missionOn?campaigns[story].title:'Free roam';},
     get episodeType(){if(fishing())return 'Adapted episode';return missionOn?campaigns[story].kind:'Free roam';},get stageIndex(){return stage;},get missionActive(){return missionOn;},
     get objective(){if(valet.active)return valet.objective;if(marina.active)return marina.objective;if(fishing())return side.text;if(regional)return 'Explore Leonida or choose a destination on the map.';if(side)return side.text;if(missionOn)return campaigns[story].steps[stage].text;return story<campaigns.length?'Explore Leonida or start '+campaigns[story].title+'.':'Explore Leonida, collect film rolls, or take a side job.';},
+    get fishingPier(){return campaignPier;},
+    get storyMeeting(){
+      if(regional||!campaigns[story])return null;
+      const steps=campaigns[story].steps,queued=steps[shelved?.index===story?shelved.stage:0]||steps[0];
+      return getPlace(queued.requires==='van'?'rialto':queued.id);
+    },
     get nextMission(){return regional?'':campaigns[story]?.title||'';},get target(){return target;},get targetName(){return targetName;},get route(){return route;},
     get vehicleLabel(){return activeCar?names[activeCar.style]:(world.ground(player.x,player.z)==='water'?'Swimming':'On foot');},
     get scene(){return s.status==='scene'?{speaker:lines[lineIndex][0],text:lines[lineIndex][1],title:currentSceneTitle,index:lineIndex+1,count:lines.length}:null;},
@@ -1376,7 +1383,8 @@ export function createGame(world, callbacks={}) {
     if(side){if(fishing())cleanupFishing();side=null;checkpoint=null;}
     if(shelved&&shelved.index===story){
       const h=shelved;shelved=null;missionOn=true;stage=clamp(h.stage,0,campaigns[story].steps.length-1);checkpoint=h.checkpoint;cargo=h.cargo??100;
-      respawn(checkpoint);s.status='play';enterStage(true);notify('Episode resumed · '+campaigns[story].title,3);return;
+      if(campaigns[story].steps[stage]?.requires==='van'&&activeCar?.style!=='van')createTransfer();
+      s.status='play';enterStage(true);notify('Episode resumed · '+campaigns[story].title,3);return;
     }
     launch();
   }

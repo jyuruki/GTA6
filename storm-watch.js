@@ -1,3 +1,4 @@
+import {horizontalLook} from './look-controls.js';
 // The camera measures the same world-space subjects that the renderer draws.
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -47,7 +48,7 @@ export function createStormWatch(world,game,ui){
     const content=$('watchContent');content.replaceChildren();
     $('watchTitle').textContent=selected?selected.title:'Storm Watch';
     $('watchSubtitle').textContent=selected?selected.district+' · '+selected.weather:count()+' of '+shots.length+' coastal photographs';
-    $('watchBack').textContent=selected?'Album':'Close';$('watchBack').onclick=()=>selected?journal():ui.leave();
+    $('watchBack').textContent=selected?'Album':'Back';$('watchBack').onclick=()=>selected?journal():ui.back();
     if(!selected){
       const grid=add('div','watchGrid');content.append(grid);
       for(const p of shots){
@@ -66,11 +67,7 @@ export function createStormWatch(world,game,ui){
     if(game.sideActive){content.append(add('p','watchHint','Finish or leave your current job to take this photograph.'));return}
     if(near(p)&&stopAllowed())action(row,pic?'Retake photo':'Open camera',()=>openCamera(p),'primary');
     else action(row,'Track this photo',()=>track(p),'primary');
-    if(!near(p))action(row,'Travel to '+p.district,()=>{
-      if(!game.travelTo(p.place)){$('watchSubtitle').textContent='Go ashore or reach a road vehicle before fast travel.';return}
-      ui.resetCamera();track(p);
-    });
-    action(row,'Weather forecast',()=>ui.forecast(p.id));
+
   }
   function openCamera(p=trackedShot()||nearest()){
     if(!near(p)||!stopAllowed())return;
@@ -90,7 +87,7 @@ export function createStormWatch(world,game,ui){
   function problem(){
     if(!subject)return '';
     if(!near(subject)||!stopAllowed())return 'Stop inside the marked photo area.';
-    if(!subject.ready(game.weather))return 'Waiting for '+subject.weather.toLowerCase()+' · change conditions in Weather.';
+    if(!subject.ready(game.weather))return 'Waiting for '+subject.weather.toLowerCase()+'. You can return when the forecast changes.';
     const p=game.player,q=subject.subject,b=Math.atan2(q.x-p.x,p.z-q.z),angle=Math.atan2(Math.sin(heading-b),Math.cos(heading-b));
     const h=Math.atan2(q.y-eyeHeight(),Math.max(1,distance(p,q))),halfV=32*Math.PI/180/zoom,halfH=Math.atan(Math.tan(halfV)*innerWidth/innerHeight);
     if(Math.abs(angle)>halfH*.77||Math.abs(pitch-h)>halfV*.77)return 'Move the subject into the frame.';
@@ -119,9 +116,9 @@ export function createStormWatch(world,game,ui){
   }
   const pad=$('viewfinder');
   pad.onpointerdown=e=>{if(e.target!==pad||drag)return;pad.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};};
-  pad.onpointermove=e=>{if(drag?.id!==e.pointerId)return;fresh=false;heading-=(e.clientX-drag.x)*.0055/zoom;pitch=clamp(pitch+(e.clientY-drag.y)*.004/zoom,-.97,.97);drag.x=e.clientX;drag.y=e.clientY;updateControls();};
+  pad.onpointermove=e=>{if(drag?.id!==e.pointerId)return;fresh=false;heading+=horizontalLook(e.clientX-drag.x,.0055/zoom);pitch=clamp(pitch+(e.clientY-drag.y)*.004/zoom,-.97,.97);drag.x=e.clientX;drag.y=e.clientY;updateControls();};
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
-  $('photoClose').onclick=()=>journal(subject?.id);$('photoWeather').onclick=()=>ui.forecast(subject?.id);
+  $('photoClose').onclick=()=>journal(subject?.id);
   $('photoZoom').onclick=()=>{zoom=zoom===1?1.5:1;fresh=false;updateControls()};
   $('shutter').onclick=()=>{if(subject&&!problem()){pending=true;$('shutter').disabled=true}};
   return {journal,camera,openCamera,capture,updateControls,get needsFrame(){return pending||!fresh},get tracked(){return trackedShot()},get nearest(){return nearest()},get canShoot(){return stopAllowed()&&!!nearest()},

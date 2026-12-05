@@ -1,3 +1,4 @@
+import {drawWildlife} from './wildlife-draw.js';
 import {captureRainRoofs,cloudCover,createWeatherEffects,skyFlash} from './weather-effects.js';
 import {createStormPanorama} from './storm-sky.js';
 import {suitcaseMesh} from './hotel-luggage.js';
@@ -81,7 +82,7 @@ function makeBuilder(){
   }
   if(rt)add(top,col,mat,true);
  }
- return {ground,tiles,relief,shadows,box,cyl,quad,terrainTri:(a,b,c,col)=>add([a,b,c],col,0,false,true),tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
+ return {ground,tiles,relief,shadows,box,cyl,quad,terrainTri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat,false,true),tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
 }
 function groundTexture(builder,world,filterEdges=false){
  const b=world.bounds,spanX=b.maxX-b.minX,spanZ=b.maxZ-b.minZ;
@@ -472,7 +473,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const nd=solid?dot(n,sun):Math.abs(dot(n,sun));
    const fog=clamp(Math.floor(Math.max(0,cz-30)/(17-rain*7)),0,12);
    const color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat);
-   queue.push({xy,iz,depth:depth/points3.length+depthBias,color});
+   queue.push({xy,iz,depth:depth/points3.length+depthBias,color,earth:(mat===36||mat===37)&&cz<110});
   }
   // Project roads and their paint at screen resolution. Stripes are thinner than a texel.
   const cellX=Math.floor(cam.x/CELL),cellZ=Math.floor(cam.z/CELL),currentCell=cellX+','+cellZ;
@@ -597,6 +598,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
     }
    }
   }
+  drawWildlife(frame.wildlife,[cam.x,cam.y,cam.z],(x,y,z,r)=>{
+   const [side,high,depth]=cameraPoint([x,y,z]);
+   return depth+r>=near&&depth-r<=far&&Math.abs(side)<=Math.max(0,depth)*xlim+r*(1+xlim)&&Math.abs(high)<=Math.max(0,depth)*ylim+r*(1+ylim);
+  },(a,b,c,color)=>dynamic([a,b,c],color),true);
   for(const p of frame.people||[]){
    if(p.fallen>0)continue;const y=(p.swimming?0:heightAt(p.x,p.z))+(Number.isFinite(p.y)?p.y:p.swimming?-1.34:0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
    const a=p.a||0,co=Math.cos(a),si=Math.sin(a),range=Math.hypot(p.x-cam.x,p.z-cam.z);
@@ -640,7 +645,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(!objectImage||objectImage.width!==w||objectImage.height!==h){
    objects.width=w;objects.height=h;objectImage=objectCtx.createImageData(w,h);zBuffer=new Float32Array(w*h);colorBuffer=new Uint32Array(objectImage.data.buffer);
   }else{colorBuffer.fill(0);zBuffer.fill(0)}
-  function raster(x0,y0,z0,x1,y1,z1,x2,y2,z2,colour){
+  function raster(x0,y0,z0,x1,y1,z1,x2,y2,z2,colour,earth){
    if(y1<y0){[x0,x1]=[x1,x0];[y0,y1]=[y1,y0];[z0,z1]=[z1,z0]}
    if(y2<y0){[x0,x2]=[x2,x0];[y0,y2]=[y2,y0];[z0,z2]=[z2,z0]}
    if(y2<y1){[x1,x2]=[x2,x1];[y1,y2]=[y2,y1];[z1,z2]=[z2,z1]}
@@ -653,12 +658,26 @@ export function createSoftwareRenderer(canvas,buildWorld){
     if(r<l){let k=l;l=r;r=k;k=zl;zl=zr;zr=k}
     const xx0=Math.max(0,Math.ceil(l-.5)),xx1=Math.min(w,Math.ceil(r-.5));if(xx1<=xx0)continue;
     const step=(zr-zl)/(r-l),stop=yy*w+xx1;let dep=zl+(xx0+.5-l)*step;
-    for(let j=yy*w+xx0;j<stop;j++,dep+=step){if(dep>zBuffer[j]){zBuffer[j]=dep;colorBuffer[j]=colour}}
+    if(earth){
+      const v=(h*.5-y)/lens,u=(xx0+.5-w*.5)/lens;
+      let rx=forward[0]+v*up[0]+u*right[0],rz=forward[2]+v*up[2]+u*right[2];
+      const du=right[0]/lens,dv=right[2]/lens,red=colour&255,green=colour>>>8&255,blue=colour>>>16&255;
+      for(let j=yy*w+xx0;j<stop;j++,dep+=step,rx+=du,rz+=dv){
+        if(dep<=zBuffer[j])continue;
+        const d=1/dep,wx=cam.x+rx*d,wz=cam.z+rz*d;
+        const fine=4*((Math.floor(wz*7)&127)*128+(Math.floor(wx*7)&127));
+        const patch=4*((Math.floor(wz*.90)&127)*128+(Math.floor(wx*.90)&127));
+        const tone=1+(tile[fine]-128)*.0011*Math.max(0,1-d/100)+(tile[patch+1]-128)*.0008;
+        zBuffer[j]=dep;colorBuffer[j]=0xff000000|Math.min(255,blue*tone)<<16|Math.min(255,green*tone)<<8|Math.min(255,red*tone);
+      }
+    }else{
+      for(let j=yy*w+xx0;j<stop;j++,dep+=step){if(dep>zBuffer[j]){zBuffer[j]=dep;colorBuffer[j]=colour}}
+    }
    }
   }
   for(const poly of queue){
    const {xy,iz,color:colour}=poly;
-   for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour);
+   for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour,poly.earth);
   }
   objectCtx.putImageData(objectImage,0,0);ctx.drawImage(objects,0,0);
   if(light-rain*.42<.94)pavementLighting(ctx,w,h,lens,cam,forward,right,up,zBuffer,world.roadside?.lightsNear(cam.x,cam.z),Math.max(1-light,rain*.42));

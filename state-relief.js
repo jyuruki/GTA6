@@ -1,3 +1,4 @@
+import {createMountainPatches} from './state-mountains.js';
 // A continuous triangular height field under both the trail mesh and tyre probes.
 // The reference is planimetric. Ridge positions follow the shaded national park;
 // elevations, including the smaller northeastern hills, are original estimates.
@@ -61,16 +62,33 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
     }
     if(!changed)break;
   }
+  const mountains=createMountainPatches({x0,z0,spacing,scaleX,scaleZ});
   function heightAt(x,z){
     const gx=(x-x0)/spacing,gz=(z-z0)/spacing,i=Math.floor(gx),j=Math.floor(gz);
     if(i<0||j<0||i+1>=cols||j+1>=rows)return 0;
     const fx=gx-i,fz=gz-j,k=j*cols+i,a=heights[k],b=heights[k+1],c=heights[k+cols],d=heights[k+cols+1];
-    return fx+fz<=1?a+(b-a)*fx+(c-a)*fz:d+(c-d)*(1-fx)+(b-d)*(1-fz);
+    const base=fx+fz<=1?a+(b-a)*fx+(c-a)*fz:d+(c-d)*(1-fx)+(b-d)*(1-fz);
+    return mountains.refined(i,j)?base+mountains.height(x,z):base;
   }
-  const tri=(a,b,c,color)=>g.terrainTri?g.terrainTri(a,b,c,color):g.tri(a,b,c,color);
+  const tri=(a,b,c,color,mat=36)=>g.terrainTri?g.terrainTri(a,b,c,color,mat):g.tri(a,b,c,color,mat);
   const colors=['#6f885f','#68835b','#627e55','#58764f','#536f4d','#66805a','#74805b'];
   for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
     const k=j*cols+i,ha=heights[k],hb=heights[k+1],hc=heights[k+cols],hd=heights[k+cols+1];
+    if(mountains.refined(i,j)){
+      const step=spacing/4;
+      for(let zz=0;zz<4;zz++)for(let xx=0;xx<4;xx++){
+        const x=wx(i)+xx*step,z=wz(j)+zz*step;
+        const p=(dx,dz)=>[x+dx,heightAt(x+dx,z+dz)-.018,z+dz];
+        const a=p(0,0),b=p(step,0),c=p(0,step),d=p(step,step);
+        const grade=Math.max(Math.abs(a[1]-b[1]),Math.abs(a[1]-c[1]),Math.abs(d[1]-c[1]))/step;
+        const level=(a[1]+b[1]+c[1]+d[1])*.25;
+        const band=Math.sin(level*.066+x*.0034+Math.cos(z*.005));
+        const tint=grade>.85?(band>.49?'#aeaa95':band<-.50?'#807e72':'#999686')
+          :level>526?(band>.2?'#b3ad91':'#969580'):grade>.42?'#898964':level>270?'#718061':'#71825d';
+        tri(a,c,b,tint);tri(b,c,d,tint);
+      }
+      continue;
+    }
     if(!(ha||hb||hc||hd))continue;
     const a=[wx(i),ha-.018,wz(j)],b=[wx(i+1),hb-.018,wz(j)],c=[wx(i),hc-.018,wz(j+1)],d=[wx(i+1),hd-.018,wz(j+1)];
     const altitude=(ha+hb+hc+hd)*.25,phase=Math.sin(i*.21+j*.44)+.5*Math.cos(i*.41-j*.16);
@@ -102,7 +120,7 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
       const p=poly.map(([x,y,z])=>[x,y+base(x,z),z]);
       if(!raised&&p.length===4&&g.quad){g.quad(...p,color);return;}
       for(let n=1;n+1<p.length;n++){
-        if(raised)tri(p[0],p[n],p[n+1],color);else g.tri(p[0],p[n],p[n+1],color);
+        if(raised)tri(p[0],p[n],p[n+1],color,0);else g.tri(p[0],p[n],p[n+1],color);
       }
     }
     if(!raised){emit(points);return;}
@@ -113,11 +131,20 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
         poly=clip(poly,fn);if(poly.length<3)break;
       }
       if(poly.length<3)continue;
-      for(const side of [1,-1]){
-        const face=clip(poly,p=>side*(spacing-(p[0]-left)-(p[2]-top)));
-        if(face.length>=3)emit(face);
+      const divisions=mountains.refined(i,j)?4:1,size=spacing/divisions;
+      for(let y=0;y<divisions;y++)for(let x=0;x<divisions;x++){
+        const l=left+x*size,t=top+y*size;
+        let local=poly;
+        if(divisions>1)for(const fn of [p=>p[0]-l,p=>l+size-p[0],p=>p[2]-t,p=>t+size-p[2]]){
+          local=clip(local,fn);if(local.length<3)break;
+        }
+        if(local.length<3)continue;
+        for(const side of [1,-1]){
+          const face=clip(local,p=>side*(size-(p[0]-l)-(p[2]-t)));
+          if(face.length>=3)emit(face);
+        }
       }
     }
   }
-  return {heightAt,drape};
+  return {heightAt,drape,isMountainAt:(x,z)=>mountains.refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
 }
