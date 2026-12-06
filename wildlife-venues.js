@@ -1,3 +1,4 @@
+import {roomActor} from './room-actor.js';
 import {wildlifeTextures,rememberTexture,signage} from './aquarium-art.js';
 import {oceanAtrium,curvedTank,aquariumWalk} from './aquarium-galleries.js';
 import {placeAnimal} from './wildlife-models.js';
@@ -72,38 +73,14 @@ function bench(g,x,z,sea){
 // Visitors stroll between the two ends of a rail, pause, and turn toward
 // the exhibit. A keeper stays at the rail and gestures to the animals.
 function guest(g,x,z,colour,phase,{side=1,keeper=false,child=false}={}){
-  const parts=[],size=child?.72:1,skin=['#986f54','#d5ad82','#ad805b'][Math.abs(phase)%3];
-  function part(limb,px,y,pz,w,h,d,col){
-    const first=g.faces.length;g.box(px,y,pz,w,h,d,col);
-    for(const face of g.faces.slice(first))parts.push({face,local:face.pts.map(p=>p.slice()),center:face.ctr.slice(),normal:face.n.slice(),limb});
-  }
-  for(const s of [-1,1]){
-    part(s,s*.11,.40,0,.16,.72,.20,'#515953');part(s,s*.11,.09,.04,.18,.14,.28,'#584e41');
-    part(-s*2,s*.275,1.04,0,.12,.41,.14,colour);part(-s*2,s*.275,.80,.02,.115,.14,.13,skin);
-  }
-  part(0,0,1.11,0,.44,.62,.28,colour);part(0,0,1.63,0,.26,.29,.23,skin);
-  part(0,0,1.79,0,keeper?.36:.28,.08,keeper?.38:.25,keeper?'#857753':'#51463c');
-  if(keeper){part(-2,.28,.82,.13,.22,.25,.06,'#cfb99b');part(0,-.11,1.24,.15,.078,.093,.023,'#e0c686');}
-  return (t,p)=>{
-    if(p&&Math.hypot(x-p.x,z-p.z)>36)return;
-    const cycle=(t*.125+phase*.237)%1,travel=Math.min(1,Math.max(-1,1.72*Math.sin(cycle*tau)));
-    const moving=!keeper&&Math.abs(travel)<.999,step=moving?Math.sin(t*5.1+phase)*.13:0;
-    const walkHeading=Math.cos(cycle*tau)>0?0:Math.PI;
-    const turn=keeper?1:Math.max(0,Math.min(1,(Math.abs(Math.sin(cycle*tau))-.42)/.17));
-    const facing=side*Math.PI/2,delta=Math.atan2(Math.sin(facing-walkHeading),Math.cos(facing-walkHeading));
-    const heading=walkHeading+turn*delta;
-    const sin=Math.sin(heading),cos=Math.cos(heading),zz=z+(keeper?0:1.05*travel);
-    const gesture=keeper?.17+.14*Math.sin(t*.94+phase):0;
-    for(const {face,local,center,normal,limb} of parts){
-      const swing=Math.sign(limb)*step+(limb===-2?gesture:0),lift=limb===-2?gesture*.70:0;
-      function pose(out,v){
-        out[0]=x+size*(v[0]*cos+(v[2]+swing)*sin);
-        out[1]=size*(v[1]+lift);out[2]=zz+size*(-v[0]*sin+(v[2]+swing)*cos);
-      }
-      face.n[0]=normal[0]*cos+normal[2]*sin;face.n[2]=-normal[0]*sin+normal[2]*cos;
-      pose(face.ctr,center);face.pts.forEach((v,i)=>pose(v,local[i]));
-    }
+  const route=keeper?null:t=>{
+    const cycle=t*.125+phase*.237,sine=Math.sin(cycle*tau),travel=Math.max(-1,Math.min(1,1.72*sine));
+    const moving=Math.abs(travel)<.999,walkHeading=Math.cos(cycle*tau)>0?Math.PI:0;
+    const turn=Math.max(0,Math.min(1,(Math.abs(sine)-.42)/.17)),facing=side*Math.PI/2;
+    const diff=Math.atan2(Math.sin(facing-walkHeading),Math.cos(facing-walkHeading));
+    return {x,z:z+1.05*travel,a:walkHeading+turn*diff,walk:moving?t*5.1+phase:0};
   };
+  return roomActor(g,keeper?'keeper':'guest',x,z,0,side*Math.PI/2,colour,keeper?'talk':'idle',false,route,child?.72:1);
 }
 function zooGarden(g,side,wet){
   const bank=[[4.9,-8.0],[3.65,-4.4],[3.65,2.5],[4.8,6.6],[8.4,8.5],[14,7.3],[14,-9.2],[8.8,-9.6]];

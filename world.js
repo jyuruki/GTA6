@@ -501,6 +501,12 @@ export function buildWorld(g) {
     }else{
       const tall=(i===2||j<2);
       tower(x-7.1,z-4.7,range(15,22),range(18,24),tall?range(26,53):range(16,29),pick(cityPal),Math.floor(random()*3));
+      if(i===1&&j===1){
+        const lobby=blocks.at(-1);
+        sign(lobby.x,3.65,lobby.z+lobby.d/2+.14,'VICE CITY POLICE',.33,'#355669','#e3e3cd');
+        rect(61,.035,-4,14,5.6,'#a8a69a');
+        for(const h of [55,61,67])rect(h,.045,-4,.12,5.3,'#e4d6a4');
+      }
       if(j%2)deco(x+12.7,z+6.6,9,15,range(8,15),pick(decoColors),null);
       else {tower(x+12,z+9,10,12,tall?range(16,25):10,pick(cityPal),2);tree(x+12,z-10,5)}
     }
@@ -697,7 +703,7 @@ export function buildWorld(g) {
     ['marina','Key Lento Marina',-28,326],['tackle','Chuck’s Tackle & Shot',-57,331],['garage','Coastal Auto Care',-50,308],['marsh','Grassrivers',-210,172],['gellhorn','Port Gellhorn',-373,-123],
     ['motel','Starlet Motel',-340,-170],['sugar','Ambrosia',-167,-170],['park','Mount Kalaga National Park',-98,-353]
   ].map(([id,name,x,z])=>({id,name,x,z}));
-  const world=installRoadside(g,{kind:'campaign',storyDoors:{club:{x:56,z:45.60,y:.043,a:0},apartment:{x:112,z:-57.75,y:.043,a:0}},roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
+  const world=installRoadside(g,{kind:'campaign',policeStations:[{id:'downtown-precinct',road:{x:61,z:4},door:{x:49,z:-18},bay:{x:61,z:-4,a:-Math.PI/2}}],storyDoors:{club:{x:56,z:45.60,y:.043,a:0},apartment:{x:112,z:-57.75,y:.043,a:0}},roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
   for(const {n,r,hor,dis} of crossings){
     if(r.x1===n.x&&r.z1===n.z?r.signalAtStart:r.signalAtEnd)continue;
     for(let i=-r.w/2+1;i<r.w/2-.55;i+=1.35){

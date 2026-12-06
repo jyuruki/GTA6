@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {pavedTopSpeed} from '../vehicle-handling.js';
 import {buildWorld} from '../world.js';
 import {buildStateWorld} from '../state-world.js';
 import {createGame} from '../sim.js';
@@ -8,16 +9,15 @@ const sink={tri(){},quad(){},cyl(){},box(){},water(){},material(){}};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 function drive(game,seconds){
-  let largestStep=0,peak=0;
+  let peak=0;
   const car=game.vehicle;
   for(let i=0;i<seconds*20&&game.autoDriving;i++){
     const before={...game.player};
     game.update(.05);
     peak=Math.max(peak,game.player.speed);
-    largestStep=Math.max(largestStep,distance(before,game.player));
+    assert(distance(before,game.player)<=.05*pavedTopSpeed(car)+.12,'continuous physical travel');
   }
   assert.equal(game.vehicle,car);
-  assert.ok(largestStep<1.6,'auto-drive travels continuously in the occupied vehicle');
   return peak;
 }
 

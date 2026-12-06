@@ -1,5 +1,5 @@
 import {frontDoorWall} from './room-street.js';
-import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
+import {roomActor} from './room-actor.js';
 
 const lit={emit:true},shell={shell:true},tau=Math.PI*2;
 const sand='#e3d4b9',wood='#966d4a',walnut='#674839',white='#eee8d8';
@@ -136,24 +136,11 @@ export function venueFittings(g,atlas,style){
     g.node(x,z,1.25,'service',label);Object.assign(g.nodes.at(-1),{message,action,zone,focus:focus||{x,z:z-2,y:1.42}});
   }
   function actor(x,z,color,pose='talk',yaw=Math.PI,path=null,role='local'){
-    const person={x,z,color,pose,officer:role==='officer',role},mesh=actorGeometry(person,false);
-    const pts=mesh.vertices.map(()=>[0,0,0]),first=g.faces.length;
-    const xf=(v,a,ox,oz,pt)=>{pt[0]=ox+Math.cos(a)*v[0]-Math.sin(a)*v[2];pt[1]=v[1];pt[2]=oz+Math.sin(a)*v[0]+Math.cos(a)*v[2];};
-    mesh.vertices.forEach((v,i)=>xf(v,yaw,x,z,pts[i]));
-    for(const f of mesh.faces)face(f.ids.map(i=>pts[i]),f.color);
-    const batch=g.faces.slice(first);
-    let last=-10;
-    anim.push((t,p)=>{
-      const wave=path?Math.sin(t*path.rate+(path.phase||0)):0,ox=x+(path?.dx||0)*wave,oz=z+(path?.dz||0)*wave;
-      if(p&&Math.hypot(ox-p.x,oz-p.z)>65)return;
-      if(t-last<(p&&Math.hypot(ox-p.x,oz-p.z)>22?.25:.095))return;
-      last=t;const going=path?Math.cos(t*path.rate+(path.phase||0)):0,a=path?Math.atan2(path.dx,-path.dz)+(going<0?Math.PI:0):yaw;
-      person.walk=path?t*6:0;const m=actorMovement(person,t);
-      mesh.vertices.forEach((v,i)=>xf(articulatePoint(v,m,mesh.headZ),a,ox,oz,pts[i]));
-      for(const f of batch){
-        for(let i=0;i<3;i++)f.ctr[i]=f.pts.reduce((sum,v)=>sum+v[i],0)/f.pts.length;
-      }
-    });
+    const route=path?t=>{
+      const phase=t*path.rate+(path.phase||0),wave=Math.sin(phase);
+      return {x:x+path.dx*wave,z:z+path.dz*wave,a:Math.atan2(path.dx,-path.dz)+(Math.cos(phase)<0?Math.PI:0),walk:t*6};
+    }:null;
+    anim.push(roomActor(g,role,x,z,0,yaw,color,pose,false,route));
   }
   return {g,atlas,anim,panorama,sign,solid,stripes,enclosure,ceilingStrip,glazing,seat,desk,shelf,node,actor,
     finish(bounds,spawn,visitOrder){

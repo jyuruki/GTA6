@@ -73,7 +73,7 @@ export function createSound(){
  }else weatherAudio.pause();
  engine.frequency.setTargetAtTime((air?58:boat?43:32)+s*(air?.69:1.2)+throttle*7,now,.09);bass.gain.setTargetAtTime(driving?.024+throttle*.024:.0001,now,.1);
  const hasPolice=game.heat>0&&game.status==='play'&&!document.hidden;
- let nearest=Infinity;if(hasPolice){for(const c of game.cars||[])if(c.style==='police')nearest=Math.min(nearest,Math.hypot(c.x-game.player.x,c.z-game.player.z))}
+ let nearest=Infinity;if(hasPolice){for(const c of game.cars||[])if(c.driver==='police'&&c.policeDuty==='response')nearest=Math.min(nearest,Math.hypot(c.x-game.player.x,c.z-game.player.z))}
  const loud=Math.max(0,1-nearest/125);sirenVolume.gain.setTargetAtTime(loud*.044+.0001,now,.10);if(loud)siren.frequency.setTargetAtTime(520+300*(.5+.5*Math.sin(now*3.3)),now,.03);
  if(!game.vehicle&&game.status==='play'&&!document.hidden&&!mute&&s>.5&&now>nextFoot){
    nextFoot=now+(s>6?.28:.39);noise(now,.063,.064,350);tone(75,now,.06,.033);

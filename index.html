@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
-<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-2.1">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-2.2">
 <title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=5a65a07bbe6a">
 </head>
 <body><main id="app">
@@ -56,10 +56,10 @@
 <script type="importmap">
 {
   "imports": {
-    "./actor-model.js": "./actor-model.js?v=29fdb7346db3",
+    "./actor-model.js": "./actor-model.js?v=fcf327e480e2",
     "./aquarium-art.js": "./aquarium-art.js?v=16f0d25dbae2",
     "./aquarium-galleries.js": "./aquarium-galleries.js?v=9134acc4bb11",
-    "./autodrive.js": "./autodrive.js?v=3a458edebdec",
+    "./autodrive.js": "./autodrive.js?v=0a589be8ccff",
     "./beach-frontage.js": "./beach-frontage.js?v=b5af1dde99a8",
     "./bodywork.js": "./bodywork.js?v=21ebdb872f3f",
     "./camera.js": "./camera.js?v=f50b4300e89f",
@@ -78,42 +78,43 @@
     "./destination-life.js": "./destination-life.js?v=f90523e96931",
     "./dialogue-audio.js": "./dialogue-audio.js?v=e948ad5b9e87",
     "./doorway-input.js": "./doorway-input.js?v=1b5061dd8230",
-    "./entrance-preview.js": "./entrance-preview.js?v=b7f6df4e4c59",
+    "./entrance-preview.js": "./entrance-preview.js?v=552ee9879c84",
     "./guide-lettering.js": "./guide-lettering.js?v=74d5a75af893",
     "./hike-navigation.js": "./hike-navigation.js?v=1408e39bc27c",
     "./hotel-lobby.js": "./hotel-lobby.js?v=deb3ac063dba",
     "./hotel-luggage.js": "./hotel-luggage.js?v=3d0f4a562b64",
     "./hotel-presentation.js": "./hotel-presentation.js?v=897a9ab8b4b3",
-    "./interior.js": "./interior.js?v=c436e8b0593d",
+    "./interior.js": "./interior.js?v=c593d5f28de0",
     "./key-lento-job.js": "./key-lento-job.js?v=b7660fa8dd42",
     "./key-lento-waterfront.js": "./key-lento-waterfront.js?v=bc0d1550c982",
     "./lane-arrow.js": "./lane-arrow.js?v=020ef2be805b",
     "./legacy-sites.js": "./legacy-sites.js?v=d5b3672009f6",
-    "./loadout.js": "./loadout.js?v=420a2041f4d2",
+    "./loadout.js": "./loadout.js?v=1e7adf7ab82e",
     "./look-controls.js": "./look-controls.js?v=aff1dbba55c5",
-    "./main.js": "./main.js?v=c5abbe01333b",
+    "./main.js": "./main.js?v=5df4adc11721",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=ec0417e51182",
-    "./maps.js": "./maps.js?v=eca64c91ab15",
+    "./maps.js": "./maps.js?v=4bc012092cc9",
     "./marina-office.js": "./marina-office.js?v=0e9e3fb17b46",
     "./marina-sampler.js": "./marina-sampler.js?v=95f6c1eb367d",
     "./market-campus.js": "./market-campus.js?v=cc02e2a78181",
     "./ocean-hotel.js": "./ocean-hotel.js?v=c49de5bddeb8",
     "./photo-route.js": "./photo-route.js?v=98c74aa1f468",
     "./physics.js": "./physics.js?v=890eee47810f",
-    "./render.js": "./render.js?v=bc4a612a0fec",
+    "./police-dispatch.js": "./police-dispatch.js?v=8e16b4882075",
+    "./render.js": "./render.js?v=cf7d15ebd586",
     "./road-lighting.js": "./road-lighting.js?v=f4c2d5d8abae",
     "./road-maneuver.js": "./road-maneuver.js?v=e3851a7e9f6a",
     "./road-markings.js": "./road-markings.js?v=0e0aa50ed86a",
     "./road-network.js": "./road-network.js?v=9640bff96639",
     "./road-signals.js": "./road-signals.js?v=000f6677e6cb",
     "./roadside.js": "./roadside.js?v=dcd8c0e06926",
-    "./room-actor.js": "./room-actor.js?v=14bbf6d775b6",
+    "./room-actor.js": "./room-actor.js?v=29d86b0fb411",
     "./room-street.js": "./room-street.js?v=dc5aedf4464b",
-    "./sim.js": "./sim.js?v=ae8f70e7f29a",
-    "./software.js": "./software.js?v=d2f626acf586",
-    "./sound.js": "./sound.js?v=76f2ebd7eb7c",
+    "./sim.js": "./sim.js?v=e2d1bf147b80",
+    "./software.js": "./software.js?v=d3ad70fe35af",
+    "./sound.js": "./sound.js?v=ab25776cbde0",
     "./state-architecture.js": "./state-architecture.js?v=e404a00da84d",
     "./state-bridges.js": "./state-bridges.js?v=a3669a7cdad4",
     "./state-geography.js": "./state-geography.js?v=4e19c1649f64",
@@ -127,15 +128,19 @@
     "./steam.js": "./steam.js?v=92f9daafa560",
     "./storm-sky.js": "./storm-sky.js?v=518afb28434b",
     "./storm-watch.js": "./storm-watch.js?v=58d5953919eb",
-    "./street-incidents.js": "./street-incidents.js?v=7c58e5fab83b",
+    "./street-incidents.js": "./street-incidents.js?v=53120698fe53",
     "./surface-pose.js": "./surface-pose.js?v=84bb7049f846",
-    "./traffic-approach.js": "./traffic-approach.js?v=2afc1a97003e",
-    "./valet-job.js": "./valet-job.js?v=30a630f2f2b7",
+    "./traffic-approach.js": "./traffic-approach.js?v=129439a677a6",
+    "./traffic-stream.js": "./traffic-stream.js?v=a752257f3bce",
+    "./valet-job.js": "./valet-job.js?v=b164fcedfb48",
+    "./vehicle-boarding.js": "./vehicle-boarding.js?v=86cfdcb7f190",
+    "./vehicle-cabin.js": "./vehicle-cabin.js?v=7981ecc677c2",
+    "./vehicle-handling.js": "./vehicle-handling.js?v=a43d07446e1d",
     "./vehicle-hull.js": "./vehicle-hull.js?v=8d6562fab887",
     "./venue-ambience.js": "./venue-ambience.js?v=b2335208bcf7",
     "./venue-campus.js": "./venue-campus.js?v=cb7db7d9f4d4",
     "./venue-directory.js": "./venue-directory.js?v=cd2fe861f388",
-    "./venue-fittings.js": "./venue-fittings.js?v=3709e5f177c2",
+    "./venue-fittings.js": "./venue-fittings.js?v=ba1d499b3854",
     "./venue-map-controls.js": "./venue-map-controls.js?v=edef67681469",
     "./venue-routes.js": "./venue-routes.js?v=99254f56ac6c",
     "./venue-sites.js": "./venue-sites.js?v=66757e8da02a",
@@ -159,13 +164,13 @@
     "./wildlife-regions.js": "./wildlife-regions.js?v=4594b8c37159",
     "./wildlife-species.js": "./wildlife-species.js?v=9b0e48e083ad",
     "./wildlife-trails.js": "./wildlife-trails.js?v=489c11edf7c1",
-    "./wildlife-venues.js": "./wildlife-venues.js?v=bf2683bb46e1",
+    "./wildlife-venues.js": "./wildlife-venues.js?v=b63a6db9c294",
     "./world-campus-data.js": "./world-campus-data.js?v=d185cccad10e",
     "./world-campus-exterior.js": "./world-campus-exterior.js?v=6f95900ecf47",
     "./world-campus-survey.js": "./world-campus-survey.js?v=e3b7703a0a17",
     "./world-campus.js": "./world-campus.js?v=4644a3ff1ce7",
-    "./world.js": "./world.js?v=cedf65b9266d"
+    "./world.js": "./world.js?v=195e50d014aa"
   }
 }
 </script>
-<script type="module" src="./main.js?v=c5abbe01333b"></script></body></html>
+<script type="module" src="./main.js?v=5df4adc11721"></script></body></html>

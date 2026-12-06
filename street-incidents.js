@@ -1,3 +1,4 @@
+import {driverIdentity} from './vehicle-cabin.js';
 // A roadside incident lasts in simulation time. Nearby walkers keep their regular
 // routes and resume them when the driver has had a look at the damage.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -69,7 +70,7 @@ export function createStreetIncidents(){
         const door={x:v.x+rx*1.66+fx*along,z:v.z+rz*1.66+fz*along};
         if(![0,.33,.67,1].every(t=>clear({x:door.x+t*(p.x-door.x),z:door.z+t*(p.z-door.z)})))continue;
         s.door=door;s.curb=p;s.leftCar=time;
-        s.driver={...door,a:facing(door,p),walk:0,pose:'idle',color:['#ca794a','#679789','#c3a97a'][Math.abs(v.id||0)%3]};
+        s.driver={...door,a:facing(door,p),walk:0,pose:'idle',...driverIdentity(v)};
         drivers.push(s.driver);changed=true;break;
       }
     }
@@ -90,9 +91,16 @@ export function createStreetIncidents(){
     if(!v.incident||v.nav.laneIndex+1<(e.lanes||1))return nominal;
     return Math.max(nominal,Math.min(nominal+1.3,e.w*.5-1.18));
   }
+  function releaseDriver(v){
+    const scene=v.incident,actor=scene?.driver;
+    if(!actor)return null;
+    scene.car=scene.driver=null;delete v.hazards;delete v.incident;
+    const i=drivers.indexOf(actor);if(i>=0)drivers.splice(i,1);
+    return actor;
+  }
   function clear(){
     for(const s of scenes)if(s.car){delete s.car.incident;delete s.car.hazards}
     scenes.length=0;drivers.length=0;
   }
-  return {react,watch,update,speedLimit,pullOver,clear,drivers};
+  return {react,watch,update,releaseDriver,speedLimit,pullOver,clear,drivers};
 }

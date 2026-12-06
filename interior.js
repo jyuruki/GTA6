@@ -98,21 +98,12 @@ function geometry(club){
       face([[x,.39,z],[mid[0]+Math.cos(a)*.13,mid[1],mid[2]-Math.sin(a)*.13],outer,[mid[0]-Math.cos(a)*.13,mid[1],mid[2]+Math.sin(a)*.13]],i%2?'#478b77':'#6d9672');
     }
   }
-  function person(x,z){
-    const skin='#955e46',shirt='#67547b',denim='#37384e';
-    for(const sx of [-.12,.12]){box(x+sx,.4,z,.20,.72,.22,denim);box(x+sx,.075,z+.05,.21,.14,.35,'#c1aa99');}
-    box(x,.97,z,.45,.53,.30,shirt);box(x,1.25,z,.47,.23,.31,shirt);
-    for(const sx of [-.285,.285]){box(x+sx,1.17,z,.145,.34,.21,shirt);box(x+sx,.965,z+.014,.105,.19,.13,skin);box(x+sx,.84,z+.04,.113,.10,.12,skin);}
-    box(x,1.40,z,.14,.14,.16,skin);box(x,1.57,z,.257,.294,.225,skin);box(x,1.723,z,.28,.087,.23,'#282331');box(x,1.648,z-.081,.26,.12,.10,'#282331');
-    for(const sx of [-.076,.076])box(x+sx,1.59,z+.117,.102,.048,.017,'#302a39');
-    box(x,1.60,z+.128,.065,.015,.018,'#c3a181');box(x,1.10,z+.163,.041,.095,.02,'#e4bc69',{emit:true});
-  }
   function node(x,z,y,kind,label){nodes.push({x,z,y,kind,label});}
-  return {faces,walls,obstacles,nodes,box,block,wall,floor,tube,face,plaque,plant,person,node};
+  return {faces,walls,obstacles,nodes,box,block,wall,floor,tube,face,plaque,plant,node};
 }
 
 function clubScene(){
-  const g=geometry(true),{box:B,block:C,wall:W,floor:F,tube:T,plaque:P,plant,person,node}=g;
+  const g=geometry(true),{box:B,block:C,wall:W,floor:F,tube:T,plaque:P,plant,node}=g;
   const neon={emit:true},shell={shell:true};
   F(0,0,16,22,0,'#382d46',shell);F(0,0,16,22,5.52,'#241e33',shell);
   W(-8,2.76,0,.12,5.52,22,'#684363');W(8,2.76,0,.12,5.52,22,'#584064');W(0,2.76,-10.95,16,5.52,.12,'#74405e');frontDoorWall(W,10.95,16,5.52,.12,0,2.80,2.88,'#593b55');
@@ -150,7 +141,7 @@ function clubScene(){
     for(const yy of [.89,1.69]){B(s*4.16,yy,-7.816,.79,.65,.045,'#6b5c71');B(s*4.16,yy,-7.781,.54,.48,.034,'#332e41');B(s*4.16,yy,-7.754,.22,.20,.025,'#766b7c');}
     B(s*4.14,4.78,-8.0,.52,.38,.44,'#534455');B(s*4.14,4.57,-7.91,.32,.055,.28,s<0?'#f9b4c9':'#84e8df',neon);
   }
-  person(-1.09,-7.76);node(-1.09,-6.89,2.32,'goal','Meet Dre’Quan');node(-4.93,2.44,1.62,'music','Cue a record');
+  node(-1.09,-6.89,2.32,'goal','Meet Dre’Quan');node(-4.93,2.44,1.62,'music','Cue a record');
   for(const s of [-1,1])plant(s*5.67,8.6,1.62);
   P(-7.9,2.85,6.0,1.66,1.66,recordCover(0),{side:'left'});
   P(-7.9,2.85,8.28,1.66,1.66,recordCover(2),{side:'left'});
@@ -167,6 +158,7 @@ function clubScene(){
     ['guest',6.80,.32,.08,-Math.PI/2,'#e2ad77','sit'],
     ['guest',6.78,4.70,.08,-Math.PI/2,'#8b9aab','sit']
   ].map(args=>roomActor(g,...args,false));
+  crowd.push(roomActor(g,'performer',-1.09,-7.76,.36,Math.PI,'#67547b','talk'));
   for(const [x,z] of [[-3.4,6.18],[3.5,6.25]]){
     T(x,.02,z,.37,.09,'#725667');T(x,.10,z,.065,.91,'#a08896');T(x,1.01,z,.53,.10,'#c78e94');
     T(x+.11,1.11,z,.067,.18,'#ceb890');T(x-.14,1.11,z+.11,.06,.15,'#83bfb6');C(x,z,1.06,1.06);

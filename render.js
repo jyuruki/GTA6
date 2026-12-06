@@ -1,7 +1,8 @@
+import {cabinDimensions,seatedActors,glassMaterial} from './vehicle-cabin.js';
 import {drawWildlife} from './wildlife-draw.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
-import {actorGeometry,actorKey,actorMovement} from './actor-model.js';
+import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial} from './actor-model.js';
 import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
 import {createSceneryStream} from './state-scenery.js';
@@ -223,7 +224,7 @@ const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;
 uniform mat4 uView,uSunMat;uniform vec4 uModel;
-uniform float uWalk,uMotion,uBodyPivot;uniform vec3 uActor;uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;
+uniform float uBodyPivot;uniform mat4 uJoint[13];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec3 uDoor;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
 void main(){
  vec3 p=aPos,n=aNorm;
@@ -240,22 +241,19 @@ void main(){
    p.xz=turn*(p.xz-hub)+hub;n.xz=turn*n.xz;
   }
  }
- if(aMat>=10.0&&aMat<14.0){
-  bool leg=aMat<12.0;bool even=mod(aMat,2.0)<0.5;
-  float ang=sin(uWalk)*(even?1.0:-1.0)*(leg?uActor.z*.53:-uMotion*.39);
-  vec2 pivot=vec2(leg?0.87:1.46,0.);
-  mat2 rot=mat2(cos(ang),sin(ang),-sin(ang),cos(ang));
-  p.yz=rot*(p.yz-pivot)+pivot;n.yz=rot*n.yz;
- }
- if(aMat>31.5&&aMat<32.5){
-  mat2 neck=mat2(cos(uActor.x),sin(uActor.x),-sin(uActor.x),cos(uActor.x));
-  p.xz=neck*(p.xz-vec2(0.,uActor.y))+vec2(0.,uActor.y);n.xz=neck*n.xz;
+ if(aMat<-.5){
+  mat4 joint=uJoint[int(-aMat-.5)];
+  p=(joint*vec4(p,1.)).xyz;n=mat3(joint)*n;
  }
  if(aMat>19.5&&aMat<20.5){
   mat2 blade=mat2(cos(uFlight.z),sin(uFlight.z),-sin(uFlight.z),cos(uFlight.z));
   p.xy=blade*(p.xy-vec2(0.,2.16))+vec2(0.,2.16);n.xy=blade*n.xy;
  }
- if(aMat<22.5&&abs(uFlight.x)+abs(uFlight.y)>.0001){
+ if(uDoor.z!=0. && (abs(aMat-34.)<.1 || abs(aMat-39.)<.1)){
+  mat2 door=mat2(cos(uDoor.z),sin(uDoor.z),-sin(uDoor.z),cos(uDoor.z));
+  p.xz=uDoor.xy+door*(p.xz-uDoor.xy);n.xz=door*n.xz;
+ }
+ if((aMat<22.5||abs(aMat-34.)<.1||abs(aMat-38.5)<1.)&&abs(uFlight.x)+abs(uFlight.y)>.0001){
   mat2 roll=mat2(cos(uFlight.x),-sin(uFlight.x),sin(uFlight.x),cos(uFlight.x));
   mat2 pitch=mat2(cos(uFlight.y),sin(uFlight.y),-sin(uFlight.y),cos(uFlight.y));
   p.y-=uBodyPivot;p.xy=roll*p.xy;p.yz=pitch*p.yz;p.y+=uBodyPivot;n.xy=roll*n.xy;n.yz=pitch*n.yz;
@@ -267,7 +265,7 @@ void main(){
  }
  mat2 spin=mat2(cos(uModel.w),sin(uModel.w),-sin(uModel.w),cos(uModel.w));
  p.xz=spin*p.xz;n.xz=spin*n.xz;p+=uModel.xyz;
- vPos=p;vNorm=n;vColor=aColor;vMat=aMat;vShadow=uSunMat*vec4(p,1.);gl_Position=uView*vec4(p,1.);
+ vPos=p;vNorm=n;vColor=aColor;vMat=max(0.,aMat);vShadow=uSunMat*vec4(p,1.);gl_Position=uView*vec4(p,1.);
 }`;
 const depthFrag=`precision highp float;void main(){float d=gl_FragCoord.z;vec3 e=fract(d*vec3(1.,255.,65025.));e.xy-=e.yz/255.;gl_FragColor=vec4(e,1.);}`;
 const lightCode=`
@@ -287,7 +285,7 @@ vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,u
 const mainFrag=`
 precision highp float;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
-uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4];uniform float uSignalTime;uniform float uHazards;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
+uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
 `+lightCode+`
 float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
 float shadow(vec3 n){
@@ -427,14 +425,15 @@ void main(){
      c=abs(activeLamp-lamp)<.3?min(vec3(1.),vColor*1.25+.02):vec3(.065,.073,.073)+vColor*.08;
    }
    if(vMat>3.5&&vMat<4.5){c=mix(c,vColor*1.18,.76);}
-   if(vMat>5.5&&vMat<6.5){c=mix(vColor*.22,vColor*1.65,step(.52,fract(uTime*2.85)));}
-   if(vMat>6.5&&vMat<7.5){c=mix(vColor*.22,vColor*1.65,step(fract(uTime*2.85),.52));}
+   if(vMat>5.5&&vMat<6.5){c=mix(vColor*.22,vColor*1.65,uDispatch*step(.52,fract(uTime*2.85)));}
+   if(vMat>6.5&&vMat<7.5){c=mix(vColor*.22,vColor*1.65,uDispatch*step(fract(uTime*2.85),.52));}
  }
  float fog=(1.-exp(-dist*uFogDensity*(1.+.42*uDusk)))*.91;
  c+=uWeather.w*vec3(.17,.195,.22)*(.42+.58*max(0.,n.y));
  c=mix(c,fogCol(ray),fog);
  float alpha=1.;
  if(vMat>24.5&&vMat<27.){c=vMat<25.9?vec3(.105,.116,.134):mix(vec3(.58,.77,.78),horizon(),.38);alpha=fract(vMat);}
+ if(vMat>37.5&&vMat<39.5){float edge=1.-abs(dot(n,ray));c=mix(c,horizon(),.51);alpha=.14+.20*edge*edge;}
  gl_FragColor=vec4(c,alpha);
 }`;
 const skyVert=`attribute vec2 aScreen;varying vec2 vScreen;void main(){vScreen=aScreen;gl_Position=vec4(aScreen,.9999,1.);}`;
@@ -590,6 +589,8 @@ function makeVehicle(style,color,crush) {
   const suv=style==='suv'||style==='van', sports=style==='sport'||style==='coupe', van=style==='van', cop=style==='police', taxi=style==='taxi';
   const L=sports?4.62:suv?4.94:4.73, half=L/2, W=sports?1.06:suv?1.07:1.0, belt=sports?.85:suv?1.02:.95, top=sports?1.40:van?2.04:suv?1.85:1.56;
   const paint=cop?'#263443':taxi?'#f5b638':color;
+  const front=suv?-1.38:-1.13, frontRoof=sports?-.40:suv?-.81:-.54, backRoof=van?1.8:suv?1.52:sports?.46:.76, back=suv?1.96:sports?1.46:1.45, lowW=W*.86,roofW=W*(suv?.79:.69);
+  const cabin=cabinDimensions(style),doorEnd=.30;
   const bodyRing=(z,k,h,crown)=>{
     const w=W*k,edge=h+(sports?crown:0);
     return [[-w*.77,.27,z],[-w*.96,.36,z],[-w,.57,z],[-w*.98,edge-.04,z],
@@ -608,22 +609,30 @@ function makeVehicle(style,color,crush) {
       rings.splice(b,0,section);
     }
   }
+  // Cut the door and passenger compartment out of the sheet metal. The
+  // front seat sits below the belt line, visible through the windshield.
+  for(const z of [front,cabin.hingeZ,doorEnd,back]){
+    const i=rings.findIndex(row=>row[0][2]>z);
+    const prev=rings[i-1],next=rings[i],t=(z-prev[0][2])/(next[0][2]-prev[0][2]);
+    rings.splice(i,0,prev.map((p,k)=>p.map((n,j)=>n+(next[k][j]-n)*t)));
+  }
   for(let j=0;j<rings.length-1;j++)for(let i=0;i<12;i++){
-    const next=(i+1)%12;
+    const next=(i+1)%12,z=(rings[j][0][2]+rings[j+1][0][2])/2;
+    if(z>front&&z<back&&i>=4&&i<=6)continue;
+    const door=z>cabin.hingeZ&&z<doorEnd&&i>=1&&i<=3;
     const pane=cop&&rings[j][0][2]>=-.55&&rings[j][0][2]<half*.61&&(i===2||i===8)?'#e6e8e3':paint;
     const col=i===11?black:i===0||i===10?tint(pane,.60):i===1||i===9?tint(pane,.86):pane;
     const a=rings[j][i],b=rings[j+1][i],c=rings[j+1][next],d=rings[j][next];
     if(i===5&&hasPanelDamage(crush)){
       const midA=[0,a[1],a[2]],midB=[0,b[1],b[2]];
       g.quad(a,b,midB,midA,col,1);g.quad(midA,midB,c,d,col,1);
-    }else g.quad(a,b,c,d,col,1);
+    }else g.quad(a,b,c,d,col,door?34:1);
   }
   for(let k=1;k<11;k++){
     const nose=rings[0],tail=rings[rings.length-1];
     g.tri(nose[0],nose[k],nose[k+1],paint,1);
     g.tri(tail[0],tail[k+1],tail[k],paint,1);
   }
-  const front=suv?-1.38:-1.13, frontRoof=sports?-.40:suv?-.81:-.54, backRoof=van?1.8:suv?1.52:sports?.46:.76, back=suv?1.96:sports?1.46:1.45, lowW=W*.86,roofW=W*(suv?.79:.69);
   const F=[[-lowW,belt+.02,front],[lowW,belt+.02,front]], RF=[[-roofW,top,frontRoof],[roofW,top,frontRoof]], RE=[[-roofW,top,backRoof],[roofW,top,backRoof]],E=[[-lowW,belt+.02,back],[lowW,belt+.02,back]];
   // Cambered glass reflects three distinct parts of the sky. The shaping also reads in Canvas.
   const pane=(bottom,upper,rear)=>{
@@ -633,7 +642,7 @@ function makeVehicle(style,color,crush) {
     for(let i=0;i<strips.length-1;i++){
       const u=strips[i],v=strips[i+1];
       const l=points(bottom,u,.05),r=points(bottom,v,.05),tl=points(upper,u,.08),tr=points(upper,v,.08);
-      if(rear)g.quad(l,r,tr,tl,colors[i],2);else g.quad(l,tl,tr,r,colors[i],2);
+      if(rear)g.quad(l,r,tr,tl,colors[i],38);else g.quad(l,tl,tr,r,colors[i],38);
     }
   };
   pane(F,RF,false);pane(E,RE,true);
@@ -646,8 +655,9 @@ function makeVehicle(style,color,crush) {
   const beam=(a,b,w,col,tag=1)=>{const z=(b[2]-a[2]),y=b[1]-a[1],len=Math.hypot(y,z)||1;const sy=-z/len*w/2,sz=y/len*w/2;g.quad([a[0],a[1]-sy,a[2]-sz],[a[0],a[1]+sy,a[2]+sz],[b[0],b[1]+sy,b[2]+sz],[b[0],b[1]-sy,b[2]-sz],col,tag);};
   for(let i=0;i<2;i++){
     const side=i?1:-1;
-    g.quad(F[i],RF[i],RE[i],E[i],van?paint:glass,van?1:2);
-    if(van)g.quad(F[i],[side*roofW,top-.05,frontRoof],[side*roofW,top-.05,-.10],[side*lowW,belt+.06,.02],glass,2);
+    const post=[side*lowW,belt+.02,doorEnd],postTop=[side*roofW,top,.12];
+    g.quad(F[i],RF[i],postTop,post,glass,side<0?39:38);
+    g.quad(post,postTop,RE[i],E[i],van?paint:glass,van?1:38);
     const edgeOffset=.008*side, ob=p=>[p[0]+edgeOffset,p[1],p[2]];
     beam(ob(F[i]),ob(RF[i]),.063,paint);beam(ob(E[i]),ob(RE[i]),suv?.15:.10,paint);
     beam([side*(lowW+.009),belt+.02,.15],[side*(roofW+.01),top,.04],suv?.1:.076,black);
@@ -660,15 +670,31 @@ function makeVehicle(style,color,crush) {
       g.quad([flank,.43,.97],[flank,belt-.14,.42],[flank,belt-.16,.83],[flank,.48,1.16],'#263039');
       g.tri([flank,.43,.97],[flank,.53,.92],[flank,.48,1.16],tint(paint,.74),1);
     }
-    g.box(side*W*.985,belt-.13,.36,.042,.045,.22,steel);
+    g.box(side*W*.985,belt-.13,.14,.042,.045,.22,steel,0,side<0?34:1);
     g.box(side*W*.99,.38,0,.095,.11,L*.55,sports?black:tint(paint,.66),0,1);
-    g.box(side*(W+.045),belt+.15,front+.16,.26,.12,.23,paint,0,1);
-    g.box(side*(W+.059),belt+.15,front+.282,.19,.073,.015,'#aac8cf',0,2);
+    g.box(side*(W+.045),belt+.15,front+.16,.26,.12,.23,paint,0,side<0?34:1);
+    g.box(side*(W+.059),belt+.15,front+.282,.19,.073,.015,'#aac8cf',0,side<0?34:2);
     g.box(side*W*.87,belt-.15,half-.045,.21,.095,.15,'#fa493f',0,4);
     g.box(side*W*.71,belt-.19,-half-.017,sports?.46:.41,.115,.041,'#ffebba',0,4);
     g.box(side*W*.9,belt-.2,-half-.023,.127,.085,.05,'#d18a47',0,31);
     g.box(side*W*.86,belt-.22,half+.064,.095,.074,.032,'#c98345',0,31);
   }
+  const upholstery=sports?'#493d39':cop?'#373e44':'#655b50';
+  g.box(0,.31,(front+back)/2,W*1.65,.10,back-front,'#333439');
+  g.box(0,belt-.09,front+.13,W*1.49,.19,.35,'#374048');
+  for(const side of [-1,1]){
+    const x=side*Math.abs(cabin.seatX);
+    g.box(x,cabin.seatY+.38,cabin.seatZ,.47,.15,.58,upholstery);
+    g.box(x,cabin.seatY+.67,cabin.seatZ+.23,.46,.59,.13,upholstery);
+    g.box(x,cabin.seatY+1.03,cabin.seatZ+.24,.27,.20,.13,upholstery);
+  }
+  g.box(0,belt-.25,back-.46,W*1.45,.42,.46,upholstery);
+  const wheel=Array.from({length:12},(_,i)=>{const a=i*TAU/12;return [cabin.seatX+.181*Math.cos(a),belt+.018+.164*Math.sin(a),cabin.seatZ-.46-.065*Math.sin(a)]});
+  for(let i=0;i<wheel.length;i++)strut(g,wheel[i],wheel[(i+1)%wheel.length],.017,black,0,4);
+  for(const i of [0,6,9])strut(g,wheel[i],[cabin.seatX,belt+.018,cabin.seatZ-.46],.021,black,0,4);
+  // Inner trim and the trailing edge give the open door a visible thickness.
+  g.box(cabin.hingeX+.13,.61,(cabin.hingeZ+doorEnd)/2,.060,.44,doorEnd-cabin.hingeZ,'#544e47',0,34);
+  g.box(cabin.hingeX+.18,.71,.014,.09,.065,.32,black,0,34);
   // The lens, grille, plate and exhaust face the trailing camera on the rear fascia.
   g.box(0,.42,half-.012,W*1.76,.18,.16,black);
   g.box(0,.42,-half+.01,W*1.75,.14,.18,black);
@@ -753,7 +779,7 @@ function damageVehicleMesh(mesh,style,crush){
     const y=(raw[i+1]+raw[i+11]+raw[i+21])/3;
     const nx=Math.abs(raw[i+3]),nz=Math.abs(raw[i+5]);
     let panel=null,zoneIndex=-1;
-    if(mat===2){
+    if(mat===2||glassMaterial(mat)){
       if(nx>.66&&Math.abs(x)<w*.9)zoneIndex=x<0?2:3;
       else if(nz>.12&&Math.abs(z)>.50&&Math.abs(x)<w*.84)zoneIndex=z<0?0:1;
       if(zoneIndex>=0)panel=surfaceFaces[zoneIndex];
@@ -897,7 +923,7 @@ function makePerson(p,detail) {
   const g=builder(),mesh=actorGeometry(p,detail);
   for(const f of mesh.faces){
     const points=f.ids.map(i=>mesh.vertices[i]);
-    for(let i=1;i+1<points.length;i++)g.tri(points[0],points[i],points[i+1],f.color,f.bone);
+    for(let i=1;i+1<points.length;i++)g.tri(points[0],points[i],points[i+1],f.color,actorMaterial(f.bone));
   }
   return g;
 }
@@ -1016,31 +1042,38 @@ export function createRenderer(canvas,buildWorld){
     prevA=Object.values(program.a);gl.useProgram(program.p);for(const i of prevA)gl.enableVertexAttribArray(i);
   }
   function matrix(u,v){if(u)gl.uniformMatrix4fv(u,false,v);}
-  function drawMesh(shader,m){
+  function drawMesh(shader,m,first=0,count=m.count){
     gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);
     if(shader.a.aPos!==undefined)gl.vertexAttribPointer(shader.a.aPos,3,gl.FLOAT,false,40,0);
     if(shader.a.aNorm!==undefined)gl.vertexAttribPointer(shader.a.aNorm,3,gl.FLOAT,false,40,12);
     if(shader.a.aColor!==undefined)gl.vertexAttribPointer(shader.a.aColor,3,gl.FLOAT,false,40,24);
     if(shader.a.aMat!==undefined)gl.vertexAttribPointer(shader.a.aMat,1,gl.FLOAT,false,40,36);
-    gl.drawArrays(gl.TRIANGLES,0,m.count);
+    gl.drawArrays(gl.TRIANGLES,first,count);
   }
   // Pristine paint/style meshes are shared. A damaged car owns one buffer,
   // reused until the car leaves the fleet or is repaired.
   const damagedModels=new Map();
+  function glazingLast(raw){
+    const opaque=[],glass=[];
+    for(let i=0;i<raw.length;i+=30){
+      const bucket=glassMaterial(raw[i+9])?glass:opaque;
+      for(let j=i;j<i+30;j++)bucket.push(raw[j]);
+    }
+    return {vertices:new Float32Array(opaque.concat(glass)),solidCount:opaque.length/10,count:raw.length/10};
+  }
   function vehicleModel(v){
     const key='v:'+v.style+v.color;
     const d=vehicleDamageProfile(v);
-    if(!hasPanelDamage(d)||v.style==='boat'||v.style==='plane'||v.style==='seaplane')
-      return cached(key,()=>makeVehicle(v.style,v.color||'#9c6f69'));
-    let entry=damagedModels.get(v);
+    const damage=hasPanelDamage(d)&&!['boat','plane','seaplane'].includes(v.style);
+    const cache=damage?damagedModels:modelCache,id=damage?v:key;
+    let entry=cache.get(id);
     if(!entry){
-      entry={buffer:gl.createBuffer()};damagedModels.set(v,entry);
+      entry={buffer:gl.createBuffer()};cache.set(id,entry);if(!damage)allBuffers.push(entry.buffer);
     }
-    if(entry.key!==key||d.some((n,i)=>n!==entry.crush[i])){
-      const raw=getSoftwareVehicleGeometry(v.style,v.color||'#9c6f69',d);
-      gl.bindBuffer(gl.ARRAY_BUFFER,entry.buffer);
-      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(raw),gl.DYNAMIC_DRAW);
-      entry.count=raw.length/10;entry.key=key;entry.crush=d.slice();
+    if(entry.key!==key||(damage&&d.some((n,i)=>n!==entry.crush[i]))){
+      const data=glazingLast(getSoftwareVehicleGeometry(v.style,v.color||'#9c6f69',damage?d:null));
+      gl.bindBuffer(gl.ARRAY_BUFFER,entry.buffer);gl.bufferData(gl.ARRAY_BUFFER,data.vertices,damage?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
+      entry.count=data.count;entry.solidCount=data.solidCount;entry.key=key;entry.crush=damage?d.slice():null;
     }
     return entry;
   }
@@ -1067,7 +1100,9 @@ export function createRenderer(canvas,buildWorld){
   function drawObjects(shader,planes,f,eye,markers){
     const u=shader.u;
     gl.uniform2f(u.uSlope,0,0);
-    gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);gl.uniform1f(u.uMotion,0);gl.uniform1f(u.uWalk,0);
+    gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
+    gl.uniform3f(u.uDoor,0,0,0);
+    const glazing=[],riders=[];
     if(faunaMesh?.count)drawMesh(shader,faunaMesh);
     for(const chunk of city)if(boxVisible(planes,chunk))drawMesh(shader,chunk);
     foliage?.forEach(chunks=>{for(const chunk of chunks)if(boxVisible(planes,chunk))drawMesh(shader,chunk);});
@@ -1079,26 +1114,41 @@ export function createRenderer(canvas,buildWorld){
       if(!plane&&!boat)gl.uniform4fv(u.uWheel,wheelPose(v,f.time||0));
       gl.uniform1f(u.uBodyPivot,plane?1.9:.47);
       gl.uniform3f(u.uFlight,plane?v.bank||0:-(v.roll||0),plane?v.pitch||0:v.bodyPitch||0,plane&&v.occupied?(f.time||0)*(19+Math.abs(v.speed||0)*.13):0);
-      const m=vehicleModel(v);
+      const m=vehicleModel(v),door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||0;
+      gl.uniform3f(u.uDoor,door.hingeX,door.hingeZ,angle);
+      if(u.uDispatch)gl.uniform1f(u.uDispatch,v.driver==='police'&&v.policeDuty==='response'?1:0);
+      const range=Math.hypot(v.x-eye[0],v.z-eye[2]);
+      if(range<120&&!plane&&!boat)riders.push(...seatedActors(v,eye,pose,wheelPose(v,f.time||0)[1]/.52));
+      if(markers&&m.count>m.solidCount)glazing.push({v,m,pose,y,door,angle,range});
       if(u.uHazards)gl.uniform1f(u.uHazards,v.hazards&&Math.floor((f.simTime??f.time??0)*2.6)%2===0?1:0);
       if(u.uBrake)gl.uniform1f(u.uBrake,v.braking||v.brake?1:0);
-      gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m);
+      gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m,0,m.solidCount);
     }
     gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
-    for(const p of f.people||[]){
-      const floor=p.swimming?0:heightAt(p.x,p.z);
-      if(p.fallen>0||!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
+    gl.uniform3f(u.uDoor,0,0,0);
+    for(const p of [...(f.people||[]),...riders]){
+      const floor=p.seatFloor??(p.swimming?0:heightAt(p.x,p.z));
+      if(!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
       if(Math.hypot(p.x-eye[0],p.z-eye[2])>230)continue;
-      const detail=Math.hypot(p.x-eye[0],p.z-eye[2])<32;
+      const detail=Math.hypot(p.x-eye[0],p.z-eye[2])<(p.seatFloor===undefined?32:16);
       const m=cached('p:'+actorKey(p,detail),()=>makePerson(p,detail));
       const motion=actorMovement(p,f.time||0);
-      gl.uniform3f(u.uActor,motion.gaze,actorGeometry(p,detail).headZ,motion.legs);
-      const py=Number.isFinite(p.y)?p.y:p.swimming?-1.96+.065*Math.sin((f.time||0)*2.7):0;
-      gl.uniform4f(u.uModel,p.x,floor+py,p.z,p.a||0);gl.uniform1f(u.uMotion,motion.amount);
-      gl.uniform1f(u.uWalk,motion.phase);drawMesh(shader,m);
+      gl.uniformMatrix4fv(u['uJoint[0]'],false,motion.matrices);
+      const py=actorElevation(p,f.time||0);
+      gl.uniform4f(u.uModel,p.x,floor+py,p.z,p.a||0);
+      drawMesh(shader,m);
     }
     if(!markers)return;
-    gl.uniform1f(u.uMotion,0);
+    if(glazing.length){
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+      for(const {v,m,pose,y,door,angle} of glazing.sort((a,b)=>b.range-a.range)){
+        gl.uniform2f(u.uSlope,pose.bank,pose.pitch);gl.uniform3f(u.uDoor,door.hingeX,door.hingeZ,angle);
+        gl.uniform1f(u.uBodyPivot,.47);gl.uniform3f(u.uFlight,-(v.roll||0),v.bodyPitch||0,0);
+        gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m,m.solidCount,m.count-m.solidCount);
+      }
+      gl.depthMask(true);gl.disable(gl.BLEND);
+      gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uDoor,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
+    }
     function marker(p,isItem){
       if(!p||!Number.isFinite(p.x))return;
       const floor=heightAt(p.x,p.z);if(!sphereVisible(planes,p.x,floor+(p.y||0)+1.4,p.z,4.1))return;

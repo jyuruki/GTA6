@@ -124,3 +124,43 @@ test('a driver approaching a one-way slip road from the opposing carriageway rea
     assert.ok(before.x<0,'oncoming carriageway cannot turn across the median onto the off-ramp');
   }finally{g.destroy()}
 });
+
+test('clear straight roads use the actual vehicle speed, then brake for a right angle and the pin',()=>{
+  function run(style){
+    const highway=road(0,1380,0,0,{w:17,lanes:2,laneWidth:3.6,medianWidth:1,roadClass:'highway'});
+    const street=road(0,0,230,0, {w:17,lanes:2,laneWidth:3.6,medianWidth:1});
+    const g=createGame({spawn:{x:5.9,z:1300,a:0},roads:[highway,street],blocks:[],solids:[],places:[],ground:()=>'land',
+      bounds:{minX:-500,maxX:500,minZ:-500,maxZ:1600}});
+    try{
+      g.start('free');g.cars.splice(0,g.cars.length,g.vehicle);g.vehicle.style=style;
+      g.startAutoDrive({x:170,z:0});let peak=0,bend=0;
+      drive(g,130,()=>{peak=Math.max(peak,g.vehicle.speed);if(Math.hypot(g.vehicle.x,g.vehicle.z)<12)bend=Math.max(bend,g.vehicle.speed)});
+      assert.equal(g.toast,'Arrived at waypoint');assert.equal(g.vehicleHealth,100);
+      assert(bend<18&&peak>2*bend,style+' brakes before turning');return peak;
+    }finally{g.destroy()}
+  }
+  const sport=run('sport'),van=run('van');assert(sport>41&&sport<=43.01);assert(van>26.5&&van<=28.01);
+});
+
+test('auto-drive lets faster traffic clear the passing lane, then overtakes a moving 40 mph lead',()=>{
+  const h=road(0,1800,0,-400,{w:18,lanes:2,laneWidth:3.5,medianWidth:1.3,roadClass:'freeway'});
+  const g=createGame({spawn:{x:5.9,z:1500,a:0},roads:[h],blocks:[],solids:[],places:[],ground:()=>'land',
+    bounds:{minX:-50,maxX:50,minZ:-420,maxZ:1820}});
+  try{
+    g.start('free');g.cars.splice(0,g.cars.length,g.vehicle);g.vehicle.speed=24;
+    const from={x:0,z:1800},to={x:0,z:-400,neighbors:[]},edge={...h,a:from,b:to,length:2200};
+    const npc=(id,x,z,speed,laneIndex)=>({id,x,z,style:'sedan',a:0,driver:'traffic',cruise:speed,speed,
+      nav:{from,to,edge,t:1800-z,laneIndex,lateralOffset:x,laneReview:Infinity}});
+    const lead=npc(481,5.9,1456,18,1),passingCar=npc(482,2.4,1513,33,0);
+    g.cars.push(lead,passingCar);assert(g.startAutoDrive({x:0,z:650}));
+    let passed=false,returned=false,rearCleared=false;
+    drive(g,80,()=>{
+      if(passingCar.z<g.player.z-9)rearCleared=true;
+      if(!rearCleared)assert(g.player.x>4.45,'cut across the fast overtaker');
+      if(g.player.z<lead.z-8){passed=true;if(g.player.x>5.15&&g.player.z>750)returned=true;}
+      assert(g.player.x>1,'crossed median');
+    });
+    assert(passed&&returned,'completed the pass and rejoined the travel lane');
+    assert.equal(g.vehicleHealth,100);assert.equal(g.toast,'Arrived at waypoint');
+  }finally{g.destroy()}
+});

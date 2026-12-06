@@ -218,7 +218,7 @@ export function createMaps(world, mini, big){
         ctx.fillStyle='#fff3d6';ctx.strokeStyle='#21343a';ctx.lineWidth=1.35;ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(4.2,-3.5);ctx.lineTo(4.2,3.5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();venueIcon(ctx,v.type,x,y,5.8);
       }
     }
-    if(streetMini)for(const car of game.cars){if(car.style!=='police'||!game.heat)continue;ctx.fillStyle=game.time%1>.5?'#ff8888':'#83aaff';ctx.beginPath();ctx.arc(px(car.x),pz(car.z),2,0,Math.PI*2);ctx.fill()}
+    if(streetMini)for(const car of game.cars){if(car.driver!=='police'||car.policeDuty!=='response')continue;ctx.fillStyle=game.time%1>.5?'#ff8888':'#83aaff';ctx.beginPath();ctx.arc(px(car.x),pz(car.z),2,0,Math.PI*2);ctx.fill()}
     ctx.save();ctx.translate(px(p.x),pz(p.z));ctx.rotate(p.a);ctx.fillStyle='white';ctx.strokeStyle='#332942';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(5.2,5.4);ctx.lineTo(0,3.3);ctx.lineTo(-5.2,5.4);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
     ctx.fillStyle='#fff5df';ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=3;ctx.fillText('N',wide||overview?12:w/2,wide||overview?14:12);ctx.shadowBlur=0
   }

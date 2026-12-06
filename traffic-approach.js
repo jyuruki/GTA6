@@ -10,7 +10,7 @@ export function stopForSignal(car,arm,clock,memory,distanceToLine,wetness=0){
     if(memory.committed===arm)memory.committed=null;
     return Infinity;
   }
-  if(line<1||line>95||memory.committed===arm)return Infinity;
+  if(line<1||line>Math.max(95,car.speed*car.speed/(7*(1-.37*wetness))+18)||memory.committed===arm)return Infinity;
   const gap=line-(car.style==='van'?2.8:2.5)-.65;
   const grip=1-.37*wetness;
   if(state==='yellow'&&gap<Math.abs(car.speed)*.35+car.speed*car.speed/(13*grip)){

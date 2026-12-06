@@ -1,0 +1,248 @@
+// Patrols are ordinary world vehicles. Dispatch only assigns a destination to an
+// officer who already has a cruiser on the street or in a marked station bay.
+import {laneCenter} from './road-network.js';
+import {createManeuver} from './road-maneuver.js';
+
+const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const heading=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
+const turn=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const point=p=>({x:p.x,z:p.z});
+const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z);
+const radioDelay=7, backupInterval=9, searchTime=18, localPatrolRange=500;
+
+export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream){
+  const state=world.kind==='state',places=new Map(world.places.map(p=>[p.id,p]));
+  const anchors=state?['beach','downtown','cuba','airport','rockridge','gellhorn','capri','bellville','waning','millport','park','marsh','marina','keys']:
+    ['beach','downtown','port','gellhorn','marina','sugar'];
+  const stations=[...(world.policeStations||[]),...(world.venues||[]).filter(v=>v.type==='police')];
+  const posts=[
+    ...stations.map(s=>({id:s.id+'-reserve',at:s.road,door:s.door,bay:s.bay,station:true})),
+    ...anchors.filter(id=>places.has(id)).map(id=>({id,at:places.get(id)}))
+  ];
+  let lastKnown=null,radio=0,elapsed=0,unseen=0,spotted=false,hadContact=false;
+  const officers=()=>fleet.filter(v=>v.driver==='police');
+  function laneNav(edge,pose){
+    const base=heading(edge.a,edge.b),reverse=!edge.oneWay&&Math.cos(pose.a-base)<0;
+    const from=reverse?edge.b:edge.a,to=reverse?edge.a:edge.b,a=heading(from,to);
+    const x=pose.x-from.x,z=pose.z-from.z;
+    return {edge,from,to,t:clamp(x*Math.sin(a)-z*Math.cos(a),0,edge.length),
+      lateralOffset:x*Math.cos(a)+z*Math.sin(a),laneIndex:0};
+  }
+  function place(post,i,saved,relief=false){
+    if(!post.at||!graph.edges.length)return;
+    const edge=graph.nearestEdge(post.at).edge;
+    if(!edge)return;
+    const a=heading(edge.a,edge.b),fx=Math.sin(a),fz=-Math.cos(a),rx=Math.cos(a),rz=Math.sin(a);
+    const stationSide=post.door?(post.door.x-post.at.x)*rx+(post.door.z-post.at.z)*rz:1;
+    const side=edge.oneWay?1:post.station?Math.sign(stationSide)||1:i%2?1:-1;
+    const closest=(post.at.x-edge.a.x)*fx+(post.at.z-edge.a.z)*fz;
+    const offset=side*(post.station?edge.w/2+1.55:laneCenter(edge));
+    for(const shift of (saved?[0]:post.station?[12,-12,20,-20,6,-6]:[20,-20,34,-34,9,-9,0])){
+      const along=clamp(closest+shift,Math.min(4,edge.length/2),Math.max(4,edge.length-4));
+      const pose=saved||(post.bay&&shift===12?post.bay:null)||{x:edge.a.x+along*fx+offset*rx,z:edge.a.z+along*fz+offset*rz,a:a+(side<0?Math.PI:0)};
+      if(relief&&!canStream(pose))continue;
+      if(!spatial.canPlace({...pose,style:'police'},fleet,'land')&&!saved)continue;
+      const v=makeCar('police',pose,pose.a,'#344957');
+      v.driver='police';v.postId=post.id;v.policeDuty=saved?.duty||(post.station?'station':'patrol');
+      if(post.station)v.stationBay=saved?.home||{...point(pose),a:pose.a};
+      v.cruise=8.5+i%5;v.speed=saved?clamp(saved.speed||0,0,32):post.station?0:v.cruise;
+      const e=saved&&graph.edges[saved.edge]||graph.nearestEdge(v).edge;
+      v.nav=laneNav(e,v);fleet.push(v);return v;
+    }
+  }
+  function populate(saved){
+    // Called during initial world construction and when loading a save, before
+    // frames begin. An empty roll after repeated cruiser thefts stays empty.
+    for(let i=fleet.length-1;i>=0;i--)if(fleet[i].driver==='police')fleet.splice(i,1);
+    const list=Array.isArray(saved?.units)?saved.units:null;
+    posts.forEach((post,i)=>{
+      const entry=list?.find(u=>u.id===post.id);
+      if(!list||valid(entry)&&Number.isFinite(entry.a))place(post,i,entry);
+    });
+  }
+  function patrol(v){
+    const near=graph.nearestEdge(v);
+    if(!near.edge)return;
+    v.policeDuty=v.stationBay?'return':'patrol';v.nav=laneNav(near.edge,v);
+    delete v.responsePath;delete v.responseGoal;delete v.responseCheck;delete v.detour;delete v.maneuver;
+  }
+  function end(){
+    for(const v of officers())if(v.policeDuty==='response')patrol(v);
+    lastKnown=null;radio=elapsed=unseen=0;spotted=hadContact=false;
+  }
+  function report(p){
+    if(!lastKnown){radio=radioDelay;elapsed=0;hadContact=spotted=false;}
+    lastKnown=point(p);unseen=0;
+  }
+  function snapshot(){
+    return {units:officers().map(v=>({id:v.postId,...point(v),a:v.a,speed:v.speed,duty:v.policeDuty,home:v.stationBay,edge:v.nav?.edge.index})),
+      lastKnown,radio,elapsed,unseen,hadContact};
+  }
+  function restore(saved,heat,player){
+    populate(saved);
+    lastKnown=null;radio=elapsed=unseen=0;spotted=hadContact=false;
+    if(heat&&valid(saved?.lastKnown)){
+      lastKnown=point(saved.lastKnown);radio=clamp(saved.radio||0,0,backupInterval);
+      elapsed=clamp(saved.elapsed||0,0,180);unseen=clamp(saved.unseen||0,0,searchTime);hadContact=!!saved.hadContact;
+    }else if(heat)report(player);
+    else end();
+  }
+  function route(v,goal){
+    const snapped=graph.nearestEdge(goal).point;
+    const path=graph.route(v,snapped,true,v.a);
+    if(!path.length)return null;
+    // The navigable road centreline starts at the nearest projected point.
+    // Offset each segment onto the travel lane and meet adjacent lanes at turns.
+    const points=path.filter((p,i)=>i===0||gap(p,path[i-1])>.15);
+    if(points.length>1&&gap(points[1],graph.nearestEdge(v).point)<.3)points.shift();
+    const lanes=[];
+    for(let i=1;i<points.length;i++){
+      const p=points[i-1],q=points[i],a=heading(p,q),mid={x:(p.x+q.x)/2,z:(p.z+q.z)/2};
+      const road=graph.nearestEdge(mid).edge,k=laneCenter(road);
+      const offset={x:Math.cos(a)*k,z:Math.sin(a)*k};
+      if(i>1&&lanes.length){const last=lanes.at(-1);last.x=(last.x+p.x+offset.x)/2;last.z=(last.z+p.z+offset.z)/2;}
+      lanes.push({x:q.x+offset.x,z:q.z+offset.z});
+    }
+    return lanes.length?lanes:[snapped];
+  }
+  function assign(available,goal){
+    // An officer already on the street takes a local call, including an officer
+    // driving back to the station. Distance is the connected route to the call.
+    const roadGoal=graph.nearestEdge(goal).point;
+    const order=available.sort((a,b)=>gap(a,roadGoal)-gap(b,roadGoal));
+    let local=null,closest=null;
+    for(const v of order){
+      const limit=local?.metres??Math.max(localPatrolRange,closest?.metres??Infinity);
+      if(gap(v,roadGoal)>limit+10)break;
+      const path=route(v,goal);if(!path)continue;
+      const metres=path.reduce((sum,p,i)=>sum+gap(i?path[i-1]:v,p),0);
+      const candidate={v,path,metres};
+      if(!closest||metres<closest.metres)closest=candidate;
+      if(v.policeDuty!=='station'&&metres<=localPatrolRange&&(!local||metres<local.metres))local=candidate;
+    }
+    const unit=local||closest;
+    if(unit){
+      const {v,path}=unit;v.policeDuty='response';v.responsePath=path;v.responseGoal=point(goal);v.responseCheck=2;
+      v.maneuver=null;v.detour=null;v.blocked=0;
+    }
+  }
+  function clearSight(v,p){
+    if(gap(v,p)>53)return false;
+    const steps=Math.ceil(gap(v,p)/3);
+    for(let i=1;i<steps;i++){
+      const t=i/steps;
+      if(spatial.hit({x:v.x+t*(p.x-v.x),z:v.z+t*(p.z-v.z)},.24))return false;
+    }
+    return true;
+  }
+  // If traffic has stopped in the approach lane, guide the cruiser along a
+  // clear parallel line and rejoin the same route beyond the rear vehicle.
+  function aroundTraffic(v,target,goal){
+    if(gap(v,target)<7)return null;
+    const a=heading(v,target),fx=Math.sin(a),fz=-Math.cos(a),rx=-fz,rz=fx;
+    let blocker=null,nearest=18;
+    for(const other of fleet){
+      if(other===v||gap(other,goal)<3||other.style==='boat'||other.style==='seaplane')continue;
+      const x=other.x-v.x,z=other.z-v.z,ahead=x*fx+z*fz;
+      if(ahead>0&&ahead<nearest&&Math.abs(x*rx+z*rz)<2.2&&other.speed<6){blocker=other;nearest=ahead;}
+    }
+    if(!blocker)return null;
+    for(const side of [-1,1]){
+      const waypoint={x:blocker.x+3.3*rx*side+fx*1.5,z:blocker.z+3.3*rz*side+fz*1.5};
+      const snap=graph.nearestEdge(waypoint);
+      if(snap.d>snap.edge.w/2-.9)continue;
+      const h=heading(v,waypoint);
+      if([.35,.67,1].every(f=>spatial.canPlace({style:'police',a:h,x:v.x+f*(waypoint.x-v.x),z:v.z+f*(waypoint.z-v.z)},fleet,'land',v)))return waypoint;
+    }
+    return null;
+  }
+  function drive(v,dt,goal,stars,targetVisible,impact){
+    v.responseCheck=(v.responseCheck||0)-dt;
+    if(!v.responsePath||v.responseCheck<=0&&gap(v.responseGoal,goal)>12){
+      const path=route(v,goal);if(path){v.responsePath=path;v.responseGoal=point(goal);}
+      v.responseCheck=2.5;
+    }
+    const path=v.responsePath;
+    if(!path?.length){v.speed=0;v.braking=true;return}
+    while(path.length>1&&gap(v,path[0])<3.3)path.shift();
+    const returning=v.policeDuty==='return';
+    const closing=targetVisible&&gap(v,goal)<18;
+    const routeTarget=closing?goal:path[0];
+    v.trafficCheck=(v.trafficCheck||0)-dt;
+    if(v.trafficCheck<=0){
+      if(!v.detour||gap(v,v.detour)<2)v.detour=aroundTraffic(v,routeTarget,goal);
+      v.trafficCheck=.6;
+    }
+    const target=v.detour||routeTarget,d=gap(v,target);
+    if(v.maneuver){
+      const c=v.maneuver(dt,v);
+      if(c.finished||c.failed){
+        v.maneuver=null;v.blocked=0;v.speed=0;
+      }else{
+        const speed=c.handbrake?0:clamp(v.speed+((c.throttle||0)*4-(c.brake||0)*5)*dt,-2.8,2.8);
+        const a=v.a+speed*Math.tan((c.steer||0)*.58)*dt/2.65;
+        spatial.move(v,a,Math.sin(a)*speed*dt,-Math.cos(a)*speed*dt,fleet,'land');
+        v.speed=speed;v.braking=!!c.handbrake||c.brake>.1;
+        return;
+      }
+    }
+    const stop=returning?.2:closing?3.8:1.5;
+    const delta=turn(heading(v,target)-v.a);
+    const final=!v.detour&&(closing||path.length===1);
+    const desired=Math.min(returning?v.cruise:19+stars*1.6,final?Math.sqrt(Math.max(0,9*(d-stop))):Infinity)*
+      (1-Math.min(.80,Math.abs(delta)*.40));
+    v.speed+=clamp(desired-v.speed,-dt*10,dt*4.8);v.braking=desired<v.speed-.3;
+    const a=turn(v.a+clamp(delta,-dt*2.05,dt*2.05));
+    const run=Math.min(dt*v.speed,final?Math.max(0,d-stop):d),dx=Math.sin(a)*run,dz=-Math.cos(a)*run;
+    const contacts=spatial.move(v,a,dx,dz,fleet,'land');
+    if(contacts.length){
+      for(const h of contacts)impact(v,h,Math.sin(a)*v.speed,-Math.cos(a)*v.speed);
+      v.speed*=Math.exp(-dt*5);
+      v.blocked=(v.blocked||0)+dt;
+      if(v.blocked>1.1&&d>6){
+        const h=heading(v,routeTarget),ahead=Math.min(12,gap(v,routeTarget));
+        const merge={x:v.x+Math.sin(h)*ahead,z:v.z-Math.cos(h)*ahead,a:h};
+        const clear=(x,z,a)=>{
+          const near=graph.nearestEdge({x,z});
+          return near.d<near.edge.w/2+2&&spatial.canPlace({x,z,a,style:'police'},fleet,'land',v);
+        };
+        v.maneuver=createManeuver(v,merge,clear);v.detour=null;v.blocked=0;
+      }
+    }else v.blocked=0;
+  }
+  function returnToStation(v,dt,impact){
+    drive(v,dt,v.stationBay,0,true,impact);
+    if(gap(v,v.stationBay)<1.2){
+      v.speed=0;v.braking=true;v.policeDuty='station';v.responsePath=null;v.maneuver=null;
+    }
+  }
+  function tick(dt,stars,player,inside,impact,arrest){
+    if(!stars||!lastKnown)return false;
+    const units=officers(),responding=units.filter(v=>v.policeDuty==='response');
+    elapsed+=dt;radio-=dt;
+    if(radio<=0&&responding.length<Math.min(4,stars)){
+      const available=units.filter(v=>v.policeDuty!=='response');
+      if(!available.length&&elapsed>35){
+        // If a reserve car was taken, its replacement can leave only from a
+        // real station bay that has room and is outside the player's view.
+        const i=posts.findIndex(p=>p.station&&!units.some(v=>v.postId===p.id)&&canStream(p.at));
+        if(i>=0){const relief=place(posts[i],i,null,true);if(relief)available.push(relief);}
+      }
+      assign(available,lastKnown);radio=backupInterval;
+    }
+    spotted=false;
+    for(const v of units)if(v.policeDuty==='response'){
+      const seen=!inside&&(player.worldY||0)<3&&clearSight(v,player);
+      if(seen){lastKnown=point(player);spotted=hadContact=true;}
+      drive(v,dt,lastKnown,stars,seen,impact);
+      if(seen&&gap(v,player)<5.35)arrest();
+    }
+    const searching=hadContact||inside||gap(player,lastKnown)>65||elapsed>100;
+    if(spotted)unseen=0;else if(searching)unseen+=dt;
+    return unseen>=searchTime;
+  }
+  return {populate,report,end,snapshot,restore,tick,returnToStation,
+    get escape(){return unseen/searchTime},
+    get phase(){return !lastKnown?'':spotted||hadContact&&unseen<1.5?'PURSUIT':unseen>=1.5?'SEARCH':'DISPATCH'}};
+}

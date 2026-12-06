@@ -101,13 +101,21 @@ The waterfront has local workers and customers who carry crates, handle lines an
 
 Mark a route to [Mount Kalaga](https://jyuruki.github.io/GTA6/?map=leonida&place=park), [Port Gellhorn’s shipping quay](https://jyuruki.github.io/GTA6/?map=leonida&place=gellhornquay), [Ambrosia](https://jyuruki.github.io/GTA6/?map=leonida&place=ambrosialake), [the Keys causeway](https://jyuruki.github.io/GTA6/?map=leonida&place=keybridge), or [Mile Zero Air Station](https://jyuruki.github.io/GTA6/?map=leonida&place=milezeroapron). [Open the statewide atlas](https://jyuruki.github.io/GTA6/?map=leonida&atlas=1) to see the full island chain.
 
-Tap the map or minimap to open the atlas. Tap a point to drop a waypoint on the nearest road, or tap **Places** to choose a named destination. Choose **Auto-drive** to follow the route. Steering, accelerating, braking, or using the handbrake takes over immediately. You can also tap **Stop auto-drive**. Auto-drive waits at red lights, can pass slower traffic in a neighboring lane traveling the same direction, and can find another route around a closure. If the only road is blocked, the car keeps your waypoint and resumes when a gap opens. Use the zoom buttons and drag to move around the atlas. On iPhone, holding a game control suppresses text selection and Safari's touch callout. Lost touches and focus changes release held controls. Save data lives in the browser at the address where you play.
+Tap the map or minimap to open the atlas. Tap a point to drop a waypoint on the nearest road, or tap **Places** to choose a named destination. Choose **Auto-drive** to follow the route. Steering, accelerating, braking, or using the handbrake takes over immediately. You can also tap **Stop auto-drive**. Auto-drive uses the handling of the car you are driving. A healthy sports car can reach about 96 mph on a long, clear straight, while a van tops out near 63 mph. The driver brakes ahead of corners, red lights, people and the destination. Before overtaking, it checks the passing lane for closing traffic and leaves room to merge back. Rain and damage reduce the available speed. It can find another route around a closure. If the only road is blocked, the car keeps your waypoint and resumes when a gap opens. Use the zoom buttons and drag to move around the atlas. On iPhone, holding a game control suppresses text selection and Safari's touch callout. Lost touches and focus changes release held controls. Save data lives in the browser at the address where you play.
 
 ## Highways and city streets
 
 About 116 km of the state network have four or six lanes in total. Follow the painted lane arrows and overhead signs to take a one-way ramp at any of eight signed interchanges. The atlas shows the ramps and exit numbers when you zoom in. GPS names the exit as you approach. Traffic lights control major surface intersections, and a stop line marks where to wait.
 
 [Drive toward Exit 41 in Port Gellhorn](https://jyuruki.github.io/GTA6/?map=leonida&place=gellhornexit) or [approach Exit 12 in Vice City](https://jyuruki.github.io/GTA6/?map=leonida&place=viceexit). Daylight changes as the world clock advances.
+
+Pedestrians, venue visitors and vehicle occupants share an articulated human model. Watch the different arm and knee movements as someone walks, sprints, swims or rises from the ground. Through a road car’s windows you can see the driver at the wheel and your companion in the passenger seat when they ride with you.
+
+Approach an occupied car on foot and tap **Enter**. The vehicle slows, your character moves to the driver’s door, pulls the driver out and gets behind the wheel. The displaced driver falls, gets up and moves off. [Watch the in-game takeover](docs/vehicle-takeover.mp4).
+
+Police patrol the streets before a crime is reported. The first assignment follows a seven-second radio delay. A patrol within 500 metres by road gets priority. Otherwise, dispatch considers the drive from the other available units, including reserves at precincts. Watch the minimap for responding cruisers. They drive to the call, search the last known location and return to duty when the search ends.
+
+New ambient traffic enters the statewide simulation on distant roads or outside the current and recently viewed streets. Close cars stay present when you turn the camera. The same checks follow the chase camera, the field camera and street views through open doors.
 
 ## Driving and rendering
 

@@ -116,8 +116,11 @@ test('the public hotel link parks in visitor parking and walking directions clea
   try{
     g.start('free');g.act('switch');const car=g.vehicle;assert.ok(g.travelTo('oceanhotel'));
     assert.equal(g.vehicle,car);assert.ok(dist(car,site.parking)<.05);approach();assert.equal(g.protagonist,'Jason');
+    const waiting=g.cars.find(v=>v.hotelTicket);
     g.act('roam');assert.equal(g.valetPhase,-1);assert.equal(g.cars.filter(v=>v.hotelTicket).length,0);
+    assert(g.cars.includes(waiting),'the cancelled ticket leaves the coupe parked at the hotel');
     assert.ok(g.valetDeskVisit());assert.equal(g.cars.filter(v=>v.hotelTicket).length,1);
+    assert.equal(g.cars.find(v=>v.hotelTicket),waiting);
     const key=[...storage.keys()][0],saved=JSON.parse(storage.get(key));
     g.destroy();
     // A pre-hotel save on the other side of the boulevard. The driver gets out

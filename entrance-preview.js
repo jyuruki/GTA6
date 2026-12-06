@@ -1,4 +1,4 @@
-import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
+import {actorElevation,actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 import {doorDepth} from './room-street.js';
 import {legacyPlacement} from './legacy-sites.js';
 import {campusPlacement} from './world-campus.js';
@@ -75,8 +75,8 @@ export function createEntrancePreview(world,worldCanvas,isApartmentLocked=()=>fa
     ctx.save();ctx.globalCompositeOperation='destination-out';ctx.fillStyle='#000';
     for(const person of frame.people||[]){
       const u=((person.x-cam.x)*dxD+(person.z-cam.z)*dzD)/len;
-      if(person.fallen>0||u<=0||u>=1.02||Math.hypot(person.x-cam.x-u*dxD,person.z-cam.z-u*dzD)>site.entry.width*.5+.7)continue;
-      const y=(person.swimming?0:world.heightAt?.(person.x,person.z)||0)+(person.y||0);
+      if(u<=0||u>=1.02||Math.hypot(person.x-cam.x-u*dxD,person.z-cam.z-u*dzD)>site.entry.width*.5+.7)continue;
+      const y=(person.swimming?0:world.heightAt?.(person.x,person.z)||0)+actorElevation(person,frame.time||0);
       const ac=Math.cos(person.a||0),as=Math.sin(person.a||0),mesh=actorGeometry(person,true),motion=actorMovement(person,frame.time||0);
       const vertices=mesh.vertices.map(v=>{
         const [x,by,z]=articulatePoint(v,motion,mesh.headZ),wx=person.x+ac*x-as*z-cam.x,wz=person.z+as*x+ac*z-cam.z;

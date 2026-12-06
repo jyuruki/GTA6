@@ -14,14 +14,14 @@ export function createLoadout(game,world,notice){
  const unlocked=new Set(['sidearm',...(Array.isArray(loaded.owned)?loaded.owned.filter(k=>stock[k]):[])]);
  let equipped=unlocked.has(loaded.equipped)?loaded.equipped:'sidearm',rounds={},reserve={},reloading=0;
  for(const [k,w] of Object.entries(stock)){rounds[k]=Math.min(w.capacity,Math.max(0,Number.isInteger(loaded.rounds?.[k])?loaded.rounds[k]:w.capacity));reserve[k]=Math.max(0,Number.isInteger(loaded.reserve?.[k])?loaded.reserve[k]:w.capacity*3)}
- let stage=['shop','encounter'].includes(loaded.stage)?loaded.stage:'',complete=!!loaded.complete,enemies=[],truck=null,hitTimer=0;
+ let stage=['shop','encounter'].includes(loaded.stage)?loaded.stage:'',complete=!!loaded.complete,enemies=[],hitTimer=0;
  function save(){try{localStorage.setItem(inventoryKey,JSON.stringify({owned:[...unlocked],equipped,rounds,reserve,stage,complete,remaining:enemies.filter(e=>!e.down).length}))}catch{}}
- function spawn(n=3){const ox=counter.x,oz=counter.z;truck={x:ox+11,z:oz+2.2,a:-Math.PI/2,style:'suv',color:'#464350',speed:0};enemies=Array.from({length:n},(_,i)=>({x:ox+7+i*1.4,z:oz+(i%2?2:-2),a:-Math.PI/2,color:['#e5b584','#627b77','#9896ac'][i],walk:i,hp:2,down:false}));hitTimer=1}
+ function spawn(n=3){const ox=counter.x,oz=counter.z;enemies=Array.from({length:n},(_,i)=>({x:ox+7+i*1.4,z:oz+(i%2?2:-2),a:-Math.PI/2,color:['#e5b584','#627b77','#9896ac'][i],walk:i,hp:2,down:false}));hitTimer=1}
  if(stage==='encounter')spawn(Math.max(1,Math.min(3,Number(loaded.remaining)||3)));
  const storeRange=()=>!!counter&&!game.vehicle&&d(game.player,counter)<10;
  const nearest=()=>enemies.filter(e=>!e.down).sort((a,b)=>d(a,game.player)-d(b,game.player))[0];
  function start(){stage='shop';if(game.protagonist!=='Jason')game.act('switch');save();notice('Meet Andrew at Chuck’s Tackle & Shot in Key Lento.')}
- function stop(){stage='';enemies=[];truck=null;save()}
+ function stop(){stage='';enemies=[];save()}
  function purchase(kind){
   if(!storeRange())return false;const spec=stock[kind];if(!spec)return false;
   if(!unlocked.has(kind)){if(game.cash<spec.price){notice('You need $'+spec.price+' for the '+spec.name+'.');return false}game.cash-=spec.price;unlocked.add(kind)}
@@ -43,7 +43,7 @@ export function createLoadout(game,world,notice){
   if(hits.length){const hit=hits[0];hit.hp-=equipped==='sidearm'?1:2;hit.down=hit.hp<=0;save()}
   if(!nearest())finish('Donnie called. The crew has cleared out.');
  }
- function finish(msg){stage='';complete=true;enemies=[];truck=null;game.save();save();notice('Gear Up complete · '+msg)}
+ function finish(msg){stage='';complete=true;enemies=[];game.save();save();notice('Gear Up complete · '+msg)}
  function tick(dt){
   if(reloading){reloading=Math.max(0,reloading-dt);if(!reloading){const n=Math.min(stock[equipped].capacity-rounds[equipped],reserve[equipped]);rounds[equipped]+=n;reserve[equipped]-=n;save()}}
   if(stage!=='encounter')return;const p=game.player;
@@ -55,7 +55,7 @@ export function createLoadout(game,world,notice){
  }
  function restock(){if(!storeRange())return false;if(game.cash<25){notice('A refill costs $25.');return false}game.cash-=25;reserve[equipped]+=stock[equipped].capacity*3;game.save();save();return true}
  return {start,stop,fire,reload,tick,purchase,restock,get active(){return !!stage},get complete(){return complete},get stage(){return stage},get owned(){return [...unlocked]},get equipped(){return equipped},
- get ammo(){return stock[equipped].name+'  '+rounds[equipped]+' / '+reserve[equipped]},get people(){return enemies.filter(e=>!e.down)},get truck(){return truck},get inRange(){return storeRange()},
+ get ammo(){return stock[equipped].name+'  '+rounds[equipped]+' / '+reserve[equipped]},get people(){return enemies.filter(e=>!e.down)},get inRange(){return storeRange()},
  get action(){return storeRange()&&stage!=='encounter'?'Talk to Andrew':''},get target(){return stage==='shop'?counter:stage==='encounter'?nearest():null},
  get objective(){return stage==='shop'?'Go to Chuck’s in Key Lento. Get out and buy a longarm from Andrew.':'On foot, face the approaching Kingfishers and tap Fire. '+enemies.filter(e=>!e.down).length+' remaining.'},
  choose(k){if(unlocked.has(k)){equipped=k;reloading=0;save()}},stock}

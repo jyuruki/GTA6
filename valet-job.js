@@ -87,7 +87,7 @@ export function createValetJob(site,game){
   }
   function stagedDialogue(title,lines){game.scene(title,lines)}
   function retireCoupe(){
-    if(coupe){delete coupe.hotelTicket;game.removeParked(coupe)}
+    if(coupe){delete coupe.hotelTicket;game.releaseParked(coupe)}
     coupe=null;
   }
   function bagAtCart(i){

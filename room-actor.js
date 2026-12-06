@@ -1,27 +1,35 @@
-// Project the common pedestrian rig into the first-person room mesh.
+// The same skinned mesh supplies street, vehicle and room actors.
 import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 
-export function roomActor(g,role,x,z,y,yaw,color,pose,detail=true){
-  const person={role,x,z,color,pose,walk:0},mesh=actorGeometry(person,detail);
-  const pts=mesh.vertices.map(()=>[0,0,0]),first=g.faces.length;
-  const dancing=pose==='dance',phase=x*.89+z*.71;
-  let nextUpdate=-Infinity,previous=-Infinity;
-  function update(time){
-    const beat=time*3.65+phase;
-    const facing=yaw+(dancing?.20*Math.sin(beat*.5):0),co=Math.cos(facing),si=Math.sin(facing);
-    const sway=dancing?.088*Math.sin(beat):0,squash=dancing?1-.039*(1+Math.cos(beat*2)):1;
-    const m=actorMovement(person,time);
+export function roomActor(g,role,x,z,y,yaw,color,pose,detail=true,route=null,scale=1){
+  const person={role,x,z,color,pose,walk:0,officer:role==='officer'};
+  const mesh=actorGeometry(person,detail),pts=mesh.vertices.map(()=>[0,0,0]);
+  const first=g.faces.length;
+  let previous=-Infinity,next=-Infinity;
+  function place(t){
+    const at=route?.(t),facing=at?.a??yaw,co=Math.cos(facing)*scale,si=Math.sin(facing)*scale;
+    const ox=at?.x??x,oz=at?.z??z;
+    person.walk=at?.walk||0;
+    const motion=actorMovement(person,t,mesh);
     for(let i=0;i<pts.length;i++){
-      const [u,h,v]=articulatePoint(mesh.vertices[i],m,mesh.headZ),p=pts[i];
-      p[0]=x+co*(u+sway*h)-si*v;p[1]=y+h*squash;p[2]=z+si*(u+sway*h)+co*v;
+      const [u,h,v]=articulatePoint(mesh.vertices[i],motion),p=pts[i];
+      p[0]=ox+co*u-si*v;p[1]=y+h*scale;p[2]=oz+si*u+co*v;
     }
   }
-  update(0);
-  for(const f of mesh.faces)g.face(f.ids.map(i=>pts[i]),f.color);
+  place(0);
+  for(const f of mesh.faces)g.face(f.ids.map(i=>pts[i]),f.color,{back:true});
   const faces=g.faces.slice(first);
-  return time=>{
-    if(time>=previous&&time<nextUpdate)return;
-    previous=time;nextUpdate=time+1/15;update(time);
-    for(const f of faces)for(let j=0;j<3;j++)f.ctr[j]=f.pts.reduce((sum,p)=>sum+p[j],0)/f.pts.length;
+  return (t,viewer)=>{
+    const d=viewer?Math.hypot(viewer.x-x,viewer.z-z):0;
+    if(d>51||(t>=previous&&t<next))return;
+    previous=t;next=t+(d>20?.19:1/18);place(t);
+    for(const f of faces){
+      const [a,b,c]=f.pts,ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+      // Backface rejection uses only the normal's sign, including after a turn.
+      f.n[0]=uy*vz-uz*vy;f.n[1]=uz*vx-ux*vz;f.n[2]=ux*vy-uy*vx;
+      f.ctr.fill(0);
+      for(const p of f.pts){f.ctr[0]+=p[0];f.ctr[1]+=p[1];f.ctr[2]+=p[2]}
+      for(let j=0;j<3;j++)f.ctr[j]/=f.pts.length;
+    }
   };
 }

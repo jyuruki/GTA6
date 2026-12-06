@@ -425,6 +425,7 @@ function buildingBridge(kind,objective,arrival){
      if(last&&clock-last.time<.15&&Math.hypot(last.x-camera.x,last.y-camera.y,last.z-camera.z)<.06&&Math.hypot(last.tx-camera.tx,last.tz-camera.tz,last.ty-camera.ty)<.13&&last.fov===camera.fov&&last.streetClip?.x===camera.streetClip?.x&&last.streetClip?.z===camera.streetClip?.z)return last.image;
      const people=game.people.filter(p=>!p.lead);
      if(world.venuePeopleAt)people.push(...world.venuePeopleAt(game.time,game.player));
+     game.setTrafficView(camera,innerWidth/innerHeight);
      renderer.draw({cam:camera,cars:game.cars,people,day:game.day,weather:game.weather,player:game.player,time:clock,simTime:game.time,forceRender:true,items:[],fx:game.fx});
      const source=$('world'),image=last?.image||document.createElement('canvas');
      if(image.width!==source.width||image.height!==source.height){image.width=source.width;image.height=source.height}
@@ -474,7 +475,7 @@ function advance(){game.act('scene');sceneClock=0;refresh()}
 $('next').onclick=advance;
 function button(row,text,fn,style){const b=document.createElement('button');b.textContent=text;if(style)b.className=style;b.onclick=fn;row.append(b);return b}
 function counterMenu(){pauseAction();overlay='counter';$('menu').dataset.page='section';setText('menuTitle','Chuck’s Tackle & Shot');setText('menuStatus','Andrew  ·  Your cash $'+Math.round(game.cash));const r=$('menuItems');r.replaceChildren();
- for(const k of ['moreland','mediator']){const w=gear.stock[k],owned=gear.owned.includes(k);const b=button(r,owned?'Equip '+w.name:w.name+' · $'+w.price,()=>{if(gear.purchase(k)){closeAll();info(gear.stage==='encounter'?'The Kingfishers have pulled up. Get ready.':w.name+' equipped.')}else setText('menuStatus','You need $'+w.price+'. Cab fares and story jobs pay cash.')});}
+ for(const k of ['moreland','mediator']){const w=gear.stock[k],owned=gear.owned.includes(k);const b=button(r,owned?'Equip '+w.name:w.name+' · $'+w.price,()=>{if(gear.purchase(k)){closeAll();info(gear.stage==='encounter'?'The Kingfishers are outside. Get ready.':w.name+' equipped.')}else setText('menuStatus','You need $'+w.price+'. Cab fares and story jobs pay cash.')});}
  button(r,'Refill ammo · $25',()=>{if(gear.restock()){closeAll();info('Ammunition restocked')}else setText('menuStatus','You need $25 for a refill.')});button(r,'Leave the counter',closeAll);refresh()}
 function page(title,status,back){
  overlay='sub';backPage=back;$('menu').dataset.page='section';setText('menuTitle',title);setText('menuStatus',status||'');
@@ -686,7 +687,7 @@ function refresh(){
    message=nearJournalMarker()?journalMarker.label:game.vehicle?'Follow the route to '+journalMarker.road.name+'.':'Meet the contact at the marker.';
  }
  setText('objective',message);setText('region',game.district);setText('cash','$'+Math.round(game.cash).toLocaleString());setText('protag',game.protagonist);
- setText('heat',game.heat?'★'.repeat(game.heat)+(game.wantedState==='SEARCH'?' · SEARCH':''):'');$('health').style.width=clamp(game.health,0,100)+'%';
+ setText('heat',game.heat?'★'.repeat(game.heat)+(game.wantedState==='PURSUIT'?'':' · '+game.wantedState):'');$('health').style.width=clamp(game.health,0,100)+'%';
  setText('speed',Math.round(game.speedKmh*.621371));setText('carname',game.vehicleLabel+(game.fuel!==null?' · '+game.fuel+'% fuel':''));
  const room=visiting(),pump=pumpSite();visible('pumpFuel',!!pump);if(pump)setText('pumpFuel',game.fuel<100?'Fill tank · $'+game.city.price('fuel',pump):'Tank full');$('pumpFuel').disabled=game.fuel===100;const action=(nearJournalMarker()?journalMarker.label:'')||gear.action||(garageEligible()?'Talk to Joey':room?(typeof room[0]==='object'?'Enter '+venueNames[room[0].type].toLowerCase():room[0]==='hotel'?'Enter hotel lobby':room[0]==='marina'?'Enter marina office':room[0]==='club'?'Enter club':apartmentLocked()?'Check apartment door':'Enter apartment'):game.actionLabel);setText('action',action||'Interact');visible('action',!!action);
  const moor=['boat','seaplane'].includes(game.vehicle?.style),aux=foot?'fire':moor?'anchor':'horn';if($('aux').dataset.name!==aux){icon('aux',aux);$('aux').dataset.name=aux;$('aux').setAttribute('aria-label',foot?'Fire':moor?'Anchor':'Sound horn')}
@@ -773,7 +774,8 @@ function drawFrame(now){
    if(world.oceanHotel)people=people.concat(world.oceanHotel.peopleAt(game.time,game.valetPhase,game.player));
    if(world.hotelFrontages?.length&&Math.abs(game.player.z-world.spawn.z)<680&&Math.abs(game.player.x-world.spawn.x)<270)
      people=people.concat(hotelGuests(world.hotelFrontages,game.player,game.time));
-   const goal=meetingGoal()||pin||hikeGoal()||venueDoorGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:gear.truck?[...game.cars,gear.truck]:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
+   const goal=meetingGoal()||pin||hikeGoal()||venueDoorGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
+   game.setTrafficView(frame.cam,innerWidth/innerHeight);
    if(fauna)frame.wildlife={animals:fauna.update(!overlay||overlay==='photo'?dt:0,game.player,game.time,game.day),triangles:animalTriangles,time:game.time};
    if(!overlay&&frame.wildlife&&game.status==='play')audio.wilderness(frame.wildlife.animals,game);
    if(sc){
