@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildWorld} from '../world.js';
@@ -66,11 +67,11 @@ test('both episode-one contacts advance once at their physical doorway after a s
   for(const [kind,label,index] of [['club','Meet Dre’Quan',1],['apartment','Take keys',3]]){
    if(!g.vehicle){
     const v=g.cars.filter(c=>c.driver===null).sort((a,b)=>distance(a,g.player)-distance(b,g.player))[0];
-    Object.assign(g.player,{x:v.x,z:v.z});g.act('interact');assert(g.vehicle);
+    Object.assign(g.player,{x:v.x,z:v.z});g.act('interact');finishVehicleTransition(g);assert(g.vehicle);
    }
    const curb=g.target;Object.assign(g.vehicle,{x:curb.x+5,z:curb.z,a:0,speed:0});
    Object.assign(g.player,{x:g.vehicle.x,z:g.vehicle.z});g.update(1/60);
-   assert.equal(g.stageIndex,index);g.act('interact');assert.equal(g.vehicle,null);
+   assert.equal(g.stageIndex,index);g.act('interact');finishVehicleTransition(g);assert.equal(g.vehicle,null);
    const site=legacyPlacement(campaign,kind),door=site.threshold;
    for(let i=0;i<360&&distance(g.player,door)>.17;i++){
     const a=Math.atan2(door.x-g.player.x,g.player.z-door.z);

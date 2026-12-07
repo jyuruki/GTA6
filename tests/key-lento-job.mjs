@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildStateWorld} from '../state-world.js';
@@ -35,7 +36,7 @@ test('crew walks into the state marina, boards, works the line, returns, and get
   try{
     g.start('free');const cash=g.cash;g.act('keyLento');g.act('keyLento');assert.equal(g.marinaPhase,0);
     assert.equal(g.marinaOfficeVisit(),false);
-    assert.ok(g.travelTo('keyquay'));const car={...g.vehicle};g.act('interact');
+    assert.ok(g.travelTo('keyquay'));const car={...g.vehicle};g.act('interact');finishVehicleTransition(g);
     walk(yard.officeWalk[0]);walk(yard.door);assert.equal(g.actionLabel,'Enter dock office');assert.ok(g.marinaOfficeVisit());reload();
     for(const p of yard.officeWalk)walk(p);walk(yard.boarding);
     assert.equal(g.actionLabel,'Board marina launch');g.act('interact');assert.equal(g.vehicle.marinaId,'boat');reload();
@@ -60,7 +61,7 @@ test('both statewide watercraft are usable off mission and the airborne floatpla
   globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   let g=createGame(w);
   try{
-    g.start('free');g.travelTo('keyquay');g.act('interact');
+    g.start('free');g.travelTo('keyquay');g.act('interact');finishVehicleTransition(g);
     const dock=w.docks.find(d=>d.id==='keyquay');
     const dockPoint=(u,v)=>({x:dock.x+dock.rx*u+dock.fx*v,z:dock.z+dock.rz*u+dock.fz*v});
     for(const q of [yard.officeWalk[0],...yard.officeWalk.slice(1),dockPoint(0,20.8),dockPoint(-16.4,20.8),yard.planeBoarding]){

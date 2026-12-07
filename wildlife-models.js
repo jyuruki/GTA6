@@ -35,7 +35,7 @@ const eyes=(m,w,y,z,b=-1,size=.055)=>{
   for(const s of [-1,1])m.ell(s*w,y,z,size,size,size*.93,'#211e25',b,5);
 };
 function foot(m,x,y,z,len,thick,col,hoof,phase){
-  const b=m.joint([x,y,z],t=>[.27*Math.sin(t*2.25+phase),0,0]);
+  const b=m.joint([x,y,z],(t,stride)=>[.29*stride*Math.sin(t*2.25+phase),0,0]);
   const mid=[x,y-len*.48,z+.04],low=[x,y-len+.10,z-.07];
   m.limb([x,y,z],mid,thick,thick*.68,col,b);m.limb(mid,low,thick*.68,thick*.43,col,b);
   m.limb(low,[x,.06,z+.015],thick*.49,thick*.61,hoof,b);
@@ -159,23 +159,57 @@ function octopus(m){
 }
 const builders={...regionalSpecies(foot,eyes),giraffe,elephant,zebra,flamingo,gator,tortoise:m=>shellback(m),shark:m=>fish(m,true),reef:m=>fish(m),ray,jelly,octopus,turtle:m=>shellback(m,true)};
 const meshes=new Map();
+const swimmers=new Set(['shark','hammerhead','ray','reef','sardine','turtle','eel','penguin','otter']);
+const bound=(n,limit)=>Math.max(-limit,Math.min(limit,n));
+
+// Separate the shoal's route from each animal's own stroke. Root orientation
+// follows the tangent, including when the keeper draws the group to the glass.
+export function exhibitAnimalMotion(kind,site,t){
+  const phase=site.phase||0,school=site.schoolPhase!==undefined,course=school?site.schoolPhase:phase;
+  const rate=(site.speed||.16)*(school?1:.96+.10*Math.sin(phase+1.4));
+  const pulse=.16*Math.sin(t*.62+course),u=t*rate+course+pulse;
+  const du=rate+.0992*Math.cos(t*.62+course),rx=site.rx||0,rz=site.rz||0;
+  const x=site.x+rx*Math.sin(u),z=site.z+rz*Math.cos(u);
+  const vx=rx*Math.cos(u)*du+(site.cueVX||0),vz=-rz*Math.sin(u)*du+(site.cueVZ||0);
+  const speed=Math.hypot(vx,vz),swimming=(site.bob||0)>0&&swimmers.has(kind);
+  const depthRate=kind==='penguin'?.63:.41,depth=t*depthRate+phase;
+  const y=(site.y||0)+(site.bob||0)*Math.sin(depth);
+  const base=site.yaw??half;
+  let yaw=rx&&rz?Math.atan2(vx,vz):base+.08*Math.sin(u);
+  if(!rx&&!rz&&Number.isFinite(site.cueYaw)){
+    const difference=site.cueYaw-yaw;
+    yaw+=Math.atan2(Math.sin(difference),Math.cos(difference))*(site.attention||0);
+  }
+  const turn=rx&&rz?rx*rz*du/(rx*rx*Math.cos(u)**2+rz*rz*Math.sin(u)**2):0;
+  const pitch=swimming?bound(-Math.atan2((site.bob||0)*depthRate*Math.cos(depth),Math.max(.20,speed)),.27)+(kind==='penguin'?1.02:0):0;
+  const bank=swimming?bound(turn*.41,.34)+.043*Math.sin(t*.83+phase):0;
+  const stride=Math.max(.06,Math.min(1.15,speed/(.60*(site.scale||1))));
+  const beat=t*(.91+.12*Math.sin(phase*1.71))+phase+.17*Math.sin(t*.75+phase);
+  return {x,y,z,yaw,pitch,bank,stride,beat};
+}
+
+export function keeperApproach(elapsed,index,duration){
+  const t=elapsed-index*.085;
+  if(t<0||t>=duration||!Number.isFinite(t))return {amount:0,velocity:0};
+  const ending=t>duration-3.25,rate=ending?-1/3.25:1/(2+index*.045);
+  const k=Math.min(1,ending?(duration-t)/3.25:t*rate);
+  return {amount:k*k*(3-2*k),velocity:6*k*(1-k)*rate};
+}
 export function placeAnimal(g,kind,site){
   if(!meshes.has(kind)){const m=sculpt();builders[kind](m);meshes.set(kind,m);}
-  const m=meshes.get(kind),points=m.verts.map(()=>[0,0,0]),records=[],phase=site.phase||0,scale=site.scale||1;
+  const m=meshes.get(kind),points=m.verts.map(()=>[0,0,0]),records=[],scale=site.scale||1;
   function update(t,eye){
     if(eye&&Math.hypot(eye.x-site.x,eye.z-site.z)>43)return;
-    const u=t*(site.speed||.16)+phase;
-    const x=site.x+(site.rx||0)*Math.sin(u),z=site.z+(site.rz||0)*Math.cos(u);
-    const y=(site.y||0)+(site.bob||0)*Math.sin(t*.86+phase);
-    const yaw=site.rx&&site.rz?Math.atan2(site.rx*Math.cos(u),-site.rz*Math.sin(u)):(site.yaw??half)+.10*Math.sin(u);
-    const cy=Math.cos(yaw),sy=Math.sin(yaw);
-    const tr=m.joints.map(j=>{const q=j.move(t+phase);return [Math.cos(q[0]),Math.sin(q[0]),Math.cos(q[1]),Math.sin(q[1]),Math.cos(q[2]),Math.sin(q[2])];});
+    const {x,y,z,yaw,pitch,bank,stride,beat}=exhibitAnimalMotion(kind,site,t);
+    const cy=Math.cos(yaw),sy=Math.sin(yaw),cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const tr=m.joints.map(j=>{const q=j.move(beat,stride);return [Math.cos(q[0]),Math.sin(q[0]),Math.cos(q[1]),Math.sin(q[1]),Math.cos(q[2]),Math.sin(q[2])];});
     for(let i=0;i<points.length;i++){
       const {p,b}=m.verts[i];let [px,py,pz]=p;
       if(b>=0){const [ox,oy,oz]=m.joints[b].origin,[cx,sx,cy,sy,cz,sz]=tr[b];
         const a=px-ox,d=py-oy,c=pz-oz,dy=d*cx-c*sx,dz=d*sx+c*cx,xx=a*cy+dz*sy;
         px=ox+xx*cz-dy*sz;py=oy+xx*sz+dy*cz;pz=oz+dz*cy-a*sy;}
-      const q=points[i];q[0]=x+(cy*px+sy*pz)*scale;q[1]=y+py*scale;q[2]=z+(cy*pz-sy*px)*scale;
+      const xx=px*cb-py*sb,up=px*sb+py*cb,yy=up*cp-pz*sp,zz=up*sp+pz*cp;
+      const q=points[i];q[0]=x+(cy*xx+sy*zz)*scale;q[1]=y+yy*scale;q[2]=z+(cy*zz-sy*xx)*scale;
     }
     for(const f of records){const v=f.ctr;v.fill(0);for(const p of f.pts){v[0]+=p[0];v[1]+=p[1];v[2]+=p[2];}const n=f.pts.length;v[0]/=n;v[1]/=n;v[2]/=n;}
   }

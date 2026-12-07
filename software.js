@@ -1,3 +1,4 @@
+import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial,rotateDoor} from './vehicle-cabin.js';
 import {exteriorHalfSpace} from './room-street.js';
 import {drawWildlife} from './wildlife-draw.js';
@@ -578,9 +579,14 @@ export function createSoftwareRenderer(canvas,buildWorld){
     const yy=baseY+(plane||v.style==='boat'?-.38:.014);
     const wheel=wheelPose(v,frame.time||0),cw=Math.cos(wheel[0]),sw=Math.sin(wheel[0]),ct=Math.cos(wheel[1]),st=Math.sin(wheel[1]);
     const bc=Math.cos(pose.bank),bs=Math.sin(pose.bank),pcos=Math.cos(pose.pitch),psin=Math.sin(pose.pitch);
-    const door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||0;
+    const door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||v.officerOnFoot?.doorAngle||0;
+    const rightAngle=v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||0;
     const pts=model.vertices.map(([u,h,z,prop])=>{
-     if(prop===3&&angle)[u,z]=rotateDoor(u,z,door,angle);
+     if(prop===3){
+       const rightAngle=v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||0;
+       if(u<0&&angle)[u,z]=rotateDoor(u,z,door,angle);
+       if(u>0&&rightAngle){[u,z]=rotateDoor(-u,z,door,rightAngle);u=-u}
+     }
      if(prop===2){
       const front=z<0,axle=wheel[2]*(front?-.59:.58),height=h-wheel[3],depth=z-axle;
       h=height*cw-depth*sw+wheel[3];z=height*sw+depth*cw+axle;
@@ -642,9 +648,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){
    if(!p)continue;const floor=heightAt(p.x,p.z),c=cameraPoint([p.x,floor+1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
-   if(item&&(p.type==='hotel-case'||p.type?.startsWith('sample-'))){
+   if(item&&(p.type==='hotel-case'||p.type==='dispatch-box'||p.type?.startsWith('sample-'))){
      const si=Math.sin(p.a||0),co=Math.cos(p.a||0);
-     const faces=p.type==='hotel-case'?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
+     const faces=p.type==='dispatch-box'?dispatchBoxMesh(p.color):p.type==='hotel-case'?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
      for(const f of faces){
        dynamic(f.points.map(([x,y,z])=>[p.x+x*co-z*si,floor+(p.y||0)+y,p.z+x*si+z*co]),f.color,0);
      }

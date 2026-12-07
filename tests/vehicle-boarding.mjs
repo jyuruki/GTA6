@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame} from '../sim.js';
@@ -28,7 +29,7 @@ test('an occupied car releases its one driver, who falls, gets up and walks afte
   const game=createGame(world);
   try{
     game.start('free');const personal=game.vehicle;
-    game.cars.splice(0,game.cars.length,personal);game.act('interact');
+    game.cars.splice(0,game.cars.length,personal);game.act('interact');finishVehicleTransition(game);
     Object.assign(personal,{x:-20,z:20});
     const v={style:'sedan',id:432,x:game.player.x+1.83,z:game.player.z,a:0,speed:0,damaged:0,waitingDriver:true};
     game.cars.push(v);game.update(.016);game.act('interact');assert(game.boarding);
@@ -56,7 +57,7 @@ test('a mid-takeover save resumes the door and both actors without charging the 
   const state={...world,kind:'state'};let first,second;
   try{
     first=createGame(state);first.start('free');const personal=first.vehicle;
-    first.cars.splice(0,first.cars.length,personal);first.act('interact');Object.assign(personal,{x:22,z:-20});
+    first.cars.splice(0,first.cars.length,personal);first.act('interact');finishVehicleTransition(first);Object.assign(personal,{x:22,z:-20});
     const v={style:'suv',id:77,x:first.player.x+1.9,z:first.player.z,a:0,speed:0,damaged:0,waitingDriver:true};
     first.cars.push(v);first.update(.016);first.act('interact');
     for(let i=0;i<65;i++)first.update(1/60);
@@ -76,7 +77,7 @@ test('a rolling car brakes to a physical stop before the hinged door opens',()=>
   const game=createGame(world);
   try{
     game.start('free');const personal=game.vehicle;
-    game.cars.splice(0,game.cars.length,personal);game.act('interact');Object.assign(personal,{x:-24,z:30});
+    game.cars.splice(0,game.cars.length,personal);game.act('interact');finishVehicleTransition(game);Object.assign(personal,{x:-24,z:30});
     const startZ=game.player.z,v={id:900,style:'coupe',color:'#33465a',x:game.player.x+1.9,z:startZ,
       a:0,driver:'traffic',speed:4,cruise:0,damaged:0};
     game.cars.push(v);game.update(.016);game.act('interact');assert(game.boarding);
@@ -85,4 +86,46 @@ test('a rolling car brakes to a physical stop before the hinged door opens',()=>
     for(let i=0;i<240;i++)game.update(1/60);
     assert.equal(game.vehicle,v);assert(v.z<start-.24);assert.equal(v.speed,0);
   }finally{game.destroy()}
+});
+
+test('voluntary exit and empty-car return move both crew members through their doors and pause in place',()=>{
+  const previous=globalThis.localStorage,memory=new Map(),events=[];
+  globalThis.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+  let g;
+  try{
+    const state={...world,kind:'state'};
+    g=createGame(state,{event:e=>events.push(e)});g.start('free');
+    const v=g.vehicle;g.cars.splice(0,g.cars.length,v);
+    for(const mode of ['exit','enter']){
+      g.act('interact');assert(g.boarding);
+      const movingCar=g.cars.find(v=>v.boarding),b=movingCar.boarding;assert.equal(b.mode,mode);
+      assert.equal(g.heat,0);const start={...g.player};
+      for(let n=0;n<45;n++)g.update(1/60,{moveY:1,sprint:true});
+      assert(b.doorAngle>.95&&b.rightDoorAngle>.95);
+      assert(Math.hypot(start.x-g.player.x,start.z-g.player.z)>.15);
+      assert.equal(g.people.filter(p=>p.lead&&p.pose==='unboard').length,2);
+      assert.equal(seatedActors(movingCar,[15,2,6],surface).length,0);
+      g.act('pause');const paused=b.elapsed;g.update(.12);assert.equal(b.elapsed,paused);
+      g.destroy();g=createGame(state,{event:e=>events.push(e)});g.resume();
+      const resumed=g.cars.find(v=>v.boarding);assert(resumed);assert.equal(resumed.boarding.elapsed,paused);
+      assert.equal(resumed.boarding.doorAngle,b.doorAngle);
+      finishVehicleTransition(g);
+      assert.equal(!!g.vehicle,mode==='enter');assert.equal(g.cars.filter(v=>v.style===resumed.style&&Math.hypot(v.x-resumed.x,v.z-resumed.z)<.9).length,1);
+      if(mode==='exit')assert.equal(g.heat,0);
+    }
+    assert(events.includes('door-open')&&events.includes('enter')&&events.includes('exit'));
+  }finally{g?.destroy();globalThis.localStorage=previous}
+});
+
+test('a driver can climb across to the passenger door if the driver side is blocked',()=>{
+  const state={...world,kind:'state',blocks:[{x:-2.16,z:0,w:1.20,d:9,h:2}]};
+  const g=createGame(state);
+  try{
+    g.start('free');const v=g.vehicle;g.cars.splice(0,g.cars.length,v);
+    Object.assign(v,{x:0,z:0,a:0});Object.assign(g.player,{x:0,z:0,a:0});
+    g.act('interact');assert.equal(v.boarding.primary.side,1);
+    let opened=false;
+    while(g.boarding){g.update(.08);if(v.boarding){assert.equal(v.boarding.doorAngle,0);opened||=v.boarding.rightDoorAngle>.95}}
+    assert(opened);assert(g.player.x>1.5);assert.equal(g.vehicle,null);
+  }finally{g.destroy()}
 });

@@ -1,9 +1,9 @@
 import {roomActor} from './room-actor.js';
 import {wildlifeTextures,rememberTexture,signage} from './aquarium-art.js';
 import {oceanAtrium,curvedTank,aquariumWalk} from './aquarium-galleries.js';
-import {placeAnimal} from './wildlife-models.js';
+import {placeAnimal,keeperApproach} from './wildlife-models.js';
 
-const tau=Math.PI*2;
+const tau=Math.PI*2,halfPi=Math.PI/2;
 const zooStops=[
  ['Savanna Lookout','giraffe','Watch the giraffes','The keeper shakes the browse basket. The giraffes turn and step toward the acacia rail.','#a1804e'],
  ['Flamingo Lagoon','flamingo','Join the lagoon watch','Look along the waterline. The flock gathers on the sandy edge of the lagoon.','#ad796a'],
@@ -144,13 +144,16 @@ function assemble(g,atlas,sea,venue){
     directory(g,atlas,side*5.45,(sea?4.95:6.45),zone,sea?'BLUE CURRENT AQUARIUM':'SUNDOWN WILDLIFE PARK',sea,accent);
     const count=sea?(i?7:2):(i?6:2);
     for(let j=0;j<count;j++){
-      const x=side*(6.5+j%3*1.45),zz=z+(j?((j%2?1:-1)*(1.32+j*.46)):-.1);
+      const school=sea&&i===1;
+      const x=side*(school?8.0+j%3*.46:6.5+j%3*1.45);
+      const zz=z+(school?((j%2?1:-1)*(.38+j*.13)):j?((j%2?1:-1)*(1.32+j*.46)):-.1);
       const site={x,z:zz,y:sea?1.65+(j%3)*.54:.093,scale:sea?(i?.99:1.26):(i?1:1.07),yaw:side*.85+j*.65,
-        speed:sea?.29:.16,phase:j*1.82+.29,rx:i&&!sea?0:.55,rz:i&&!sea?0:1.26,bob:sea?.12:0};
+        speed:sea?.29:.16,phase:j*1.82+.29,rx:school?1.12:i&&!sea?0:.55,rz:school?2.05:i&&!sea?0:1.26,bob:sea?.12:0,
+        schoolPhase:school?.65-j*.10:undefined,cueYaw:-side*halfPi};
       const move=placeAnimal(g,species,site);
       anim.push((t,p)=>{
-        const dt=t-show.start,interest=dt>=0&&dt<15?Math.min(1,dt*.52,(15-dt)*.34):0;
-        site.x=x-side*interest*1.18;move(t,p);
+        const cue=keeperApproach(t-show.start,j,15);
+        site.x=x-side*cue.amount*1.18;site.cueVX=-side*cue.velocity*1.18;site.attention=cue.amount;move(t,p);
       });
     }
     anim.push(guest(g,side*2.85,z+3.8,i?'#729590':'#b27d64',i+1,{side}));

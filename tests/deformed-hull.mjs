@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCollisionWorld} from '../physics.js';
@@ -108,10 +109,10 @@ test('parked and occupied saves restore damaged clearance; service safely expand
     const parkedPosition={x:v.x,z:v.z},depths=v.panelDepths.slice();
     const seated=newGame();
     near(seated.vehicle.x,parkedPosition.x);near(seated.vehicle.z,parkedPosition.z);
-    seated.act('interact');assert.equal(seated.vehicle,null);
+    seated.act('interact');finishVehicleTransition(seated);assert.equal(seated.vehicle,null);
     const renewed=newGame();
     assert.equal(renewed.vehicle,null);
-    renewed.act('interact');const restored=renewed.vehicle;
+    renewed.act('interact');finishVehicleTransition(renewed);const restored=renewed.vehicle;
     assert.equal(restored.style,v.style);assert.deepEqual(restored.panelDepths,depths);
     near(restored.x,parkedPosition.x);near(restored.z,parkedPosition.z);
     const city=createCollisionWorld(world),hypothetical={...restored,crush:null};

@@ -1,3 +1,4 @@
+import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial} from './vehicle-cabin.js';
 import {drawWildlife} from './wildlife-draw.js';
 import {suitcaseMesh} from './hotel-luggage.js';
@@ -224,7 +225,7 @@ const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;
 uniform mat4 uView,uSunMat;uniform vec4 uModel;
-uniform float uBodyPivot;uniform mat4 uJoint[13];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec3 uDoor;
+uniform float uBodyPivot;uniform mat4 uJoint[13];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
 void main(){
  vec3 p=aPos,n=aNorm;
@@ -249,9 +250,11 @@ void main(){
   mat2 blade=mat2(cos(uFlight.z),sin(uFlight.z),-sin(uFlight.z),cos(uFlight.z));
   p.xy=blade*(p.xy-vec2(0.,2.16))+vec2(0.,2.16);n.xy=blade*n.xy;
  }
- if(uDoor.z!=0. && (abs(aMat-34.)<.1 || abs(aMat-39.)<.1)){
-  mat2 door=mat2(cos(uDoor.z),sin(uDoor.z),-sin(uDoor.z),cos(uDoor.z));
-  p.xz=uDoor.xy+door*(p.xz-uDoor.xy);n.xz=door*n.xz;
+ if(abs(aMat-34.)<.1 || abs(aMat-39.)<.1){
+  bool left=p.x<0.;float angle=left?uDoor.z:-uDoor.w;
+  vec2 hinge=vec2(left?uDoor.x:-uDoor.x,uDoor.y);
+  mat2 door=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+  p.xz=hinge+door*(p.xz-hinge);n.xz=door*n.xz;
  }
  if((aMat<22.5||abs(aMat-34.)<.1||abs(aMat-38.5)<1.)&&abs(uFlight.x)+abs(uFlight.y)>.0001){
   mat2 roll=mat2(cos(uFlight.x),-sin(uFlight.x),sin(uFlight.x),cos(uFlight.x));
@@ -619,7 +622,7 @@ function makeVehicle(style,color,crush) {
   for(let j=0;j<rings.length-1;j++)for(let i=0;i<12;i++){
     const next=(i+1)%12,z=(rings[j][0][2]+rings[j+1][0][2])/2;
     if(z>front&&z<back&&i>=4&&i<=6)continue;
-    const door=z>cabin.hingeZ&&z<doorEnd&&i>=1&&i<=3;
+    const door=z>cabin.hingeZ&&z<doorEnd&&(i>=1&&i<=3||i>=7&&i<=9);
     const pane=cop&&rings[j][0][2]>=-.55&&rings[j][0][2]<half*.61&&(i===2||i===8)?'#e6e8e3':paint;
     const col=i===11?black:i===0||i===10?tint(pane,.60):i===1||i===9?tint(pane,.86):pane;
     const a=rings[j][i],b=rings[j+1][i],c=rings[j+1][next],d=rings[j][next];
@@ -656,7 +659,7 @@ function makeVehicle(style,color,crush) {
   for(let i=0;i<2;i++){
     const side=i?1:-1;
     const post=[side*lowW,belt+.02,doorEnd],postTop=[side*roofW,top,.12];
-    g.quad(F[i],RF[i],postTop,post,glass,side<0?39:38);
+    g.quad(F[i],RF[i],postTop,post,glass,39);
     g.quad(post,postTop,RE[i],E[i],van?paint:glass,van?1:38);
     const edgeOffset=.008*side, ob=p=>[p[0]+edgeOffset,p[1],p[2]];
     beam(ob(F[i]),ob(RF[i]),.063,paint);beam(ob(E[i]),ob(RE[i]),suv?.15:.10,paint);
@@ -670,10 +673,10 @@ function makeVehicle(style,color,crush) {
       g.quad([flank,.43,.97],[flank,belt-.14,.42],[flank,belt-.16,.83],[flank,.48,1.16],'#263039');
       g.tri([flank,.43,.97],[flank,.53,.92],[flank,.48,1.16],tint(paint,.74),1);
     }
-    g.box(side*W*.985,belt-.13,.14,.042,.045,.22,steel,0,side<0?34:1);
+    g.box(side*W*.985,belt-.13,.14,.042,.045,.22,steel,0,34);
     g.box(side*W*.99,.38,0,.095,.11,L*.55,sports?black:tint(paint,.66),0,1);
-    g.box(side*(W+.045),belt+.15,front+.16,.26,.12,.23,paint,0,side<0?34:1);
-    g.box(side*(W+.059),belt+.15,front+.282,.19,.073,.015,'#aac8cf',0,side<0?34:2);
+    g.box(side*(W+.045),belt+.15,front+.16,.26,.12,.23,paint,0,34);
+    g.box(side*(W+.059),belt+.15,front+.282,.19,.073,.015,'#aac8cf',0,34);
     g.box(side*W*.87,belt-.15,half-.045,.21,.095,.15,'#fa493f',0,4);
     g.box(side*W*.71,belt-.19,-half-.017,sports?.46:.41,.115,.041,'#ffebba',0,4);
     g.box(side*W*.9,belt-.2,-half-.023,.127,.085,.05,'#d18a47',0,31);
@@ -693,8 +696,10 @@ function makeVehicle(style,color,crush) {
   for(let i=0;i<wheel.length;i++)strut(g,wheel[i],wheel[(i+1)%wheel.length],.017,black,0,4);
   for(const i of [0,6,9])strut(g,wheel[i],[cabin.seatX,belt+.018,cabin.seatZ-.46],.021,black,0,4);
   // Inner trim and the trailing edge give the open door a visible thickness.
-  g.box(cabin.hingeX+.13,.61,(cabin.hingeZ+doorEnd)/2,.060,.44,doorEnd-cabin.hingeZ,'#544e47',0,34);
-  g.box(cabin.hingeX+.18,.71,.014,.09,.065,.32,black,0,34);
+  for(const side of [-1,1]){
+    g.box(side*(-cabin.hingeX-.13),.61,(cabin.hingeZ+doorEnd)/2,.060,.44,doorEnd-cabin.hingeZ,'#544e47',0,34);
+    g.box(side*(-cabin.hingeX-.18),.71,.014,.09,.065,.32,black,0,34);
+  }
   // The lens, grille, plate and exhaust face the trailing camera on the rear fascia.
   g.box(0,.42,half-.012,W*1.76,.18,.16,black);
   g.box(0,.42,-half+.01,W*1.75,.14,.18,black);
@@ -1101,7 +1106,7 @@ export function createRenderer(canvas,buildWorld){
     const u=shader.u;
     gl.uniform2f(u.uSlope,0,0);
     gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
-    gl.uniform3f(u.uDoor,0,0,0);
+    gl.uniform4f(u.uDoor,0,0,0,0);
     const glazing=[],riders=[];
     if(faunaMesh?.count)drawMesh(shader,faunaMesh);
     for(const chunk of city)if(boxVisible(planes,chunk))drawMesh(shader,chunk);
@@ -1114,8 +1119,8 @@ export function createRenderer(canvas,buildWorld){
       if(!plane&&!boat)gl.uniform4fv(u.uWheel,wheelPose(v,f.time||0));
       gl.uniform1f(u.uBodyPivot,plane?1.9:.47);
       gl.uniform3f(u.uFlight,plane?v.bank||0:-(v.roll||0),plane?v.pitch||0:v.bodyPitch||0,plane&&v.occupied?(f.time||0)*(19+Math.abs(v.speed||0)*.13):0);
-      const m=vehicleModel(v),door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||0;
-      gl.uniform3f(u.uDoor,door.hingeX,door.hingeZ,angle);
+      const m=vehicleModel(v),door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||v.officerOnFoot?.doorAngle||0;
+      gl.uniform4f(u.uDoor,door.hingeX,door.hingeZ,angle,v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||0);
       if(u.uDispatch)gl.uniform1f(u.uDispatch,v.driver==='police'&&v.policeDuty==='response'?1:0);
       const range=Math.hypot(v.x-eye[0],v.z-eye[2]);
       if(range<120&&!plane&&!boat)riders.push(...seatedActors(v,eye,pose,wheelPose(v,f.time||0)[1]/.52));
@@ -1125,7 +1130,7 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m,0,m.solidCount);
     }
     gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
-    gl.uniform3f(u.uDoor,0,0,0);
+    gl.uniform4f(u.uDoor,0,0,0,0);
     for(const p of [...(f.people||[]),...riders]){
       const floor=p.seatFloor??(p.swimming?0:heightAt(p.x,p.z));
       if(!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
@@ -1142,20 +1147,20 @@ export function createRenderer(canvas,buildWorld){
     if(glazing.length){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
       for(const {v,m,pose,y,door,angle} of glazing.sort((a,b)=>b.range-a.range)){
-        gl.uniform2f(u.uSlope,pose.bank,pose.pitch);gl.uniform3f(u.uDoor,door.hingeX,door.hingeZ,angle);
+        gl.uniform2f(u.uSlope,pose.bank,pose.pitch);gl.uniform4f(u.uDoor,door.hingeX,door.hingeZ,angle,v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||0);
         gl.uniform1f(u.uBodyPivot,.47);gl.uniform3f(u.uFlight,-(v.roll||0),v.bodyPitch||0,0);
         gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m,m.solidCount,m.count-m.solidCount);
       }
       gl.depthMask(true);gl.disable(gl.BLEND);
-      gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uDoor,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
+      gl.uniform2f(u.uSlope,0,0);gl.uniform4f(u.uDoor,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
     }
     function marker(p,isItem){
       if(!p||!Number.isFinite(p.x))return;
       const floor=heightAt(p.x,p.z);if(!sphereVisible(planes,p.x,floor+(p.y||0)+1.4,p.z,4.1))return;
-      if(isItem&&(p.type==='hotel-case'||p.type?.startsWith('sample-'))){
+      if(isItem&&(p.type==='hotel-case'||p.type==='dispatch-box'||p.type?.startsWith('sample-'))){
         const luggage=p.type==='hotel-case';
-        const faces=luggage?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
-        const key=luggage?'luggage:'+p.color:'sampler:'+p.type+Math.round((p.length||0)*4);
+        const faces=p.type==='dispatch-box'?dispatchBoxMesh(p.color):luggage?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
+        const key=p.type==='dispatch-box'?p.type+p.color:luggage?'luggage:'+p.color:'sampler:'+p.type+Math.round((p.length||0)*4);
         const mesh=cached(key,()=>{
           const g=builder();
           for(const face of faces)g[face.points.length===4?'quad':'tri'](...face.points,face.color);

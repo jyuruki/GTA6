@@ -42,3 +42,17 @@ test('articulated gait flexes knees and elbows independently and keeps a shoe pl
     assert(Math.abs(sole-.024)<.001);
   }
 });
+
+test('foot combat and handling a parcel use distinct visible work and recovery poses',()=>{
+  const samples=(name,t)=>sample({...actor,pose:name,actionT:t});
+  assert(difference(samples('punch',.37),samples('punch',1))>.3);
+  assert(difference(samples('aim',0),samples('fire',.25))>.05);
+  assert(difference(samples('aim',0),samples('reload',.5))>.18);
+  assert(difference(samples('hit',.48),samples('block',0))>.12);
+  assert(difference(samples('drive',0),samples('unboard',0))<1e-6);
+  assert(difference(samples('idle',0),samples('unboard',1))<1e-5);
+  const parcel={...actor,carryParcel:true};
+  assert.equal(actorGeometry(parcel),actorGeometry({...actor,pose:'carry'}));
+  assert.notEqual(actorGeometry(parcel),actorGeometry({...parcel,pose:'fire'}));
+  assert.equal(actorGeometry({...parcel,swimming:true}),actorGeometry(actor));
+});

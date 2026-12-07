@@ -79,3 +79,21 @@ test('close approaches cause flight and group members remain grounded while roam
   assert.equal(spoon.airborne,true);assert.ok(spoon.y-world.landHeightAt(spoon.x,spoon.z)>.85);
   fauna.dispose();assert.deepEqual(fauna.animals,[]);
 });
+
+test('a wild deer accelerates into its escape stride and blends out of its grazing pose',()=>{
+  const fauna=createWildernessFauna(world),trail=world.trails.find(t=>t.id==='kalaga-summit');
+  const a=fauna.update(0,trail.trailhead,0,.42).find(a=>a.trail===trail.id&&a.species==='whiteTailedDeer');
+  assert(a);a.behavior='forage';a.forageWeight=1;
+  const observer={x:a.x+.7,z:a.z+.8};
+  const weights=[],poses=[];
+  for(let i=0;i<28;i++){
+    const x=a.x,z=a.z,previous=a.gaitPhase;
+    fauna.update(.05,observer,i*.05,.42);
+    const covered=Math.hypot(a.x-x,a.z-z);
+    assert(Math.abs((a.gaitPhase-previous)*faunaSpecies.find(s=>s.id===a.species).speed*a.scale-covered)<1e-7);
+    weights.push(a.gaitWeight);poses.push(a.forageWeight);
+  }
+  assert(weights[0]<.3&&Math.max(...weights)>1);
+  assert(poses[0]>.7&&poses[0]<1&&poses.at(-1)<.03);
+  fauna.dispose();
+});

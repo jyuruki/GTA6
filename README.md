@@ -14,6 +14,12 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 
 The pause menu has four choices. **Resume** returns to the action. **Map** lets you set a route. **Journal** holds jobs, the city directory, your bag, photos and player options where available. **Settings** holds sound, radio, camera and touch-look direction. Each world resumes its own local save.
 
+## A shift on the streets
+
+[Open Neighborhood dispatch in Leonida](https://jyuruki.github.io/GTA6/?map=leonida&job=dispatch), or choose **Pause → Journal → Jobs → Neighborhood dispatch** in either world. **Market run** sends you out with groceries. **Photo lab express** pays a condition bonus of up to $50 if you drive carefully. **Neighborhood round** has two separate deliveries. Follow the route to the counter, get out and tap **Collect parcel**. At the destination, walk up to the recipient and tap **Hand over parcel**. You can resume a shift after reloading.
+
+Stop beside a resident and tap **Talk**. A cook heading for a shift, a photographer working and two neighbors catching up have different things to say. Some residents will defend themselves if hit, and nearby witnesses can run. On the street, exit your car to see **Shoot**, **Punch**, **Guard**, **Reload** and your ammunition. Drag the view to aim the starter sidearm. The reticle responds when a person is in your line of sight. To buy spare ammunition, open **Journal → Player → Loadout → Map nearest supply counter**.
+
 ## Wilderness and hiking
 
 Open **Map → Places → Trailheads**, select a hike and follow the road waypoint. Auto-drive can take your car to the approach. Park and get out to switch to the walking route. The minimap follows the bends in the marked path. You can join a route partway, stop at the lookout or clear it from the map.
@@ -96,6 +102,10 @@ The waterfront has local workers and customers who carry crates, handle lines an
 | Handbrake | Hold the lever beside the pedals | Space |
 | Walk or run | Use the stick and hold Run to sprint | WASD or arrows, Space to sprint |
 | Enter, exit or interact | Stop and tap the contextual action button | E |
+| Shoot or reload on foot | Drag the view to aim, then tap **Shoot**. Tap **Reload** to refill the magazine from your spare ammunition. | F / R |
+| Punch or block | Tap **Punch** within reach. Hold **Guard** when someone swings back. | Q / hold G |
+| Talk to a nearby resident | Tap **Talk** beside the person | T |
+| Surrender to an approaching officer | Tap **Surrender** when an officer gets close on foot | H |
 | Look around | Drag up to look up and down to look down. **Settings → Horizontal look** reverses left and right. | Drag with the mouse |
 | Open the atlas or pause | Tap the map or pause icon | M or Escape |
 
@@ -113,9 +123,15 @@ Pedestrians, venue visitors and vehicle occupants share an articulated human mod
 
 Approach an occupied car on foot and tap **Enter**. The vehicle slows, your character moves to the driver’s door, pulls the driver out and gets behind the wheel. The displaced driver falls, gets up and moves off. [Watch the in-game takeover](docs/vehicle-takeover.mp4).
 
+When you park and exit, the driver and companion each reach for a door, swing their legs out and stand beside the car. They climb back through the doors when you return. The animation checks for space beside the car. The latch sound was created with ElevenLabs Sound Effects through fal. [Watch the in-game exit and re-entry](docs/vehicle-doors.mp4).
+
 Police patrol the streets before a crime is reported. The first assignment follows a seven-second radio delay. A patrol within 500 metres by road gets priority. Otherwise, dispatch considers the drive from the other available units, including reserves at precincts. Watch the minimap for responding cruisers. They drive to the call, search the last known location and return to duty when the search ends.
 
+Officers park, get out and approach on foot. The arrest meter starts on contact. **Surrender** raises your hands when an officer is within nine metres. In free roam, you leave a nearby precinct after paying up to $25 per star for surrender or $50 per star for a forced arrest. Your active job and parked car are saved. Arrest during a story episode offers the checkpoint retry.
+
 New ambient traffic enters the statewide simulation on distant roads or outside the current and recently viewed streets. Close cars stay present when you turn the camera. The same checks follow the chase camera, the field camera and street views through open doors.
+
+Cars now follow queues on distant roads, check for space beyond an intersection before entering and yield to conflicting turns. [Read the street gameplay audit and traffic measurements](docs/street-audit.md).
 
 ## Driving and rendering
 

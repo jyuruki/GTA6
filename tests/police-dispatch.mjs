@@ -1,8 +1,10 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createGame} from '../sim.js';
 import {buildWorld} from '../world.js';
 import {buildStateWorld} from '../state-world.js';
+import {hasSeatedDriver} from '../vehicle-cabin.js';
 
 const geometry={box(){},cyl(){},tri(){},quad(){},water(){}};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -78,9 +80,11 @@ test('a station car physically drives both legs of the route and returns to its 
       assert.ok(distance(v,previous)<1.5,'no position jumps');previous={x:v.x,z:v.z};
     });
     assert.ok(east&&south);assert.ok(distance(v,g.player)<12,JSON.stringify([v.x,v.z,g.player.x,g.player.z,v.speed,g.status,g.heat,v.responsePath]));assert.equal(g.wantedState,'PURSUIT');
-    g.act('interact');assert.equal(g.vehicle,null);
+    // A regional traffic refresh can park other cars across both exit doors in this small test intersection.
+    g.cars.splice(0,g.cars.length,g.vehicle,v);
+    g.act('interact');finishVehicleTransition(g);assert.equal(g.vehicle,null);
     const pose={x:35,z:-92,y:0,a:0};assert.ok(g.syncInterior(pose,{id:'test-building'}));
-    advance(g,19);assert.equal(g.heat,0);assert.equal(v.policeDuty,'return');
+    advance(g,19);assert.equal(g.heat,0);assert.ok(['regroup','return'].includes(v.policeDuty));
     advance(g,58);assert.ok(g.cars.includes(v));assert.equal(v.policeDuty,'station',JSON.stringify([v.x,v.z,v.speed,v.a,v.responsePath,v.stationBay,v.detour]));assert.ok(distance(v,bay)<1.3);
   }finally{g.destroy();}
 });
@@ -97,4 +101,123 @@ test('resuming a report keeps the patrol location and the remaining dispatch int
     assert.ok(distance(p,responding(g)[0])<.001);assert.equal(p.postId,responding(g)[0].postId);
     g.destroy();
   }finally{if(before)globalThis.localStorage=before;else delete globalThis.localStorage;}
+});
+
+function until(g,condition,seconds=45,input){
+  for(let i=0;i<seconds*20&&!condition();i++)g.update(.05,input);
+  assert.ok(condition(),'simulation did not reach the expected police state');
+}
+
+test('one officer moves through an open door, approaches on foot, and arrests only after sustained contact',()=>{
+  const w=stationWorld(),g=createGame(w);g.start('free');
+  try{
+    const v=officers(g)[0];
+    g.cars.splice(0,g.cars.length,g.vehicle,v);
+    g.act('interact');finishVehicleTransition(g);assert.equal(g.vehicle,null);
+    g.act('fire');
+    until(g,()=>v.officerOnFoot?.doorAngle>.5);
+    const actor=v.officerOnFoot.actor;
+    assert.ok(actor.officer&&actor.dutyOfficer);
+    assert.equal(actor.pose,'unboard');assert.equal(hasSeatedDriver(v),false);
+    assert.equal(g.people.filter(p=>p.dutyOfficer).length,1);
+    assert.equal(g.custodyProgress,0);assert.equal(g.health,100);
+    const parked={x:v.x,z:v.z};
+    until(g,()=>v.officerOnFoot?.phase==='pursue');
+    const door=pointOf(actor);
+    until(g,()=>g.custodyProgress>.02);
+    assert.ok(distance(v,parked)<.01);assert.ok(distance(actor,door)>3);
+    assert.ok(distance(actor,g.player)<1.3);assert.equal(actor.pose,'restrain');
+    assert.equal(g.health,100);
+    actor.fallen=1.2;
+    const down=pointOf(actor);advance(g,.8);
+    assert.equal(g.custodyProgress,0);assert.deepEqual(pointOf(actor),down);
+    const cash=g.cash;
+    until(g,()=>g.status==='scene',9);assert.equal(g.scene.title,'Released from custody');
+    assert.deepEqual(g.lastBooking,{name:'Police precinct',station:'precinct',bail:50,stars:1,voluntary:false});
+    assert.ok(distance(g.player,w.policeStations[0].door)<8);assert.equal(g.cash,cash-50);
+    assert.equal(g.vehicle,null);assert.equal(g.heat,0);
+  }finally{g.destroy();}
+});
+function pointOf(p){return {x:p.x,z:p.z}}
+
+test('pause and load keep a partially opened police door, officer identity, and curb position',()=>{
+  const storage=globalThis.localStorage,values=new Map();
+  globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  let g=createGame(stationWorld());g.start('free');
+  try{
+    let v=officers(g)[0];g.cars.splice(0,g.cars.length,g.vehicle,v);g.act('fire');
+    until(g,()=>v.officerOnFoot?.doorAngle>.45);
+    const f=v.officerOnFoot,t=f.elapsed,where=pointOf(f.actor),id=f.actor.id;
+    g.act('pause');advance(g,.75);assert.equal(f.elapsed,t);g.save();g.destroy();
+    g=createGame(stationWorld());g.start('free');v=officers(g)[0];
+    assert.equal(v.officerOnFoot.phase,'exit');assert.equal(v.officerOnFoot.elapsed,t);
+    assert.equal(v.officerOnFoot.actor.id,id);assert.deepEqual(pointOf(v.officerOnFoot.actor),where);
+    assert.equal(g.people.filter(p=>p.dutyOfficer).length,1);assert.equal(hasSeatedDriver(v),false);
+    until(g,()=>v.officerOnFoot?.phase==='pursue');advance(g,1.3);
+    const sidewalk=pointOf(v.officerOnFoot.actor),bay=pointOf(v);g.save();g.destroy();
+    g=createGame(stationWorld());g.start('free');v=officers(g)[0];
+    assert.deepEqual(pointOf(v.officerOnFoot.actor),sidewalk);assert.deepEqual(pointOf(v),bay);
+    assert.equal(v.officerOnFoot.actor.id,id);
+  }finally{g.destroy();if(storage)globalThis.localStorage=storage;else delete globalThis.localStorage;}
+});
+
+test('a driver pulling away sends the officer back through the door before the cruiser can move',()=>{
+  const w=stationWorld();w.bounds.minZ=-550;w.roads[1].z2=-450;
+  const g=createGame(w);g.start('free');
+  try{
+    const v=officers(g)[0],lead=g.vehicle;
+    g.cars.splice(0,g.cars.length,lead,v);g.act('fire');
+    until(g,()=>v.officerOnFoot?.phase==='pursue');
+    const bay=pointOf(v);let approached=false,reboarded=false;
+    for(let i=0;i<450&&v.officerOnFoot;i++){
+      // Keep this straight test lane clear of unrelated regional traffic.
+      g.cars.splice(0,g.cars.length,lead,v);g.update(.05,{throttle:1});
+      if(v.officerOnFoot?.phase==='regroup')approached=true;
+      if(v.officerOnFoot?.phase==='enter')reboarded=true;
+      if(v.officerOnFoot)assert.ok(distance(v,bay)<.02);
+    }
+    assert.ok(approached&&reboarded);assert.equal(v.officerOnFoot,undefined);assert.ok(hasSeatedDriver(v));
+    assert.equal(g.people.filter(p=>p.dutyOfficer).length,0);assert.equal(g.custodyProgress,0);
+    advance(g,1.3);assert.ok(distance(v,bay)>1);
+  }finally{g.destroy();}
+});
+
+test('voluntary surrender holds the pose, charges only available cash once, and preserves the free-roam job and parked car',()=>{
+  const storage=globalThis.localStorage,values=new Map();
+  globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const w=buildWorld(geometry);
+  let g=createGame(w);g.start('free');
+  try{
+    g.act('job');const job=g.missionTitle;assert.equal(job,'Coast Cab');
+    g.cash=13;
+    const original=pointOf(g.vehicle);g.act('interact');finishVehicleTransition(g);
+    assert.equal(g.canSurrender,false);g.act('surrender');assert.equal(g.surrendering,false);
+    g.act('fire');until(g,()=>g.canSurrender);
+    g.act('surrender');assert.ok(g.surrendering);assert.equal(g.canSurrender,false);
+    const pos=pointOf(g.player);
+    for(let i=0;i<7;i++)g.update(.05,{moveY:1,sprint:true});
+    assert.deepEqual(pointOf(g.player),pos);assert.equal(g.people.find(p=>p.lead===g.protagonist).pose,'surrender');
+    assert.equal(g.fireWeapon(),false);g.act('interact');assert.equal(g.boarding,false);
+    g.save();g.destroy();g=createGame(w);g.start('continue');assert.ok(g.surrendering);
+    until(g,()=>!!g.lastBooking,12);assert.equal(g.lastBooking.voluntary,true);
+    assert.equal(g.lastBooking.bail,13);assert.equal(g.cash,0);assert.equal(g.heat,0);
+    assert.equal(g.missionTitle,job);assert.ok(distance(g.player,w.policeStations[0].door)<8);
+    assert.ok(g.cars.some(v=>v.style==='sport'&&distance(v,original)<.05));
+    const record={...g.lastBooking},after=pointOf(g.player);g.save();g.destroy();
+    g=createGame(w);g.start('continue');assert.ok(!g.surrendering);assert.equal(g.custodyProgress,0);
+    assert.equal(g.cash,0);assert.equal(g.missionTitle,job);assert.deepEqual(g.lastBooking,record);
+    assert.deepEqual(pointOf(g.player),after);advance(g,3);assert.equal(g.cash,0);
+  }finally{g.destroy();if(storage)globalThis.localStorage=storage;else delete globalThis.localStorage;}
+});
+
+test('arrest during a campaign episode offers its existing retry checkpoint without taking bail',()=>{
+  const g=createGame(buildWorld(geometry));g.start('story');g.act('skip');
+  try{
+    assert.ok(g.missionActive);const stage=g.stageIndex,title=g.missionTitle,cash=g.cash;
+    g.act('interact');finishVehicleTransition(g);g.act('fire');
+    until(g,()=>g.canSurrender);g.act('surrender');until(g,()=>g.status==='failed');
+    assert.match(g.failureReason,/checkpoint/);assert.equal(g.cash,cash);assert.equal(g.lastBooking,null);
+    g.act('retry');assert.equal(g.status,'play');assert.equal(g.stageIndex,stage);assert.equal(g.missionTitle,title);
+    assert.equal(g.heat,0);assert.equal(g.cash,cash);assert.equal(g.surrendering,false);
+  }finally{g.destroy();}
 });

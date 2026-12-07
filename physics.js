@@ -86,7 +86,7 @@ const circleTouches=(x,z,r,b)=>{
 
 export function createCollisionWorld(world){
   const cells=new Map(),cell=24,{bounds}=world;
-  for(const raw of [...world.blocks,...(world.solids||[])]){
+  function addStatic(raw){
     const b=raw.r?{x:raw.x,z:raw.z,r:raw.r}:rect(raw.x,raw.z,raw.w/2,raw.d/2,raw.a||0);
     b.h=raw.h;b.baseY=raw.baseY||0;
     const w=b.r||projection(b,1,0),d=b.r||projection(b,0,1);
@@ -94,6 +94,7 @@ export function createCollisionWorld(world){
       const key=i+','+j;if(!cells.has(key))cells.set(key,[]);cells.get(key).push(b);
     }
   }
+  for(const raw of [...world.blocks,...(world.solids||[])])addStatic(raw);
   function each(x0,z0,x1,z1,callback){
     for(let i=Math.floor(x0/cell);i<=Math.floor(x1/cell);i++)for(let j=Math.floor(z0/cell);j<=Math.floor(z1/cell);j++){
       for(const b of cells.get(i+','+j)||[])if(callback(b))return true;
@@ -200,5 +201,5 @@ export function createCollisionWorld(world){
     const b=v.style==='seaplane'?rect(v.x,v.z,.78,3.65,v.a):hull(v);
     return circleTouches(p.x,p.z,r,b);
   }
-  return {hit,move,canPlace,touchesVehicle};
+  return {hit,move,canPlace,touchesVehicle,addStatic};
 }

@@ -195,7 +195,9 @@ export function createRoadTrip(route,roadAt) {
       stopShift??=passShift;
       const innermost=laneCenter(currentRoad,0)-worldShift;
       const next=Math.max(innermost,stopShift-(currentRoad.laneWidth||3.5));
-      if(!encounter&&!trafficQueue&&Math.abs(myOffset-stopShift)<.7&&mergeClear(next,2.5))stopShift=next;
+      // A turn can already put the vehicle inward of its previous lane target.
+      // Keep progressing toward the pin once that lane is reached or passed.
+      if(!encounter&&!trafficQueue&&myOffset<=stopShift+.7&&mergeClear(next,2.5))stopShift=next;
     }
     wantedShift=best??stopShift??passShift;
     trafficLimit=best===null?Infinity:6;

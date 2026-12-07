@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildWorld} from '../world.js';
@@ -35,7 +36,7 @@ test('the SUV outside Chuck’s exists before purchase, survives completion and 
     for(let i=0;i<110&&g.boarding;i++)g.update(.05,{});
     assert.equal(g.vehicle,find());g.vehicle.fuel=.41;g.save();
     g.destroy();gear=restore();assert.equal(g.vehicle,find());assert.equal(g.vehicle.fuel,.41);assert(gear.complete);
-    g.act('interact');assert.equal(g.vehicle,null);g.save();g.destroy();restore();
+    g.act('interact');finishVehicleTransition(g);assert.equal(g.vehicle,null);g.save();g.destroy();restore();
     assert(!hasSeatedDriver(find()));assert.equal(find().fuel,.41);
   }finally{g?.destroy();globalThis.localStorage=oldStorage}
 });

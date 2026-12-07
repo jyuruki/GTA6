@@ -1,4 +1,4 @@
-import {eyes,stride} from './wilderness-fauna-rig.js';
+import {eyes,stride,stepTime,forage} from './wilderness-fauna-rig.js';
 const tau=2*Math.PI;
 const mammals={
   whiteTailedDeer:[.91,.30,.66,.34,.22,.87,.16,'#b38760','#dccbb0','#5b4f43'],
@@ -18,10 +18,10 @@ function leg(m,kind,s,r,p,col,detail){
   const [hipH,HW,BL]=p,hoof=kind==='whiteTailedDeer'||kind==='wildBoar',jump=kind==='marshRabbit'||kind==='easternGraySquirrel';
   const x=s*HW*.63,z=r*BL*(r>0?.63:.64),start=[x,hipH*.89,z],thickness=HW*(kind==='floridaBlackBear'?.39:hoof?.25:.28);
   const b=m.joint(start,(t,a)=>{const phase=jump?r>0?0:1.8:s*r>0?0:Math.PI;
-    const u=t*(jump?5.6:3.35)+phase;
+    const u=stepTime(t,a)*(jump?5.6:3.35)+phase;
     return [stride(a)*(.32*Math.sin(u)),0,0];});
   const bend=hipH*(r<0?-.18:.07),knee=[x,hipH*(jump&&r<0?.38:.48),z+bend],heel=[x,hipH*.135,z+(r<0?-.027:.01)];
-  const foot=m.joint(knee,(t,a)=>[.23*stride(a)*Math.max(0,Math.cos(t*(jump?5.6:3.35)+(s*r>0?0:Math.PI))),0,0],b);
+  const foot=m.joint(knee,(t,a)=>[.23*stride(a)*Math.max(0,Math.cos(stepTime(t,a)*(jump?5.6:3.35)+(s*r>0?0:Math.PI))),0,0],b);
   if(detail)m.limb(start,knee,thickness,thickness*.65,col,b);
   else m.limb(start,knee,thickness,thickness*.69,col,b,3);
   m.limb(knee,heel,thickness*.67,thickness*.48,col,foot);
@@ -46,7 +46,7 @@ function mammal(m,kind){
   }
   for(const s of [-1,1])for(const r of [-1,1])leg(m,kind,s,r,p,fur,detail);
   const pivot=[0,H+.02,L*.46],j=m.joint(pivot,(t,a)=>{
-    const feeding=a.behavior==='forage';return [(feeding?(deer?.98:.42):0)+.059*Math.sin(t*1.25)+(a.behavior==='flee'?-.11:0),.16*Math.sin(t*.74),.028*Math.sin(t*.72)];});
+    return [forage(a)*(deer?.98:.42)+.059*Math.sin(t*1.25)-.17*Math.max(0,stride(a)-1),.16*Math.sin(t*.74),.028*Math.sin(t*.72)];});
   const y=H+neck*(kind==='nineBandedArmadillo'?.33:cat?.74:1),headZ=z;
   m.limb(pivot,[0,y,headZ],W*(deer?.64:.70),head*.79,fur,j,detail?6:4);
   const face=kind==='virginiaOpossum'?pale:kind==='grayFox'?'#a29177':fur;
@@ -99,7 +99,7 @@ function rabbit(m){
   const c='#967b62',cream='#bea58b';
   m.ell(0,.202,-.028,.126,.145,.219,c,-1,8);
   m.ell(0,.214,-.126,.127,.158,.124,c,-1,6);
-  const neck=m.joint([0,.258,.071],(t,a)=>[a.behavior==='forage'?.36+.12*Math.sin(t*2):.055*Math.sin(t),.22*Math.sin(t*.81),0]);
+  const neck=m.joint([0,.258,.071],(t,a)=>[forage(a)*(.36+.12*Math.sin(t*2))+.055*Math.sin(t)*(1-forage(a)),.22*Math.sin(t*.81),0]);
   m.ell(0,.328,.14,.084,.088,.113,c,neck);
   m.ell(0,.303,.224,.052,.041,.059,cream,neck,6);
   const nose=[0,.323,.276];m.ell(...nose,.019,.012,.012,'#786356',neck,5);eyes(m,.074,.349,.190,.011,neck);
@@ -107,11 +107,11 @@ function rabbit(m){
     const x=side*.048,base=[x,.389,.120],b=m.joint(base,t=>[-.15+.17*Math.sin(t*1.16+side),0,side*.09],neck);
     m.limb(base,[side*.067,.535,.065],.028,.018,c,b,6);
     m.poly([[x,.397,.135],[side*.072,.515,.086],[side*.069,.541,.068],[side*.046,.496,.094]],'#bb9a86',b);
-    const hind=m.joint([side*.074,.22,-.103],(t,a)=>[.55*stride(a)*Math.sin(5.6*t+1),0,0]);
+    const hind=m.joint([side*.074,.22,-.103],(t,a)=>[.55*stride(a)*Math.sin(5.6*stepTime(t,a)+1),0,0]);
     m.ell(side*.087,.151,-.080,.061,.091,.097,c,hind,6);
     m.limb([side*.081,.119,-.078],[side*.102,.041,-.142],.043,.028,c,hind);
     m.ell(side*.102,.029,-.074,.031,.023,.096,cream,hind,6);
-    const fore=m.joint([side*.061,.204,.114],(t,a)=>[.44*stride(a)*Math.sin(5.6*t+3.0),0,0]);
+    const fore=m.joint([side*.061,.204,.114],(t,a)=>[.44*stride(a)*Math.sin(5.6*stepTime(t,a)+3.0),0,0]);
     m.limb([side*.061,.205,.113],[side*.066,.050,.132],.027,.016,c,fore);
     m.ell(side*.065,.026,.160,.020,.018,.046,cream,fore,5);
   }
@@ -133,7 +133,7 @@ function reptile(m,kind){
     const W=kind==='pigFrog'?.08:.052,col=kind==='pigFrog'?'#788353':'#9aa56a';
     m.ell(0,W*.89,0,W,W*.72,W*1.43,col);m.ell(0,W*.92,W*.87,W*.87,W*.52,W*.77,col);
     for(const s of [-1,1]){m.ell(s*W*.54,W*1.38,W*.97,W*.22,W*.22,W*.24,'#b5b16b',-1,5);m.ell(s*W*.61,W*1.46,W*1.08,W*.09,W*.065,W*.075,'#2a3226',-1,4);
-      const o=[s*W*.56,W*.53,-W*.57],b=m.joint(o,(t,a)=>[stride(a)*.51*Math.sin(5*t),0,0]);
+      const o=[s*W*.56,W*.53,-W*.57],b=m.joint(o,(t,a)=>[stride(a)*.51*Math.sin(5*stepTime(t,a)),0,0]);
       m.limb(o,[s*W*1.31,W*.31,-W*.13],W*.34,W*.17,col,b);
       m.limb([s*W*1.31,W*.31,-W*.13],[s*W*1.26,.009,-W*1.43],W*.17,W*.073,col,b);m.limb([s*W*.55,W*.49,W*.61],[s*W*1.08,.009,W*.92],W*.14,W*.058,col);
       if(kind==='southernLeopardFrog'&&m.detail)for(let j=0;j<3;j++)m.ell(s*W*.62,W*1.31,W*(j*.53-.54),W*.13,.003,W*.16,'#50583d',-1,4);}return;
@@ -150,7 +150,7 @@ function reptile(m,kind){
     m.limb([0,H,L*.54],[0,H*1.15,L*1.13],W*.28,W*.24,skin,b);m.ell(0,H*1.14,L*1.16,W*.27,W*.25,W*.37,skin,b);
     if(soft)m.limb([0,H*1.22,L*1.25],[0,H*1.23,L*1.48],W*.10,W*.05,skin,b);
     eyes(m,W*.23,H*1.34,L*1.21,W*.05,b);
-    for(const s of [-1,1])for(const r of [-1,1]){const p=[s*W*.65,H*.86,r*L*.53],bone=m.joint(p,(t,a)=>[stride(a)*.40*Math.sin(t*2.1+s*r*1.57),0,0]);m.limb(p,[s*W*1.04,.014,r*L*.72],W*.20,W*.14,skin,bone);}return;
+    for(const s of [-1,1])for(const r of [-1,1]){const p=[s*W*.65,H*.86,r*L*.53],bone=m.joint(p,(t,a)=>[stride(a)*.40*Math.sin(stepTime(t,a)*2.1+s*r*1.57),0,0]);m.limb(p,[s*W*1.04,.014,r*L*.72],W*.20,W*.14,skin,bone);}return;
   }
   const W=gator?.27:kind==='greenAnole'?.019:.046,L=gator?.90:kind==='greenAnole'?.065:.137,H=gator?.21:W*.80,col=croco?'#858875':gator?'#596c50':kind==='greenAnole'?'#79a661':'#8f765b';
   m.ell(0,H,0,W,W*.76,L,col);
@@ -163,7 +163,7 @@ function reptile(m,kind){
     if(croco)for(const s of [-1,1])for(let j=0;j<4;j++)m.poly([[s*W*.42,H*.98,L*1.10+j*.075],[s*W*.41,H*.78,L*1.12+j*.075],[s*W*.43,H*.98,L*1.13+j*.075]],'#dbd0ae',bone);
   }else if(kind==='greenAnole'&&m.detail)m.poly([[0,H*1.21,L*.86],[0,-.014,L*.69],[0,H*.71,L*.45]],'#cb8072',bone);
   tail(m,[[0,H,-L*.75],[W*.19,H*.71,-L*1.38],[W*.47,H*.40,-L*1.94],[W*.90,H*.24,-L*2.66]],[W*.74,W*.41,W*.20,W*.024],col,1.55);
-  for(const s of [-1,1])for(const r of [-1,1]){const p=[s*W*.63,H*.85,r*L*.49],b=m.joint(p,(t,a)=>[stride(a)*.27*Math.sin(t*2.1+s*r),stride(a)*.14*Math.cos(t*2.1+s*r),0]);
+  for(const s of [-1,1])for(const r of [-1,1]){const p=[s*W*.63,H*.85,r*L*.49],b=m.joint(p,(t,a)=>[stride(a)*.27*Math.sin(stepTime(t,a)*2.1+s*r),stride(a)*.14*Math.cos(stepTime(t,a)*2.1+s*r),0]);
     m.limb(p,[s*W*1.43,H*.45,r*L*.61],W*.24,W*.15,col,b);m.limb([s*W*1.43,H*.45,r*L*.61],[s*W*1.50,.014,r*L*.47],W*.15,W*.08,col,b);}
 }
 export const terrestrial={};

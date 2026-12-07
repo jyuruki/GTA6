@@ -4,8 +4,10 @@ import {suitcaseMesh} from './hotel-luggage.js';
 const TAU=2*Math.PI, geometry=new Map();
 const hues=['#b57c5d','#dba986','#825637','#c39172','#9f6d4b'];
 const hairs=['#382a24','#43342c','#292627','#5b4133','#5b5147'];
-const actionPoses=new Set(['drive','pull','eject','down','rise','board']);
-const meshPose=p=>actionPoses.has(p.pose)?'idle':p.pose||'idle';
+const armedPoses=new Set(['aim','fire','reload']);
+const actionPoses=new Set(['drive','ride','pull','eject','down','rise','board','unboard','punch','block','hit','restrain','surrender',...armedPoses]);
+const poseOf=p=>p.carryParcel&&!p.swimming&&(!p.pose||p.pose==='walk'||p.pose==='idle'||p.pose==='watch')?'carry':p.pose||'idle';
+const meshPose=p=>armedPoses.has(p.pose)?'armed':actionPoses.has(p.pose)?'idle':poseOf(p);
 const mix=(a,b,f)=>a.map((n,i)=>n+(b[i]-n)*f);
 const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const unit=a=>{const l=Math.hypot(...a)||1;return a.map(n=>n/l)};
@@ -187,6 +189,12 @@ export function actorGeometry(p,detail=true){
     const handEnd=add(hand,[s*.004,-.069,-.019]);
     tube(hand,handEnd,.041,.036,skin,fore);
     if(detail)tube(add(hand,[-s*.024,-.008,-.008]),add(hand,[-s*.048,-.045,-.029]),.020,.013,skin,fore,5);
+    if(s>0&&pose==='armed'){
+      // The prop shares the palm transform so the slide tracks the wrist.
+      box(hand[0],hand[1]-.091,hand[2]-.037,.047,.166,.052,'#303b40',fore);
+      box(hand[0],hand[1]-.050,hand[2]-.006,.042,.046,.089,'#383a38',fore);
+      if(detail)box(hand[0],hand[1]-.139,hand[2]-.064,.023,.036,.011,'#748084',fore);
+    }
     if(s>0&&pose==='phone'){box(hand[0]-.016,hand[1]+.021,hand[2]-.017,.02,.138,.076,'#242d37',fore)}
     if(s<0&&pose==='fish'){tube(hand,add(hand,[.12,.94,-1.36]),.018,.007,'#75513a',fore);tube(add(hand,[.12,.94,-1.36]),add(hand,[.11,-.17,-1.64]),.004,.004,'#c3cfb9',fore,3)}
   }
@@ -236,7 +244,7 @@ export function actorElevation(p,time){
 export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   let state=motions.get(p);
   if(!state){state={matrices:new Float32Array(order.length*16)};motions.set(p,state)}
-  let pose=p.pose||'idle',t=clamp(p.actionT||0);
+  let pose=poseOf(p),t=clamp(p.actionT||0);
   if(p.fallen>0&&!actionPoses.has(pose)){
     if(!state.lastFallen||p.fallen>state.lastFallen)state.fallStart=p.fallen;
     const elapsed=state.fallStart-p.fallen;
@@ -246,32 +254,39 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   state.lastFallen=Math.max(0,p.fallen||0);
   const m=state.matrices,j=mesh.pivots;
   const phase=p.walk||time*2.15+((p.x||0)%4)*.7,beat=Math.sin(phase),glance=Math.sin(time*.81+((p.z||0)%6));
-  const drive=pose==='drive',board=pose==='board',pull=pose==='pull',eject=pose==='eject',rising=pose==='rise',down=pose==='down';
+  const exit=pose==='unboard',ride=pose==='ride',drive=pose==='drive',board=pose==='board',pull=pose==='pull',eject=pose==='eject',rising=pose==='rise',down=pose==='down';
   const fall=eject?ramp(t,.17,.85):pose==='stumble'?ramp(t,0,1):down?1:rising?1-ramp(t,.13,.94):0;
-  const seated=drive?1:board?ramp(t,.10,.93):eject?1-ramp(t,.05,.68):0;
+  const seated=drive||ride?1:exit?1-ramp(t,.13,.92):board?ramp(t,.10,.93):eject?1-ramp(t,.05,.68):0;
   const reach=pull?ramp(t,0,.28)*(1-ramp(t,.70,1)):0;
   const tug=pull?ramp(t,.29,.62)*(1-ramp(t,.62,1)):0;
-  const crouch=rising?Math.sin(Math.PI*t):board?Math.sin(Math.PI*t)*.65:0;
+  const crouch=rising?Math.sin(Math.PI*t):exit?.53*Math.sin(Math.PI*t):board?Math.sin(Math.PI*t)*.65:0;
   const impact=eject?Math.sin(Math.PI*ramp(t,.66,1))*.075:0;
-  const walking=!!p.walk&&!actionPoses.has(pose)&&pose!=='sit'&&pose!=='helm';
+  const melee=pose==='punch',guard=pose==='block'||pose==='restrain',hit=pose==='hit';
+  const aiming=pose==='aim'||pose==='fire',reload=pose==='reload';
+  const jab=melee?ramp(t,.16,.38)*(1-ramp(t,.40,.89)):0,windup=melee?Math.sin(Math.PI*ramp(t,0,.22)):0;
+  const recoil=pose==='fire'?Math.sin(Math.PI*ramp(t,0,.67)):0;
+  const flinch=hit?Math.sin(Math.PI*ramp(t,0,.95)):0;
+  const load=reload?Math.sin(Math.PI*t):0,weight=melee||guard||aiming||reload?.085:0;
+  const exitStep=exit?Math.sin(Math.PI*t):0,doorSide=p.doorSide||-1;
+  const walking=!!p.walk&&(!actionPoses.has(pose)||aiming||melee||guard||reload)&&pose!=='sit'&&pose!=='helm';
   const swim=p.swimming?1:0,crawl=swim&&p.walk?1:0;
   const run=walking&&!swim?clamp(((Math.abs(p.speed)||2)-(p.lead?5.6:1.8))/(p.lead?2.4:1.2)):0;
-  const gait=walking&&!swim?Math.min(1.38,Math.max(.72,Math.abs(p.speed||2)*.42)):0;
+  const gait=walking&&!swim?(p.gaitBlend??1)*Math.min(1.38,Math.max(.72,Math.abs(p.speed||2)*.42))*(pose==='carry'?.64:aiming||guard?.55:1):0;
   const dance=pose==='dance'?1:0,breath=Math.sin(time*1.83+((p.x||0)%5));
   const sway=gait*.035*beat+dance*.105*beat;
-  const rootPitch=fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41-reach*.24+tug*.40;
-  joint(m,0,null,j[0],rootPitch,.041*gait*beat,fall*.105+sway,
-    .011*gait*beat,-.371*seated-.68*fall-.22*crouch-.045*reach-.017*gait*(1+Math.cos(phase*2))+impact,0);
-  joint(m,33,0,j[33],.008*breath+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug,-.115*gait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug,-sway*.55);
+  const rootPitch=fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight;
+  joint(m,0,null,j[0],rootPitch,.041*gait*beat+.13*windup-.27*jab,fall*.105+sway+.15*flinch-.13*exitStep*doorSide,
+    .011*gait*beat,-.371*seated-.68*fall-.22*crouch-.045*reach-weight-.017*gait*(1+Math.cos(phase*2))+impact,0);
+  joint(m,33,0,j[33],.008*breath+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch,-.115*gait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55+.09*flinch);
   const gaze=(pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
-  joint(m,32,33,j[32],.021*breath+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0),
-    gaze-.11*tug+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall);
+  joint(m,32,33,j[32],.021*breath+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch,
+    gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall);
   for(let side=0;side<2;side++){
     const sign=side===0?-1:1,cycle=phase+side*Math.PI;
     const stride=gait*Math.sin(cycle),swing=gait*Math.max(0,Math.sin(cycle+.84)),brace=Math.sin(Math.PI*fall);
-    const thigh=(.56+.16*run)*stride+swim*(.22+.24*Math.sin(cycle))+1.49*seated+.48*crouch+.37*fall+(down?.027*breath:0);
-    const knee=-(.71+.39*run)*swing-swim*(.32+.30*Math.max(0,Math.sin(cycle+.5)))-1.63*seated-.99*crouch-fall*(side?.40:.63);
-    joint(m,10+side,0,j[10+side],thigh,0,sign*(.025*gait+fall*(side?.17:.28)+.04*seated));
+    const thigh=(.56+.16*run)*stride+swim*(.22+.24*Math.sin(cycle))+1.49*seated+.48*crouch+.37*fall+(down?.027*breath:0)+.67*weight+(melee?(side?.13:-.17)*jab:0)+exitStep*(sign===doorSide?.33:-.20);
+    const knee=-(.71+.39*run)*swing-swim*(.32+.30*Math.max(0,Math.sin(cycle+.5)))-1.63*seated-.99*crouch-fall*(side?.40:.63)-1.13*weight-exitStep*(sign===doorSide?.17:.42);
+    joint(m,10+side,0,j[10+side],thigh,0,sign*(.025*gait+fall*(side?.17:.28)+.04*seated+.26*exitStep*(sign===doorSide?1:.4)));
     joint(m,14+side,10+side,j[14+side],knee,0,0);
     joint(m,34+side,14+side,j[34+side],-.33*stride+.25*swing+.12*seated,0,0);
     let upper=-stride*(.46+.24*run),elbow=.035+run*.74+.28*Math.max(0,-stride),spread=.012*sign;
@@ -281,6 +296,9 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
       spread=sign*(crawl?.34+.38*Math.sin(cycle):.63+.19*Math.sin(cycle));
     }
     if(pose==='talk'||pose==='watch'){upper+=side?.12*beat:0;elbow+=side?.19*(1+Math.sin(time*1.95)):0;}
+    if(pose==='phone'&&side){elbow+=.075*Math.sin(time*1.5);spread+=.028*glance}
+    if(pose==='sit'){upper+=.07*Math.sin(time*.92+side);elbow+=.09*Math.sin(time*.83+side*.4)}
+    if(pose==='carry'){upper*=.15;elbow=.055+.045*Math.cos(phase*2)}
     if(pose==='wave'&&side){spread+=.15*Math.sin(time*3.9);elbow+=.19*beat;}
     if(dance){upper+=.28*Math.sin(cycle);spread+=sign*.21*Math.sin(phase*1.13);elbow+=.27*(1+Math.cos(cycle*.64));}
     if(pose==='line'||pose==='handlebags'||pose==='fish')elbow+=.13*(1+Math.sin(time*(pose==='fish'?.74:1.47)+side*.65));
@@ -288,12 +306,37 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
     upper+=seated*(.90+sign*.19*wheel)+reach*(1.18-sign*.12)-tug*.76+fall*(side?.06:-.08)+.85*brace+crouch*.36;
     elbow+=seated*.62+reach*.18+tug*1.04+fall*(side?.12:.27)+.54*brace+.35*crouch;
     spread+=sign*(reach*.06+fall*(side?.78:.61)+.24*crouch);
-    joint(m,12+side,33,j[12+side],upper,0,spread);
+    if(ride||exit&&p.passenger){upper-=.64*seated;elbow-=.35*seated}
+    if(exit){
+      const handle=sign===doorSide?p.doorReach||0:0;
+      upper+=exitStep*(sign===doorSide?.68:-.17)+.40*handle;
+      spread+=exitStep*sign*(sign===doorSide?.45:.20)+sign*.58*handle;
+      elbow-=.32*handle;
+    }
+    let inward=0;
+    if(melee||guard||hit){
+      upper+=side?.72:.82;elbow+=side?1.42:1.27;spread+=sign*(.15+.26*flinch);
+      if(side){upper+=.92*jab-.46*windup;elbow-=1.31*jab+.12*windup;inward=-.30*jab}
+      else{elbow+=.24*jab;upper-=.16*jab}
+      if(pose==='restrain'){upper+=.48;elbow-=.9;inward=sign*.22}
+    }
+    if(aiming||reload){
+      upper+=side?1.31:1.08;elbow+=side?.29:.58;inward=side?-.31:.48;
+      upper+=recoil*.15-load*(side?.23:.68);elbow+=recoil*.09+load*(side?.72:1.12);
+      spread+=sign*(.024+.13*load);
+    }
+    if(pose==='surrender'){
+      const up=ramp(t,0,1);
+      // Elbows open to the side and bent forearms rise beside the head.
+      spread+=sign*(1.31+.022*breath)*up;upper+=(.33+.026*glance)*up;
+      elbow+=1.57*up;inward=sign*.83*up;
+    }
+    joint(m,12+side,33,j[12+side],upper,inward,spread);
     joint(m,16+side,12+side,j[16+side],elbow,sign*.16*seated,0);
   }
   // Plant the supporting shoe as the opposite knee lifts, including during
   // a kneel or recovery. The vehicle sets the seated footwell height itself.
-  if((walking&&!swim)||reach>1e-5||fall>1e-5||crouch>1e-5){
+  if((walking&&!swim)||reach>1e-5||fall>1e-5||crouch>1e-5||weight||flinch){
     let floor=Infinity;
     for(const [x,y,z,bone] of mesh.soles){
       const k=jointIndex[bone]*16;

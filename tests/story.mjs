@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import {buildWorld} from '../world.js';
 import {createGame} from '../sim.js';
@@ -11,13 +12,13 @@ function footTo(p){s.player.x=p.x;s.player.z=p.z;tick();}
 const go=()=>{
   skip();const st=s.objective;
   if(st.includes('Get out, walk to the marked van')){
-    if(s.vehicle){s.vehicle.speed=0;s.act('interact');}
-    footTo(s.target);s.act('interact');
+    if(s.vehicle){s.vehicle.speed=0;s.act('interact');finishVehicleTransition(s);}
+    footTo(s.target);s.act('interact');finishVehicleTransition(s);
   }else if(s.missionActive&&(/on foot|[Gg]et out|[Ww]alk into|Pick up the captain/.test(st))){
-    if(s.vehicle){driveTo(s.target);s.vehicle.speed=0;s.act('interact');}
+    if(s.vehicle){driveTo(s.target);s.vehicle.speed=0;s.act('interact');finishVehicleTransition(s);}
     if(s.vehicle)throw Error('Failed to exit '+st);
-    footTo(s.target);s.act('interact');
-  }else if(!s.vehicle){const options=s.cars.filter(c=>c.driver===null);const c=options.reduce((a,b)=>Math.hypot(a.x-s.player.x,a.z-s.player.z)<Math.hypot(b.x-s.player.x,b.z-s.player.z)?a:b);footTo(c);s.act('interact');}
+    footTo(s.target);s.act('interact');finishVehicleTransition(s);
+  }else if(!s.vehicle){const options=s.cars.filter(c=>c.driver===null);const c=options.reduce((a,b)=>Math.hypot(a.x-s.player.x,a.z-s.player.z)<Math.hypot(b.x-s.player.x,b.z-s.player.z)?a:b);footTo(c);s.act('interact');finishVehicleTransition(s);}
   else driveTo(s.target);
 };
 assert.equal(s.status,'ready');s.start('story');assert.equal(s.missionTitle,'Welcome to Vice City');skip();

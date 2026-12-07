@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
-<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-2.2">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=5a65a07bbe6a">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-2.3">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=5edd9f224957">
 </head>
 <body><main id="app">
 <canvas id="world" aria-label="Game world"></canvas>
@@ -19,11 +19,12 @@
 <section id="hud" hidden aria-label="Game controls">
 <div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div><button id="pumpFuel" class="driveButton" hidden>Fill tank</button><button id="hotelOffer" class="driveButton" hidden>Track hotel job</button><button id="marinaOffer" class="driveButton" hidden>Track marina job</button><button id="dockFishing" class="driveButton" hidden>Gone Fishing · Cast off</button><button id="hudAutoDrive" class="driveButton" hidden>Auto-drive</button></div></div>
 <div class="hudtop"><button id="fieldCamera" class="iconbtn" aria-label="Open Storm Watch camera" title="Storm Watch camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="mapBtn" class="iconbtn" aria-label="Open map"></button><button id="pauseBtn" class="iconbtn" aria-label="Pause"></button></div>
-<div class="status"><span id="protag"></span><span id="cash"></span><span id="ammo"></span><span id="heat" aria-label="Wanted level"></span><span class="hp"><i id="health"></i></span></div>
+<div class="status"><span id="protag"></span><span id="cash"></span><span id="ammo"></span><span id="heat" aria-label="Wanted level"></span><button id="surrender" class="driveButton" hidden>Surrender</button><span class="hp"><i id="health"></i></span></div>
 <button id="miniBtn" aria-label="Open road map"><canvas id="mini"></canvas><span id="region"></span></button>
 <div id="speedo"><b id="speed">0</b><span id="speedUnit">MPH</span><small id="carname"></small></div>
-<div id="context"><button id="action" class="control ctx"></button><button id="aux" class="control small" aria-label="Sound horn"></button></div>
+<div id="context"><button id="talk" class="control ctx" hidden>Talk</button><button id="action" class="control ctx"></button><button id="aux" class="control small" aria-label="Sound horn"></button></div>
 <div class="driving touch"><div id="steering"><button id="left" class="control" aria-label="Steer left"></button><button id="right" class="control" aria-label="Steer right"></button></div><div id="pedals"><button id="hand" class="control minor" aria-label="Handbrake"></button><button id="brake" class="control brake" aria-label="Brake or reverse"></button><button id="gas" class="control gas" aria-label="Accelerate"></button></div></div>
+<div id="footActions" aria-label="On-foot actions" hidden><button id="punch" class="control fightBtn">Punch</button><button id="guard" class="control fightBtn" aria-label="Hold to guard">Guard</button><button id="shoot" class="control fightBtn shootBtn">Shoot</button><button id="reload" class="control fightBtn">Reload</button></div><i id="sight" aria-hidden="true" hidden></i>
 <div class="walking touch"><div id="stick" aria-label="Move"><i></i></div><button id="run" class="control gas">Run</button></div>
 <p id="toast" aria-live="polite"></p><div id="keyboard"></div>
 </section>
@@ -56,10 +57,10 @@
 <script type="importmap">
 {
   "imports": {
-    "./actor-model.js": "./actor-model.js?v=fcf327e480e2",
+    "./actor-model.js": "./actor-model.js?v=d539353f727c",
     "./aquarium-art.js": "./aquarium-art.js?v=16f0d25dbae2",
-    "./aquarium-galleries.js": "./aquarium-galleries.js?v=9134acc4bb11",
-    "./autodrive.js": "./autodrive.js?v=0a589be8ccff",
+    "./aquarium-galleries.js": "./aquarium-galleries.js?v=c990452d957b",
+    "./autodrive.js": "./autodrive.js?v=bde71c6874f8",
     "./beach-frontage.js": "./beach-frontage.js?v=b5af1dde99a8",
     "./bodywork.js": "./bodywork.js?v=21ebdb872f3f",
     "./camera.js": "./camera.js?v=f50b4300e89f",
@@ -73,12 +74,14 @@
     "./civic-venues.js": "./civic-venues.js?v=375b8bbbe70f",
     "./coastal-audio.js": "./coastal-audio.js?v=73634b1ae13b",
     "./collision-fragments.js": "./collision-fragments.js?v=c52eb51e1b82",
+    "./courier.js": "./courier.js?v=720a7b506e2d",
     "./crew-conversation.js": "./crew-conversation.js?v=43db70fb1a07",
     "./damage.js": "./damage.js?v=9e80e10a423f",
     "./destination-life.js": "./destination-life.js?v=f90523e96931",
     "./dialogue-audio.js": "./dialogue-audio.js?v=e948ad5b9e87",
     "./doorway-input.js": "./doorway-input.js?v=1b5061dd8230",
     "./entrance-preview.js": "./entrance-preview.js?v=552ee9879c84",
+    "./foot-patrol.js": "./foot-patrol.js?v=e654de98af46",
     "./guide-lettering.js": "./guide-lettering.js?v=74d5a75af893",
     "./hike-navigation.js": "./hike-navigation.js?v=1408e39bc27c",
     "./hotel-lobby.js": "./hotel-lobby.js?v=deb3ac063dba",
@@ -89,21 +92,21 @@
     "./key-lento-waterfront.js": "./key-lento-waterfront.js?v=bc0d1550c982",
     "./lane-arrow.js": "./lane-arrow.js?v=020ef2be805b",
     "./legacy-sites.js": "./legacy-sites.js?v=d5b3672009f6",
-    "./loadout.js": "./loadout.js?v=1e7adf7ab82e",
+    "./loadout.js": "./loadout.js?v=3fade31aba67",
     "./look-controls.js": "./look-controls.js?v=aff1dbba55c5",
-    "./main.js": "./main.js?v=5df4adc11721",
+    "./main.js": "./main.js?v=c89930b3e933",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=ec0417e51182",
-    "./maps.js": "./maps.js?v=4bc012092cc9",
+    "./maps.js": "./maps.js?v=26cdfa0da725",
     "./marina-office.js": "./marina-office.js?v=0e9e3fb17b46",
     "./marina-sampler.js": "./marina-sampler.js?v=95f6c1eb367d",
     "./market-campus.js": "./market-campus.js?v=cc02e2a78181",
     "./ocean-hotel.js": "./ocean-hotel.js?v=c49de5bddeb8",
     "./photo-route.js": "./photo-route.js?v=98c74aa1f468",
-    "./physics.js": "./physics.js?v=890eee47810f",
-    "./police-dispatch.js": "./police-dispatch.js?v=8e16b4882075",
-    "./render.js": "./render.js?v=cf7d15ebd586",
+    "./physics.js": "./physics.js?v=f4d9d8c9f4ef",
+    "./police-dispatch.js": "./police-dispatch.js?v=49fec4088143",
+    "./render.js": "./render.js?v=e4cdf12f97b4",
     "./road-lighting.js": "./road-lighting.js?v=f4c2d5d8abae",
     "./road-maneuver.js": "./road-maneuver.js?v=e3851a7e9f6a",
     "./road-markings.js": "./road-markings.js?v=0e0aa50ed86a",
@@ -112,9 +115,9 @@
     "./roadside.js": "./roadside.js?v=dcd8c0e06926",
     "./room-actor.js": "./room-actor.js?v=29d86b0fb411",
     "./room-street.js": "./room-street.js?v=dc5aedf4464b",
-    "./sim.js": "./sim.js?v=e2d1bf147b80",
-    "./software.js": "./software.js?v=d3ad70fe35af",
-    "./sound.js": "./sound.js?v=ab25776cbde0",
+    "./sim.js": "./sim.js?v=e5d05afe2fc4",
+    "./software.js": "./software.js?v=8991adb1751f",
+    "./sound.js": "./sound.js?v=2691b8c07618",
     "./state-architecture.js": "./state-architecture.js?v=e404a00da84d",
     "./state-bridges.js": "./state-bridges.js?v=a3669a7cdad4",
     "./state-geography.js": "./state-geography.js?v=4e19c1649f64",
@@ -128,13 +131,17 @@
     "./steam.js": "./steam.js?v=92f9daafa560",
     "./storm-sky.js": "./storm-sky.js?v=518afb28434b",
     "./storm-watch.js": "./storm-watch.js?v=58d5953919eb",
+    "./street-combat.js": "./street-combat.js?v=6628330a63c3",
     "./street-incidents.js": "./street-incidents.js?v=53120698fe53",
+    "./street-life.js": "./street-life.js?v=d243a34dc33f",
     "./surface-pose.js": "./surface-pose.js?v=84bb7049f846",
     "./traffic-approach.js": "./traffic-approach.js?v=129439a677a6",
+    "./traffic-flow.js": "./traffic-flow.js?v=4b936033b58c",
     "./traffic-stream.js": "./traffic-stream.js?v=a752257f3bce",
-    "./valet-job.js": "./valet-job.js?v=b164fcedfb48",
-    "./vehicle-boarding.js": "./vehicle-boarding.js?v=86cfdcb7f190",
-    "./vehicle-cabin.js": "./vehicle-cabin.js?v=7981ecc677c2",
+    "./valet-job.js": "./valet-job.js?v=263359f4094f",
+    "./vehicle-boarding.js": "./vehicle-boarding.js?v=c9e8618ef46a",
+    "./vehicle-cabin.js": "./vehicle-cabin.js?v=1f364b633414",
+    "./vehicle-foley.js": "./vehicle-foley.js?v=c69ae2721f3a",
     "./vehicle-handling.js": "./vehicle-handling.js?v=a43d07446e1d",
     "./vehicle-hull.js": "./vehicle-hull.js?v=8d6562fab887",
     "./venue-ambience.js": "./venue-ambience.js?v=b2335208bcf7",
@@ -150,21 +157,21 @@
     "./weather-effects.js": "./weather-effects.js?v=e831bb8f4863",
     "./weather.js": "./weather.js?v=878315ddd57b",
     "./wilderness-fauna-catalog.js": "./wilderness-fauna-catalog.js?v=03f8a00881fa",
-    "./wilderness-fauna-land.js": "./wilderness-fauna-land.js?v=63aa4144f87e",
-    "./wilderness-fauna-rig.js": "./wilderness-fauna-rig.js?v=fe93f59ea7c3",
+    "./wilderness-fauna-land.js": "./wilderness-fauna-land.js?v=718fb5043cd2",
+    "./wilderness-fauna-rig.js": "./wilderness-fauna-rig.js?v=5af46ca0a6bb",
     "./wilderness-fauna-water.js": "./wilderness-fauna-water.js?v=5593d17e227a",
     "./wilderness-fauna-wings.js": "./wilderness-fauna-wings.js?v=efafdb24561e",
-    "./wilderness-fauna.js": "./wilderness-fauna.js?v=bc135df4341e",
+    "./wilderness-fauna.js": "./wilderness-fauna.js?v=01aba834fb7f",
     "./wilderness-plants.js": "./wilderness-plants.js?v=ca3933b10d61",
     "./wilderness-routes.js": "./wilderness-routes.js?v=06e8d6d4f716",
     "./wildlife-campus-art.js": "./wildlife-campus-art.js?v=802ed67d1cb3",
-    "./wildlife-campus.js": "./wildlife-campus.js?v=086fbc0fc640",
+    "./wildlife-campus.js": "./wildlife-campus.js?v=f81a4ca9081c",
     "./wildlife-draw.js": "./wildlife-draw.js?v=0ebaa5334b5f",
-    "./wildlife-models.js": "./wildlife-models.js?v=95550f27c160",
+    "./wildlife-models.js": "./wildlife-models.js?v=d44621b62783",
     "./wildlife-regions.js": "./wildlife-regions.js?v=4594b8c37159",
     "./wildlife-species.js": "./wildlife-species.js?v=9b0e48e083ad",
     "./wildlife-trails.js": "./wildlife-trails.js?v=489c11edf7c1",
-    "./wildlife-venues.js": "./wildlife-venues.js?v=b63a6db9c294",
+    "./wildlife-venues.js": "./wildlife-venues.js?v=c8b75e2a6919",
     "./world-campus-data.js": "./world-campus-data.js?v=d185cccad10e",
     "./world-campus-exterior.js": "./world-campus-exterior.js?v=6f95900ecf47",
     "./world-campus-survey.js": "./world-campus-survey.js?v=e3b7703a0a17",
@@ -173,4 +180,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=5df4adc11721"></script></body></html>
+<script type="module" src="./main.js?v=c89930b3e933"></script></body></html>

@@ -166,3 +166,15 @@
 }
 
 .publicVenue .floorSheet header>div{flex:1;min-width:0}
+
+#footActions{position:absolute;right:max(var(--pad),env(safe-area-inset-right));bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 79px);display:grid;grid-template-columns:repeat(2,minmax(54px,1fr));gap:5px}
+#footActions .fightBtn{min-width:54px;height:44px;padding:0 8px;border-radius:12px;color:#f9f3e7;font-size:12px;font-weight:650;background:#262831e8;border:1px solid #ffffff42}
+#footActions .shootBtn{background:#975044eb;border-color:#eeae90;color:white}
+#footActions .pressed{background:#716b58}
+#sight{position:absolute;width:12px;height:12px;border:2px solid #fff8e7;box-shadow:0 0 2px 1px #262028;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#sight.hit{width:17px;height:17px;border-color:#ff9e83}
+#hud.boarding .touch{visibility:hidden}
+@media(orientation:portrait){#hud.onfoot #context{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 179px)}}
+@media(pointer:fine) and (min-width:850px){#footActions{bottom:var(--pad);grid-template-columns:repeat(4,auto)}}
+
+#surrender{pointer-events:auto;min-height:38px;margin:0;background:#533f3b;color:#fff1cf}

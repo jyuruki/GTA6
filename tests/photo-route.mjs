@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {coastPhotos} from '../storm-watch.js';
@@ -12,7 +13,7 @@ for(const shot of coastPhotos(world)){
     const g=createGame(world);g.start('free');
     try{
       assert.ok(g.travelTo(shot.place));assert.equal(photoWalkRoute(world,shot,g.player,g.vehicle,g.cars),null);
-      g.act('interact');assert.equal(g.vehicle,null);
+      g.act('interact');finishVehicleTransition(g);assert.equal(g.vehicle,null);
       let next,travelled=0,nearEntrance=false,distAtMidpoint,deviated=false;
       const {ferryRoad,pierHead}=world.oceanHotel;
       for(let i=0;i<60*108;i++){
@@ -54,7 +55,7 @@ test('a taxi pulling alongside the pedestrian cannot trap the ferry-to-marina wa
     for(const s of shots.slice(1)){
       // This second fast travel, from the ferry to Key Lento on foot, yields a
       // different street population from the independent road-arrival cases above.
-      assert.ok(g.travelTo(s.place));if(g.vehicle)g.act('interact');
+      assert.ok(g.travelTo(s.place));if(g.vehicle)g.act('interact');finishVehicleTransition(g);
       let next;
       for(let i=0;i<60*65&&distance(g.player,s.vantage)>s.radius;i++){
         if(i%19===0||!next||distance(g.player,next)<.65)

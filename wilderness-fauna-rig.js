@@ -72,4 +72,6 @@ export function eyes(m,x,y,z,sz,b=-1){
   if(!m.detail)return;
   for(const s of [-1,1])m.poly([[s*x,y+sz,z],[s*(x+.018),y,z+sz*1.28],[s*x,y-sz,z],[s*(x+.01),y,z-sz]],'#221e1b',b);
 }
-export const stride=(a)=>a.behavior==='flee'?1.65:a.behavior==='walk'||a.behavior==='swim'?1:a.behavior==='forage'?.22:.045;
+export const stride=a=>a.gaitWeight??(a.behavior==='flee'?1.65:a.behavior==='walk'||a.behavior==='swim'?1:a.behavior==='forage'?.22:.045);
+export const stepTime=(t,a)=>a.gaitPhase===undefined?t:a.gaitPhase+(a.phase||0);
+export const forage=a=>a.forageWeight??(a.behavior==='forage'?1:0);

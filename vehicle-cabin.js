@@ -18,7 +18,7 @@ export function streetToLocal(v,p){
 export function driverIdentity(v){
   return {id:'driver-'+v.id,color:shirts[Math.abs(v.id||0)%shirts.length],officer:v.driver==='police'};
 }
-export const hasSeatedDriver=v=>isRoadVehicle(v)&&!v.incident?.driver&&!v.boarding&&
+export const hasSeatedDriver=v=>isRoadVehicle(v)&&!v.officerOnFoot&&!v.incident?.driver&&!v.boarding&&
   (v.occupied||v.driver==='police'||v.driver==='traffic'||v.waitingDriver);
 export function seatedActors(v,eye,surface,steer=0){
   if(!isRoadVehicle(v)||v.incident?.driver)return [];
@@ -30,7 +30,7 @@ export function seatedActors(v,eye,surface,steer=0){
     const x=i?-seatX:seatX,p=localToStreet(v,x,seatZ);
     const floor=surface.height+(v.y||0)-x*Math.sin(surface.bank)-seatZ*Math.sin(surface.pitch);
     if(Math.hypot(p.x-eye[0],p.z-eye[2])<.58&&Math.abs(eye[1]-floor-seatY-1.30)<.62)return [];
-    return [{...id,...p,a:v.a,pose:i?'sit':'drive',seatFloor:floor,y:seatY,steer:Math.max(-1,Math.min(1,steer)),walk:0}];
+    return [{...id,...p,a:v.a,pose:i?'ride':'drive',seatFloor:floor,y:seatY,steer:Math.max(-1,Math.min(1,steer)),walk:0}];
   });
 }
 export const glassMaterial=m=>m===38||m===39;

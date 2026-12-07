@@ -17,7 +17,7 @@ export function valetFare(car){
 // Find the local foot approach using the same building, vehicle and ground checks
 // as the walking controller. Faraway map markers only need a way around the car
 // beside the player. Near the hotel the whole frontage fits in the search.
-function lobbyPath(from,door,walkable){
+export function walkingApproach(from,door,walkable){
   const start={...from},range=distance(start,door),reach=range>76?16:range;
   const goal={x:start.x+(door.x-start.x)*reach/(range||1),z:start.z+(door.z-start.z)*reach/(range||1)};
   const line=(a,b)=>{
@@ -155,13 +155,14 @@ export function createValetJob(site,game){
       return validPoint(p)&&!near(p,22)?{...p,name:job.name}:null;
     },
     get walkRoute(){
+      if(game.transitioning()){lobbyTrail=null;return null}
       if(game.vehicle()||!site||!job.target)return null;
       const player=game.player();
       if(phase===0){
-        if(!lobbyTrail)lobbyTrail=lobbyPath(player,site.door,game.walkable);
+        if(!lobbyTrail)lobbyTrail=walkingApproach(player,site.door,game.walkable);
         let route=remainingTrail(player,lobbyTrail,.46);
         if(route.closest>2.3||(lobbyTrail.length>2&&route.points.length===2&&distance(player,site.door)>76)){
-          lobbyTrail=lobbyPath(player,site.door,game.walkable);
+          lobbyTrail=walkingApproach(player,site.door,game.walkable);
           route=remainingTrail(player,lobbyTrail,.46);
         }
         return route.points;

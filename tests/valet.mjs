@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildStateWorld} from '../state-world.js';
@@ -37,12 +38,12 @@ test('walk, retrieve, park, hand-load two cases and reach the ferry through phys
     for(let i=0;i<120&&g.vehicle.speed>.35;i++)g.update(1/60,{brake:1});
   }
   function interact(label){
-    assert.equal(g.actionLabel,label,'at '+JSON.stringify(g.player));g.act('interact');
+    assert.equal(g.actionLabel,label,'at '+JSON.stringify(g.player));g.act('interact');finishVehicleTransition(g);
   }
   try{
     g.start('free');const cash=g.cash;g.act('lateCheckout');assert.equal(g.valetPhase,0);assert.equal(g.valetDeskVisit(),false);
     const personal={...g.vehicle};
-    g.act('interact');
+    g.act('interact');finishVehicleTransition(g);
     walk(site.door,2.9);assert.equal(g.actionLabel,'Enter Palm Court lobby');assert.ok(g.valetDeskVisit());
     const porter=g.protagonist;let handlingSave;reload();
     walk(site.cart,2.1);interact('Tag suitcases');g.act('skip');
@@ -71,7 +72,7 @@ test('walk, retrieve, park, hand-load two cases and reach the ferry through phys
     }
     assert.equal(g.valetPhase,5);g.act('skip');reload();assert.ok(g.vehicle.hotelTicket);
     assert.equal(g.protagonist,driver);g.act('switch');assert.equal(g.protagonist,driver);
-    g.act('interact');assert.equal(g.valetRoadGoal,null);assert.equal(g.valetPhase,5);reload();
+    g.act('interact');finishVehicleTransition(g);assert.equal(g.valetRoadGoal,null);assert.equal(g.valetPhase,5);reload();
     interact('Collect guest coupe');assert.equal(g.valetPhase,5);
     const road=g.valetRoadGoal;assert.ok(road&&dist(g.vehicle,road)>420);
     assert.ok(g.startAutoDrive(road));
@@ -80,7 +81,7 @@ test('walk, retrieve, park, hand-load two cases and reach the ferry through phys
     drive(site.dropoff,3.1);stop();interact('Let guest out');
     assert.equal(g.valetCompletions,1);assert.ok(g.valetLastPay>=220&&g.valetLastPay<=300);
     assert.equal(g.cash,cash+g.valetLastPay);assert.ok(g.people.some(p=>p.role==='guest'&&p.pose==='luggage'));
-    g.act('interact');reload();assert.equal(g.cash,cash+g.valetLastPay);assert.equal(g.valetCompletions,1);
+    g.act('interact');finishVehicleTransition(g);reload();assert.equal(g.cash,cash+g.valetLastPay);assert.equal(g.valetCompletions,1);
     assert.ok(g.cars.some(c=>c.style===personal.style&&c.color===personal.color&&dist(c,personal)<1),'parked personal car survives streaming and save');
     g.act('switch');assert.equal(g.protagonist,porter);
     g.act('lateCheckout');assert.equal(g.valetPhase,0);g.act('roam');assert.equal(g.valetPhase,-1);
@@ -104,7 +105,7 @@ test('the public hotel link parks in visitor parking and walking directions clea
   globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   let g=createGame(world);
   function approach(){
-    g.act('lateCheckout');g.act('interact');assert.equal(g.vehicle,null);
+    g.act('lateCheckout');g.act('interact');finishVehicleTransition(g);assert.equal(g.vehicle,null);
     for(let i=0;i<60*35&&!g.valetAtHotel;i++){
       const way=g.valetWalkRoute[1];
       g.update(1/60,{moveY:1,sprint:true,viewAngle:bearing(g.player,way)});

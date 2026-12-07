@@ -61,3 +61,25 @@ test('all twelve species articulate their meshes and respect the distance animat
     assert.ok(g.faces.every(f=>f.ctr.every(Number.isFinite)),kind+' has finite collision-independent render coordinates');
   }
 });
+
+test('shoalmates follow a common turn, beat their tails independently, and face their actual keeper approach',async()=>{
+  const {exhibitAnimalMotion,keeperApproach}=await import('../wildlife-models.js');
+  const base={x:0,z:0,rx:1.15,rz:2.1,phase:.3,schoolPhase:.42,speed:.32,bob:.12,scale:1};
+  function swimmer(t,index){
+    const cue=keeperApproach(t,index,15);
+    return exhibitAnimalMotion('reef',{...base,x:-cue.amount*1.18,cueVX:-cue.velocity*1.18,
+      phase:base.phase+index*1.72,schoolPhase:base.schoolPhase-index*.10},t);
+  }
+  const t=.98,lead=swimmer(t,0),after=swimmer(t+.002,0),heading=Math.atan2(after.x-lead.x,after.z-lead.z);
+  assert(Math.cos(heading-lead.yaw)>.999,'fish faced along its combined swimming and approach velocity');
+  const one=swimmer(7,0),two=swimmer(7,1);
+  assert(Math.cos(one.yaw-two.yaw)>.93);assert(Math.abs(Math.sin(one.beat)-Math.sin(two.beat))>.13);
+  assert(Math.abs(one.bank)>.03&&Math.abs(one.pitch)>.02);
+  assert.equal(keeperApproach(0,0,15).velocity,0);
+  assert(keeperApproach(.13,0,15).amount>0&&keeperApproach(.13,3,15).amount===0);
+  const still=exhibitAnimalMotion('zebra',{x:0,z:0,yaw:.4},6);
+  const walking=exhibitAnimalMotion('zebra',{x:0,z:0,yaw:.4,rx:1.1,rz:1.1,speed:.3},6);
+  assert(still.stride<.1&&walking.stride>.35,'stationary hooves settle');
+  const polar=t=>exhibitAnimalMotion('penguin',{...base,bob:.49,y:1.82},t);
+  assert(Math.abs(polar(2).y-polar(7).y)>.65);assert(polar(2).pitch>.7,'horizontal swim posture');
+});

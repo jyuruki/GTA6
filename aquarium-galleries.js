@@ -78,7 +78,7 @@ function lantern(g,x,z,h,kind,atlas,anim){
   }
   g.tube(x,.39,z,1.56,.08,'#69afa9',14,true);
   for(let j=0;j<8;j++){
-    const a=tau*j/8,p={x:x+.78*Math.cos(a),z:z+.78*Math.sin(a),y:.84+(j%4)*.71,scale:kind==='sardine'?.72:.59,rx:.31,rz:.32,phase:a,speed:.34,bob:.12};
+    const a=tau*j/8,p={x,z,y:.84+(j%4)*.71,scale:kind==='sardine'?.72:.59,rx:.78,rz:.78,phase:a+.41*j,schoolPhase:a,speed:.34,bob:.10};
     anim.push(placeAnimal(g,kind,p));
   }
   // Collision follows the circular plinth without blocking the pedestrian aisle.

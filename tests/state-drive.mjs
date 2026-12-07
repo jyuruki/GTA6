@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import {createGame} from '../sim.js';
 import {createCollisionWorld} from '../physics.js';
@@ -56,7 +57,7 @@ state.resume();
 assert.equal(state.vehicle.color, '#326b45');
 assert(Math.hypot(persisted.x-state.player.x,persisted.z-state.player.z)<.02);
 assert(collision.canPlace(state.vehicle,state.cars), 'loading a save must keep traffic clear of the restored vehicle');
-state.act('interact');
+state.act('interact');finishVehicleTransition(state);
 assert.equal(state.vehicle,null);
 assert.equal(state.travelTo('city'),true);
 assert.equal(state.vehicle,null);

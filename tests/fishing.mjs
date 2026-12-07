@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import {buildWorld} from '../world.js';
 import {createGame} from '../sim.js';
@@ -5,7 +6,7 @@ const w=buildWorld({box(){},tri(){},cyl(){}});
 const store=new Map();
 globalThis.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
 let s=createGame(w);s.start('free');assert(s.cars.some(v=>v.style==='seaplane'&&w.ground(v.x,v.z)==='water'));s.act('goneFishing');assert.equal(s.fishingActive,false,'The campaign pier requires physical arrival');
-s.vehicle.speed=0;s.act('interact');Object.assign(s.player,s.fishingPier);s.act('goneFishing');s.act('skip');
+s.vehicle.speed=0;s.act('interact');finishVehicleTransition(s);Object.assign(s.player,s.fishingPier);s.act('goneFishing');s.act('skip');
 let maxY=0,groundDrops=0,airDrops=0;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 for(let phase=0;phase<8;phase++){

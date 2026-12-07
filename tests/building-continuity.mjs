@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildStateWorld} from '../state-world.js';
@@ -16,7 +17,7 @@ test('an indoor player and the parked car share one world save and resume at the
  try{
   const world=buildStateWorld({box(){},tri(){},cyl(){},quad(){},water(){},material(){}});
   const g=createGame(world),v=world.venues.find(v=>v.type==='aquarium');g.start('free');assert(g.travelTo(v.id));
-  const car=g.vehicle;g.act('interact');assert.equal(g.vehicle,null);
+  const car=g.vehicle;g.act('interact');finishVehicleTransition(g);assert.equal(g.vehicle,null);
   const p=v.sectionsById.get('entry').toWorld({x:2,z:4,a:.86}),rec={id:v.id,section:'entry',x:2,z:4,a:.86,pitch:.13};
   assert(g.syncInterior(p,rec));const t=g.time;g.update(.12,{moveY:1});assert(g.time>t);
   assert.equal(g.player.x,p.x);assert.equal(g.player.z,p.z);g.save();

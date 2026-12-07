@@ -1,3 +1,4 @@
+import {createDoorFoley} from './vehicle-foley.js';
 import {venueAmbience} from './venue-ambience.js';
 import {createWeatherAudio} from './weather-audio.js';
 import {playCoast} from './coastal-audio.js';
@@ -24,11 +25,11 @@ export function createSound(){
      if(take)source.start(0,take[0],take[1]);else source.start();return true;
    }catch{return false}finally{if(id===voiceId)voiceLoading=false}
  }
- let ac,master,engine,bass,siren,sirenVolume,noiseBuffer,weatherAudio,radio=0,mute=false,next=0,step=0,nextFoot=0;
+ let doorFoley,ac,master,engine,bass,siren,sirenVolume,noiseBuffer,weatherAudio,radio=0,mute=false,next=0,step=0,nextFoot=0;
  try{mute=localStorage.getItem('ld-muted')==='1';radio=Number(localStorage.getItem('ld-radio'))||0}catch{}
  function unlock(){
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
-  if(!ac){ac=new Audio();master=ac.createGain();master.gain.value=mute?0:.42;master.connect(ac.destination);weatherAudio=createWeatherAudio(ac,master);
+  if(!ac){ac=new Audio();master=ac.createGain();master.gain.value=mute?0:.42;master.connect(ac.destination);weatherAudio=createWeatherAudio(ac,master);doorFoley=createDoorFoley(ac,master);
    engine=ac.createOscillator();engine.type='sawtooth';const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=192;bass=ac.createGain();bass.gain.value=.0001;engine.connect(filter);filter.connect(bass);bass.connect(master);engine.start();
    siren=ac.createOscillator();siren.type='triangle';sirenVolume=ac.createGain();sirenVolume.gain.value=.0001;siren.connect(sirenVolume);sirenVolume.connect(master);siren.start();
    noiseBuffer=ac.createBuffer(1,Math.round(ac.sampleRate*.32),ac.sampleRate);const samples=noiseBuffer.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1}
@@ -41,7 +42,13 @@ export function createSound(){
   if(!ac||ac.state!=='running')return;const t=ac.currentTime;
   if(name==='fire'){noise(t,.14,.42,1650);tone(91,t,.13,.23,'triangle')}
   else if(name==='bump'){noise(t,.18,.27,790);tone(49,t,.22,.19)}
-  else if(name==='enter'||name==='exit'){noise(t,.08,.12,570);tone(84,t,.09,.08)}
+  else if(name==='door-open'){if(!doorFoley?.()){noise(t,.065,.13,1300);tone(260,t+.04,.055,.065,'triangle')}}
+  else if(name==='enter'||name==='exit'){noise(t,.08,.15,720);tone(72,t,.14,.13,'triangle')}
+  else if(name==='swing'){noise(t,.10,.065,1350,'bandpass')}
+  else if(name==='strike'||name==='guard'){noise(t,.075,.16,660);tone(name==='guard'?122:84,t,.10,.08)}
+  else if(name==='courier'){noise(t,.12,.08,1980,'bandpass');noise(t+.11,.08,.05,1130)}
+  else if(name==='reload'){noise(t,.08,.08,1600);noise(t+.64,.095,.10,1020)}
+
   else if(name==='reward'||name==='collect'){for(let i=0;i<3;i++)tone([330,415,554][i],t+i*.07,.17,.075)}
   else if(name==='driver-horn'){tone(216,t,.16,.046,'triangle');tone(272,t,.16,.038,'sawtooth')}
   else if(name==='deck'){noise(t,.16,.19,900);tone(370,t+.02,.12,.032,'triangle')}

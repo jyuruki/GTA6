@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildStateWorld} from '../state-world.js';
@@ -22,9 +23,9 @@ test('all public venues have connected road approaches, clear customer parking, 
       }
       assert.ok(g.travelTo(v.id),v.name);
       assert.ok(dist(g.player,v.parking)<.2,v.name);
-      g.act('interact');assert.equal(g.vehicle,null,v.name);
+      g.act('interact');finishVehicleTransition(g);assert.equal(g.vehicle,null,v.name);
       for(let i=0;i<60*10&&dist(g.player,v.door)>1;i++){
-        const p=g.player;g.update(1/60,{moveY:1,sprint:true,viewAngle:Math.atan2(v.door.x-p.x,p.z-v.door.z)});
+        const p=g.player,next=g.walkRouteTo(v.door)[1];g.update(1/60,{moveY:1,sprint:true,viewAngle:Math.atan2(next.x-p.x,p.z-next.z)});
       }
       assert.ok(dist(g.player,v.door)<1.1,'walk from parking into '+v.name+' '+JSON.stringify(g.player));
       // Return to the same parked vehicle for the next venue in the tour.
@@ -32,7 +33,7 @@ test('all public venues have connected road approaches, clear customer parking, 
       for(let i=0;i<60*8&&dist(g.player,u)>.55;i++){
         const p=g.player;g.update(1/60,{moveY:1,sprint:true,viewAngle:Math.atan2(u.x-p.x,p.z-u.z)});
       }
-      g.act('interact');assert.ok(g.vehicle,v.name);
+      g.act('interact');finishVehicleTransition(g);assert.ok(g.vehicle,v.name);
       if(v.type==='gas')assert.ok(v.pumps.length===2&&v.pumps.some(p=>dist(p,v.parking)<6));
     }
     assert.deepEqual(counts,{zoo:1,aquarium:1,mall:1,hospital:2,police:2,grocery:2,convenience:2,gas:2});

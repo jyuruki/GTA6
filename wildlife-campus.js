@@ -1,6 +1,6 @@
 import {buildWildlifeVenue,guest} from './wildlife-venues.js';
 import {galleryHabitat} from './aquarium-galleries.js';
-import {placeAnimal} from './wildlife-models.js';
+import {placeAnimal,keeperApproach} from './wildlife-models.js';
 import {regionList,speciesGuide} from './wildlife-regions.js';
 import {planTrail,reserveTrails} from './wildlife-trails.js';
 import {arch,basis,attractionDetails,habitat,panorama,paths,pavilion,publicSign,settings} from './wildlife-campus-art.js';
@@ -16,23 +16,25 @@ function entryHall(g,atlas,venue,next){
 const groupSize={flamingo:5,pelican:3,macaw:3,sardine:9,reef:6,jelly:4,seahorse:3,nautilus:2,horseshoe:3,penguin:4};
 const scaling={giraffe:1.12,rhino:1.13,capybara:1.21,ibex:1.14,macaw:1.19,otter:1.24,gator:1.29,
   horseshoe:1.46,reef:1.09,sardine:1.22,jelly:1.28,turtle:1.23,ray:1.36,hammerhead:1.39,shark:1.46,nautilus:1.42,seahorse:1.41,octopus:1.25};
-const showHeight={sardine:1.93,reef:1.95,turtle:1.72,ray:1.29,shark:2.04,hammerhead:2.20,octopus:.40,jelly:1.91,seahorse:1.34,nautilus:1.45,eel:1.08,horseshoe:.74};
+const showHeight={sardine:1.93,reef:1.95,penguin:1.82,turtle:1.72,ray:1.29,shark:2.04,hammerhead:2.20,octopus:.40,jelly:1.91,seahorse:1.34,nautilus:1.45,eel:1.08,horseshoe:.74};
 function placeGroup(g,kind,f,side,sectionIndex,id){
   const count=groupSize[kind]||2,update=[],y=showHeight[kind]??.10;
-  const perch=kind==='macaw',water=y>.40,lightMotion=['flamingo','macaw','penguin','jelly','nautilus','seahorse','horseshoe','octopus','gator','tortoise'].includes(kind);
+  const perch=kind==='macaw',water=y>.40,lightMotion=['flamingo','macaw','jelly','nautilus','seahorse','horseshoe','octopus','gator','tortoise'].includes(kind);
   for(let i=0;i<count;i++){
     const along=i===0?0:(i%2?1:-1)*(1.35+Math.floor((i-1)/2)*.65);
     const small=['horseshoe','seahorse','nautilus','octopus'].includes(kind);
-    const base=f.at(side*((small?6.05:7.75)+(i%3)*(small?.49:.90)),along),height=y+(water?(i%3)*.34:0)+(perch?.63:0);
+    const school=kind==='sardine',base=f.at(side*((small?6.05:7.75)+(i%3)*(school?.25:small?.49:.90)),school?along*.34:along),height=y+(water?(i%3)*.34:0)+(perch?.63:0);
     if(perch)g.tube(base.x,0,base.z,.17,height+.04,'#887453',6);
     const site={x:base.x,z:base.z,y:height,scale:(scaling[kind]||1.07)*(1-(i%3)*.065),rx:lightMotion?0:.83,rz:lightMotion?0:1.12,
       yaw:angle(f.o,{x:base.x+f.fx*2,z:base.z+f.fz*2})+1.28,phase:id*.47+i*1.42+sectionIndex*.21,
-      speed:water?.27:.17,bob:water?.12:0};
+      speed:water?.27:.17,bob:kind==='penguin'?.49:water?.12:0,
+      schoolPhase:school?sectionIndex*.70-i*.105:undefined,cueYaw:Math.atan2(-f.fz*side,f.fx*side)};
     const move=placeAnimal(g,kind,site);
-    update.push((t,p,interest)=>{
-      const amount=interest*(perch?0:small?.74:water?1.6:1.29);
-      site.x=base.x-f.fz*side*amount;site.z=base.z+f.fx*side*amount;
-      move(t+(perch?.85*interest:0),p);
+    update.push((t,p,elapsed)=>{
+      const cue=keeperApproach(elapsed,i,14),reach=perch?0:small?.74:water?1.6:1.29;
+      const dx=-f.fz*side*reach,dz=f.fx*side*reach;
+      site.x=base.x+dx*cue.amount;site.z=base.z+dz*cue.amount;site.cueVX=dx*cue.velocity;site.cueVZ=dz*cue.velocity;
+      site.attention=cue.amount;move(t+(perch?.85*cue.amount:0),p);
     });
   }
   return (t,p,interest)=>{for(const move of update)move(t,p,interest);};
@@ -108,7 +110,7 @@ function district(g,atlas,venue,region,sections,index){
     animate(t,p){
       for(const cue of groups){
         if(p&&dist(cue.p,p)>35)continue;
-        const dt=t-cue.since,interest=dt>=0&&dt<14?Math.min(1,dt*.50,(14-dt)*.32):0;cue.move(t,p,interest);
+        cue.move(t,p,t-cue.since);
       }
       for(const update of people)update(t,p);
     }};

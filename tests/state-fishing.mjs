@@ -1,3 +1,4 @@
+import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import {buildStateWorld} from '../state-world.js';
 import {createGame} from '../sim.js';
@@ -5,7 +6,7 @@ const w=buildStateWorld({box(){},tri(){},quad(){},water(){},cyl(){}});
 const store=new Map();
 globalThis.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
 let s=createGame(w);s.start('free');s.act('goneFishing');assert.equal(s.fishingActive,false);
-assert(s.travelTo('keyquay'));s.act('interact');assert(!s.vehicle);
+assert(s.travelTo('keyquay'));s.act('interact');finishVehicleTransition(s);assert(!s.vehicle);
 const quay=w.docks.find(d=>d.id==='keyquay');
 const local=(u,v)=>({x:quay.x+quay.rx*u+quay.fx*v,z:quay.z+quay.rz*u+quay.fz*v});
 function walk(dest){
