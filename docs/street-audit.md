@@ -25,10 +25,10 @@ These figures describe the two sampled runs. Tests also exercise stop-and-go con
 
 | In the game | What to look for |
 | --- | --- |
-| Pull over and get out | Driver and companion move through their own doors. If the driver's door is blocked, the driver can climb across to the passenger side. Take an occupied car to see its driver pulled from the seat, fall and get back up. |
+| Pull over and get out | The driver uses their door. On a shared outing, a companion exits through the other door. If the driver's door is blocked, the driver can climb across to the passenger side. Take an occupied car to see its driver pulled from the seat, fall and get back up. |
 | Walk beside a resident and tap **Talk** | Couriers carry parcels, porters handle luggage and photographers stop to work. Six occupations have day, evening or night routines. Residents have names and lines for their current activity. |
-| Fight on foot | Tap **Punch** or press **Q** within reach. Hold **Guard** or **G** to block. Some residents fight back and nearby witnesses may run. Drag the view to aim the starter sidearm, then tap **Shoot** or press **F**. **Reload** or **R** moves spare rounds into the magazine. |
-| Watch a wanted response | The first call has a seven-second dispatch delay. An available patrol or a station reserve drives to the call. Officers can park, leave the cruiser and pursue on foot. **Surrender** becomes available within nine metres. |
+| Fight on foot | Tap **Punch** or press **Q** within reach. Hold **Guard** or **G** to block. Some residents fight back and nearby witnesses may run. Drag the view to aim the starter sidearm, then hold **Shoot** or **F** while walking. A driver can use the sidearm with **Shoot** or **X** while steering. **Reload** or **R** moves spare rounds into the magazine. |
+| Watch a wanted response | The first call has a seven-second dispatch delay. An available patrol or a station reserve drives to the call. Officers can park, leave the cruiser and pursue on foot. At one or two stars, **Surrender** becomes available within nine metres. At three or more stars, officers use armed pursuit. Five stars can bring ten units. |
 | Open **Pause → Journal → Jobs → Neighborhood dispatch** | Pick up groceries, drive a damage-sensitive photo delivery or make a two-stop neighborhood round. Get out to **Collect parcel** and **Hand over parcel** at each marked counter or recipient. A saved shift resumes after reloading. |
 
 ## Aquarium, zoo and wild animals

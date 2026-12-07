@@ -88,13 +88,13 @@ test('a rolling car brakes to a physical stop before the hinged door opens',()=>
   }finally{game.destroy()}
 });
 
-test('voluntary exit and empty-car return move both crew members through their doors and pause in place',()=>{
+test('a shared story outing moves both crew members through their doors and pauses in place',()=>{
   const previous=globalThis.localStorage,memory=new Map(),events=[];
   globalThis.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
   let g;
   try{
-    const state={...world,kind:'state'};
-    g=createGame(state,{event:e=>events.push(e)});g.start('free');
+    const state={...world,places:[{id:'bayside',name:'Bayside',x:0,z:120}]};
+    g=createGame(state,{event:e=>events.push(e)});g.start('story');g.act('skip');
     const v=g.vehicle;g.cars.splice(0,g.cars.length,v);
     for(const mode of ['exit','enter']){
       g.act('interact');assert(g.boarding);

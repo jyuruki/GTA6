@@ -1,3 +1,5 @@
+import {projectRoom,textureTriangle} from './room-mesh.js';
+import {visitPoliceRound} from './police-fire.js';
 import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects.js';
 import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial,rotateDoor} from './vehicle-cabin.js';
@@ -563,12 +565,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const v=p.map(cameraPoint);if(v.some(q=>q[2]<near))return;
    ctx.fillStyle='rgba(28,28,39,'+opacity+')';ctx.beginPath();v.forEach((q,i)=>{const sx=w/2+q[0]*lens/q[2],sy=h/2-q[1]*lens/q[2];if(i)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy)});ctx.closePath();ctx.fill();
   }
+  for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam},queue,glazing);
   const riders=[];
   for(const v of frame.cars||[]){
    const pose=roadPose(v),baseY=pose.height+(v.y||0);
    const pc=cameraPoint([v.x,baseY,v.z]);if(pc[2]<-8||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+6)continue;
    carCoverage=clamp((far-pc[2])/(far*.42),0,1);
-   if(pc[2]<100&&v.style!=='seaplane'&&v.style!=='boat')riders.push(...seatedActors(v,camPos,pose,wheelPose(v,frame.time||0)[1]/.52));
+   if(pc[2]<100&&v.style!=='seaplane'&&v.style!=='boat')riders.push(...seatedActors(v,camPos,pose,wheelPose(v,frame.time||0)[1]/.52,frame.simTime));
    if(pc[2]<90&&v.style!=='boat'&&(v.y||0)<2){
     shadow(v.x-sun[0]*.38,v.z-sun[2]*.38,1.23,2.43,v.a||0,.14+.08*light);
     shadow(v.x,v.z,1.01,2.16,v.a||0,.28);
@@ -666,6 +669,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   for(const p of frame.fx||[]){
+    if(p.type==='police-round'){visitPoliceRound(p,heightAt,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));continue}
     if(isBloodEffect(p)){
       if(Math.hypot(p.x-cam.x,p.z-cam.z)<65){
         const c=cameraPoint([p.x,heightAt(p.x,p.z)+.6,p.z]);
@@ -731,6 +735,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   glazing.sort((a,b)=>b.depth-a.depth);
   for(const layer of [queue,glazing])for(const poly of layer){
    const {xy,iz,color:colour}=poly;
+   if(poly.texture){for(let i=1;i+1<iz.length;i++)textureTriangle(poly,i,w,h,zBuffer,colorBuffer);continue}
    for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour,poly.earth,poly.alpha,poly.coverage);
   }
   objectCtx.putImageData(objectImage,0,0);ctx.drawImage(objects,0,0);

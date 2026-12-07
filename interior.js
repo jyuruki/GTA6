@@ -1,4 +1,4 @@
-import {attachRoomView,doorCorners,doorDepth,frontDoorWall} from './room-street.js';
+import {doorCorners,doorDepth,frontDoorWall} from './room-street.js';
 import {legacyPlacement} from './legacy-sites.js';
 import {routeToNode,openFloor} from './venue-routes.js';
 import {verticalLook,horizontalLook} from './look-controls.js';
@@ -16,8 +16,12 @@ const norm=a=>{const n=Math.hypot(...a)||1;return a.map(v=>v/n)};
 const color=c=>[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];
 const css=c=>'rgb('+c.map(n=>Math.round(clamp(n,0,255))).join(',')+')';
 const tint=(s,k)=>css(color(s).map(c=>c*k));
+let reportedArtFailure=false;
 function atlas(w,h,paint){
-  const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);return c;
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  try{const pen=c.getContext('2d');if(pen)paint(pen,w,h)}
+  catch(error){if(!reportedArtFailure){console.warn('Could not paint a room texture',error);reportedArtFailure=true}}
+  return c;
 }
 function art(type){
   return atlas(768,320,(c,w,h)=>{
@@ -354,6 +358,7 @@ function renderer(canvas,scene,{preview=false}={}){
 }
 const style=`
 .ld-room{position:absolute;inset:0;z-index:50;overflow:hidden;background:#302a3b;color:#fff2de;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+.ld-room.world-visit{background:transparent}.ld-room .look-surface{position:absolute;inset:0;touch-action:none}
 .ld-room[hidden]{display:none!important}.ld-room .room-tools{display:flex;gap:6px;flex-shrink:0}
 .ld-room canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .ld-room .room-top{position:absolute;left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
@@ -391,15 +396,14 @@ export function buildLegacyScene(kind,options={}){
 }
 export function enterInterior(kind,onClose,options={}){
   const club=kind==='club',marina=kind==='marina',hotel=kind==='hotel',returning=options.phase===5;
-  const scene=buildLegacyScene(kind,options),bridge=options.bridge,site=options.world&&legacyPlacement(options.world,kind);
-  if(site&&bridge)attachRoomView(scene,site.entryLocal,site.toWorld,site.threshold,bridge);
-  const app=document.getElementById('app'),overlay=document.createElement('section');overlay.className='ld-room';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
+  const bridge=options.bridge,scene=bridge?.building.section('entry').scene||buildLegacyScene(kind,options),site=options.world&&legacyPlacement(options.world,kind);
+  const app=document.getElementById('app'),overlay=document.createElement('section');overlay.className='ld-room world-visit';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
   const title=hotel?'Palm Court Hotel':marina?'Key Lento Marina Office':club?'Jack of Hearts':'Bayside Apartment',goal=scene.nodes[0];
   overlay.setAttribute('aria-label',title);
-  overlay.innerHTML='<style>'+style+'</style><canvas aria-label="First-person interior view"></canvas><div class="room-top"><div class="room-title"><small>Vice City</small><b></b><span></span></div><button class="room-exit" type="button">Exit</button></div><div class="room-pad" role="application" aria-label="Movement pad"><i></i></div><span class="room-hint"></span><button class="room-use" hidden type="button"></button><div class="room-msg" role="status" hidden></div>';
-  const q=s=>overlay.querySelector(s),canvas=q('canvas'),subtitle=q('.room-title span'),hint=q('.room-hint'),use=q('.room-use'),pad=q('.room-pad'),knob=q('.room-pad i'),msg=q('.room-msg'),exit=q('.room-exit');
+  overlay.innerHTML='<style>'+style+'</style><div class="look-surface" aria-label="Look around"></div><div class="room-top"><div class="room-title"><small>Vice City</small><b></b><span></span></div><button class="room-exit" type="button">Exit</button></div><div class="room-pad" role="application" aria-label="Movement pad"><i></i></div><span class="room-hint"></span><button class="room-use" hidden type="button"></button><div class="room-msg" role="status" hidden></div>';
+  const q=s=>overlay.querySelector(s),canvas=q('.look-surface'),subtitle=q('.room-title span'),hint=q('.room-hint'),use=q('.room-use'),pad=q('.room-pad'),knob=q('.room-pad i'),msg=q('.room-msg'),exit=q('.room-exit');
   if(bridge?.map){
-    const tools=document.createElement('div'),map=document.createElement('button');tools.className='room-tools';map.className='room-exit room-world-map';map.type='button';map.textContent='Map';exit.replaceWith(tools);tools.append(map,exit);map.onclick=showWorldMap;
+    const tools=document.createElement('div'),map=document.createElement('button');tools.className='room-tools';map.className='room-exit room-world-map';map.type='button';map.textContent='Map';exit.replaceWith(tools);const swap=document.createElement('button');swap.className='room-exit';swap.textContent='Switch';swap.onclick=()=>bridge.switchCharacter();tools.append(swap,map,exit);map.onclick=showWorldMap;
   }
   if(marina&&options.canFish){
     const fish=document.createElement('button');fish.className='room-fishing';fish.textContent='Meet Cal · Gone Fishing';fish.hidden=true;
@@ -408,28 +412,29 @@ export function enterInterior(kind,onClose,options={}){
   q('.room-title b').textContent=title;if(hotel)q('.room-title small').textContent='Ocean Beach';if(marina)q('.room-title small').textContent='Key Lento · Waterfront';app.append(overlay);
   const fine=window.matchMedia?.('(pointer:fine)').matches;
   hint.textContent=fine?'WASD move · ← → turn · E interact':'Move with the pad · Swipe to look';
-  let id=0,closed=false,last=0,lastDraw=-1,start=0,padId=null,look=null,ax=0,ay=0,song=0,tone=null,mute=false,messageUntil=0,lastNear=null;
+  let id=0,closed=false,last=0,start=0,padId=null,look=null,ax=0,ay=0,song=0,tone=null,mute=false,messageUntil=0,lastNear=null;
   try{mute=localStorage.getItem('ld-muted')==='1';}catch{}
   let chatting=false;
-  const held=new Set(),p=stateFor(scene),paint=renderer(canvas,scene);
+  const held=new Set(),p=stateFor(scene);
   let departing=null,saveAt=0;
   if(site&&bridge){
     const saved=options.resume,entry=site.entryLocal;
     if(saved?.id===kind&&Number.isFinite(saved.x)&&Number.isFinite(saved.z)&&openFloor(scene,saved.x,saved.z)){
-      Object.assign(p,{x:saved.x,z:saved.z,a:Number.isFinite(saved.a)?saved.a:entry.a,pitch:clamp(saved.pitch||0,-.68,.75)});
+      Object.assign(p,{x:saved.x,z:saved.z,a:Number.isFinite(saved.a)?saved.a:entry.a,step:saved.step||0,facing:saved.facing-site.toWorld({x:0,z:0}).a,pitch:clamp(saved.pitch||0,-.68,.75)});
     }else{
       const from=site.toLocal(options.entryWorld||site.threshold),r=entry.width*.5-.17;
-      Object.assign(p,{x:clamp(from.x,entry.x-r,entry.x+r),z:clamp(from.z,entry.z-.35,entry.z),a:from.a,pitch:options.entryWorld?.pitch??p.pitch});
+      Object.assign(p,{x:clamp(from.x,entry.x-r,entry.x+r),z:openFloor(scene,from.x,from.z)?from.z:entry.z,a:from.a,pitch:options.entryWorld?.pitch??p.pitch});
     }
   }
   function sync(persist=false){
     if(!site||!bridge)return;
-    const record={id:kind,legacy:true,section:'entry',x:p.x,z:p.z,a:p.a,pitch:p.pitch};
+    const record={id:kind,legacy:true,section:'entry',x:p.x,z:p.z,a:p.a,pitch:p.pitch,step:p.step,walking:p.walking,facing:site.toWorld({...p,a:Number.isFinite(p.facing)?p.facing:p.a}).a};
     const pose={...site.toWorld(p),pitch:p.pitch};
     if(persist)bridge.enter(pose,record);else bridge.sync(pose,record);
   }
   function save(){if(!closed)sync(true)}
   sync(true);window.addEventListener('pagehide',save);
+  goal.defaultLabel??=goal.label;goal.label=goal.defaultLabel;
   if(club&&options.objective===false)goal.label='Talk to Dre’Quan';
   if(!hotel&&!marina&&!club&&options.objective===false)goal.label=options.canRest?'Rest at home':'Check the key tray';
   const prefix=hotel?'Meet Inez at the front desk':marina?'Find Mara at the counter':club?(options.objective===false?'Jack of Hearts · Dance floor':'Meet Dre’Quan'):(options.objective===false?'Bayside Apartment':'Collect the keys');
@@ -444,14 +449,13 @@ export function enterInterior(kind,onClose,options={}){
     subtitle.textContent='Walking to the street entrance';
     const fish=q('.room-fishing');if(fish)fish.hidden=true;
   }
-  function finishClose(done){
+  function finishClose(done,detaching=false){
     if(closed)return;closed=true;cancelAnimationFrame(id);window.removeEventListener('pagehide',save);
-    if(site&&bridge){
-      const d=site.entryLocal,r=d.width*.5-.16;
-      const feet=site.toWorld({x:clamp(p.x,d.x-r,d.x+r),z:d.z+.12,a:p.a});bridge.leave({...feet,pitch:p.pitch});
+    if(site&&bridge&&!detaching){
+      bridge.leave({...site.toWorld(p),pitch:p.pitch});
     }
     window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',clear);
-    if(tone)tone.close().catch(()=>{});overlay.remove();onClose?.(done);
+    if(tone)tone.close().catch(()=>{});overlay.remove();if(!detaching)onClose?.(done);
   }
   function announce(text){msg.textContent=text;msg.hidden=false;messageUntil=performance.now()+2600;}
   function cue(){
@@ -503,6 +507,7 @@ export function enterInterior(kind,onClose,options={}){
     if((k==='tab'||k==='enter'||k===' ')&&document.activeElement?.tagName==='BUTTON')return;
     if(k==='tab')return;e.stopImmediatePropagation();e.preventDefault();
     if(e.type==='keyup'){held.delete(k);return;}held.add(k);if(e.repeat)return;
+    if(k==='v'){bridge?.switchCharacter();return}
     if(k==='m'&&bridge?.map){showWorldMap();return}
     if(k==='escape')close(false);if(k==='e'||k===' ')interact();
   }
@@ -523,7 +528,7 @@ export function enterInterior(kind,onClose,options={}){
     if(closed)return;
     if(bridge?.active?.()===false){clear();overlay.hidden=true;last=now;id=requestAnimationFrame(frame);return}
     overlay.hidden=false;
-    if(chatting){if(now-lastDraw>=40){paint(p,(now-start)/1000,song);lastDraw=now}id=requestAnimationFrame(frame);return}if(!start)start=now;const dt=Math.min(.055,(now-(last||now))/1000);last=now;
+    if(chatting){p.walking=false;sync();id=requestAnimationFrame(frame);return}if(!start)start=now;const dt=Math.min(.055,(now-(last||now))/1000);last=now;
     const arrival=bridge?.arrival?.input.read();
     const f=(arrival?.y||0)+ay+Number(held.has('w')||held.has('arrowup'))-Number(held.has('s')||held.has('arrowdown')),s=(arrival?.x||0)+ax+Number(held.has('d'))-Number(held.has('a')),m=Math.max(1,Math.hypot(f,s));
     p.a+=(Number(held.has('arrowright'))-Number(held.has('arrowleft')))*dt*1.79;p.a=Math.atan2(Math.sin(p.a),Math.cos(p.a));
@@ -532,27 +537,28 @@ export function enterInterior(kind,onClose,options={}){
       const target=departing.path[departing.i],dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz),travel=Math.min(dt*4.25,d);
       if(d>.001){
         const angle=Math.atan2(dx,-dz),turn=Math.atan2(Math.sin(angle-p.a),Math.cos(angle-p.a));
-        p.a+=turn*Math.min(1,dt*8);move(scene,p,dx*travel/d,dz*travel/d);p.step+=dt*10;
+        p.facing=angle;p.a+=turn*Math.min(1,dt*8);move(scene,p,dx*travel/d,dz*travel/d);p.step+=dt*10;
       }
       p.walking=true;
       if(Math.hypot(target.x-p.x,target.z-p.z)<.055){departing.i++;if(departing.i>=departing.path.length){finishClose(departing.done);return}}
       sync(now>=saveAt);if(now>=saveAt)saveAt=now+8000;
-      if(now-lastDraw>=29){paint(p,(now-start)/1000,song);lastDraw=now}
       id=requestAnimationFrame(frame);return;
     }
     const dz=(-cs*f+sn*s)*v;
-    move(scene,p,(sn*f+cs*s)*v,dz);p.walking=!!(Math.abs(f)+Math.abs(s)>.04);if(p.walking)p.step+=dt*8.6;
+    const ox=p.x,oz=p.z;
+    move(scene,p,(sn*f+cs*s)*v,dz);
+    const travel=Math.hypot(p.x-ox,p.z-oz);p.walking=travel>.001;
+    if(p.walking){p.facing=Math.atan2(p.x-ox,oz-p.z);p.step+=travel*5.3;}
     if(site&&bridge&&dz>0&&p.z>=site.entryLocal.z-.009&&Math.abs(p.x-site.entryLocal.x)<site.portalWidth*.5-.16){bridge.captureExit?.(held,padId,pad,ax,ay);finishClose(false);return}
     sync(now>=saveAt);if(now>=saveAt)saveAt=now+8000;
     const d=Math.hypot(goal.x-p.x,goal.z-p.z),n=nearest(scene,p);
     subtitle.textContent=prefix+' · '+Math.max(1,Math.ceil(d))+' m';
     if(n!==lastNear){lastNear=n;const fish=q('.room-fishing');if(fish)fish.hidden=n?.kind!=='goal';use.hidden=!n;if(n)use.textContent=n.label;}
     if(now>messageUntil)msg.hidden=true;if(now-start>8500)hint.hidden=true;
-    if(now-lastDraw>=29){paint(p,(now-start)/1000,song);lastDraw=now;}
     id=requestAnimationFrame(frame);
   }
   overlay.tabIndex=-1;overlay.focus({preventScroll:true});id=requestAnimationFrame(frame);
-  return ()=>close(false);
+  return {detach(){save();finishClose(false,true)}};
 }
 
 export {geometry,atlas,stateFor,move,nearest,renderer,style as roomStyle};

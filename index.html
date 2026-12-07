@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
-<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-2.4">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=d08831e0c1d1">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-2.5">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=3693550259e5">
 </head>
 <body><main id="app">
 <canvas id="world" aria-label="Game world"></canvas>
@@ -19,10 +19,10 @@
 <section id="hud" hidden aria-label="Game controls">
 <div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div><button id="pumpFuel" class="driveButton" hidden>Fill tank</button><button id="hotelOffer" class="driveButton" hidden>Track hotel job</button><button id="marinaOffer" class="driveButton" hidden>Track marina job</button><button id="dockFishing" class="driveButton" hidden>Gone Fishing · Cast off</button><button id="hudAutoDrive" class="driveButton" hidden>Auto-drive</button></div></div>
 <div class="hudtop"><button id="fieldCamera" class="iconbtn" aria-label="Open Storm Watch camera" title="Storm Watch camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="mapBtn" class="iconbtn" aria-label="Open map"></button><button id="pauseBtn" class="iconbtn" aria-label="Pause"></button></div>
-<div class="status"><span id="protag"></span><span id="cash"></span><span id="ammo"></span><span id="heat" aria-label="Wanted level"></span><button id="surrender" class="driveButton" hidden>Surrender</button><span class="hp"><i id="health"></i></span></div>
+<div class="status"><button id="protag" class="switchLead" aria-label="Switch character"><span id="leadName"></span><span aria-hidden="true">⇄</span></button><span id="cash"></span><span id="ammo"></span><span id="heat" aria-label="Wanted level"></span><button id="surrender" class="driveButton" hidden>Surrender</button><span class="hp"><i id="health"></i></span></div>
 <button id="miniBtn" aria-label="Open road map"><canvas id="mini"></canvas><span id="region"></span></button>
 <div id="speedo"><b id="speed">0</b><span id="speedUnit">MPH</span><small id="carname"></small></div>
-<div id="context"><button id="talk" class="control ctx" hidden>Talk</button><button id="action" class="control ctx"></button><button id="aux" class="control small" aria-label="Sound horn"></button></div>
+<div id="context"><button id="talk" class="control ctx" hidden>Talk</button><button id="action" class="control ctx"></button><button id="driveShoot" class="control ctx" hidden>Shoot</button><button id="aux" class="control small" aria-label="Sound horn"></button></div>
 <div class="driving touch"><div id="steering"><button id="left" class="control" aria-label="Steer left"></button><button id="right" class="control" aria-label="Steer right"></button></div><div id="pedals"><button id="hand" class="control minor" aria-label="Handbrake"></button><button id="brake" class="control brake" aria-label="Brake or reverse"></button><button id="gas" class="control gas" aria-label="Accelerate"></button></div></div>
 <div id="footActions" aria-label="On-foot actions" hidden><button id="punch" class="control fightBtn">Punch</button><button id="heavy" class="control fightBtn" aria-label="Heavy strike">Heavy</button><button id="guard" class="control fightBtn" aria-label="Hold to guard">Guard</button><button id="shoot" class="control fightBtn shootBtn">Shoot</button><button id="reload" class="control fightBtn">Reload</button></div><i id="sight" aria-hidden="true" hidden></i><div id="damageReadout" hidden><span id="impactLabel"></span><span class="targetTrack"><i id="targetHealth"></i></span></div>
 <div class="walking touch"><div id="stick" aria-label="Move"><i></i></div><button id="run" class="control gas">Run</button></div>
@@ -57,7 +57,7 @@
 <script type="importmap">
 {
   "imports": {
-    "./actor-model.js": "./actor-model.js?v=406265410c1e",
+    "./actor-model.js": "./actor-model.js?v=dfa013b64fc7",
     "./aquarium-art.js": "./aquarium-art.js?v=16f0d25dbae2",
     "./aquarium-galleries.js": "./aquarium-galleries.js?v=c990452d957b",
     "./autodrive.js": "./autodrive.js?v=bde71c6874f8",
@@ -83,7 +83,7 @@
     "./dialogue-audio.js": "./dialogue-audio.js?v=e948ad5b9e87",
     "./doorway-input.js": "./doorway-input.js?v=1b5061dd8230",
     "./entrance-preview.js": "./entrance-preview.js?v=552ee9879c84",
-    "./foot-patrol.js": "./foot-patrol.js?v=73eef8ba5327",
+    "./foot-patrol.js": "./foot-patrol.js?v=0a2094e3e954",
     "./guide-lettering.js": "./guide-lettering.js?v=74d5a75af893",
     "./hike-navigation.js": "./hike-navigation.js?v=1408e39bc27c",
     "./hotel-lobby.js": "./hotel-lobby.js?v=deb3ac063dba",
@@ -91,26 +91,27 @@
     "./hotel-presentation.js": "./hotel-presentation.js?v=897a9ab8b4b3",
     "./human-appearance.js": "./human-appearance.js?v=9b6fc28997ed",
     "./human-combat-motion.js": "./human-combat-motion.js?v=141e6679e219",
-    "./interior.js": "./interior.js?v=c593d5f28de0",
-    "./key-lento-job.js": "./key-lento-job.js?v=b7660fa8dd42",
+    "./interior.js": "./interior.js?v=dc3b765eae68",
+    "./key-lento-job.js": "./key-lento-job.js?v=0ce466a76c18",
     "./key-lento-waterfront.js": "./key-lento-waterfront.js?v=bc0d1550c982",
     "./lane-arrow.js": "./lane-arrow.js?v=020ef2be805b",
     "./legacy-sites.js": "./legacy-sites.js?v=d5b3672009f6",
-    "./loadout.js": "./loadout.js?v=220ddc5aa8e1",
+    "./loadout.js": "./loadout.js?v=99333e584c7e",
     "./look-controls.js": "./look-controls.js?v=aff1dbba55c5",
-    "./main.js": "./main.js?v=bfa609bd8ab1",
+    "./main.js": "./main.js?v=cd88b9e4bca3",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
-    "./mall-interior.js": "./mall-interior.js?v=ec0417e51182",
-    "./maps.js": "./maps.js?v=26cdfa0da725",
+    "./mall-interior.js": "./mall-interior.js?v=bc3b47b166de",
+    "./maps.js": "./maps.js?v=2bebbdeb87e5",
     "./marina-office.js": "./marina-office.js?v=0e9e3fb17b46",
     "./marina-sampler.js": "./marina-sampler.js?v=95f6c1eb367d",
     "./market-campus.js": "./market-campus.js?v=cc02e2a78181",
     "./ocean-hotel.js": "./ocean-hotel.js?v=c49de5bddeb8",
     "./photo-route.js": "./photo-route.js?v=98c74aa1f468",
     "./physics.js": "./physics.js?v=5b09b9cd40e1",
-    "./police-dispatch.js": "./police-dispatch.js?v=285ff034d86b",
-    "./render.js": "./render.js?v=dc600f298b20",
+    "./police-dispatch.js": "./police-dispatch.js?v=e8235439a208",
+    "./police-fire.js": "./police-fire.js?v=b5677867e6d2",
+    "./render.js": "./render.js?v=22e8e9aae171",
     "./road-lighting.js": "./road-lighting.js?v=f4c2d5d8abae",
     "./road-maneuver.js": "./road-maneuver.js?v=e3851a7e9f6a",
     "./road-markings.js": "./road-markings.js?v=0e0aa50ed86a",
@@ -118,9 +119,10 @@
     "./road-signals.js": "./road-signals.js?v=000f6677e6cb",
     "./roadside.js": "./roadside.js?v=dcd8c0e06926",
     "./room-actor.js": "./room-actor.js?v=221db2a96255",
+    "./room-mesh.js": "./room-mesh.js?v=02ef8b5fcf88",
     "./room-street.js": "./room-street.js?v=dc5aedf4464b",
-    "./sim.js": "./sim.js?v=362e33255690",
-    "./software.js": "./software.js?v=9c40f08cd37d",
+    "./sim.js": "./sim.js?v=ea7138dcbf29",
+    "./software.js": "./software.js?v=e8438c450720",
     "./sound.js": "./sound.js?v=0a7c7a785bc8",
     "./state-architecture.js": "./state-architecture.js?v=e404a00da84d",
     "./state-bridges.js": "./state-bridges.js?v=a3669a7cdad4",
@@ -145,7 +147,7 @@
     "./traffic-stream.js": "./traffic-stream.js?v=a752257f3bce",
     "./valet-job.js": "./valet-job.js?v=263359f4094f",
     "./vehicle-boarding.js": "./vehicle-boarding.js?v=c9e8618ef46a",
-    "./vehicle-cabin.js": "./vehicle-cabin.js?v=1f364b633414",
+    "./vehicle-cabin.js": "./vehicle-cabin.js?v=2d611450ad10",
     "./vehicle-foley.js": "./vehicle-foley.js?v=c69ae2721f3a",
     "./vehicle-handling.js": "./vehicle-handling.js?v=a43d07446e1d",
     "./vehicle-hull.js": "./vehicle-hull.js?v=8d6562fab887",
@@ -157,7 +159,8 @@
     "./venue-routes.js": "./venue-routes.js?v=99254f56ac6c",
     "./venue-sites.js": "./venue-sites.js?v=66757e8da02a",
     "./venue-symbols.js": "./venue-symbols.js?v=36be66112b4a",
-    "./venue-visit.js": "./venue-visit.js?v=85b52c26df43",
+    "./venue-visit.js": "./venue-visit.js?v=be1c81204c8b",
+    "./walkable-world.js": "./walkable-world.js?v=fd734ba484dd",
     "./weather-audio.js": "./weather-audio.js?v=561607bbb5e7",
     "./weather-effects.js": "./weather-effects.js?v=e831bb8f4863",
     "./weather.js": "./weather.js?v=878315ddd57b",
@@ -185,4 +188,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=bfa609bd8ab1"></script></body></html>
+<script type="module" src="./main.js?v=cd88b9e4bca3"></script></body></html>

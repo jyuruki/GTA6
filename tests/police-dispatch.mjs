@@ -221,3 +221,58 @@ test('arrest during a campaign episode offers its existing retry checkpoint with
     assert.equal(g.heat,0);assert.equal(g.cash,cash);assert.equal(g.surrendering,false);
   }finally{g.destroy();}
 });
+
+test('an armed player gets return fire, with an aim tell and a harmless first round before damage',()=>{
+  const values=new Map(),storage=globalThis.localStorage,events=[];
+  globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const w=stationWorld();let g=createGame(w,{event:e=>events.push(e)});
+  try{
+    g.start('free');
+    const first=officers(g)[0];
+    g.cars.splice(0,g.cars.length,g.vehicle,first);
+    g.act('interact');finishVehicleTransition(g);g.act('fire');
+    until(g,()=>g.canSurrender);assert.equal(g.heat,1);
+    g.act('fire');assert.equal(g.heat,2);
+    until(g,()=>first.officerOnFoot?.actor.pose==='aim',3);
+    assert.equal(g.health,100);
+    const windup=first.officerOnFoot.fire.age;
+    advance(g,.3);g.save();g.destroy();
+    g=createGame(w,{event:e=>events.push(e)});g.start('free');
+    const saved=officers(g)[0].officerOnFoot;
+    assert.equal(saved.fire.phase,'aim');assert.ok(saved.fire.age>windup);
+    const soundCount=()=>events.filter(e=>e==='fire').length,before=soundCount();
+    until(g,()=>g.fx.some(f=>f.type==='police-round'),3);
+    assert.ok(soundCount()>before);assert.equal(g.health,100);
+    // Escalation while the same officer is on scene cancels detention immediately.
+    advance(g,2.1);g.act('fire');assert.equal(g.heat,3);
+    assert.equal(g.canSurrender,false);g.act('surrender');assert.equal(g.surrendering,false);
+    until(g,()=>g.health<100,12);assert.equal(g.custodyProgress,0);
+    g.health=1;
+    until(g,()=>g.status==='failed',18);
+    assert.match(g.failureReason,/downed/i);assert.equal(g.lastBooking,null);
+  }finally{g.destroy();if(storage)globalThis.localStorage=storage;else delete globalThis.localStorage;}
+});
+
+test('every wanted level raises the dispatch limit, using the existing real patrols after a radio delay',()=>{
+  const w=buildWorld(geometry),storage=globalThis.localStorage;
+  try{
+    for(const [index,expected] of [1,2,4,6,10].entries()){
+      const wanted=index+1,values=new Map();
+      globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+      let g=createGame(w);g.start('free');g.save();g.destroy();
+      const [key,raw]=Array.from(values).find(([k])=>k.includes('campaign'));
+      const save=JSON.parse(raw);save.heat=wanted;save.police.lastKnown=pointOf(save);
+      save.police.radio=7;save.police.elapsed=0;values.set(key,JSON.stringify(save));
+      g=createGame(w);g.start('free');
+      try{
+        const assignedAtStart=new Set(officers(g));
+        assert.equal(g.heat,wanted);advance(g,6.9);assert.equal(g.policeAssigned,0);
+        // Dispatch must keep working even when the road takes longer than the radio.
+        until(g,()=>g.policeAssigned===expected,29);
+        advance(g,2);
+        assert.equal(g.policeAssigned,expected);
+        assert.ok(responding(g).every(v=>assignedAtStart.has(v)));
+      }finally{g.destroy()}
+    }
+  }finally{if(storage)globalThis.localStorage=storage;else delete globalThis.localStorage;}
+});

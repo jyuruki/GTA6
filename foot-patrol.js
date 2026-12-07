@@ -3,6 +3,7 @@
 import {cabinDimensions,driverIdentity,localToStreet} from './vehicle-cabin.js';
 import {saveReaction,loadReaction} from './street-life.js';
 import {doorPassage} from './vehicle-boarding.js';
+import {tickPoliceFire,restoreFire} from './police-fire.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const heading=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
@@ -65,7 +66,7 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged,clock=()=>0){
     const d=distance(p,next),step=Math.min(d,dt*speed,Math.max(0,distance(p,goal)-stop));
     if(d<.09){f.path.shift();return false}
     const x=p.x+(next.x-p.x)*step/d,z=p.z+(next.z-p.z)*step/d;
-    if(!clear({x,z})){f.navTime=0;p.walk=p.speed=0;return false}
+    if(!clear({x,z})){f.path=[];f.navTime=1.1;p.walk=p.speed=0;return false}
     const angle=heading(p,next),delta=Math.atan2(Math.sin(angle-p.a),Math.cos(angle-p.a));
     p.a+=Math.max(-7*dt,Math.min(7*dt,delta));p.x=x;p.z=z;p.speed=step/dt;
     p.walk=(p.walk||.001)+step*3.7;
@@ -119,7 +120,7 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged,clock=()=>0){
   }
   function snap(){
     return Array.from(roster.values(),f=>({id:f.id,assigned:!!f.car,engaged:f.engaged,side:f.side,phase:f.phase,elapsed:f.elapsed,
-      home:f.home,actor:{...point(f.actor),a:f.actor.a,id:f.actor.id,color:f.actor.color,walk:f.actor.walk,
+      home:f.home,fire:f.fire,actor:{...point(f.actor),a:f.actor.a,id:f.actor.id,color:f.actor.color,walk:f.actor.walk,
         health:f.actor.health,incapacitated:f.actor.incapacitated,blood:f.actor.blood,reaction:saveReaction(f.actor.duel,clock()),speed:f.actor.speed,fallen:f.actor.fallen,pose:f.actor.pose,actionT:f.actor.actionT,y:f.actor.y}}));
   }
   function restore(records,units){
@@ -130,14 +131,16 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged,clock=()=>0){
       const car=r.assigned?units.find(v=>v.postId===r.id):null;
       if(!car&&['enter','exit'].includes(r.phase))continue;
       const actor={...r.actor,duel:loadReaction(r.actor.reaction,clock()),a:Number(r.actor.a)||0,officer:true,dutyOfficer:true,responding:!!r.engaged};
-      const f={id:r.id,phase:r.phase,side:r.side===1?1:-1,engaged:!!r.engaged,car,actor,elapsed:clamp(r.elapsed||0,1e5),home:valid(r.home)?r.home:null,navTime:0,doorAngle:0};
+      const f={id:r.id,phase:r.phase,fire:restoreFire(r.fire),side:r.side===1?1:-1,engaged:!!r.engaged,car,actor,elapsed:clamp(r.elapsed||0,1e5),home:valid(r.home)?r.home:null,navTime:0,doorAngle:0};
       roster.set(f.id,f);
       if(car){car.officerOnFoot=f;car.speed=0;car.braking=true;}
       if(f.phase==='enter'||f.phase==='exit')poseDoor(f);
     }
     rosterChanged();
   }
-  function tick(f,dt,{stars,player,vehicle,seen,goal},seated){
+  function tick(f,dt,context,seated){
+    const {stars,player,vehicle,seen,goal,armed}=context;
+    if(!armed||!seen||f.actor.duel||f.actor.fallen){f.fire=null;delete f.actor.aimPitch}
     const p=f.actor,v=f.car;
     p.responding=stars>0;if(p.duel||p.incapacitated)return false;f.elapsed+=dt;
     if(f.phase==='exit'||f.phase==='enter'){
@@ -163,6 +166,7 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged,clock=()=>0){
       return false;
     }
     if(!goal)return false;
+    if(armed&&seen){tickPoliceFire(f,dt,context,walk,clear);return false}
     const target=seen&&vehicle?localToStreet(vehicle,-1.66,cabinDimensions(vehicle.style).seatZ):goal;
     const pace=seen?(distance(p,target)>5?4.6:2.1):1.75;
     const reach=seen?(vehicle ? .38 : 1.20):.8;

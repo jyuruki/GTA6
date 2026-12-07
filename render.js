@@ -1,3 +1,5 @@
+import {createRoomMeshes} from './room-mesh.js';
+import {visitPoliceRound} from './police-fire.js';
 import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects.js';
 import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial} from './vehicle-cabin.js';
@@ -1067,6 +1069,7 @@ export function createRenderer(canvas,buildWorld){
     for(const i of prevA)gl.disableVertexAttribArray(i);
     prevA=Object.values(program.a);gl.useProgram(program.p);for(const i of prevA)gl.enableVertexAttribArray(i);
   }
+  const roomMeshes=createRoomMeshes(gl,createProgram,bindProgram);
   function matrix(u,v){if(u)gl.uniformMatrix4fv(u,false,v);}
   function drawMesh(shader,m,first=0,count=m.count){
     gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);
@@ -1109,18 +1112,19 @@ export function createRenderer(canvas,buildWorld){
   function prepareMovingGeometry(frame,eye,planes){
     if(movingMesh)movingMesh.count=0;
     let n=0;
-    function triangle(a,b,c,color){
+    function triangle(a,b,c,color,material=0){
       if(n+30>movingVertices.length){
         const next=new Float32Array(Math.max(30*256,movingVertices.length*2));next.set(movingVertices);movingVertices=next;
       }
       const normal=unit(cross(sub(b,a),sub(c,a))),tint=rgb(color);
       for(const point of [a,b,c]){
-        movingVertices.set(point,n);movingVertices.set(normal,n+3);movingVertices.set(tint,n+6);movingVertices[n+9]=0;n+=10;
+        movingVertices.set(point,n);movingVertices.set(normal,n+3);movingVertices.set(tint,n+6);movingVertices[n+9]=material;n+=10;
       }
     }
     if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),triangle);
     for(const p of frame.fx||[]){
-      if(isBloodEffect(p)&&Math.hypot(p.x-eye[0],p.z-eye[2])<65&&sphereVisible(planes,p.x,heightAt(p.x,p.z)+.6,p.z,4))
+      if(p.type==='police-round')visitPoliceRound(p,heightAt,triangle);
+      else if(isBloodEffect(p)&&Math.hypot(p.x-eye[0],p.z-eye[2])<65&&sphereVisible(planes,p.x,heightAt(p.x,p.z)+.6,p.z,4))
         visitBloodEffect(p,heightAt,triangle);
     }
     for(const p of frame.people||[]){
@@ -1161,7 +1165,7 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform4f(u.uDoor,door.hingeX,door.hingeZ,angle,v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||0);
       if(u.uDispatch)gl.uniform1f(u.uDispatch,v.driver==='police'&&v.policeDuty==='response'?1:0);
       const range=Math.hypot(v.x-eye[0],v.z-eye[2]);
-      if(range<120&&!plane&&!boat)riders.push(...seatedActors(v,eye,pose,wheelPose(v,f.time||0)[1]/.52));
+      if(range<120&&!plane&&!boat)riders.push(...seatedActors(v,eye,pose,wheelPose(v,f.time||0)[1]/.52,f.simTime));
       if(markers&&m.count>m.solidCount)glazing.push({v,m,pose,y,door,angle,range});
       if(u.uHazards)gl.uniform1f(u.uHazards,v.hazards&&Math.floor((f.simTime??f.time??0)*2.6)%2===0?1:0);
       if(u.uBrake)gl.uniform1f(u.uBrake,v.braking||v.brake?1:0);
@@ -1213,7 +1217,7 @@ export function createRenderer(canvas,buildWorld){
     }
     marker(f.target,false);for(const p of f.items||[])marker(p,true);
     for(const p of f.fx||[]){
-      if(isBloodEffect(p))continue;
+      if(isBloodEffect(p)||p.type==='police-round')continue;
       if(p.type==='fragment'){
         if(!sphereVisible(planes,p.x,p.y,p.z,.28))continue;
         const part=cached('fragment:'+p.kind+p.color,()=>{const g=builder();g.quad(...fragments[p.kind].points,p.color);return g});
@@ -1314,6 +1318,7 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
       drawMesh(solid,{buffer:trailBuffer,count:offset/10});gl.depthMask(true);gl.disable(gl.BLEND);
     }
+    roomMeshes.draw(f.rooms||[],view);
     steam.draw(f.cars,f.time||0,view,right,up,eye,heightAt);
     effectSize=0;visitWeather(f,forward,right,up,light,effect);
     if(effectSize){
@@ -1328,7 +1333,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    foliage?.dispose();steam.dispose();
+    foliage?.dispose();steam.dispose();roomMeshes.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())gl.deleteBuffer(model.buffer);
     damagedModels.clear();

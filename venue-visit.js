@@ -1,8 +1,8 @@
 import {campusPlacement,campusPassage} from './world-campus.js';
-import {attachRoomView} from './room-street.js';
-import {measurePassage,passageScene} from './campus-passage.js';
+import {campusWalk} from './walkable-world.js';
+import {measurePassage} from './campus-passage.js';
 import {verticalLook,horizontalLook} from './look-controls.js';
-import {geometry,atlas,stateFor,move,nearest,renderer,roomStyle} from './interior.js';
+import {geometry,atlas,stateFor,nearest,roomStyle} from './interior.js';
 import {restoreWalkPosition,routeToNode} from './venue-routes.js';
 import {loadCampus} from './venue-campus.js';
 import {viaSection,walkingPace,joggingPace} from './campus-network.js';
@@ -15,25 +15,62 @@ const planAtlas=(width,height)=>({width,height,getContext:()=>null});
 function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
 function write(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 
+// Passage starts were stored in absolute world coordinates. Only replay them
+// against the survey that created them; older layouts can still restore a
+// clear room-local position or a public gate in the visitor's original hall.
+export function restoreVenuePosition(venue,place,scene,walk,saved){
+  const finitePoint=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z);
+  const locate=local=>walk.where(place.toWorld(local),place);
+  if(saved?.section===place.id){
+    const current=saved.layoutVersion===layoutVersion;
+    if(current&&saved.connector&&finitePoint(saved)){
+      const at=locate(saved),link=at?.link;
+      if(link&&((link.a===place.id&&link.b===saved.connector.to)||(link.b===place.id&&link.a===saved.connector.to)))return at;
+    }
+    const pass=current&&saved.passage;
+    if(pass&&Number.isFinite(pass.s)&&pass.s>=0&&Number.isFinite(pass.heading)){
+      const gate=scene.gates?.find(g=>g.to===pass.to),back=campusPlacement(venue,pass.to)?.gates.get(place.id);
+      if(gate&&back){
+        const door=place.toWorld(gate),start=pass.start??door;
+        // The previous interaction could begin up to 2.12m from its gate.
+        if(finitePoint(start)&&Number.isFinite(start.y)&&dist(start,door)<=2.2&&Math.abs(start.y-door.y)<.1){
+          const route=measurePassage([start,...campusPassage(venue,place.id,gate,pass.to,back)]);
+          if(pass.s<=route.length+.001){
+            const at=walk.where({...route.at(pass.s),a:pass.heading},place);
+            if(at)return at;
+          }
+        }
+      }
+    }
+    const local=restoreWalkPosition(scene,saved);
+    if(local){const at=locate({...local,a:Number.isFinite(saved.a)?saved.a:0});if(at)return at}
+  }
+  for(const start of [scene.spawn,...(scene.gates||[])]){
+    if(finitePoint(start)){const at=locate(start);if(at?.place===place)return at}
+  }
+  return null;
+}
+
 export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null){
-  const campus=await loadCampus(venue),byId=new Map(campus.sections.map(s=>[s.id,s]));
+  const campus=bridge?.building.campus||await loadCampus(venue),byId=new Map(campus.sections.map(s=>[s.id,s]));
   const held=new Set(),root=document.createElement('section'),tourKey='ld-campus-tour-'+venue.id;
   const savedTour=read(tourKey),validTour=savedTour?.layoutVersion===layoutVersion&&Number.isInteger(savedTour.i)&&savedTour.i>=0&&savedTour.i<=campus.sections.length;
   let tour=validTour?{i:savedTour.i,j:Number.isFinite(savedTour.j)?Math.max(0,Math.floor(savedTour.j)):0,metres:Number.isFinite(savedTour.metres)?Math.max(0,savedTour.metres):0,started:true,done:!!savedTour.done,active:false}:{i:0,j:0,metres:0,started:false,active:false,done:false};
-  root.className='ld-room publicVenue';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',venue.name);
-  root.innerHTML='<style>'+roomStyle+'</style><canvas class="venueWorld" aria-label="First-person venue"></canvas><div class="room-top"><div class="room-title"><small></small><b></b><span></span></div><div class="venueTools"><button class="room-exit floorOpen">Floor plan</button><button class="room-exit outside">Exit</button></div></div><div class="room-pad" aria-label="Walk" role="application"><i></i></div><button class="pace" aria-pressed="false">Jog</button><div class="room-hint">Move with the pad · Drag to look</div><button class="room-use" hidden></button><p class="room-msg" role="status" hidden></p>'+planMarkup;
+  root.className='ld-room publicVenue world-visit';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',venue.name);
+  root.innerHTML='<style>'+roomStyle+'</style><div class="venueWorld look-surface" aria-label="Look around"></div><div class="room-top"><div class="room-title"><small></small><b></b><span></span></div><div class="venueTools"><button class="room-exit switch-lead">Switch</button><button class="room-exit floorOpen">Floor plan</button><button class="room-exit outside">Exit</button></div></div><div class="room-pad" aria-label="Walk" role="application"><i></i></div><button class="pace" aria-pressed="false">Jog</button><div class="room-hint">Move with the pad · Drag to look</div><button class="room-use" hidden></button><p class="room-msg" role="status" hidden></p>'+planMarkup;
   const el=s=>root.querySelector(s),canvas=el('.venueWorld'),subtitle=el('.room-title span'),pad=el('.room-pad'),knob=el('.room-pad i'),use=el('.room-use'),msg=el('.room-msg'),pace=el('.pace');
   el('.room-title b').textContent=venue.name;
-  let alive=true,frameId,stamp=0,simTime=0,drawAt=0,saveAt=0,msgUntil=0,padId=null,look=null,joyX=0,joyY=0,trail=null,next=0,target=null,near=null,arcade=null,loadingArcade=false,nextSound=1.4,soundIndex=0;
-  let placement,passage=null,section,scene,p,paint,trip=null,arrivedGate=null,jog=false,noProgress=0,pending=false;
+  let alive=true,frameId,stamp=0,simTime=0,saveAt=0,msgUntil=0,padId=null,look=null,joyX=0,joyY=0,trail=null,next=0,target=null,near=null,arcade=null,loadingArcade=false,nextSound=1.4,soundIndex=0;
+  let placement,connector=null,section,scene,p,trip=null,jog=false,noProgress=0,pending=false;
   const current=()=>({scene,section,player:p});
   const stopKey=(id,n)=>id==='entry'?n.label:id+'/'+(n.zone||'')+'/'+n.label;
   const visited=(id,n)=>!n.to&&game.city.record.stops.includes(venue.id+'/'+stopKey(id,n));
   function sync(persist=false){
     if(!p||!placement)return;
     const record={id:venue.id,layoutVersion,section:section.id,floor:placement.floor,x:p.x,z:p.z,a:p.a,pitch:p.pitch};
-    const pose=passage?{...passage.walk.at(passage.s),a:passage.heading}:placement.toWorld(p);
-    if(passage){record.passage={to:passage.to,s:passage.s,start:passage.start,heading:passage.heading};record.floor=null}
+    const pose=placement.toWorld(p);
+    record.step=p.step;record.walking=p.walking;record.facing=placement.a+(p.facing??p.a);
+    if(connector)record.connector={to:connector.a===section.id?connector.b:connector.a};
     if(bridge){if(persist)bridge.enter(pose,record);else bridge.sync(pose,record)}
     if(persist)write('ld-public-room',record);
   }
@@ -45,104 +82,50 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   function notice(s,seconds=5){msg.hidden=false;msg.textContent=s;msgUntil=performance.now()+seconds*1000}
   function clear(){held.clear();joyX=joyY=0;look=null;padId=null;knob.style.transform=''}
   function dropTrail(){trail=target=null;next=noProgress=0;if(scene)scene.marker=null}
-  function takeOver(){bridge?.arrival?.input.clear();dropTrail();trip=null;tour.active=false;pending=false;if(passage)passage.auto=0}
-  function backdrop(toWorld){
-    return (player,{fov,eye})=>{
-      const q=toWorld(player),y=q.y+eye;
-      return bridge?.view({x:q.x,y,z:q.z,tx:q.x+10*Math.sin(q.a),ty:y+10*Math.tan(player.pitch||0),tz:q.z-10*Math.cos(q.a),fov});
-    };
-  }
+  function takeOver(){bridge?.arrival?.input.clear();dropTrail();trip=null;tour.active=false;pending=false}
+  const scenes=new Map();
   function buildSection(id){
-    const room=byId.get(id).build(geometry(false),atlas,venue),place=campusPlacement(venue,id);
-    room.venueScene=true;room.viewDistance??=65;
-    if(venue.type==='zoo'&&bridge)room.worldBackdrop=backdrop(place.toWorld);
-    if(id==='entry'&&bridge)attachRoomView(room,venue.entryLocal,place.toWorld,venue.threshold,bridge);
-    return room;
+    if(!scenes.has(id)){
+      const room=bridge?.building.section(id).scene||byId.get(id).build(geometry(false),atlas,venue);
+      scenes.set(id,room);
+    }
+    return scenes.get(id);
   }
-  function enter(id,from,snapshot,worldHeading,built=null){
-    const dest=byId.get(id);
-    if(!dest)return false;
-    const nextScene=built||buildSection(id),gates=nextScene.gates||[],landing=gates.find(g=>g.to===from);
-    placement=campusPlacement(venue,id);
-    const nextPlayer=stateFor(nextScene);
-    if(id==='entry'&&!from&&!snapshot){
-      const feet=placement.toLocal({...game.player,y:venue.threshold.y});
-      Object.assign(nextPlayer,venue.entryLocal);
-      const halfWidth=venue.entryLocal.width/2-.12;
-      nextPlayer.x=venue.entryLocal.x+Math.max(-halfWidth,Math.min(halfWidth,feet.x-venue.entryLocal.x));
-      nextPlayer.z=Math.min(venue.entryLocal.z,Math.max(venue.entryLocal.z-.35,feet.z));nextPlayer.a=bridge?.arrival?wrap(bridge.arrival.a-placement.a):feet.a;
-      if(bridge?.arrival)nextPlayer.pitch=Math.max(-.78,Math.min(.78,bridge.arrival.pitch));
-    }
-    if(landing)bridge?.arrival?.input.clear();
-    if(landing)Object.assign(nextPlayer,{x:landing.x,z:landing.z,a:landing.a||0,pitch:p?.pitch||0});
-    const restored=restoreWalkPosition(nextScene,snapshot);
-    if(restored){
-      nextPlayer.x=restored.x;nextPlayer.z=restored.z;
-      if(Number.isFinite(snapshot.a))nextPlayer.a=wrap(snapshot.a);
-      if(Number.isFinite(snapshot.pitch))nextPlayer.pitch=Math.max(-.78,Math.min(.78,snapshot.pitch));
-    }
-    if(Number.isFinite(worldHeading))nextPlayer.a=placement.toLocal({...placement.origin,a:worldHeading}).a;
-    const draw=renderer(canvas,nextScene);
-    dropTrail();clear();section=dest;scene=nextScene;p=nextPlayer;paint=draw;simTime=0;stamp=0;drawAt=0;saveAt=performance.now()+8000;nextSound=2;near=null;use.hidden=true;use.textContent='';arrivedGate=gates.find(g=>dist(g,p)<2.8)||null;
-    el('.room-title small').textContent=campus.sections.length>1?section.name+' · '+placement.levelName:venue.area;
-    root.dataset.section=section.id;save();return true;
+  const walk=campusWalk(venue,buildSection);
+  function showSection(place){
+    section=byId.get(place.id);placement=place;scene=buildSection(place.id);
+    el('.room-title small').textContent=campus.sections.length>1?section.name+' · '+place.levelName:venue.area;
+    root.dataset.section=place.id;near=null;
   }
-  function startPassage(gate,restored=null,auto=1){
-    const back=campusPlacement(venue,gate.to)?.gates.get(section.id)||preview(gate.to).gates?.find(q=>q.to===section.id);
-    if(!back){notice('This passage is closed.');return}
-    const start=restored?.start||placement.toWorld(p);
-    const points=campusPassage(venue,section.id,gate,gate.to,back);
-    const walk=measurePassage([start,...points]);
-    const heading=restored?.heading??placement.toWorld(p).a;
-    if(walk.length<.05){const from=section.id;enter(gate.to,from,null,heading);pending=!!trip||tour.active;return}
-    const pass=passageScene(geometry(false),start,points,venue.type),dest=campusPlacement(venue,gate.to);
-    const nextScene=buildSection(gate.to),nextPaint=renderer(canvas,nextScene);
-    const first=walk.points[0],last=walk.points.at(-1);
-    // Draw the adjoining exhibit from the visitor's actual position in the
-    // doorway. Turning around in the connector reveals the hall just left.
-    pass.paintBackdrop=(q,t,camera)=>{
-      const world={x:first.x+q.x,z:first.z+q.z,a:q.a};
-      const ahead=Math.sin(q.a)*(last.x-first.x)-Math.cos(q.a)*(last.z-first.z)>=0;
-      const local=(ahead?dest:placement).toLocal(world);
-      (ahead?nextPaint:paint)({...q,...local,pitch:q.pitch},t,false,camera);
-    };
-    passage={to:gate.to,from:section.id,start,walk,nextScene,s:Math.max(0,Math.min(walk.length,restored?.s||0)),auto,heading,paint:renderer(canvas,pass)};
-    const step=walk.at(passage.s);if(!restored&&step.span?.a!=null&&auto)passage.heading=step.a;
-    dropTrail();clear();root.dataset.passage=gate.to;el('.floorOpen').textContent='World map';
-    el('.outside').textContent='Walk to exit';el('.room-title small').textContent=section.name+' → '+byId.get(gate.to).name;use.hidden=false;use.textContent='Turn back';sync(true);
+  function begin(snapshot){
+    showSection(campusPlacement(venue,byId.has(snapshot?.section)?snapshot.section:campus.sections[0].id));
+    let at;
+    if(snapshot)at=restoreVenuePosition(venue,placement,scene,walk,snapshot);
+    else{
+      const feet={...game.player,a:bridge?.arrival?.a??game.player.a};
+      at=walk.where(feet,placement);
+    }
+    if(!at){
+      showSection(venue.footprints[0]);
+      at={place:placement,local:venue.entryLocal};
+    }
+    if(at.place!==placement)showSection(at.place);
+    p=stateFor(scene);
+    Object.assign(p,{x:at.local.x,z:at.local.z,a:Number.isFinite(at.local.a)?at.local.a:0,
+      pitch:Number.isFinite(snapshot?.pitch)?snapshot.pitch:bridge?.arrival?.pitch||0,
+      step:Number.isFinite(snapshot?.step)?snapshot.step:0});
+    if(Number.isFinite(snapshot?.facing))p.facing=snapshot.facing-placement.a;
+    connector=at.link||null;
+    save();
   }
-  function travelPassage(dt,now){
-    const pass=passage,at=pass.walk.at(pass.s),span=at.span;
-    const f=joyY+Number(held.has('w')||held.has('arrowup'))-Number(held.has('s')||held.has('arrowdown'));
-    const strafe=joyX+Number(held.has('d'))-Number(held.has('a'));
-    pass.heading+=dt*1.75*(Number(held.has('arrowright'))-Number(held.has('arrowleft')));
-    const axis=span?.a??pass.heading;
-    const input=f*Math.cos(axis-pass.heading)+strafe*Math.sin(axis-pass.heading);
-    const direction=Math.max(-1,Math.min(1,pass.auto||input));
-    const speed=jog||held.has('shift')?joggingPace:walkingPace;
-    const before=pass.s;pass.s=Math.max(0,Math.min(pass.walk.length,pass.s+direction*speed*dt));
-    if(!look&&pass.auto){const a=axis+(direction<0?Math.PI:0);pass.heading+=wrap(a-pass.heading)*Math.min(1,dt*4)}
-    const delta=pass.s-before;if(tour.active)tour.metres+=Math.abs(delta);
-    if(direction>0&&pass.s>=pass.walk.length-.00001||direction<0&&pass.s<=.00001){
-      const forward=direction>0;passage=null;delete root.dataset.passage;el('.floorOpen').textContent='Floor plan';
-      if(forward)enter(pass.to,pass.from,null,pass.heading,pass.nextScene);
-      else{
-        const local=placement.toLocal({...pass.start,a:pass.heading});
-        enter(pass.from,null,{...local,pitch:p.pitch},pass.heading);
-        arrivedGate=scene.gates?.find(g=>g.to===pass.to)||null;
-      }
-      pending=!!trip||tour.active;return;
-    }
-    const pos=pass.walk.at(pass.s),base=pass.walk.points[0];sync();
-    subtitle.textContent='Passage · '+Math.round(pass.auto<0?pass.s:pass.walk.length-pass.s)+' m';
-    if(now-drawAt>=31){
-      const face={x:pos.x-base.x,z:pos.z-base.z,a:pass.heading,pitch:p.pitch,step:pass.s*4,walking:!!delta,floorY:pos.y-base.y};
-      pass.paint(face,simTime,false);drawAt=now;
-    }
-    if(now>saveAt){save();saveAt=now+8000}
+  function cross(gate){
+    const dest=campusPlacement(venue,gate.to),back=dest?.gates.get(section.id);
+    if(!back)return;
+    const q=placement.toLocal(dest.toWorld(back));
+    target={kind:'connector',node:gate};trail=[{x:q.x,z:q.z}];next=noProgress=0;
   }
   function preview(id){
-    if(section.id===id)return scene;
+    if(scenes.has(id))return scenes.get(id);
     const other=byId.get(id).build(geometry(false),planAtlas,venue);
     const {bounds,obstacles,nodes,gates,walkPaths}=other;return {bounds,obstacles,nodes,gates,walkPaths};
   }
@@ -155,6 +138,11 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     if(tour.active&&tour.i>=campus.sections.length){tour.done=true;tour.active=false;save();notice('Full walking tour complete.',8);return}
     const to=tour.active?campus.sections[tour.i].id:trip?.id;
     if(!to)return;
+    if(connector){
+      const other=section.id===connector.a?connector.b:connector.a;
+      if(viaSection(campus,section.id,to)===other){cross({to:other});return}
+      target={kind:'connector',node:{label:section.name}};trail=[placement.gates.get(other)];next=noProgress=0;return;
+    }
     let ok=false;
     if(to!==section.id){
       const via=viaSection(campus,section.id,to);
@@ -175,8 +163,9 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     const {node:n,kind}=target;dropTrail();
     if(kind==='gate'||kind==='cross'){
       if(kind==='gate')trip=null;
-      startPassage(n);return;
+      cross(n);return;
     }
+    if(kind==='connector'){pending=!!trip||tour.active;return}
     if(kind==='outside'){close();return}
     const face=n.focus||n;if(dist(p,face)>.08)p.a=Math.atan2(face.x-p.x,p.z-face.z);
     if(kind==='tour'){tour.j++;save();pending=true}else trip=null;
@@ -192,28 +181,27 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     }
   });
   function walkOutside(){
-    if(section.id==='entry'&&!passage&&dist(p,venue.entryLocal)<.32){close();return}
+    if(section.id==='entry'&&!connector&&dist(p,venue.entryLocal)<.025){close();return}
     takeOver();trip={id:'entry',exit:true};
-    if(passage){passage.auto=-1;return}
     guide();notice('Following signs to the street. Use the walking pad to take over.');
   }
-  function close(){
+  function close(detaching=false){
     if(!alive)return;save();alive=false;cancelAnimationFrame(frameId);arcade?.();clear();plan.destroy();
     window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',clear);window.removeEventListener('resize',plan.paint);
     window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',onHide);
     try{localStorage.removeItem('ld-public-room')}catch{}
     // Retain the lateral position and heading at the exit. The exterior and
     // interior share the threshold; no trip back to the parked car is implied.
-    const at=placement.toWorld({...p,z:venue.entryLocal.z});
-    bridge?.leave(at);root.remove();onExit();
+    const at=placement.toWorld(p);scene.marker=null;
+    root.remove();if(!detaching){bridge?.leave(at);onExit()}
   }
-  el('.floorOpen').onclick=()=>passage?bridge?.map():plan.open();el('.outside').onclick=walkOutside;
+  el('.switch-lead').onclick=()=>bridge?.switchCharacter();
+  el('.floorOpen').onclick=()=>plan.open();el('.outside').onclick=walkOutside;
   pace.onclick=()=>{jog=!jog;pace.setAttribute('aria-pressed',String(jog));pace.textContent=jog?'Walk':'Jog'};
   async function interact(){
-    if(passage){passage.auto=passage.auto<0?1:-1;trip=null;tour.active=false;return}
     if(!alive||plan.visible||arcade||loadingArcade||!near)return;
     const n=near;takeOver();
-    if(n.to){startPassage(n);return}
+    if(n.to){cross(n);return}
     game.city.stop(venue.id,stopKey(section.id,n));
     if(n.action==='arcade'){
       clear();loadingArcade=true;
@@ -224,7 +212,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
       return;
     }
     if(n.focus){p.a=Math.atan2(n.focus.x-p.x,p.z-n.focus.z);if(Number.isFinite(n.focus.y))p.pitch=Math.max(-.45,Math.min(.5,Math.atan2(n.focus.y-1.59,Math.max(1,dist(p,n.focus)))))}
-    scene.present?.(n,simTime);audio?.venueSound?.(venue.type,'use');
+    scene.present?.(n,bridge?.time()??simTime);audio?.venueSound?.(venue.type,'use');
     notice((n.action?game.city.use(n.action,venue):'')||n.message||n.label,7);use.blur();
   }
   use.onclick=interact;
@@ -233,21 +221,21 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     if(k==='tab'||(plan.visible&&document.activeElement?.tagName==='SELECT'&&k!=='escape'&&k!=='m'))return;
     if((k==='enter'||k===' ')&&document.activeElement?.tagName==='BUTTON')return;
     e.stopImmediatePropagation();e.preventDefault();if(e.type==='keyup'){held.delete(k);return}if(e.repeat)return;
+    if(k==='v'){bridge?.switchCharacter();return}
     if(k==='escape'){if(plan.visible){plan.close();return}walkOutside();return}
-    if(k==='m'){if(passage)bridge?.map();else if(plan.visible)plan.close();else plan.open();return}if(plan.visible)return;
+    if(k==='m'){if(plan.visible)plan.close();else plan.open();return}if(plan.visible)return;
     if(k==='e'||k===' '){interact();return}
     if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)){takeOver();held.add(k)}
   }
   function padMove(e){if(e.pointerId!==padId)return;const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.37),y=(r.top+r.height/2-e.clientY)/(r.height*.37),m=Math.max(1,Math.hypot(x,y));joyX=x/m;joyY=y/m;knob.style.transform='translate('+joyX*23+'px,'+(-joyY*23)+'px)'}
   pad.onpointerdown=e=>{if(padId!==null)return;e.preventDefault();takeOver();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e)};pad.onpointermove=padMove;
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===padId){padId=null;joyX=joyY=0;knob.style.transform=''}};
-  canvas.onpointerdown=e=>{if(look)return;if(!passage)takeOver();e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};
-  canvas.onpointermove=e=>{if(look?.id!==e.pointerId)return;if(passage)passage.heading+=horizontalLook(e.clientX-look.x,.006);else p.a+=horizontalLook(e.clientX-look.x,.006);p.pitch=Math.max(-.78,Math.min(.78,p.pitch+verticalLook(e.clientY-look.y,.0046)));look.x=e.clientX;look.y=e.clientY};
+  canvas.onpointerdown=e=>{if(look)return;takeOver();e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};
+  canvas.onpointermove=e=>{if(look?.id!==e.pointerId)return;p.a+=horizontalLook(e.clientX-look.x,.006);p.pitch=Math.max(-.78,Math.min(.78,p.pitch+verticalLook(e.clientY-look.y,.0046)));look.x=e.clientX;look.y=e.clientY};
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(look?.id===e.pointerId)look=null};
   function frame(now){
     if(!alive)return;const dt=stamp?Math.max(0,Math.min(.12,(now-stamp)/1000)):0;stamp=now;
     if(!root.hidden&&!plan.visible&&!document.hidden&&!arcade&&!loadingArcade){
-      if(passage){simTime+=dt;travelPassage(dt,now);frameId=requestAnimationFrame(frame);return}
       if(pending)guide();
       simTime+=dt;if(simTime>nextSound){audio?.venueSound?.(venue.type,soundIndex++);nextSound=simTime+3.8+Math.random()*2.6}
       const arrival=bridge?.arrival?.input.read();
@@ -255,7 +243,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
       let dx=0,dz=0;
       if(trail&&target){
         const q=trail[next];
-        if(!q){finishLeg();if(!alive)return;if(passage){frameId=requestAnimationFrame(frame);return}}
+        if(!q){finishLeg();if(!alive)return;}
         else{
           const d=dist(p,q),m=Math.min(d,dt*speed);
           if(d<.025)next++;
@@ -266,17 +254,30 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
         p.a+=(Number(held.has('arrowright'))-Number(held.has('arrowleft')))*dt*1.75;
         dx=(Math.sin(p.a)*f+Math.cos(p.a)*s)*v;dz=(-Math.cos(p.a)*f+Math.sin(p.a)*s)*v;
       }
-      const start={x:p.x,z:p.z},sub=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.14));for(let i=0;i<sub;i++)move(scene,p,dx/sub,dz/sub);
-      if(section.id==='entry'&&!trail&&dz>0&&Math.abs(p.x-venue.entryLocal.x)<(venue.entryLocal.width||2.1)*.47&&p.z>=venue.entryLocal.z-.085){bridge?.captureExit?.(held,padId,pad,joyX,joyY);close();return}
+      const start=placement.toWorld(p),step=walk.advance(placement,p,dx,dz);
+      if(step.place!==placement){
+        if(target?.kind==='connector')dropTrail();
+        showSection(step.place);pending=!!trip||tour.active;
+      }
+      p.x=step.local.x;p.z=step.local.z;connector=step.link||null;
+      if(connector)root.dataset.passage=connector.a===section.id?connector.b:connector.a;
+      else delete root.dataset.passage;
+      const feet=placement.toWorld(p),moved=dist(feet,start);
+      p.walking=moved>.001;
+      if(p.walking){
+        p.step+=moved*5.3;p.facing=Math.atan2(feet.x-start.x,start.z-feet.z)-placement.a;
+        if(tour.active)tour.metres+=moved;
+      }
+      if(section.id==='entry'&&!trail&&dz>0&&Math.abs(p.x-venue.entryLocal.x)<(venue.entryLocal.width||2.1)*.47&&p.z+dz>=venue.entryLocal.z-.001){
+        p.z=venue.entryLocal.z;
+        bridge?.captureExit?.(held,padId,pad,joyX,joyY);close();return
+      }
       sync();const outdoorButton=el('.outside'),byDoor=section.id==='entry'&&dist(p,venue.entryLocal)<.32;
       outdoorButton.textContent=byDoor?'Exit':'Walk to exit';
-      const moved=dist(p,start);p.walking=moved>.001;if(p.walking){p.step+=moved*5.3;if(tour.active)tour.metres+=moved}
       if(trail&&Math.hypot(dx,dz)>.01){noProgress=p.walking?0:noProgress+dt;if(noProgress>1){takeOver();notice('Path obstructed. Choose another approach.')}}
       const service=nearest(scene,p),gates=scene.gates||[];
-      if(arrivedGate&&dist(arrivedGate,p)>3)arrivedGate=null;
       const gate=gates.reduce((best,g)=>dist(g,p)<2.12&&(!best||dist(g,p)<dist(best,p))?g:best,null);
       near=gate&&(!service||dist(p,gate)<dist(p,service))?gate:service;
-      if(gate&&gate!==arrivedGate&&!trail&&!trip&&!tour.active&&p.walking&&dist(gate,p)<.86){startPassage(gate);near=null;frameId=requestAnimationFrame(frame);return}
       const price=near?.action?game.city.price(near.action,venue):0;
       const label=near?(near.to?'Enter '+byId.get(near.to).name:near.label+(price?' · $'+price:'')):'';
       if(use.textContent!==label){use.hidden=!near;use.textContent=label}
@@ -284,21 +285,15 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
       const status=n?(tour.active?'Tour · ':'Walking to ')+(n.to?byId.get(n.to).name:n.name||n.zone||n.label||section.name):near?(near.zone||near.label||byId.get(near.to)?.name):'$'+Math.floor(game.cash)+' · '+(campus.sections.length>1?'Explore on foot':venue.area);
       if(subtitle.textContent!==status)subtitle.textContent=status;
       if(now>msgUntil)msg.hidden=true;if(simTime>7)el('.room-hint').hidden=true;
-      if(now-drawAt>=31){paint(p,simTime,false);drawAt=now}
       if(now>saveAt){save();saveAt=now+8000}
     }
     frameId=requestAnimationFrame(frame);
   }
   function onHide(){clear();if(document.hidden)save()}
   const remembered=resume?.id===venue.id?resume:null;
-  const existing=byId.has(remembered?.section);
-  enter(existing?remembered.section:campus.sections[0].id,null,existing?remembered:null);
-  if(existing&&remembered.layoutVersion===layoutVersion&&remembered.passage){
-    const gate=scene.gates?.find(g=>g.to===remembered.passage.to);
-    if(gate)startPassage(gate,remembered.passage,0);
-  }
+  begin(remembered);
   window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',onHide);
   window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);window.addEventListener('blur',clear);window.addEventListener('resize',plan.paint);
   document.getElementById('app').append(root);root.tabIndex=-1;root.focus({preventScroll:true});game.city.visit(venue.id);frameId=requestAnimationFrame(frame);
-  return close;
+  return {detach:()=>close(true)};
 }

@@ -6,7 +6,7 @@ import {suitcaseMesh} from './hotel-luggage.js';
 const TAU=2*Math.PI, geometry=new Map();
 const hues=['#b57c5d','#dba986','#825637','#c39172','#9f6d4b'];
 const hairs=['#382a24','#43342c','#292627','#5b4133','#5b5147'];
-const armedPoses=new Set(['aim','fire','reload']);
+const armedPoses=new Set(['aim','fire','reload','driveFire']);
 const actionPoses=new Set(['drive','ride','pull','eject','down','rise','board','unboard','punch','block','hit','restrain','surrender',...armedPoses,...combatPoseNames]);
 const fists=new Set(['punch','jab','cross','hook','bodyshot','uppercut','frontkick','stomp','block']);
 const poseOf=p=>p.carryParcel&&!p.swimming&&(!p.pose||p.pose==='walk'||p.pose==='idle'||p.pose==='watch')?'carry':p.pose||'idle';
@@ -314,7 +314,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
     return state;
   }
   const phase=p.walk||time*2.15+((p.x||0)%4)*.7,beat=Math.sin(phase),glance=Math.sin(time*.81+((p.z||0)%6));
-  const exit=pose==='unboard',ride=pose==='ride',drive=pose==='drive',board=pose==='board',pull=pose==='pull',eject=pose==='eject',rising=pose==='rise',down=pose==='down',collapse=pose==='collapse';
+  const exit=pose==='unboard',ride=pose==='ride',carShot=pose==='driveFire',drive=pose==='drive'||carShot,board=pose==='board',pull=pose==='pull',eject=pose==='eject',rising=pose==='rise',down=pose==='down',collapse=pose==='collapse';
   const fall=collapse?ramp(t,.08,.78):eject?ramp(t,.17,.85):pose==='stumble'?ramp(t,0,1):down?1:rising?1-ramp(t,.13,.94):0;
   const seated=drive||ride?1:exit?1-ramp(t,.13,.92):board?ramp(t,.10,.93):eject?1-ramp(t,.05,.68):0;
   const reach=pull?ramp(t,0,.28)*(1-ramp(t,.70,1)):0;
@@ -323,9 +323,10 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const impact=collapse?Math.sin(Math.PI*ramp(t,.70,1))*.042:eject?Math.sin(Math.PI*ramp(t,.66,1))*.075:0;
   const melee=pose==='punch',guard=pose==='block'||pose==='restrain',hit=pose==='hit';
   const aiming=pose==='aim'||pose==='fire',reload=pose==='reload';
-  const aimPitch=aiming&&Number.isFinite(p.aimPitch)?Math.max(-1.02,Math.min(.65,p.aimPitch)):0;
+  const seatTurn=carShot?Math.max(-1.20,Math.min(1.20,p.aimYaw||0)):0;
+  const aimPitch=(aiming||carShot)&&Number.isFinite(p.aimPitch)?Math.max(-1.02,Math.min(.65,p.aimPitch)):0;
   const jab=melee?ramp(t,.16,.38)*(1-ramp(t,.40,.89)):0,windup=melee?Math.sin(Math.PI*ramp(t,0,.22)):0;
-  const recoil=pose==='fire'?Math.sin(Math.PI*ramp(t,0,.67)):0;
+  const recoil=pose==='fire'||carShot?Math.sin(Math.PI*ramp(t,0,.67)):0;
   const flinch=hit?Math.sin(Math.PI*ramp(t,0,.95)):0;
   const load=reload?Math.sin(Math.PI*t):0,weight=melee||guard||aiming||reload?.085:0;
   const exitStep=exit?Math.sin(Math.PI*t):0,doorSide=p.doorSide||-1;
@@ -338,16 +339,17 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const rootPitch=fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,.041*gait*beat+.13*windup-.27*jab,fall*.105+sway+.15*flinch-.13*exitStep*doorSide,
     .011*gait*beat,-.371*seated-.68*fall-.22*crouch-.045*reach-weight-.017*gait*(1+Math.cos(phase*2))+impact,0);
-  joint(m,33,0,j[33],.008*breath+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,-.115*gait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55+.09*flinch);
+  joint(m,33,0,j[33],.008*breath+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn-.115*gait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55+.09*flinch);
   const gaze=(pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
   joint(m,32,33,j[32],.021*breath+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
-    gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall);
+    .25*seatTurn+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall);
   for(let side=0;side<2;side++){
     const sign=side===0?-1:1,cycle=phase+side*Math.PI;
-    const stride=gait*Math.sin(cycle),swing=gait*Math.max(0,Math.sin(cycle+.84)),brace=Math.sin(Math.PI*fall);
+    const lateral=aiming?Math.sin(p.strideAngle||0):0;
+    const stride=gait*Math.sin(cycle)*(aiming?Math.cos(p.strideAngle||0):1),swing=gait*Math.max(0,Math.sin(cycle+.84)),brace=Math.sin(Math.PI*fall);
     const thigh=(.56+.16*run)*stride+swim*(.22+.24*Math.sin(cycle))+1.49*seated+.48*crouch+.37*fall+(down?.027*breath:0)+.67*weight+(melee?(side?.13:-.17)*jab:0)+exitStep*(sign===doorSide?.33:-.20);
     const knee=-(.71+.39*run)*swing-swim*(.32+.30*Math.max(0,Math.sin(cycle+.5)))-1.63*seated-.99*crouch-fall*(side?.40:.63)-1.13*weight-exitStep*(sign===doorSide?.17:.42);
-    joint(m,10+side,0,j[10+side],thigh,0,sign*(.025*gait+fall*(side?.17:.28)+.04*seated+.26*exitStep*(sign===doorSide?1:.4)));
+    joint(m,10+side,0,j[10+side],thigh,0,.42*lateral*gait*Math.sin(cycle)+sign*(.025*gait+fall*(side?.17:.28)+.04*seated+.26*exitStep*(sign===doorSide?1:.4)));
     joint(m,14+side,10+side,j[14+side],knee,0,0);
     joint(m,34+side,14+side,j[34+side],-.33*stride+.25*swing+.12*seated,0,0);
     let upper=-stride*(.46+.24*run),elbow=.035+run*.74+.28*Math.max(0,-stride),spread=.012*sign;
@@ -382,10 +384,12 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
       if(pose==='restrain'){upper+=.48;elbow-=.9;inward=sign*.22}
     }
     if(aiming||reload){
+      upper-=.8*(-stride*(.46+.24*run));
       upper+=(side?1.31:1.08)+.77*aimPitch;elbow+=side?.29:.58;inward=side?-.31:.48;
       upper+=recoil*.15-load*(side?.23:.68);elbow+=recoil*.09+load*(side?.72:1.12);
       spread+=sign*(.024+.13*load);
     }
+    if(carShot&&side){upper=1.37+.72*aimPitch+.13*recoil;elbow=.24+.12*recoil;inward=.32*seatTurn-.14;spread=.045}
     if(pose==='surrender'){
       const up=ramp(t,0,1);
       // Elbows open to the side and bent forearms rise beside the head.

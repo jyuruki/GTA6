@@ -25,7 +25,7 @@ function fountain(k,x,z){
     for(let j=0;j<6;j++){
       const u=j/6,v=(j+1)/6;
       const point=(t,w)=>[x+cs*(.33+1.39*t)-sn*w,1.33+.99*Math.sin(t*Math.PI)-.81*t,z+sn*(.33+1.39*t)+cs*w];
-      const pts=[point(u,-.015),point(v,-.015),point(v,.015),point(u,.015)];g.face(pts,i%2?'#b2d4c7':'#d7e8d6',{emit:true});segments.push(g.faces.at(-1));
+      const pts=[point(u,-.015),point(v,-.015),point(v,.015),point(u,.015)];g.face(pts,i%2?'#b2d4c7':'#d7e8d6',{emit:true});const jet=g.faces.at(-1);jet.changingColor=true;segments.push(jet);
     }stream.push(segments);
   }
   k.anim.push(t=>{for(let i=0;i<8;i++)for(let j=0;j<6;j++)stream[i][j].col=Math.floor(t*11+i+j)%6===0?'#edf0d7':'#afd1c7'});
@@ -91,7 +91,7 @@ export function buildMall(k,name){
   actor(8.27,-10.02,'#caa76a','watch',0);
   const film=k.atlas(368,150,(c,w,h)=>movieFrame(c,w,h,0)),fc=film.getContext('2d');let last=-1,showStart=0;
   k.solid(16.74,-14.61,8.27,.23,3.57,'#574d54');plaque(16.74,2.32,-14.46,7.4,2.47,film);
-  k.anim.push(t=>{if(fc&&t-last>=.14){last=t;movieFrame(fc,film.width,film.height,t-showStart)}});
+  k.anim.push(t=>{if(fc&&t-last>=.14){last=t;movieFrame(fc,film.width,film.height,t-showStart);film.artVersion=t}});
   for(const z of [-10.42,-7.62])for(const x of [14.36,19.14])k.seat(x,z,3,'#9e686a',-1);
   actor(19.14,-10.42,'#8496a1','sit',0);
   node(16.74,-8.45,'Watch the short film','Now showing: Night Ferry, an original coastal short.',null,'Beacon Cinema',{x:16.74,z:-14.46,y:2.32});
@@ -127,6 +127,6 @@ export function buildMall(k,name){
   k.glazing(-21.83,.38,6.1,2.45,'left');
   const scene=k.finish(bounds,{x:8,z:13.4,a:0},
     ['Lantern Coffee','Beacon Cinema','Pulse Arcade','Atrium directory','Cay Kitchen','Palmetto Living','Sound Shelf','Tidal Pages','Loom']);
-  scene.present=(n,t)=>{if(n.zone==='Beacon Cinema'&&fc){showStart=t;last=-1;movieFrame(fc,film.width,film.height,0)}};
+  scene.present=(n,t)=>{if(n.zone==='Beacon Cinema'&&fc){showStart=t;last=-1;movieFrame(fc,film.width,film.height,0);film.artVersion=t}};
   return scene;
 }

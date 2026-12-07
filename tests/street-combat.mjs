@@ -10,7 +10,7 @@ const tick=(g,seconds)=>{for(let i=0;i<Math.ceil(seconds*60);i++)g.update(1/60)}
 test('street combat uses camera aim, line of sight and one shared magazine for rival and civilian hits',()=>{
   const g=createGame(world);g.start('free');const gear=createLoadout(g,world,()=>{});
   try{
-    assert.equal(gear.fire(),false);g.act('interact');assert.equal(gear.fire(),false);finishVehicleTransition(g);
+    assert.equal(g.canFight,false);g.act('interact');assert.equal(gear.fire(),false);finishVehicleTransition(g);
     Object.assign(g.player,{x:54,z:63,a:Math.PI});
     const people=g.people.filter(p=>p.life);assert(people.length>=3);
     const [behindWall,visible,farther]=people;
@@ -74,5 +74,43 @@ test('camera projection and tapping prefer the requested visible pedestrian, nev
     assert.equal(g.aimTarget('sidearm',{heading:0,aspect:.5,project:projection,focus:second}),second);
     assert.notEqual(g.aimTarget('sidearm',{heading:0,aspect:.5,project:projection,focus:wall}),wall);
     assert.notEqual(g.aimTarget('sidearm',{heading:0,aspect:.5,focus:first,project:(p,h)=>p===first?null:projection(p,h)}),first);
+  }finally{g.destroy()}
+});
+
+test('the player can fire repeatedly while strafing and backpedalling without turning the sight',()=>{
+  const g=createGame(world);g.start('free');const gear=createLoadout(g,world,()=>{});
+  try{
+    g.act('interact');finishVehicleTransition(g);
+    Object.assign(g.player,{x:-75,z:82,a:0});
+    const actor=g.people.find(p=>p.lead===g.protagonist);
+    for(const [moveX,moveY] of [[1,0],[0,-1]]){
+      const start={...g.player};let shots=0;
+      for(let i=0;i<60;i++){
+        if(gear.fire({heading:0}))shots++;
+        g.update(1/60,{moveX,moveY,viewAngle:0});
+      }
+      assert(shots>=2);assert(Math.hypot(g.player.x-start.x,g.player.z-start.z)>5);
+      assert(Math.abs(g.player.a)<.01);assert(['fire','aim'].includes(actor.pose));
+      assert(Math.abs(Math.abs(actor.strideAngle)-(moveX?Math.PI/2:Math.PI))<.03);
+    }
+    assert(gear.reload());g.update(.1,{moveY:1});gear.tick(1.1);assert.match(gear.ammo,/12 \/ /);
+  }finally{g.destroy()}
+});
+
+test('a moving driver fires their sidearm independently of the vehicle heading and has a seated firing pose',async()=>{
+  const {seatedActors}=await import('../vehicle-cabin.js');
+  const g=createGame(world);g.start('free');const gear=createLoadout(g,world,()=>{});
+  try{
+    const car=g.vehicle;g.cars.splice(0,g.cars.length,car);
+    Object.assign(car,{x:0,z:55,a:0,speed:8});g.update(.1,{throttle:1});
+    const start=g.player.z;
+    assert(gear.fire({heading:Math.PI/2,pitch:.12}));assert.match(gear.ammo,/11 \/ 36/);
+    assert.equal(car.a,g.player.a);assert(Math.abs(car.shotHeading-Math.PI/2)<.02);
+    const seat=seatedActors(car,[0,9,0],{height:0,bank:0,pitch:0},0,g.time);
+    assert.equal(seat[0].pose,'driveFire');assert.equal(seat[0].lead,g.protagonist);
+    for(let i=0;i<48;i++)g.update(1/60,{throttle:1});
+    assert(g.player.z<start-4);assert(Math.abs(car.a)<.01);
+    assert.equal(seatedActors(car,[0,9,0],{height:0,bank:0,pitch:0},0,g.time)[0].pose,'drive');
+    assert.equal(g.fireWeapon('mediator',{heading:0}),false);assert.equal(g.punch({heading:0}),false);
   }finally{g.destroy()}
 });

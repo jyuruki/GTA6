@@ -57,7 +57,7 @@ There are 48 original free-ranging animal species across woodland, marsh, prairi
 
 The zoo and aquarium each have 14 modeled species. Keeper stops, viewing rails and visitor groups share the paths. At Sundown the whole walk is outdoors, with small shelters along the way. At Blue Current the 10-metre tunnel passes between the shark and reef bays. [Zoo waterhole](docs/zoo-waterhole.webp) · [Aquarium welcome hall](docs/aquarium-atrium.webp) · [Reef viewing window](docs/aquarium-reef.webp)
 
-All 13 public venues occupy ground-level plots on their own streets. Walk through a rear doorway to reach the next hall or garden. The hotel, marina office, club and apartment also open onto their actual streets. **Floor plan → World map** shows your world position throughout a visit. [Mall, hospital and precinct floor plans](docs/civic-floor-plans.webp)
+All 13 public venues occupy ground-level plots on their own streets. Keep walking through the front door, the connecting hall and into the next gallery or garden. The street camera stays behind your character. You can turn around in a passage and look back the way you came. The hotel, marina office, club and apartment use the same street view. **Floor plan → World map** shows your world position throughout a visit. [Watch the walk from the street to the reef gallery](docs/aquarium-walk.mp4) · [Mall, hospital and precinct floor plans](docs/civic-floor-plans.webp)
 
 After parking, exit the car and walk to the signed public entrance. Inside, push the thumb pad up to walk forward. Drag the scenery up to look up and down to look down. The same look gestures work on foot, in the car and through the field camera. The standard indoor pace is **1.45 m/s**. The **Jog** button switches to **4.6 m/s**. On the keyboard, use WASD to walk or hold Shift to jog.
 
@@ -108,11 +108,13 @@ The waterfront has local workers and customers who carry crates, handle lines an
 | Handbrake | Hold the lever beside the pedals | Space |
 | Walk or run | Use the stick and hold Run to sprint | WASD or arrows, Space to sprint |
 | Enter, exit or interact | Stop and tap the contextual action button | E |
-| Shoot or reload on foot | Tap a person to select them or drag to aim. Tap **Shoot** or **Reload**. | F / R |
+| Shoot while walking or running | Use the stick with one thumb and hold **Shoot** with the other. Tap a person to select them or drag to aim. Tap **Reload** to change magazines. | Move with WASD or arrows and hold F. R reloads. |
+| Shoot from a road car | Hold **Shoot** while using the pedals or steering. The driver uses their sidearm. | Hold X while driving. |
+| Switch between Jason and Lucia | Tap the active character’s name on the HUD, or **Switch** inside a building. **Journal → Player** shows the other character’s location and can find their initial on the map. | V |
 | Light combo or stomp | Tap **Punch** in succession. Tap **Stomp** when the opponent is down and within reach. | Q |
 | Heavy strike or guard | Tap **Heavy**. Hold **Guard** to block. | J / hold G |
 | Talk to a nearby resident | Tap **Talk** beside the person | T |
-| Surrender to an approaching officer | Tap **Surrender** when an officer gets close on foot | H |
+| Surrender at one or two stars | Tap **Surrender** when an officer gets close on foot | H |
 | Look around | Drag up to look up and down to look down. **Settings → Horizontal look** reverses left and right. | Drag with the mouse |
 | Open the atlas or pause | Tap the map or pause icon | M or Escape |
 
@@ -130,11 +132,11 @@ Pedestrians, venue visitors and vehicle occupants share an articulated human mod
 
 Approach an occupied car on foot and tap **Enter**. The vehicle slows, your character moves to the driver’s door, pulls the driver out and gets behind the wheel. The displaced driver falls, gets up and moves off. [Watch the in-game takeover](docs/vehicle-takeover.mp4).
 
-When you park and exit, the driver and companion each reach for a door, swing their legs out and stand beside the car. They climb back through the doors when you return. The animation checks for space beside the car. The latch sound was created with ElevenLabs Sound Effects through fal. [Watch the in-game exit and re-entry](docs/vehicle-doors.mp4).
+Jason and Lucia start free roam in different places. Switching hands control to the other character at their own location. Each keeps their vehicle, health, wallet, ammunition and wanted case across switches and reloads. In shared story scenes they can travel together. When you park and exit, everyone riding along reaches for their own door, swings their legs out and stands beside the car. The animation checks for space beside the car. The latch sound was created with ElevenLabs Sound Effects through fal. [Watch the in-game exit and re-entry](docs/vehicle-doors.mp4).
 
 Police patrol the streets before a crime is reported. The first assignment follows a seven-second radio delay. A patrol within 500 metres by road gets priority. Otherwise, dispatch considers the drive from the other available units, including reserves at precincts. Watch the minimap for responding cruisers. They drive to the call, search the last known location and return to duty when the search ends.
 
-Officers park, get out and approach on foot. The arrest meter starts on contact. **Surrender** raises your hands when an officer is within nine metres. In free roam, you leave a nearby precinct after paying up to $25 per star for surrender or $50 per star for a forced arrest. Your active job and parked car are saved. Arrest during a story episode offers the checkpoint retry.
+At one or two stars, officers can arrest you. **Surrender** raises your hands when an officer is within nine metres. Officers can return fire after a shot. From three stars upward, the arrest meter and surrender option close. The responding officers dismount, aim and fire when they have a clear view. Moving out of the line of fire or behind a building can break contact. Dispatch aims for one, two, four, six and ten responding units as the wanted level rises. Reinforcements drive in over time. In free roam, you leave a nearby precinct after paying up to $25 per star for surrender or $50 per star for a forced arrest. Your active job and parked car are saved. Arrest during a story episode offers the checkpoint retry.
 
 New ambient traffic enters the statewide simulation on distant roads or outside the current and recently viewed streets. Close cars stay present when you turn the camera. The same checks follow the chase camera, the field camera and street views through open doors.
 

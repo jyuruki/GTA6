@@ -97,12 +97,12 @@ export function createMarinaOuting(site,game){
       if(!site)return '';
       if(state.atOffice&&(phase===-1||phase===0||phase===5))return 'Enter dock office';
       if(phase===3&&seaCar())return !hooked?'Hook sample line':haulTime>=1.6?'Haul sample':'Winching…';
-      if(!v&&phase===1&&boat&&(near(boat,7.4)||near(site.boarding,5.3)&&distance(boat,site.boarding)<8))return 'Board marina launch';
+      if(!v&&phase===1&&boat&&!boat.inactiveLead&&(near(boat,7.4)||near(site.boarding,5.3)&&distance(boat,site.boarding)<8))return 'Board marina launch';
       if(seaCar()&&phase===2&&near(site.pickup,10)&&Math.abs(v.speed)<3.5)return 'Hand over helm';
       if(seaCar()&&phase===4&&near(site.berth,9)&&Math.abs(v.speed)<3.5)return 'Tie up';
-      if(!v&&site.planeBoarding&&near(site.planeBoarding,3.2)&&distance(plane,site.planeBoarding)<10)return 'Board floatplane';
+      if(!v&&!plane?.inactiveLead&&site.planeBoarding&&near(site.planeBoarding,3.2)&&distance(plane,site.planeBoarding)<10)return 'Board floatplane';
       if(v===plane&&plane&&site.planeBoarding&&near(site.plane,9)&&(v.y||0)<.8&&Math.abs(v.speed)<2)return 'Step onto float dock';
-      if(!v&&near(site.boarding,3.8)&&distance(boat,site.boarding)<8)return 'Board marina launch';
+      if(!v&&!boat?.inactiveLead&&near(site.boarding,3.8)&&distance(boat,site.boarding)<8)return 'Board marina launch';
       if(seaCar()&&near(site.berth,7)&&Math.abs(v.speed)<2)return 'Step onto pier';
       return '';
     },

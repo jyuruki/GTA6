@@ -1,0 +1,113 @@
+import {geometry,atlas,buildLegacyScene} from './interior.js';
+import {legacyPlacement} from './legacy-sites.js';
+import {loadCampus} from './venue-campus.js';
+import {openFloor} from './venue-routes.js';
+
+const legacyKinds=['hotel','marina','apartment','club'];
+const lift=.14;
+
+export function worldSection(scene,place){
+  const base=place.toWorld({x:0,z:0});
+  return {scene,place,x:base.x,y:base.y+lift,z:base.z,c:Math.cos(base.a),s:Math.sin(base.a),lastAnimation:-Infinity};
+}
+function distanceToSection(place,world){
+  const p=place.toLocal(world),[l,r,n,s]=place.bounds;
+  return Math.hypot(Math.max(0,l-p.x,p.x-r),Math.max(0,n-p.z,p.z-s));
+}
+// Room art is streamed at its surveyed street address. The controller and both
+// street renderers share precisely the same scene, actor rigs and furnishings.
+export function createWalkableWorld(world){
+  const sites=(world.venues||[]).map(kind=>({kind,places:kind.footprints}));
+  for(const kind of legacyKinds){
+    const place=legacyPlacement(world,kind);
+    if(place){const {x,z}=place.entryLocal;place.bounds=[x-15,x+15,z-25,z+1];sites.push({kind,places:[place]})}
+  }
+  function load(site,game){
+    if(site.job)return site.job;
+    site.job=(async()=>{
+      const campus=typeof site.kind==='object'?await loadCampus(site.kind):null;
+      const sections=new Map();
+      function section(id){
+        const current=sections.get(id),returning=site.kind==='marina'&&game.marinaPhase===5;
+        if(current&&current.returning===returning)return current;
+        const place=campus?site.kind.sectionsById.get(id):site.places[0];
+        const scene=campus?campus.sections.find(s=>s.id===id).build(geometry(false),atlas,site.kind):
+          buildLegacyScene(site.kind,{day:game.day,phase:site.kind==='hotel'?game.valetPhase:game.marinaPhase});
+        if(!campus)place.bounds=scene.bounds;
+        const result=worldSection(scene,place);result.returning=returning;result.site=site.kind;
+        sections.set(id,result);return result;
+      }
+      return site.loaded={campus,sections,section};
+    })();
+    site.job.catch(error=>{site.job=null;site.retryAt=performance.now()+8000;console.warn('Could not stream a walkable building',error)});
+    return site.job;
+  }
+  return {
+    async open(kind,game){
+      const site=sites.find(s=>s.kind===kind);
+      if(!site)throw new Error('Unknown building');
+      return load(site,game);
+    },
+    visible(game,time){
+      const result=[];
+      for(const site of sites){
+        const p=game.player;
+        const anchor=site.kind.threshold||site.places[0].threshold;
+        if(Math.hypot(p.x-anchor.x,p.z-anchor.z)>185){
+          site.loaded=site.job=null;continue;
+        }
+        for(const place of site.places){
+          const d=distanceToSection(place,p);
+          if(d>(site.kind.type==='zoo'?42:31))continue;
+          if(!site.loaded){if(!(performance.now()<site.retryAt))load(site,game);continue}
+          if(time<place.artRetryAt)continue;
+          try{
+            const section=site.loaded.section(place.id||'entry');
+            if(time-section.lastAnimation>=1/(d>15?8:20)){
+              section.scene.animate?.(time,place.toLocal(p));section.lastAnimation=time;
+            }
+            result.push(section);
+          }catch(error){
+            place.artRetryAt=time+8;console.warn('Could not prepare nearby room art',error);
+          }
+        }
+      }
+      return result;
+    }
+  };
+}
+
+// The walker's working axes stay parallel across the campus. On a boundary
+// only the coordinates used to look up fixtures and labels change.
+export function campusWalk(venue,sectionFor){
+  function insideLink(world,link){
+    const [a,b]=link.points,dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+    const x=world.x-a.x,z=world.z-a.z,along=(x*dx+z*dz)/len;
+    return along>=-.03&&along<=len+.03&&Math.abs(x*dz-z*dx)<1.55*len;
+  }
+  function where(world,place){
+    const candidates=[place,...venue.footprints.filter(p=>p!==place)];
+    for(const next of candidates){
+      if(distanceToSection(next,world)>1e-7)continue;
+      const local=next.toLocal(world);
+      let scene;
+      try{scene=sectionFor(next.id)}catch{return null}
+      if(openFloor(scene,local.x,local.z))return {place:next,local};
+      return null;
+    }
+    const link=venue.links.find(l=>insideLink(world,l));
+    return link?{place,local:place.toLocal(world),link}:null;
+  }
+  function advance(place,p,dx,dz){
+    const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.12));
+    let x=p.x,z=p.z;
+    for(let i=0;i<steps;i++){
+      const u=x+dx/steps,v=z+dz/steps;
+      if(where(place.toWorld({x:u,z}),place))x=u;
+      if(where(place.toWorld({x,z:v}),place))z=v;
+    }
+    const result=where(place.toWorld({x,z}),place);
+    return result||{place,local:{x:p.x,z:p.z}};
+  }
+  return {where,advance};
+}

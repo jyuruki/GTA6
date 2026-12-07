@@ -183,3 +183,7 @@
 @media(pointer:fine) and (min-width:850px){#footActions{bottom:var(--pad);grid-template-columns:repeat(5,auto);grid-template-areas:"punch heavy guard shoot reload"}}
 
 #surrender{pointer-events:auto;min-height:38px;margin:0;background:#533f3b;color:#fff1cf}
+
+#protag.switchLead{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;min-width:64px;padding:2px 8px;border:1px solid #f8e5c74a;border-radius:8px;background:#211b26c9;font:inherit;color:inherit}
+#protag.switchLead span:last-child{color:#ffcb90;font-size:16px}
+#driveShoot{background:#794338e8}
