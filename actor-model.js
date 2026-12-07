@@ -7,16 +7,17 @@ const TAU=2*Math.PI, geometry=new Map();
 const hues=['#b57c5d','#dba986','#825637','#c39172','#9f6d4b'];
 const hairs=['#382a24','#43342c','#292627','#5b4133','#5b5147'];
 const armedPoses=new Set(['aim','fire','reload','driveFire']);
-const actionPoses=new Set(['drive','ride','pull','eject','down','rise','board','unboard','punch','block','hit','restrain','surrender',...armedPoses,...combatPoseNames]);
+const actionPoses=new Set(['attend','drive','ride','pull','eject','down','rise','board','unboard','punch','block','hit','restrain','surrender',...armedPoses,...combatPoseNames]);
 const fists=new Set(['punch','jab','cross','hook','bodyshot','uppercut','frontkick','stomp','block']);
 const poseOf=p=>p.carryParcel&&!p.swimming&&(!p.pose||p.pose==='walk'||p.pose==='idle'||p.pose==='watch')?'carry':p.pose||'idle';
-const meshPose=p=>armedPoses.has(p.pose)?'armed':fists.has(p.pose)?'fists':actionPoses.has(p.pose)?'idle':poseOf(p);
+const fearPoses=new Set(['cower','startled','panicRun']);
+const meshPose=p=>fearPoses.has(p.pose)?'idle':armedPoses.has(p.pose)?'armed':fists.has(p.pose)?'fists':actionPoses.has(p.pose)?'idle':poseOf(p);
 const mix=(a,b,f)=>a.map((n,i)=>n+(b[i]-n)*f);
 const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const unit=a=>{const l=Math.hypot(...a)||1;return a.map(n=>n/l)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function actorKey(p,detail=true){
-  return [p.lead||'',p.officer?'uniform':p.role||'',p.color||'#ca8074',appearanceVariant(p),meshPose(p),detail?1:0].join('/');
+  return [p.lead||'',p.swat?'swat':p.officer?'uniform':p.role||'',p.color||'#ca8074',appearanceVariant(p),p.scale||1,meshPose(p),detail?1:0].join('/');
 }
 export function actorGeometry(p,detail=true){
   const key=actorKey(p,detail);
@@ -56,16 +57,16 @@ export function actorGeometry(p,detail=true){
   const concierge=p.role==='concierge';
   const lucia=p.lead==='Lucia',jason=p.lead==='Jason',cop=!!p.officer,worker=p.role==='deckhand'||p.role==='owner';
   const skin=p.role==='performer'?'#965e47':lucia?'#c48d70':jason?'#d3a07e':hues[skinId],hair=lucia?'#392927':jason?'#513c31':hairs[skinId];
-  const coat=cop?'#33495c':lucia?'#b1574c':jason?'#b5b99e':p.color||'#ca8074';
-  const pants=cop?'#2a3547':lucia?'#456474':jason?'#4a5558':worker?'#566252':['#40535c','#63564d','#4a4850'][seed%3];
+  const coat=p.swat?'#485453':cop?'#33495c':lucia?'#b1574c':jason?'#b5b99e':p.color||'#ca8074';
+  const pants=p.swat?'#364341':cop?'#2a3547':lucia?'#456474':jason?'#4a5558':worker?'#566252':['#40535c','#63564d','#4a4850'][seed%3];
   const pose=meshPose(p),seated=pose==='sit'||pose==='helm',lean=pose==='line'||pose==='fish';
   const base=seated?-.34:0,depth=lean?-.11:0;
   const shoulderY=1.45+base,shoulderZ=depth,hipY=.88+base;
-  const host=p.role==='performer',keeper=p.role==='keeper';
+  const host=p.role==='performer',keeper=p.role==='keeper',gateAgent=p.role==='gateAgent',medic=p.role==='paramedic';
   const slim=lucia||concierge||!cop&&!worker&&!jason&&!host&&seed%4===1;
   const chest=(slim?.204:cop||host?.247:.227)*[1,.96,1.08,.915][profile];
   const hips=(slim?.182:.177)*[.99,1.01,1.08,.99][profile];
-  const outfit=cop||worker||concierge||keeper?'uniform':lucia?'tank':jason?'overshirt':['tee','overshirt','jacket','tank'][seed%4];
+  const outfit=cop||worker||concierge||keeper||gateAgent||medic?'uniform':lucia?'tank':jason?'overshirt':['tee','overshirt','jacket','tank'][seed%4];
   const pivots={0:[0,hipY,0],33:[0,hipY+.08,0]};
   for(const s of [-1,1]){
     const hip=s<0?10:11,shin=s<0?14:15,foot=s<0?34:35;
@@ -174,9 +175,17 @@ export function actorGeometry(p,detail=true){
   pivots[32]=[0,headStart,headZ+.012];
   loft([section(0,1.455+base,depth+.012,.071,.064),section(0,headStart+.067,headZ+.012,.065,.066)],skin,33);
   const style=lucia||concierge?'tie':host?'fade':['crop','waves','bob','part','tie'][(skinId+profile)%5];
-  const cap=cop?'#233948':keeper?'#847951':worker?'#52767c':jason?'#696e55':null;
+  const cap=p.swat?null:cop?'#233948':keeper?'#847951':worker?'#52767c':jason?'#696e55':null;
   sculptHead({face,loft,tube,detail,start:headStart,z:headZ,skin,hair,slim,profile,style,cap,
     shades:host,stubble:jason||(!slim&&!lucia&&skinId%3===2)});
+  if(p.swat){
+    loft([section(0,headStart+.142,headZ+.015,.137,.157),section(0,headStart+.226,headZ+.017,.138,.15),
+      section(0,headStart+.283,headZ+.027,.106,.113),section(0,headStart+.299,headZ+.025,.047,.051)],'#404d50',32);
+    loft([section(0,1.105+base,depth*.35,.193,.163),section(0,1.342+base,depth*.76,.247,.187),
+      section(0,1.420+base,depth,.189,.160)],'#273639',33);
+    box(0,1.311+base,depth-.172,.156,.044,.018,'#bbcebf',33);
+    if(detail)for(const x of [-.116,-.048,.02,.09])box(x,1.161+base,depth-.169,.050,.100,.040,'#49574f',33);
+  }
   if(detail){
     const collar=outfit==='tank'?skin:tint(coat,.83);
     fabricPatch([[-.072,1.475],[-.045,1.452],[0,1.444],[.045,1.452],[.072,1.475]],collar);
@@ -191,6 +200,17 @@ export function actorGeometry(p,detail=true){
       face([[0,1.35,-.155],[.153,1.38,-.131],[.09,1.463,-.12]],'#d5b586');
       box(.127,1.312,-.142,.066,.025,.012,'#e2ca8d');
     }
+    if(gateAgent){
+      tube([-.068,1.46+base,-.116],[.022,1.275+base,-.148],.008,.007,'#b6c4c8',33,4);
+      tube([.071,1.46+base,-.118],[.022,1.275+base,-.148],.008,.007,'#b6c4c8',33,4);
+      box(.022,1.246+base,-.151,.058,.075,.009,'#e1e4d9',33);
+      box(.022,1.258+base,-.157,.035,.018,.007,'#3f7476',33);
+    }
+    if(medic){
+      box(0,1.22+base,depth,.40,.048,.246,'#d5dfaa',33);
+      for(const side of [-1,1])box(side*.132,1.34+base,depth-.12,.048,.19,.025,'#d6dfaa',33);
+      box(.087,1.33+base,depth-.141,.06,.025,.018,'#f3eee5',33);
+    }
     if(worker)for(const s of [-1,1])box(s*.134,1.29+base,depth-.117,.034,.29,.014,'#dfb972');
   }
   for(const s of [-1,1]){
@@ -198,6 +218,8 @@ export function actorGeometry(p,detail=true){
     let elbow=[s*.246,shoulderY-.292,shoulderZ+.013],hand=[s*.235,shoulderY-.534,shoulderZ-.032];
     if(pose==='watch'||pose==='talk'){
       if(s>0){elbow=[.30,shoulderY-.215,depth-.057];hand=[.23,shoulderY-.17,depth-.284]}
+    }else if(pose==='readPass'){
+      elbow=[s*.245,shoulderY-.229,-.02];hand=[s*.089,shoulderY-.140,-.259];
     }else if(pose==='dance'){
       elbow=[s*.36,shoulderY-.12,depth-.05];hand=[s*.43,shoulderY+(s>0?.18:-.02),depth-.18];
     }else if(pose==='phone'&&s>0){
@@ -250,12 +272,27 @@ export function actorGeometry(p,detail=true){
     for(const f of caseFaces)
       face(f.points.map(([x,y,z])=>[x+.332,Math.max(.012,y*co+z*si),.415+z*co-y*si]),f.color);
   }
+  if(pose==='readPass'){
+    const x=.089,y=shoulderY-.127,z=-.267;
+    box(x,y,z,.16,.078,.012,'#f2e7cf',17);
+    box(x-.061,y,z-.009,.026,.078,.01,'#b77755',17);
+    for(let i=0;i<4;i++)box(x+.034+i*.008,y-.012,z-.013,.004,.032,.006,'#4b5957',17);
+  }
+  if(pose==='carryCase'){
+    box(.24,shoulderY-.69,-.04,.18,.26,.36,'#4b665c',17);
+    box(.24,shoulderY-.56,-.04,.07,.04,.18,'#343f3e',17);
+    box(.336,shoulderY-.69,-.04,.012,.045,.14,'#e2e8de',17);
+    box(.337,shoulderY-.69,-.04,.013,.14,.045,'#e2e8de',17);
+  }
   if(pose==='carry'){box(0,shoulderY-.356,depth-.345,.43,.219,.33,'#aa805b');for(const s of [-1,1])box(s*.13,shoulderY-.24,depth-.35,.03,.014,.33,'#e4b877')}
   if(pose==='line')for(let j=0;j<(detail?3:1);j++){
     const points=Array.from({length:9},(_,i)=>[.143+.074*Math.cos(TAU*i/9),shoulderY-.245-.098*(1+Math.sin(TAU*i/9)),depth-.358-j*.012]);
     points.forEach((v,i)=>tube(v,points[(i+1)%points.length],.009,.009,'#d5bb86',0,3));
   }
   const soles=vertices.filter(v=>(v[3]===34||v[3]===35)&&v[1]<.032);
+  if(p.scale&&p.scale!==1){
+    for(const point of [...vertices,...Object.values(pivots)])for(let j=0;j<3;j++)point[j]*=p.scale;
+  }
   const result={vertices,faces,headZ,pivots,soles,key};geometry.set(key,result);return result;
 }
 // The software renderer, indoor scenes and WebGL use the same small palette of
@@ -319,7 +356,8 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const seated=drive||ride?1:exit?1-ramp(t,.13,.92):board?ramp(t,.10,.93):eject?1-ramp(t,.05,.68):0;
   const reach=pull?ramp(t,0,.28)*(1-ramp(t,.70,1)):0;
   const tug=pull?ramp(t,.29,.62)*(1-ramp(t,.62,1)):0;
-  const crouch=rising?Math.sin(Math.PI*t):exit?.53*Math.sin(Math.PI*t):board?Math.sin(Math.PI*t)*.65:0;
+  const fear=pose==='cower'?t:0,startle=pose==='startled'?t:0,panic=pose==='panicRun';
+  const crouch=pose==='attend'?.95*t:fear?.95*fear:rising?Math.sin(Math.PI*t):exit?.53*Math.sin(Math.PI*t):board?Math.sin(Math.PI*t)*.65:0;
   const impact=collapse?Math.sin(Math.PI*ramp(t,.70,1))*.042:eject?Math.sin(Math.PI*ramp(t,.66,1))*.075:0;
   const melee=pose==='punch',guard=pose==='block'||pose==='restrain',hit=pose==='hit';
   const aiming=pose==='aim'||pose==='fire',reload=pose==='reload';
@@ -336,7 +374,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const gait=walking&&!swim?(p.gaitBlend??1)*Math.min(1.38,Math.max(.72,Math.abs(p.speed||2)*.42))*(pose==='carry'?.64:aiming||guard?.55:1):0;
   const dance=pose==='dance'?1:0,breath=Math.sin(time*1.83+((p.x||0)%5));
   const sway=gait*.035*beat+dance*.105*beat;
-  const rootPitch=fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
+  const rootPitch=fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,.041*gait*beat+.13*windup-.27*jab,fall*.105+sway+.15*flinch-.13*exitStep*doorSide,
     .011*gait*beat,-.371*seated-.68*fall-.22*crouch-.045*reach-weight-.017*gait*(1+Math.cos(phase*2))+impact,0);
   joint(m,33,0,j[33],.008*breath+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn-.115*gait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55+.09*flinch);
@@ -359,6 +397,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
       spread=sign*(crawl?.34+.38*Math.sin(cycle):.63+.19*Math.sin(cycle));
     }
     if(pose==='talk'||pose==='watch'){upper+=side?.12*beat:0;elbow+=side?.19*(1+Math.sin(time*1.95)):0;}
+    if(pose==='readPass'){upper+=.09*Math.sin(time*1.2);elbow+=.12+.076*Math.cos(time*1.2);spread+=sign*.018*beat}
     if(pose==='phone'&&side){elbow+=.075*Math.sin(time*1.5);spread+=.028*glance}
     if(pose==='sit'){upper+=.07*Math.sin(time*.92+side);elbow+=.09*Math.sin(time*.83+side*.4)}
     if(pose==='carry'){upper*=.15;elbow=.055+.045*Math.cos(phase*2)}
@@ -390,6 +429,14 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
       spread+=sign*(.024+.13*load);
     }
     if(carShot&&side){upper=1.37+.72*aimPitch+.13*recoil;elbow=.24+.12*recoil;inward=.32*seatTurn-.14;spread=.045}
+    if(pose==='receiveCare'){upper+=side?.44:.67;elbow+=side?1.72:1.23;inward=sign*(side?.62:.42);spread+=sign*.08}
+    if(pose==='attend'){upper+=.85+.10*Math.sin(time*2);elbow+=.70+.12*Math.cos(time*2.4+side);inward=sign*.26}
+    if(fear||startle){
+      const flinch=fear||startle;
+      upper+=flinch*(fear?1.78:1.24);elbow+=flinch*(fear?1.36:1.58);
+      spread+=sign*flinch*(fear?.25:.44);inward+=sign*.34*flinch;
+    }
+    if(panic){elbow+=.59;spread+=sign*.13;upper-=.26*stride;}
     if(pose==='surrender'){
       const up=ramp(t,0,1);
       // Elbows open to the side and bent forearms rise beside the head.

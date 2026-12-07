@@ -46,6 +46,8 @@ export function damageVehicle(vehicle, speed, nx, nz, previousSpeed = 0, point) 
 }
 
 export function restoreVehicleDamage(vehicle, snapshot) {
+  if(typeof snapshot?.parkingBayId==='string')vehicle.parkingBayId=snapshot.parkingBayId;else delete vehicle.parkingBayId;
+  if(['ambulance','parcel','swat'].includes(snapshot?.livery))vehicle.livery=snapshot.livery;else delete vehicle.livery;
   vehicle.damaged = Math.max(0, Math.min(.99, Number(snapshot?.damage) || 0));
   const savedZones = snapshot?.crush;
   const zones = [0, 1, 2, 3].map(i => Math.max(0, Math.min(1, Number(savedZones?.[i]) || 0)));

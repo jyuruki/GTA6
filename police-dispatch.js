@@ -3,6 +3,7 @@
 import {laneCenter} from './road-network.js';
 import {createManeuver} from './road-maneuver.js';
 import {createFootPatrol} from './foot-patrol.js';
+import {createAirSupport} from './police-air.js';
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const heading=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
@@ -20,7 +21,7 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     ['beach','downtown','port','gellhorn','marina','sugar'];
   const stations=[...(world.policeStations||[]),...(world.venues||[]).filter(v=>v.type==='police')];
   const posts=[
-    ...stations.map(s=>({id:s.id+'-reserve',at:s.road,door:s.door,bay:s.bay,station:true})),
+    ...stations.map(s=>({id:s.id+'-reserve',at:s.road,door:s.door,bay:s.bays?.[0]||s.bay,station:true})),
     ...anchors.filter(id=>places.has(id)).map(id=>({id,at:places.get(id)}))
   ];
   // Garage and district-watch shifts exist before a call. In the large map,
@@ -28,7 +29,7 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
   const beats=posts.filter(post=>!post.station);
   if(beats.length>=3){
     for(const station of stations)for(let i=1;i<=3;i++)
-      posts.push({id:station.id+'-garage-'+i,at:station.road,door:station.door,station:true,shift:[-18,32,-34][i-1],extra:true});
+      posts.push({id:station.id+'-garage-'+i,at:station.road,door:station.door,bay:station.bays?.[i],station:true,swat:i!==2,shift:[-18,32,-34][i-1],extra:true});
     if(state)for(const post of beats.filter(p=>['beach','downtown','gellhorn','marina','keys','cuba'].includes(p.id)))
       posts.push({id:post.id+'-second-watch',at:post.at,shift:68,extra:true});
     if(state)for(const post of beats.filter(p=>['beach','downtown','gellhorn','marina'].includes(p.id))){
@@ -44,6 +45,7 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     if(!state)for(const id of ['downtown','beach','port'])
       if(places.has(id))posts.push({id:id+'-second-watch',at:places.get(id),shift:48,extra:true});
   }
+  const air=createAirSupport(world,spatial);
   const foot=createFootPatrol(world,spatial,fleet,rosterChanged,clock);
   let lastKnown=null,radio=0,elapsed=0,unseen=0,custody=0,spotted=false,hadContact=false,surrenderTime=-1,level=0,recentGunfire=0;
   const officers=()=>fleet.filter(v=>v.driver==='police');
@@ -66,11 +68,13 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     for(const shift of (saved?[0]:post.station?[12,-12,20,-20,6,-6]:[20,-20,34,-34,9,-9,0])){
       const along=clamp(closest+shift+(post.shift||0),Math.min(4,edge.length/2),Math.max(4,edge.length-4));
       // Keep extra reserve bays clear of the intersection and its turning lanes.
-      if(post.station&&post.extra&&!saved&&Math.min(along,edge.length-along)<15)continue;
+      if(post.station&&post.extra&&!post.bay&&!saved&&Math.min(along,edge.length-along)<15)continue;
       const pose=saved||(post.bay&&shift===12?post.bay:null)||{x:edge.a.x+along*fx+offset*rx,z:edge.a.z+along*fz+offset*rz,a:a+(side<0?Math.PI:0)};
       if(relief&&!canStream(pose))continue;
-      if(!spatial.canPlace({...pose,style:'police'},fleet,'land')&&!saved)continue;
-      const v=makeCar('police',pose,pose.a,'#344957');
+      const style=post.swat?'van':'police';
+      if(!spatial.canPlace({...pose,style},fleet,'land')&&!saved)continue;
+      const v=makeCar(style,pose,pose.a,post.swat?'#384b4c':'#344957');
+      if(post.swat){v.livery='swat';v.passengerCondition=saved?.passengerCondition}
       v.driver='police';v.postId=post.id;v.officerCondition=saved?.officerCondition;v.policeDuty=saved?.duty||(post.station?'station':'patrol');
       if(post.station)v.stationBay=saved?.home||{...point(pose),a:pose.a};
       v.cruise=8.5+i%5;v.speed=saved?clamp(saved.speed||0,0,32):post.station?0:v.cruise;
@@ -87,7 +91,7 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
       const entry=list?.find(u=>u.id===post.id);
       if(!list||valid(entry)&&Number.isFinite(entry.a)||post.extra&&!saved?.rosterVersion)place(post,i,entry);
     });
-    foot.restore(saved?.foot,officers());
+    air.restore(saved?.aircraft);foot.restore(saved?.foot,officers());
   }
   function patrol(v){
     const near=graph.nearestEdge(v);
@@ -96,6 +100,7 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     delete v.curb;delete v.responsePath;delete v.responseGoal;delete v.responseCheck;delete v.detour;delete v.maneuver;
   }
   function end(){
+    air.resetCase(null);
     for(const f of foot.roster.values())f.engaged=false;
     for(const v of officers())if(v.policeDuty==='response'){
       if(v.officerOnFoot)v.policeDuty='regroup';else patrol(v);
@@ -112,18 +117,19 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
   }
   function caseSnapshot(){
     if(!lastKnown)return null;
-    return {lastKnown:point(lastKnown),radio,elapsed,unseen,custody,surrenderTime,hadContact,recentGunfire,
+    return {...air.caseData(),lastKnown:point(lastKnown),radio,elapsed,unseen,custody,surrenderTime,hadContact,recentGunfire,
       assignedPosts:[...new Set([...officers().filter(v=>v.policeDuty==='response').map(v=>v.postId),
         ...Array.from(foot.roster.values()).filter(f=>f.engaged).map(f=>f.id)])]};
   }
   function snapshot(){
-    return {...caseSnapshot(),rosterVersion:2,
-      units:officers().map(v=>({id:v.postId,...point(v),a:v.a,speed:v.speed,duty:v.policeDuty,officerCondition:v.officerCondition,home:v.stationBay,edge:v.nav?.edge.index})),
+    return {...caseSnapshot(),rosterVersion:2,aircraft:air.snapshot(),
+      units:officers().map(v=>({id:v.postId,...point(v),a:v.a,speed:v.speed,duty:v.policeDuty,officerCondition:v.officerCondition,passengerCondition:v.passengerCondition,home:v.stationBay,edge:v.nav?.edge.index})),
       foot:foot.snap()};
   }
   function resumeCase(saved,heat,player){
     level=clamp(heat,0,5);recentGunfire=clamp(saved?.recentGunfire||0,0,9);custody=level<=2?clamp(saved?.custody||0,0,.99):0;
     surrenderTime=level<=2&&Number.isFinite(saved?.surrenderTime)?clamp(saved.surrenderTime,-1,12):-1;
+    air.resetCase(saved);
     lastKnown=null;radio=elapsed=unseen=0;spotted=hadContact=false;
     if(!heat){end();return}
     if(!valid(saved?.lastKnown)){report(player,heat);return}
@@ -177,10 +183,13 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
   }
   function clearSight(v,p){
     if(gap(v,p)>53)return false;
-    const steps=Math.ceil(gap(v,p)/3);
+    const eye=(v.worldY??((world.heightAt?.(v.x,v.z)||0)+(v.y||0)))+1.58;
+    const head=(p.worldY??((world.heightAt?.(p.x,p.z)||0)+(p.y||0)))+1.48;
+    if(world.roomLineClear?.(v,p,eye,head)===false)return false;
+    const steps=Math.ceil(gap(v,p)/1.4);
     for(let i=1;i<steps;i++){
       const t=i/steps;
-      if(spatial.hit({x:v.x+t*(p.x-v.x),z:v.z+t*(p.z-v.z)},.24))return false;
+      if(spatial.hitAtHeight({x:v.x+t*(p.x-v.x),z:v.z+t*(p.z-v.z)},.12,eye+t*(head-eye)))return false;
     }
     return true;
   }
@@ -188,7 +197,8 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
   // clear its body and any solid wall. An occupied target vehicle is the endpoint.
   function fireLine(from,to,targetCar){
     const d=gap(from,to),n=Math.max(1,Math.ceil(d/.7)),height=world.heightAt||(()=>0);
-    const gunY=height(from.x,from.z)+1.36,targetY=height(to.x,to.z)+(targetCar?1.04:1.22);
+    const gunY=(from.worldY??(height(from.x,from.z)+(from.y||0)))+1.36,targetY=(to.worldY??(height(to.x,to.z)+(to.y||0)))+(targetCar?1.04:1.22);
+    if(world.roomLineClear?.(from,to,gunY,targetY)===false)return false;
     const near=fleet.filter(v=>v!==targetCar&&(!v.y||v.y<2)&&
       v.x>=Math.min(from.x,to.x)-6&&v.x<=Math.max(from.x,to.x)+6&&v.z>=Math.min(from.z,to.z)-6&&v.z<=Math.max(from.z,to.z)+6);
     for(let i=1;i<n;i++){
@@ -341,17 +351,25 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     level=stars;recentGunfire=Math.max(0,recentGunfire-dt);
     if(level>2){custody=0;surrenderTime=-1}
     const active=stars>0&&!!lastKnown;
+    const room=inside&&typeof inside==='object'?world.streamedRoom?.(inside):null;
+    const groundHidden=!!inside&&!room,airHidden=!!inside&&room?.site?.type!=='zoo';
+    const airborneContact=air.tick(dt,stars,lastKnown,player,airHidden);
     if(!active&&!foot.roster.size)return false;
-    spotted=false;
+    spotted=airborneContact;
+    if(airborneContact){lastKnown=point(player);hadContact=true}
     if(active){
       elapsed+=dt;radio-=dt;
       const units=officers(),responding=units.filter(v=>v.policeDuty==='response'&&!v.officerOnFoot?.actor.incapacitated);
       const deployed=Array.from(foot.roster.values());
-      const stranded=deployed.filter(f=>!f.car&&f.engaged&&!f.actor.incapacitated&&gap(f.actor,lastKnown)<50).length;
+      const stranded=deployed.filter(f=>!f.passenger&&!f.car&&f.engaged&&!f.actor.incapacitated&&gap(f.actor,lastKnown)<50).length;
       if(radio<=0&&responding.length+stranded<responseLimit[stars]){
-        const available=units.filter(v=>v.policeDuty!=='response'&&!v.officerOnFoot);
+        const special=responding.filter(v=>v.livery==='swat').length;
+        const wantSpecial=stars>=4&&responding.length>=2&&special<stars-3;
+        const fresh=units.filter(v=>v.policeDuty!=='response'&&!v.officerOnFoot&&!v.passengerOnFoot);
+        const vans=wantSpecial?fresh.filter(v=>v.livery==='swat'):[];
+        const available=vans.length?vans:fresh.filter(v=>v.livery!=='swat'||wantSpecial);
         if(!available.length&&elapsed>35){
-          const i=posts.findIndex(p=>p.station&&!foot.roster.has(p.id)&&!units.some(v=>v.postId===p.id)&&canStream(p.at));
+          const i=posts.findIndex(p=>p.station&&(!p.swat||wantSpecial)&&!foot.roster.has(p.id)&&!units.some(v=>v.postId===p.id)&&canStream(p.at));
           if(i>=0){const relief=place(posts[i],i,null,true);if(relief)available.push(relief);}
         }
         const walker=deployed.filter(f=>!f.engaged&&!f.actor.incapacitated&&gap(f.actor,lastKnown)<48)
@@ -360,16 +378,16 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
         else assign(available,lastKnown);
         radio=backupInterval[stars];
       }
-      inside=inside||(player.worldY||0)>3;
-      for(const v of units)if(v.policeDuty==='response'&&!v.officerOnFoot)respond(v,dt,stars,player,inside,vehicle,impact);
+      for(const v of units)if(v.policeDuty==='response'&&!v.officerOnFoot&&!v.passengerOnFoot)respond(v,dt,stars,player,groundHidden,vehicle,impact);
     }
     let contact=false;
     for(const f of foot.roster.values()){
       const responding=active&&f.engaged;
-      const seen=responding&&!inside&&!f.actor.duel&&!f.actor.fallen&&clearSight(f.actor,player);
+      const seen=responding&&!groundHidden&&!f.actor.duel&&!f.actor.fallen&&clearSight(f.actor,player);
       if(seen){lastKnown=point(player);spotted=hadContact=true;}
       const armed=responding&&surrenderTime<0&&(stars>=3||recentGunfire>0);
       const caught=foot.tick(f,dt,{stars:responding?stars:0,player,vehicle,seen,goal:lastKnown,armed,fireLine,shoot},v=>{
+        if(v.officerOnFoot||v.passengerOnFoot)return;
         if(!responding){patrol(v);return}
         v.policeDuty='response';delete v.responsePath;delete v.curb;
       });
@@ -391,9 +409,9 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     if(spotted)unseen=0;else if(searching)unseen+=dt;
     return unseen>=searchTime;
   }
-  return {populate,report,heardShot,end,snapshot,restore,caseSnapshot,resumeCase,tick,returnToStation,actors:foot.actors,takeCruiser:foot.take,canSurrender,surrender,stationRelease,
+  return {aircraft:air.units,get special(){return officers().filter(v=>v.livery==='swat'&&v.policeDuty==='response').length},populate,report,heardShot,end,snapshot,restore,caseSnapshot,resumeCase,tick,returnToStation,actors:foot.actors,takeCruiser:foot.take,canSurrender,surrender,stationRelease,
     get assigned(){return officers().filter(v=>v.policeDuty==='response'&&!v.officerOnFoot?.actor.incapacitated).length+
-      Array.from(foot.roster.values()).filter(f=>!f.car&&f.engaged&&!f.actor.incapacitated).length},
+      Array.from(foot.roster.values()).filter(f=>!f.passenger&&!f.car&&f.engaged&&!f.actor.incapacitated).length},
     get surrenderTime(){return surrenderTime},
     get custody(){return custody},get escape(){return unseen/searchTime},
     get phase(){return !lastKnown?'':spotted||hadContact&&unseen<1.5?'PURSUIT':unseen>=1.5?'SEARCH':'DISPATCH'}};

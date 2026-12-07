@@ -3,6 +3,10 @@ import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 
 export function roomActor(g,role,x,z,y,yaw,color,pose,detail=true,route=null,scale=1){
   const person={id:'room-'+role+'-'+x+'-'+z,role,x,z,color,pose,walk:0,officer:role==='officer'};
+  if(g.liveActors){
+    g.liveActors.push({...person,a:yaw,y,scale,route});
+    return ()=>{};
+  }
   const mesh=actorGeometry(person,detail),pts=mesh.vertices.map(()=>[0,0,0]);
   const first=g.faces.length;
   let previous=-Infinity,next=-Infinity;

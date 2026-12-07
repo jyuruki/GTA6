@@ -67,9 +67,29 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
   }
   function retreat(p){p.duel={phase:'flee',start:time(),end:time()+4.8}}
   function witnesses(actors,target,radius){
+    const now=time(),major=radius>10,direct=[];
+    const eligible=p=>p!==target&&!p.lead&&!p.rival&&!p.protected&&!p.dutyOfficer&&!isGrounded(p)&&
+      (!p.duel||p.duel.phase==='conversation'||p.duel.phase==='flee'||p.duel.phase==='care');
+    function alarm(p,delay=0){
+      const existing=p.duel?.phase==='flee'?p.duel:null;
+      if(existing?.alarm){
+        existing.end=Math.max(existing.end,now+(major?5:3));
+        return;
+      }
+      const variation=Math.abs(Math.round(p.x*11+p.z*7))%5;
+      engage(p);
+      p.duel={phase:'flee',alarm:true,start:now+delay,end:now+delay+(major?7.3:4.1)+variation*.22,
+        threatX:player.x,threatZ:player.z,reflex:variation,width:variation%2?1:-1};
+    }
     for(const p of actors){
-      if(p===target||p.lead||p.protected||p.rival||p.dutyOfficer||isGrounded(p)||p.duel&&p.duel.phase!=='conversation'||distance(p,player)>radius)continue;
-      if(clear(player,p)){engage(p);retreat(p)}
+      if(!eligible(p)||distance(p,player)>radius||!clear(player,p))continue;
+      alarm(p);direct.push(p);
+    }
+    // People beyond the first group react when someone nearby sees the commotion.
+    for(const p of actors){
+      if(!eligible(p)||p.duel?.alarm||distance(p,player)>radius+9)continue;
+      const witness=direct.find(w=>distance(w,p)<9&&clear(w,p));
+      if(witness)alarm(p,.32+distance(witness,p)*.065);
     }
   }
   function wound(p,amount,pose,heading,forceFall=false){
@@ -127,7 +147,7 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
   function stepActor(p,a,dt,speed){
     for(const offset of [0,.62,-.62,1.38,-1.38]){
       const dir=a+offset,q={x:p.x+Math.sin(dir)*dt*speed,z:p.z-Math.cos(dir)*dt*speed};
-      if(!walkable(q))continue;
+      if(!walkable(q,p))continue;
       p.x=q.x;p.z=q.z;p.a=dir;p.speed=speed;p.walk=(p.walk||0)+dt*speed*1.85;return true;
     }
     p.walk=0;p.speed=0;return false;
@@ -141,7 +161,7 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
       if(p&&u<move.contact&&distance(player,p)>.86){
         const a=bearing(player,p),step=Math.min(dt*4.7,distance(player,p)-.86);
         const q={x:player.x+Math.sin(a)*step,z:player.z-Math.cos(a)*step};
-        if(walkable(q)){player.x=q.x;player.z=q.z}
+        if(walkable(q,player)){player.x=q.x;player.z=q.z}
         action.heading=player.a=a;
       }
       if(u>=move.contact){
@@ -159,11 +179,32 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     const d=p.duel;
     if(!d)return false;
     const now=time(),age=now-d.start,gap=distance(player,p);
+    if(d.phase==='flee'&&d.alarm&&now<d.end){
+      if(age<0)return true;
+      const away=bearing({x:d.threatX,z:d.threatZ},p);
+      const duck=d.reflex===0?1.5:d.reflex===1?.82:.31;
+      if(age<duck){
+        p.pose=d.reflex<2?'cower':'startled';p.walk=0;p.speed=0;p.a=away+Math.PI;
+        p.actionT=clamp(age/.28,0,1);return true;
+      }
+      if(d.reflex===4&&age>3.1&&distance(p,{x:d.threatX,z:d.threatZ})>9){
+        p.pose='phone';p.walk=0;p.speed=0;p.a=away+Math.PI;return true;
+      }
+      p.pose='panicRun';delete p.actionT;
+      if(!stepActor(p,away+d.width*.39,dt,4.1+.20*d.reflex)){
+        p.pose='cower';p.actionT=1;
+      }
+      return true;
+    }
     if(d.phase==='flee'){
       if(now>=d.end||gap>34){delete p.duel;delete p.pose;delete p.actionT;return false}
       delete p.pose;delete p.actionT;stepActor(p,bearing(player,p),dt,4.4);return true;
     }
     p.speed=0;p.walk=0;
+    if(d.phase==='care'){
+      if(now>=d.end){delete p.pose;delete p.duel;delete p.actionT;return false}
+      p.pose=d.pose;p.actionT=1;return true;
+    }
     if(d.phase==='conversation'){
       if(now>=d.end||gap>4||!available()){delete p.pose;delete p.duel;return false}
       p.pose='talk';p.a=bearing(p,player);return true;
@@ -204,7 +245,11 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     if(!guard){playerAction('hitBody',.30,player.a);queued=null}
   }
   function reset(){action=null;guard=false;readyAt=0;lastImpact=null;queued=null;light=heavy=0;chainAt=-10}
-  return {aim,strike,hurt,wound,playerPose,tick,tickActor,reset,
+  function vehicleStrike(p,speed,heading,nearby){
+    wound(p,Math.min(100,Math.round(Math.abs(speed)*3.6)),'vehicle',heading,true);
+    witnesses(nearby,p,17);
+  }
+  return {aim,strike,hurt,wound,vehicleStrike,playerPose,tick,tickActor,reset,
     get lastImpact(){return lastImpact&&time()-lastImpact.time<1.6?lastImpact:null},
     get hit(){return lastImpact!=null&&time()-lastImpact.time<.30},get guarding(){return guard},
     guard(value){guard=!!value;if(guard){action=null;queued=null}},

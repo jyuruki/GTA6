@@ -224,6 +224,13 @@ export function createMaps(world, mini, big){
       for(const car of game.cars)if(car.driver==='police'&&car.policeDuty==='response'&&!car.officerOnFoot)responder(car);
       for(const p of game.people||[])if(p.dutyOfficer&&p.responding)responder(p);
     }
+    if(game.heat>=4)for(const unit of game.policeAir||[]){
+      if(!['launch','enroute','orbit'].includes(unit.phase))continue;
+      const x=px(unit.x),z=pz(unit.z);if(x<-8||z<-8||x>w+8||z>h+8)continue;
+      ctx.save();ctx.strokeStyle='#253548';ctx.fillStyle='#8bd2ee';ctx.lineWidth=2;ctx.translate(x,z);ctx.rotate(unit.a);
+      ctx.beginPath();ctx.ellipse(0,0,3.0,4.0,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,3);ctx.lineTo(0,7);ctx.moveTo(-6,-1);ctx.lineTo(6,-1);ctx.strokeStyle='#f4f2d9';ctx.lineWidth=1.6;ctx.stroke();ctx.restore();
+    }
     if(wide){
       const other=game.switchDestination;
       if(other&&Math.hypot(other.x-p.x,other.z-p.z)*k>12){
@@ -369,5 +376,12 @@ export function createAerial(canvas,world,maps){
  }
  if(frame.target){ctx.strokeStyle='#ffd47a';ctx.lineWidth=.7;ctx.beginPath();ctx.arc(frame.target.x,frame.target.z,3.5,0,Math.PI*2);ctx.stroke()}
  for(const q of frame.items||[])dot(q,.6,'#ffd47a');for(const q of frame.people){if(q.lead)drawWalker(q);else dot(q,.42,q.color||'#ffb198')}
- for(const car of frame.cars){ctx.save();ctx.translate(car.x,car.z);ctx.rotate(car.a);drawCar(car);ctx.restore()}ctx.restore()}
+ for(const car of frame.cars){ctx.save();ctx.translate(car.x,car.z);ctx.rotate(car.a);drawCar(car);ctx.restore()}
+ for(const u of frame.airUnits||[]){
+   if(u.phase==='parked'||Math.hypot(u.x-p.x,u.z-p.z)>90)continue;
+   if(u.beam)dot(u.beam,u.beam.r,'rgba(244,244,192,.32)');
+   ctx.save();ctx.translate(u.x,u.z);ctx.rotate(u.a);ctx.fillStyle='#425b68';ctx.beginPath();ctx.ellipse(0,0,1.25,2.75,0,0,Math.PI*2);ctx.fill();
+   ctx.fillRect(-.23,1,.46,4.6);ctx.rotate(u.rotor);ctx.fillStyle='#a8bebd';ctx.fillRect(-4.8,-.13,9.6,.26);ctx.fillRect(-.13,-4.8,.26,9.6);ctx.restore();
+ }
+ ctx.restore()}
 }

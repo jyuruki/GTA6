@@ -175,16 +175,20 @@ export function tickResident(p,dt,day,time,clear,neighbors){
 
 // Simulation time restarts on reload. Preserve each phase's age and remaining
 // time, including whether the current swing has already made contact.
-const reactionPhases=new Set(['conversation','flee','hit','square','swing','fall']);
+const reactionPhases=new Set(['conversation','flee','hit','square','swing','fall','care']);
 const bounded=(n,max)=>Number.isFinite(n)?Math.max(0,Math.min(n,max)):0;
+function alarmRecord(d){
+  return d.alarm&&[d.threatX,d.threatZ].every(Number.isFinite)?{alarm:true,threatX:d.threatX,threatZ:d.threatZ,
+    reflex:Math.max(0,Math.min(4,d.reflex|0)),width:d.width<0?-1:1}:{};
+}
 export function saveReaction(d,time){
   if(!d||!reactionPhases.has(d.phase))return;
-  return {phase:d.phase,pose:d.pose,age:bounded(time-d.start,8),remaining:bounded(d.end-time,8),
+  return {...alarmRecord(d),phase:d.phase,pose:d.pose,age:bounded(time-d.start,8),remaining:bounded(d.end-time,8),
     nextIn:bounded(d.next-time,2),contact:d.contact===true};
 }
 export function loadReaction(r,time){
   if(!r||!reactionPhases.has(r.phase)||!Number.isFinite(r.age)||!Number.isFinite(r.remaining))return;
-  return {phase:r.phase,pose:r.pose,start:time-bounded(r.age,8),end:time+bounded(r.remaining,8),
+  return {...alarmRecord(r),phase:r.phase,pose:r.pose,start:time-bounded(r.age,8),end:time+bounded(r.remaining,8),
     next:time+bounded(r.nextIn,2),contact:r.contact===true};
 }
 export function residentSnapshot(people,player,time){

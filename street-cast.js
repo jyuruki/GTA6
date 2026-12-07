@@ -3,7 +3,7 @@
 import {hotelGuests} from './beach-frontage.js';
 import {saveReaction,loadReaction} from './street-life.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-export function createStreetCast(world,player,courier,clock,marinaBusy,valetPhase,clear){
+export function createStreetCast(world,player,courier,clock,marinaBusy,valetPhase,clear,servicePeople){
   const records=new Map(),changed=new Set();
   let cast=[],last=-10,previous={x:Infinity,z:Infinity};
   function nearby(){
@@ -11,6 +11,8 @@ export function createStreetCast(world,player,courier,clock,marinaBusy,valetPhas
     if(now-last<.040&&distance(previous,player)<1)return cast;
     last=now;previous={x:player.x,z:player.z};
     let current=courier.actors(player,now);
+    if(servicePeople)current=current.concat(servicePeople());
+    if(world.indoorPeopleAt)current=current.concat(world.indoorPeopleAt(now,player));
     if(world.venuePeopleAt)current=current.concat(world.venuePeopleAt(now,player));
     if(world.keyLento&&distance(world.keyLento.office,player)<210)current=current.concat(world.keyLento.peopleAt(now,marinaBusy()));
     if(world.oceanHotel)current=current.concat(world.oceanHotel.peopleAt(now,valetPhase(),player));
@@ -21,8 +23,9 @@ export function createStreetCast(world,player,courier,clock,marinaBusy,valetPhas
       const id=raw.id;if(!id||seen.has(id))continue;
       seen.add(id);let p=records.get(id);
       if(!p){p={...raw,health:100};records.set(id,p)}
+      if(raw.indoorSite){p.indoorSite=raw.indoorSite;p.roomSection=raw.roomSection;p.scale=raw.scale;p.y=raw.y}
       if(!p.duel&&!p.returning)Object.assign(p,raw);
-      else if(p.duel?.phase==='flee'||p.returning)p.returnGoal={x:raw.x,z:raw.z};
+      else if(p.duel?.phase==='flee'||p.duel?.phase==='care'||p.returning)p.returnGoal={x:raw.x,z:raw.z};
       cast.push(p);
     }
     for(const [id,p] of records){
@@ -36,9 +39,9 @@ export function createStreetCast(world,player,courier,clock,marinaBusy,valetPhas
     for(const p of changed){
       if(distance(p,player)>225)continue;
       if(p.duel){
-        const fleeing=p.duel.phase==='flee';
+        const returning=p.duel.phase==='flee'||p.duel.phase==='care';
         if(combat.tickActor(p,dt))continue;
-        if(fleeing)p.returning=true;
+        if(returning)p.returning=true;
       }
       if(!p.returning){if(p.health===100)changed.delete(p);continue}
       const q=p.returnGoal;if(!q){p.returning=false;continue}
@@ -48,7 +51,7 @@ export function createStreetCast(world,player,courier,clock,marinaBusy,valetPhas
       p.walk=0;p.speed=0;p.pose='watch';
       for(const offset of [0,.6,-.6,1.23,-1.23]){
         const turn=a+offset,next={x:p.x+Math.sin(turn)*step,z:p.z-Math.cos(turn)*step};
-        if(!clear(next))continue;
+        if(!clear(next,p))continue;
         p.x=next.x;p.z=next.z;p.a=turn;p.pose='idle';p.walk=(p.returnStride||0)+step*5;p.returnStride=p.walk;p.speed=1.45;break;
       }
     }
@@ -57,7 +60,7 @@ export function createStreetCast(world,player,courier,clock,marinaBusy,valetPhas
   function snapshot(){
     return [...changed].filter(p=>p.health<100||p.duel||p.returning)
       .sort((a,b)=>distance(a,player)-distance(b,player)).slice(0,128).map(p=>({
-        id:p.id,x:p.x,z:p.z,a:p.a,pose:p.pose,actionT:p.actionT,role:p.role,color:p.color,officer:p.officer,
+        id:p.id,indoorSite:p.indoorSite,roomSection:p.roomSection,y:p.y,scale:p.scale,x:p.x,z:p.z,a:p.a,pose:p.pose,actionT:p.actionT,role:p.role,color:p.color,officer:p.officer,
         health:p.health,incapacitated:p.health===0,blood:p.blood,name:p.name,returning:p.returning,returnGoal:p.returnGoal,
         reaction:saveReaction(p.duel,clock())
       }));

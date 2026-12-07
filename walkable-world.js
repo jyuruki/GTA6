@@ -2,6 +2,7 @@ import {geometry,atlas,buildLegacyScene} from './interior.js';
 import {legacyPlacement} from './legacy-sites.js';
 import {loadCampus} from './venue-campus.js';
 import {openFloor} from './venue-routes.js';
+import {roomSightLimit} from './room-sight.js';
 
 const legacyKinds=['hotel','marina','apartment','club'];
 const lift=.14;
@@ -22,6 +23,56 @@ export function createWalkableWorld(world){
     const place=legacyPlacement(world,kind);
     if(place){const {x,z}=place.entryLocal;place.bounds=[x-15,x+15,z-25,z+1];sites.push({kind,places:[place]})}
   }
+  world.indoorPeopleAt=(time,player)=>{
+    const result=[];
+    for(const site of sites){
+      if(!site.loaded)continue;
+      for(const {scene,place} of site.loaded.sections.values()){
+        if(!scene.liveActors?.length||distanceToSection(place,player)>55)continue;
+        const venue=site.kind.id||site.kind,section=place.id||'entry';
+        for(const actor of scene.liveActors){
+          const at=actor.route?.(time)||actor,pose=place.toWorld({x:at.x,z:at.z,a:at.a??actor.a,y:actor.y});
+          if(Math.hypot(player.x-pose.x,player.z-pose.z)>65)continue;
+          result.push({id:venue+'/'+section+'/'+actor.id,role:actor.role,color:actor.color,
+            pose:actor.pose,officer:actor.officer,indoorSite:venue,roomSection:section,scale:actor.scale,
+            x:pose.x,z:pose.z,y:pose.y+lift-(world.heightAt?.(pose.x,pose.z)||0),a:pose.a,
+            walk:at.walk||0,speed:at.walk?1.25:0});
+        }
+      }
+    }
+    return result;
+  };
+  world.streamedRoom=record=>sites.find(s=>(s.kind.id||s.kind)===record?.id)?.loaded?.sections.get(record.section||'entry');
+  world.roomLineClear=(a,b,head,body)=>{
+    for(const site of sites){
+      if(!site.loaded)continue;
+      for(const room of site.loaded.sections.values())if(roomSightLimit(room,a,b,head,body)<1)return false;
+    }
+    return true;
+  };
+  world.clipRoomCamera=(player,height,eye)=>{
+    let keep=1;
+    for(const site of sites){
+      if(!site.loaded)continue;
+      for(const room of site.loaded.sections.values())keep=Math.min(keep,roomSightLimit(room,player,eye,height,eye.y,true));
+    }
+    if(keep>=1)return;
+    const dx=eye.x-player.x,dy=eye.y-height,dz=eye.z-player.z;
+    keep=Math.max(.025,keep-.26/(Math.hypot(dx,dy,dz)||1));
+    eye.x=player.x+dx*keep;eye.z=player.z+dz*keep;eye.y=height+dy*keep;
+  };
+  world.roomWalkable=(q,actor)=>{
+    for(const site of sites){
+      if(!site.loaded)continue;
+      for(const {place,scene} of site.loaded.sections.values()){
+        const p=place.toLocal(q),[l,r,n,s]=scene.bounds;
+        if(p.x>=l&&p.x<=r&&p.z>=n&&p.z<=s&&!openFloor(scene,p.x,p.z))return false;
+      }
+    }
+    // Street and indoor residents use the same doors and low obstacles.
+    // The street collision system independently handles exterior walls.
+    return true;
+  };
   function load(site,game){
     if(site.job)return site.job;
     site.job=(async()=>{
@@ -31,8 +82,8 @@ export function createWalkableWorld(world){
         const current=sections.get(id),returning=site.kind==='marina'&&game.marinaPhase===5;
         if(current&&current.returning===returning)return current;
         const place=campus?site.kind.sectionsById.get(id):site.places[0];
-        const scene=campus?campus.sections.find(s=>s.id===id).build(geometry(false),atlas,site.kind):
-          buildLegacyScene(site.kind,{day:game.day,phase:site.kind==='hotel'?game.valetPhase:game.marinaPhase});
+        const scene=campus?campus.sections.find(s=>s.id===id).build(geometry(false,true),atlas,site.kind):
+          buildLegacyScene(site.kind,{live:true,day:game.day,phase:site.kind==='hotel'?game.valetPhase:game.marinaPhase});
         if(!campus)place.bounds=scene.bounds;
         const result=worldSection(scene,place);result.returning=returning;result.site=site.kind;
         sections.set(id,result);return result;

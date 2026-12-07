@@ -6,6 +6,16 @@ The previous street-fighting system changed a civilian's pose without subtractin
 
 The renderer and combat simulation now share those street actors. The same touch sequence on the updated build recorded 100 → 84 HP on a jab, 72 on a shove, 38 on a stomp and zero on a sidearm hit. Reloading the save kept the worker on the ground. We exercised this sequence in portrait WebKit and landscape Chromium. The test placed a fresh save beside the worker, then used the game controls.
 
+## What happened at an indoor doorway
+
+The room controller used to take over the touch interface, and many visitors existed only as geometry. In the updated aquarium, a mobile WebKit run used the regular Punch and Shoot buttons against the same visitor. The jab took health from 100 to 84. The shot took it to 38, nearby visitors fled, and the damage persisted after reloading. A separate touch run held the stick and firing control across the front entrance. The same HUD remained on screen. [Indoor combat checks](../tests/indoor-combat.mjs)
+
+## Emergency services
+
+In a controlled street with an injury roughly 80 metres from a staffed ambulance, the crew left its bay after the radio delay, drove to the call, treated the patient on foot and returned the same vehicle to its original space. A save during dispatch preserved both the vehicle and call. Two calls in the statewide map used normal traffic and one wanted star. At Gellhorn Community Hospital the medic reached a visitor at 16.1 simulation seconds, treated them for seven seconds and was back in the original bay at 36.3 seconds. At a Vice City Medical Center curb 60 metres from the bay, care began at 13.8 seconds and the unit returned at 32.5 seconds. Both patients stayed with the medic and went from 54 to 70 HP. Response time depends on the route and traffic. [City logistics checks](../tests/city-logistics.mjs)
+
+A five-star run at Vice Beach drew two SWAT vans. Four officers dismounted. Reloading that pursuit restored the officers, the vans and the airborne search. The scene ran in both the WebGL and software renderers. [Specialist response checks](../tests/special-response.mjs)
+
 ## Why cars piled up
 
 Civilian drivers used to check the car ahead only near the player. Outside that area, cars could occupy the same stretch of lane. A queue could also enter a junction with nowhere for the lead car to go. Drivers now check their neighbors across the active road network, wait for room beyond a junction and look for a clear passing lane around a parked obstruction. A queue can clear while the player watches it.

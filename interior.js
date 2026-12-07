@@ -1,7 +1,6 @@
 import {doorCorners,doorDepth,frontDoorWall} from './room-street.js';
 import {legacyPlacement} from './legacy-sites.js';
 import {routeToNode,openFloor} from './venue-routes.js';
-import {verticalLook,horizontalLook} from './look-controls.js';
 import {roomActor} from './room-actor.js';
 import {buildHotelLobby} from './hotel-lobby.js';
 import {buildMarinaOffice,drawChannelChart,keysWindow} from './marina-office.js';
@@ -62,7 +61,7 @@ function scenery(){
   });
 }
 
-function geometry(club){
+function geometry(club,live=false){
   const faces=[],walls=[],obstacles=[],nodes=[];
   function face(pts,col,opt={}){
     const ctr=pts[0].map((n,i)=>pts.reduce((s,p)=>s+p[i],0)/pts.length);
@@ -103,11 +102,11 @@ function geometry(club){
     }
   }
   function node(x,z,y,kind,label){nodes.push({x,z,y,kind,label});}
-  return {faces,walls,obstacles,nodes,box,block,wall,floor,tube,face,plaque,plant,node};
+  return {liveActors:live?[]:null,faces,walls,obstacles,nodes,box,block,wall,floor,tube,face,plaque,plant,node};
 }
 
-function clubScene(){
-  const g=geometry(true),{box:B,block:C,wall:W,floor:F,tube:T,plaque:P,plant,node}=g;
+function clubScene(live=false){
+  const g=geometry(true,live),{box:B,block:C,wall:W,floor:F,tube:T,plaque:P,plant,node}=g;
   const neon={emit:true},shell={shell:true};
   F(0,0,16,22,0,'#382d46',shell);F(0,0,16,22,5.52,'#241e33',shell);
   W(-8,2.76,0,.12,5.52,22,'#684363');W(8,2.76,0,.12,5.52,22,'#584064');W(0,2.76,-10.95,16,5.52,.12,'#74405e');frontDoorWall(W,10.95,16,5.52,.12,0,2.80,2.88,'#593b55');
@@ -357,107 +356,62 @@ function renderer(canvas,scene,{preview=false}={}){
   return draw;
 }
 const style=`
-.ld-room{position:absolute;inset:0;z-index:50;overflow:hidden;background:#302a3b;color:#fff2de;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
-.ld-room.world-visit{background:transparent}.ld-room .look-surface{position:absolute;inset:0;touch-action:none}
-.ld-room[hidden]{display:none!important}.ld-room .room-tools{display:flex;gap:6px;flex-shrink:0}
-.ld-room canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.ld-room .room-top{position:absolute;left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
-.ld-room .room-title{padding:10px 14px 11px;border-radius:10px;background:rgba(27,23,37,.83);border:1px solid #efc8c32e;max-width:min(72vw,375px);box-shadow:0 4px 18px #10081726}
-.ld-room .room-title small{display:block;color:#f2ca99;font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
-.ld-room .room-title b{display:block;font-size:clamp(19px,3.1vw,26px);line-height:1.2;font-family:Georgia,serif;margin-top:2px}
-.ld-room .room-title span{display:block;margin-top:4px;font-size:13px;color:#f0e1d9}
-.ld-room button{font:inherit;color:#fff3df;touch-action:manipulation;cursor:pointer}
-.ld-room .room-exit{pointer-events:auto;padding:12px 15px;border-radius:8px;background:#201b2bdc;border:1px solid #f6d5c540;font-weight:650;font-size:14px}
-.ld-room .room-pad{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:max(22px,env(safe-area-inset-left));width:94px;height:94px;border-radius:50%;background:radial-gradient(ellipse,#28263699,#211d2d94);border:1px solid #fff6d96c;box-shadow:inset 0 0 0 9px #ffffff08;display:grid;place-items:center;touch-action:none}
-.ld-room .room-pad i{display:block;border-radius:50%;width:39px;height:39px;border:1px solid #ffefd3a1;background:#e9d9c466;pointer-events:none}
-.ld-room .room-hint{position:absolute;bottom:max(25px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border-radius:20px;background:#211c2ba8;color:#f5e6d7;font-size:12px;padding:6px 11px;max-width:38%;text-align:center;pointer-events:none}
-.ld-room .room-use{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));padding:14px 16px;max-width:42%;border:1px solid #f5d5aa82;border-radius:12px;background:#f4c485;color:#33263a;font-weight:800;box-shadow:0 3px 13px #170f2040}
-.ld-room .room-msg{position:absolute;left:50%;top:61%;transform:translate(-50%,-50%);padding:10px 16px;max-width:86%;border-radius:9px;background:#241f31e8;color:#f2d6b3;text-align:center;font-size:14px;pointer-events:none}
-.ld-room .room-fishing{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(95px,calc(env(safe-area-inset-bottom) + 84px));background:#203638e8;border:1px solid #e0d7b46b;border-radius:9px;padding:9px 12px;font-size:13px}.ld-room .room-msg{max-width:min(78%,520px);width:max-content;line-height:1.35}.ld-room [hidden]{display:none!important}
-@media(pointer:fine){.ld-room .room-pad{opacity:.63}.ld-room .room-hint{max-width:62%}}
-@media(max-width:520px){.ld-room .room-pad{width:82px;height:82px;left:16px;bottom:max(18px,env(safe-area-inset-bottom))}.ld-room .room-hint{bottom:max(112px,calc(env(safe-area-inset-bottom) + 89px));max-width:90%;white-space:nowrap}}
+.ld-room{position:absolute;inset:0;z-index:50;overflow:hidden;background:#181b24bf;color:#fff2de;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+.ld-room button{font:inherit;touch-action:manipulation;cursor:pointer}.ld-room[hidden],.ld-room [hidden]{display:none!important}
 `;
 
 export function buildLegacyScene(kind,options={}){
   if(kind==='hotel'){
-    const scene=buildHotelLobby(geometry(false),atlas,options.day);
+    const scene=buildHotelLobby(geometry(false,options.live),atlas,options.day);
     scene.streetWindows=[{x:7.80,z:0,y:1.07,width:10.85,height:2.21,a:-Math.PI/2}];
     return scene;
   }
   if(kind==='marina'){
-    const scene=buildMarinaOffice(geometry(false),atlas(640,320,drawChannelChart),atlas(1600,490,(c,w,h)=>keysWindow(c,w,h,options.day)),options.phase===5);
+    const scene=buildMarinaOffice(geometry(false,options.live),atlas(640,320,drawChannelChart),atlas(1600,490,(c,w,h)=>keysWindow(c,w,h,options.day)),options.phase===5);
     // A real window in the harbour-facing rear wall.
     scene.streetWindows=[{x:0,z:-4.44,y:1.17,width:8.71,height:1.46,a:Math.PI}];
     return scene;
   }
-  if(kind==='club')return clubScene();
+  if(kind==='club')return clubScene(options.live);
   const scene=apartmentScene();
   scene.streetWindows=[{x:0,z:-7.98,y:1.06,width:13.35,height:4.5,a:Math.PI}];return scene;
 }
 export function enterInterior(kind,onClose,options={}){
-  const club=kind==='club',marina=kind==='marina',hotel=kind==='hotel',returning=options.phase===5;
-  const bridge=options.bridge,scene=bridge?.building.section('entry').scene||buildLegacyScene(kind,options),site=options.world&&legacyPlacement(options.world,kind);
-  const app=document.getElementById('app'),overlay=document.createElement('section');overlay.className='ld-room world-visit';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
-  const title=hotel?'Palm Court Hotel':marina?'Key Lento Marina Office':club?'Jack of Hearts':'Bayside Apartment',goal=scene.nodes[0];
-  overlay.setAttribute('aria-label',title);
-  overlay.innerHTML='<style>'+style+'</style><div class="look-surface" aria-label="Look around"></div><div class="room-top"><div class="room-title"><small>Vice City</small><b></b><span></span></div><button class="room-exit" type="button">Exit</button></div><div class="room-pad" role="application" aria-label="Movement pad"><i></i></div><span class="room-hint"></span><button class="room-use" hidden type="button"></button><div class="room-msg" role="status" hidden></div>';
-  const q=s=>overlay.querySelector(s),canvas=q('.look-surface'),subtitle=q('.room-title span'),hint=q('.room-hint'),use=q('.room-use'),pad=q('.room-pad'),knob=q('.room-pad i'),msg=q('.room-msg'),exit=q('.room-exit');
-  if(bridge?.map){
-    const tools=document.createElement('div'),map=document.createElement('button');tools.className='room-tools';map.className='room-exit room-world-map';map.type='button';map.textContent='Map';exit.replaceWith(tools);const swap=document.createElement('button');swap.className='room-exit';swap.textContent='Switch';swap.onclick=()=>bridge.switchCharacter();tools.append(swap,map,exit);map.onclick=showWorldMap;
-  }
-  if(marina&&options.canFish){
-    const fish=document.createElement('button');fish.className='room-fishing';fish.textContent='Meet Cal · Gone Fishing';fish.hidden=true;
-    fish.onclick=()=>close('goneFishing');overlay.append(fish);
-  }
-  q('.room-title b').textContent=title;if(hotel)q('.room-title small').textContent='Ocean Beach';if(marina)q('.room-title small').textContent='Key Lento · Waterfront';app.append(overlay);
-  const fine=window.matchMedia?.('(pointer:fine)').matches;
-  hint.textContent=fine?'WASD move · ← → turn · E interact':'Move with the pad · Swipe to look';
-  let id=0,closed=false,last=0,start=0,padId=null,look=null,ax=0,ay=0,song=0,tone=null,mute=false,messageUntil=0,lastNear=null;
-  try{mute=localStorage.getItem('ld-muted')==='1';}catch{}
-  let chatting=false;
-  const held=new Set(),p=stateFor(scene);
-  let departing=null,saveAt=0;
-  if(site&&bridge){
-    const saved=options.resume,entry=site.entryLocal;
-    if(saved?.id===kind&&Number.isFinite(saved.x)&&Number.isFinite(saved.z)&&openFloor(scene,saved.x,saved.z)){
-      Object.assign(p,{x:saved.x,z:saved.z,a:Number.isFinite(saved.a)?saved.a:entry.a,step:saved.step||0,facing:saved.facing-site.toWorld({x:0,z:0}).a,pitch:clamp(saved.pitch||0,-.68,.75)});
-    }else{
-      const from=site.toLocal(options.entryWorld||site.threshold),r=entry.width*.5-.17;
-      Object.assign(p,{x:clamp(from.x,entry.x-r,entry.x+r),z:openFloor(scene,from.x,from.z)?from.z:entry.z,a:from.a,pitch:options.entryWorld?.pitch??p.pitch});
-    }
-  }
-  function sync(persist=false){
-    if(!site||!bridge)return;
-    const record={id:kind,legacy:true,section:'entry',x:p.x,z:p.z,a:p.a,pitch:p.pitch,step:p.step,walking:p.walking,facing:site.toWorld({...p,a:Number.isFinite(p.facing)?p.facing:p.a}).a};
-    const pose={...site.toWorld(p),pitch:p.pitch};
-    if(persist)bridge.enter(pose,record);else bridge.sync(pose,record);
-  }
-  function save(){if(!closed)sync(true)}
-  sync(true);window.addEventListener('pagehide',save);
+  const {bridge}=options,site=legacyPlacement(options.world,kind),scene=bridge.building.section('entry').scene;
+  const club=kind==='club',hotel=kind==='hotel',marina=kind==='marina',returning=options.phase===5;
+  const p=stateFor(scene),goal=scene.nodes[0],entry=site.entryLocal,saved=options.resume;
+  const local=site.toLocal(options.entryWorld||site.threshold);
+  const valid=saved?.id===kind&&Number.isFinite(saved.a)&&openFloor(scene,saved.x,saved.z);
+  Object.assign(p,valid?{x:saved.x,z:saved.z,a:saved.a,pitch:saved.pitch||0,step:saved.step||0}:
+    {x:clamp(local.x,entry.x-entry.width/2+.17,entry.x+entry.width/2-.17),z:openFloor(scene,local.x,local.z)?local.z:entry.z,a:local.a,pitch:options.entryWorld?.pitch||0});
+  const base=site.toWorld({x:0,z:0,a:0}).a;
+  p.facing=valid&&Number.isFinite(saved.facing)?saved.facing-base:p.a;
+  let closed=false,departing=null,chatting=false,reply='',song=0,tone=null,mute=false,saveIn=8;
+  try{mute=localStorage.getItem('ld-muted')==='1'}catch{}
   goal.defaultLabel??=goal.label;goal.label=goal.defaultLabel;
   if(club&&options.objective===false)goal.label='Talk to Dre’Quan';
   if(!hotel&&!marina&&!club&&options.objective===false)goal.label=options.canRest?'Rest at home':'Check the key tray';
   const prefix=hotel?'Meet Inez at the front desk':marina?'Find Mara at the counter':club?(options.objective===false?'Jack of Hearts · Dance floor':'Meet Dre’Quan'):(options.objective===false?'Bayside Apartment':'Collect the keys');
+  const announce=bridge.notice;
+  function sync(persist=false){
+    const record={id:kind,legacy:true,section:'entry',x:p.x,z:p.z,a:p.a,pitch:p.pitch,step:p.step,walking:p.walking,speed:p.speed||0,facing:base+p.facing};
+    const pose=site.toWorld(p);
+    if(persist)bridge.enter(pose,record);else bridge.sync(pose,record);
+  }
+  function save(){if(!closed)sync(true)}
+  function interrupt(){departing=null;chatting=false;reply=''}
   function close(done){
     if(closed||departing)return;
-    if(!site||!bridge){finishClose(done);return}
-    const dest=site.entryLocal;
-    if(Math.hypot(p.x-dest.x,p.z-dest.z)<.15){finishClose(done);return}
-    const path=routeToNode(scene,p,dest);
-    if(!path||!path.length||Math.hypot(path.at(-1).x-dest.x,path.at(-1).z-dest.z)>.10){announce('Walk to the front door to return to the street.');return}
-    departing={done,path,i:0};chatting=false;clear();use.hidden=true;msg.hidden=true;exit.disabled=true;
-    subtitle.textContent='Walking to the street entrance';
-    const fish=q('.room-fishing');if(fish)fish.hidden=true;
+    const path=routeToNode(scene,p,entry);
+    if(Math.hypot(p.x-entry.x,p.z-entry.z)<.06){finishClose(done);return}
+    if(!path?.length){announce('Walk to the front door to return to the street.');return}
+    chatting=false;reply='';departing={done,path,i:0};
   }
   function finishClose(done,detaching=false){
-    if(closed)return;closed=true;cancelAnimationFrame(id);window.removeEventListener('pagehide',save);
-    if(site&&bridge&&!detaching){
-      bridge.leave({...site.toWorld(p),pitch:p.pitch});
-    }
-    window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',clear);
-    if(tone)tone.close().catch(()=>{});overlay.remove();if(!detaching)onClose?.(done);
+    if(closed)return;closed=true;window.removeEventListener('pagehide',save);
+    if(tone)tone.close().catch(()=>{});
+    if(!detaching){bridge.leave(site.toWorld(p));onClose?.(done)}
   }
-  function announce(text){msg.textContent=text;msg.hidden=false;messageUntil=performance.now()+2600;}
   function cue(){
     song=song%3+1;announce((club?'On the decks':'Now spinning')+' · '+['Night Ferry','After Hours','Coastal FM'][song-1]);
     if(mute)return;
@@ -475,12 +429,11 @@ export function enterInterior(kind,onClose,options={}){
     if(hotel&&n?.kind==='goal'){
       const available=!(options.phase>0)&&options.available!==false;
       if(chatting){close(available);return}
-      chatting=true;clear();
+      chatting=true;
       const message=available?'Our ferry guest is checking out. Pick up the claim tags by the luggage cart. One of you can bring the coupe around while the other stays with the bags.':
         options.phase>0?'Your claim tags are on the curbside ticket. The guest is going to Pelican Pier.':'Come back after your current job. We can always use another pair of hands on the curb.';
-      msg.textContent='Inez · '+message;msg.hidden=false;messageUntil=Infinity;
-      subtitle.textContent=available?'Late Checkout · Valet desk':'Palm Court · Front desk';
-      use.textContent=available?'Take the valet job':'Back to the hotel entrance';
+      announce('Inez · '+message,12);
+      reply=available?'Take the valet job':'Back to the hotel entrance';
       if(available)options.speak?.('hotel-inez');
       return;
     }
@@ -488,12 +441,11 @@ export function enterInterior(kind,onClose,options={}){
     if(marina&&n?.kind==='goal'){
       if(options.available===false){announce('Mara · Come back when you’ve finished your current job.');return}
       if(chatting){close(true);return}
-      chatting=true;clear();const fish=q('.room-fishing');if(fish)fish.hidden=true;
+      chatting=true;
       const onJob=options.phase>0&&!returning;
       const words=returning?'That will do it. I can get this over to the lab before they close. Your pay is on the counter.':onJob?'The launch is yours. Bring the channel sample back here when you’re finished.':'Good, there are two of you. I need a sample from the channel buoy. One of you keep the launch steady. The other can take the line.';
-      msg.textContent='Mara · '+words;msg.hidden=false;messageUntil=Infinity;
-      subtitle.textContent=returning?'Low Tide · Job complete':'Low Tide · Channel survey';
-      use.textContent=returning?'Collect $260':onJob?'Back to the dock':'Take the job';
+      announce('Mara · '+words,12);
+      reply=returning?'Collect $260':onJob?'Back to the dock':'Take the job';
       if(!onJob)options.speak?.(returning?'office-return':'office-outbound');
       return;
     }
@@ -502,63 +454,39 @@ export function enterInterior(kind,onClose,options={}){
       if(!club&&options.objective===false&&!options.canRest){announce('Your spare keys are on the kitchen counter.');return}
       close(true);
     }else if(n?.kind==='music')cue();else announce(prefix+' · follow the gold diamond');}
-  function key(e){
-    if(bridge?.active?.()===false||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
-    if((k==='tab'||k==='enter'||k===' ')&&document.activeElement?.tagName==='BUTTON')return;
-    if(k==='tab')return;e.stopImmediatePropagation();e.preventDefault();
-    if(e.type==='keyup'){held.delete(k);return;}held.add(k);if(e.repeat)return;
-    if(k==='v'){bridge?.switchCharacter();return}
-    if(k==='m'&&bridge?.map){showWorldMap();return}
-    if(k==='escape')close(false);if(k==='e'||k===' ')interact();
-  }
-  function showWorldMap(){clear();bridge.map();overlay.hidden=bridge.active?.()===false;}
-  function clear(){bridge?.arrival?.input.clear();held.clear();look=null;padId=null;ax=ay=0;knob.style.transform='';}
-  function padMove(e){
-    if(e.pointerId!==padId)return;const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.38),y=(r.top+r.height/2-e.clientY)/(r.height*.38),m=Math.max(1,Math.hypot(x,y));
-    ax=x/m;ay=y/m;knob.style.transform='translate('+ax*23+'px,'+(-ay*23)+'px)';
-  }
-  pad.onpointerdown=e=>{if(padId!==null||chatting||departing)return;e.preventDefault();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e);};pad.onpointermove=padMove;
-  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId!==padId)return;padId=null;ax=ay=0;knob.style.transform='';};
-  canvas.onpointerdown=e=>{if(look||chatting)return;e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);};
-  canvas.onpointermove=e=>{if(!look||look.id!==e.pointerId)return;const scale=Math.min(.009,4.5/Math.max(360,canvas.clientWidth));p.a+=horizontalLook(e.clientX-look.x,scale);p.pitch=clamp(p.pitch+verticalLook(e.clientY-look.y,scale*.79),-.68,.75);look.x=e.clientX;look.y=e.clientY;};
-  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(look?.id===e.pointerId)look=null;};
-  exit.onclick=()=>close(false);use.onclick=interact;
-  window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);window.addEventListener('blur',clear);
-  function frame(now){
+
+  function update(dt,input){
     if(closed)return;
-    if(bridge?.active?.()===false){clear();overlay.hidden=true;last=now;id=requestAnimationFrame(frame);return}
-    overlay.hidden=false;
-    if(chatting){p.walking=false;sync();id=requestAnimationFrame(frame);return}if(!start)start=now;const dt=Math.min(.055,(now-(last||now))/1000);last=now;
-    const arrival=bridge?.arrival?.input.read();
-    const f=(arrival?.y||0)+ay+Number(held.has('w')||held.has('arrowup'))-Number(held.has('s')||held.has('arrowdown')),s=(arrival?.x||0)+ax+Number(held.has('d'))-Number(held.has('a')),m=Math.max(1,Math.hypot(f,s));
-    p.a+=(Number(held.has('arrowright'))-Number(held.has('arrowleft')))*dt*1.79;p.a=Math.atan2(Math.sin(p.a),Math.cos(p.a));
-    const v=dt*(held.has('shift')||arrival?.run?4.9:3.48)/m,cs=Math.cos(p.a),sn=Math.sin(p.a);
-    if(departing){
-      const target=departing.path[departing.i],dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz),travel=Math.min(dt*4.25,d);
-      if(d>.001){
-        const angle=Math.atan2(dx,-dz),turn=Math.atan2(Math.sin(angle-p.a),Math.cos(angle-p.a));
-        p.facing=angle;p.a+=turn*Math.min(1,dt*8);move(scene,p,dx*travel/d,dz*travel/d);p.step+=dt*10;
-      }
-      p.walking=true;
-      if(Math.hypot(target.x-p.x,target.z-p.z)<.055){departing.i++;if(departing.i>=departing.path.length){finishClose(departing.done);return}}
-      sync(now>=saveAt);if(now>=saveAt)saveAt=now+8000;
-      id=requestAnimationFrame(frame);return;
-    }
-    const dz=(-cs*f+sn*s)*v;
+    const live=site.toLocal(bridge.body());p.x=live.x;p.z=live.z;
+    const f=input.moveY,s=input.moveX,m=Math.max(1,Math.hypot(f,s));
+    if(Math.hypot(f,s)>.05&&(departing||chatting))interrupt();
     const ox=p.x,oz=p.z;
-    move(scene,p,(sn*f+cs*s)*v,dz);
-    const travel=Math.hypot(p.x-ox,p.z-oz);p.walking=travel>.001;
-    if(p.walking){p.facing=Math.atan2(p.x-ox,oz-p.z);p.step+=travel*5.3;}
-    if(site&&bridge&&dz>0&&p.z>=site.entryLocal.z-.009&&Math.abs(p.x-site.entryLocal.x)<site.portalWidth*.5-.16){bridge.captureExit?.(held,padId,pad,ax,ay);finishClose(false);return}
-    sync(now>=saveAt);if(now>=saveAt)saveAt=now+8000;
-    const d=Math.hypot(goal.x-p.x,goal.z-p.z),n=nearest(scene,p);
-    subtitle.textContent=prefix+' · '+Math.max(1,Math.ceil(d))+' m';
-    if(n!==lastNear){lastNear=n;const fish=q('.room-fishing');if(fish)fish.hidden=n?.kind!=='goal';use.hidden=!n;if(n)use.textContent=n.label;}
-    if(now>messageUntil)msg.hidden=true;if(now-start>8500)hint.hidden=true;
-    id=requestAnimationFrame(frame);
+    p.a=input.viewAngle-base;p.pitch=input.pitch;
+    let dz=0;
+    if(departing){
+      const dest=departing.path[departing.i],dx=dest.x-p.x,gz=dest.z-p.z,d=Math.hypot(dx,gz);
+      if(d>.001){
+        const m=Math.min(dt*4.25,d)/d;dz=gz*m;move(scene,p,dx*m,dz);
+        const a=Math.atan2(dx,-gz);p.a+=Math.atan2(Math.sin(a-p.a),Math.cos(a-p.a))*Math.min(1,8*dt);
+        bridge.look(base+p.a,p.pitch);
+      }
+      if(Math.hypot(dest.x-p.x,dest.z-p.z)<.05&&++departing.i>=departing.path.length){finishClose(departing.done);return}
+    }else if(!chatting){
+      const v=dt*(input.sprint?8:5.7)/m,cs=Math.cos(p.a),sn=Math.sin(p.a);
+      dz=(-cs*f+sn*s)*v;move(scene,p,(sn*f+cs*s)*v,dz);
+      if(dz>0&&p.z>=entry.z-.009&&Math.abs(p.x-entry.x)<site.portalWidth*.5-.16){finishClose(false);return}
+    }
+    const d=Math.hypot(p.x-ox,p.z-oz);
+    p.walking=d>.001;p.speed=dt?d/dt:0;
+    if(p.walking){p.facing=Math.atan2(p.x-ox,oz-p.z);p.step+=d*1.55}
+    sync();saveIn-=dt;if(saveIn<=0){save();saveIn=8}
   }
-  overlay.tabIndex=-1;overlay.focus({preventScroll:true});id=requestAnimationFrame(frame);
-  return {detach(){save();finishClose(false,true)}};
+  save();window.addEventListener('pagehide',save);
+  return {update,interact,interrupt,walkOutside:()=>close(false),detach(persist=true){if(persist)save();finishClose(false,true)},
+    get action(){return departing?'':reply||nearest(scene,p)?.label||''},
+    get description(){return departing?'Walking to the street entrance':prefix},
+    get alternate(){return marina&&options.canFish&&!departing&&!chatting&&nearest(scene,p)?.kind==='goal'?'Meet Cal · Gone Fishing':''},
+    useAlternate(){close('goneFishing')}};
 }
 
 export {geometry,atlas,stateFor,move,nearest,renderer,style as roomStyle};

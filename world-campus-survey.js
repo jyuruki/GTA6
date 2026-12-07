@@ -30,5 +30,13 @@ export const sectionSurvey={
   ],
   gas:[
     ["entry","Station shop",-6.7,6.7,-5.2,5.2,[]]
+  ],
+  airport:[
+    ["entry","Ticketing & baggage claim",-18.7,18.7,-10.7,10.7,[["checkpoint",0,-10.52,3.14159]]],
+    ["checkpoint","Passenger screening",-16.7,16.7,-7.7,7.7,[["entry",0,7.52,0],["concourse-a",0,-7.52,3.14159]]],
+    ["concourse-a","Concourse A",-26.7,26.7,-11.7,11.7,[["checkpoint",0,11.52,0],["transfer",0,-11.52,3.14159]]],
+    ["transfer","Inter-terminal tunnel",-5.7,5.7,-5.7,5.7,[["concourse-a",0,5.52,0],["concourse-b",0,-5.52,3.14159]]],
+    ["concourse-b","Concourse B",-26.7,26.7,-11.7,11.7,[["transfer",0,11.52,0],["boarding",0,-11.52,3.14159]]],
+    ["boarding","Gate B8 jet bridge",-2.6,2.6,-4.7,4.7,[["concourse-b",0,4.52,0]]]
   ]
 };

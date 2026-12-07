@@ -15,18 +15,21 @@ export function streetToLocal(v,p){
   const c=Math.cos(v.a),s=Math.sin(v.a),x=p.x-v.x,z=p.z-v.z;
   return {x:c*x+s*z,z:-s*x+c*z};
 }
-export function driverIdentity(v){
-  return {id:'driver-'+v.id,color:shirts[Math.abs(v.id||0)%shirts.length],officer:v.driver==='police'};
+export function driverIdentity(v,passenger=false){
+  if(v.livery==='ambulance')return {id:'paramedic/'+v.parkingBayId,role:'paramedic',color:'#527879'};
+  return {id:(passenger?'observer-':'driver-')+v.id,swat:v.livery==='swat'&&v.driver==='police',color:shirts[Math.abs(v.id||0)%shirts.length],officer:v.driver==='police'};
 }
 export const hasSeatedDriver=v=>isRoadVehicle(v)&&!v.officerOnFoot&&!v.incident?.driver&&!v.boarding&&
   (v.occupied||v.inactiveLead||v.driver==='police'||v.driver==='traffic'||v.waitingDriver);
 export function seatedActors(v,eye,surface,steer=0,time=Infinity){
   if(!isRoadVehicle(v)||v.incident?.driver)return [];
   const normal=hasSeatedDriver(v);
-  if(!normal&&!v.boarding?.inSeat)return [];
+  const observer=v.driver==='police'&&v.livery==='swat'&&!v.passengerOnFoot&&!v.boarding;
+  if(!normal&&!v.boarding?.inSeat&&!observer)return [];
   const {seatX,seatY,seatZ}=cabinDimensions(v.style);
-  const identities=v.occupied?[{lead:v.crewLead||'Lucia'},...(v.companion?[{lead:v.companion}]:[])]:v.inactiveLead?[{lead:v.inactiveLead}]:[v.boarding?.identity||driverIdentity(v)];
+  const identities=v.occupied?[{lead:v.crewLead||'Lucia'},...(v.companion?[{lead:v.companion}]:[])]:v.inactiveLead?[{lead:v.inactiveLead}]:[normal||v.boarding?.inSeat?v.boarding?.identity||driverIdentity(v):null,...(observer?[driverIdentity(v,true)]:[])];
   return identities.flatMap((id,i)=>{
+    if(!id)return [];
     const x=i?-seatX:seatX,p=localToStreet(v,x,seatZ);
     const floor=surface.height+(v.y||0)-x*Math.sin(surface.bank)-seatZ*Math.sin(surface.pitch);
     if(Math.hypot(p.x-eye[0],p.z-eye[2])<.58&&Math.abs(eye[1]-floor-seatY-1.30)<.62)return [];

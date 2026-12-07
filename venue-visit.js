@@ -1,7 +1,6 @@
 import {campusPlacement,campusPassage} from './world-campus.js';
 import {campusWalk} from './walkable-world.js';
 import {measurePassage} from './campus-passage.js';
-import {verticalLook,horizontalLook} from './look-controls.js';
 import {geometry,atlas,stateFor,nearest,roomStyle} from './interior.js';
 import {restoreWalkPosition,routeToNode} from './venue-routes.js';
 import {loadCampus} from './venue-campus.js';
@@ -53,15 +52,14 @@ export function restoreVenuePosition(venue,place,scene,walk,saved){
 
 export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null){
   const campus=bridge?.building.campus||await loadCampus(venue),byId=new Map(campus.sections.map(s=>[s.id,s]));
-  const held=new Set(),root=document.createElement('section'),tourKey='ld-campus-tour-'+venue.id;
+  const root=document.createElement('section'),tourKey='ld-campus-tour-'+venue.id;
   const savedTour=read(tourKey),validTour=savedTour?.layoutVersion===layoutVersion&&Number.isInteger(savedTour.i)&&savedTour.i>=0&&savedTour.i<=campus.sections.length;
   let tour=validTour?{i:savedTour.i,j:Number.isFinite(savedTour.j)?Math.max(0,Math.floor(savedTour.j)):0,metres:Number.isFinite(savedTour.metres)?Math.max(0,savedTour.metres):0,started:true,done:!!savedTour.done,active:false}:{i:0,j:0,metres:0,started:false,active:false,done:false};
-  root.className='ld-room publicVenue world-visit';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',venue.name);
-  root.innerHTML='<style>'+roomStyle+'</style><div class="venueWorld look-surface" aria-label="Look around"></div><div class="room-top"><div class="room-title"><small></small><b></b><span></span></div><div class="venueTools"><button class="room-exit switch-lead">Switch</button><button class="room-exit floorOpen">Floor plan</button><button class="room-exit outside">Exit</button></div></div><div class="room-pad" aria-label="Walk" role="application"><i></i></div><button class="pace" aria-pressed="false">Jog</button><div class="room-hint">Move with the pad · Drag to look</div><button class="room-use" hidden></button><p class="room-msg" role="status" hidden></p>'+planMarkup;
-  const el=s=>root.querySelector(s),canvas=el('.venueWorld'),subtitle=el('.room-title span'),pad=el('.room-pad'),knob=el('.room-pad i'),use=el('.room-use'),msg=el('.room-msg'),pace=el('.pace');
-  el('.room-title b').textContent=venue.name;
-  let alive=true,frameId,stamp=0,simTime=0,saveAt=0,msgUntil=0,padId=null,look=null,joyX=0,joyY=0,trail=null,next=0,target=null,near=null,arcade=null,loadingArcade=false,nextSound=1.4,soundIndex=0;
-  let placement,connector=null,section,scene,p,trip=null,jog=false,noProgress=0,pending=false;
+  root.className='ld-room publicVenue world-visit';root.dataset.venue=venue.id;root.hidden=true;
+  root.setAttribute('aria-label',venue.name);
+  root.innerHTML='<style>'+roomStyle+'</style>'+planMarkup;
+  let alive=true,simTime=0,saveAt=8,trail=null,next=0,target=null,near=null,arcade=null,loadingArcade=false,nextSound=1.4,soundIndex=0;
+  let placement,connector=null,section,scene,p,trip=null,noProgress=0,pending=false;
   const current=()=>({scene,section,player:p});
   const stopKey=(id,n)=>id==='entry'?n.label:id+'/'+(n.zone||'')+'/'+n.label;
   const visited=(id,n)=>!n.to&&game.city.record.stops.includes(venue.id+'/'+stopKey(id,n));
@@ -69,7 +67,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     if(!p||!placement)return;
     const record={id:venue.id,layoutVersion,section:section.id,floor:placement.floor,x:p.x,z:p.z,a:p.a,pitch:p.pitch};
     const pose=placement.toWorld(p);
-    record.step=p.step;record.walking=p.walking;record.facing=placement.a+(p.facing??p.a);
+    record.step=p.step;record.walking=p.walking;record.speed=p.speed||0;record.facing=placement.a+(p.facing??p.a);
     if(connector)record.connector={to:connector.a===section.id?connector.b:connector.a};
     if(bridge){if(persist)bridge.enter(pose,record);else bridge.sync(pose,record)}
     if(persist)write('ld-public-room',record);
@@ -79,10 +77,9 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     sync(true);
     if(tour.started)write(tourKey,{layoutVersion,i:tour.i,j:tour.j,metres:tour.metres,done:tour.done});
   }
-  function notice(s,seconds=5){msg.hidden=false;msg.textContent=s;msgUntil=performance.now()+seconds*1000}
-  function clear(){held.clear();joyX=joyY=0;look=null;padId=null;knob.style.transform=''}
+  const notice=bridge.notice;
   function dropTrail(){trail=target=null;next=noProgress=0;if(scene)scene.marker=null}
-  function takeOver(){bridge?.arrival?.input.clear();dropTrail();trip=null;tour.active=false;pending=false}
+  function takeOver(){dropTrail();trip=null;tour.active=false;pending=false}
   const scenes=new Map();
   function buildSection(id){
     if(!scenes.has(id)){
@@ -94,7 +91,6 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   const walk=campusWalk(venue,buildSection);
   function showSection(place){
     section=byId.get(place.id);placement=place;scene=buildSection(place.id);
-    el('.room-title small').textContent=campus.sections.length>1?section.name+' · '+place.levelName:venue.area;
     root.dataset.section=place.id;near=null;
   }
   function begin(snapshot){
@@ -167,11 +163,11 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     }
     if(kind==='connector'){pending=!!trip||tour.active;return}
     if(kind==='outside'){close();return}
-    const face=n.focus||n;if(dist(p,face)>.08)p.a=Math.atan2(face.x-p.x,p.z-face.z);
+    const face=n.focus||n;if(dist(p,face)>.08){p.a=Math.atan2(face.x-p.x,p.z-face.z);bridge.look(placement.a+p.a,p.pitch)}
     if(kind==='tour'){tour.j++;save();pending=true}else trip=null;
   }
-  const plan=bindCampusPlan(root,{campus,venue,current,visited,preview,tour:()=>tour,pauseWalk(){bridge?.arrival?.input.clear();clear();msg.hidden=true},resumeWalk(){},
-    worldMap(){bridge?.map()},
+  const plan=bindCampusPlan(root,{campus,venue,current,visited,preview,tour:()=>tour,pauseWalk(){root.hidden=false;bridge.openPanel('floorplan')},resumeWalk(){},onClose(){root.hidden=true;bridge.closePanel()},
+    worldMap(){plan.close();bridge.map()},
     navigate(id,n=null){takeOver();trip={id,n};guide()},
     toggleTour(){
       const was=tour.active;takeOver();
@@ -185,9 +181,9 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     takeOver();trip={id:'entry',exit:true};
     guide();notice('Following signs to the street. Use the walking pad to take over.');
   }
-  function close(detaching=false){
-    if(!alive)return;save();alive=false;cancelAnimationFrame(frameId);arcade?.();clear();plan.destroy();
-    window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',clear);window.removeEventListener('resize',plan.paint);
+  function close(detaching=false,persist=true){
+    if(!alive)return;if(persist)save();alive=false;arcade?.();plan.destroy();
+    window.removeEventListener('resize',plan.paint);
     window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',onHide);
     try{localStorage.removeItem('ld-public-room')}catch{}
     // Retain the lateral position and heading at the exit. The exterior and
@@ -195,51 +191,33 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     const at=placement.toWorld(p);scene.marker=null;
     root.remove();if(!detaching){bridge?.leave(at);onExit()}
   }
-  el('.switch-lead').onclick=()=>bridge?.switchCharacter();
-  el('.floorOpen').onclick=()=>plan.open();el('.outside').onclick=walkOutside;
-  pace.onclick=()=>{jog=!jog;pace.setAttribute('aria-pressed',String(jog));pace.textContent=jog?'Walk':'Jog'};
   async function interact(){
     if(!alive||plan.visible||arcade||loadingArcade||!near)return;
     const n=near;takeOver();
     if(n.to){cross(n);return}
     game.city.stop(venue.id,stopKey(section.id,n));
     if(n.action==='arcade'){
-      clear();loadingArcade=true;
+      loadingArcade=true;root.hidden=false;bridge.openPanel('arcade');
       try{
         const {openMallArcade}=await import('./mall-arcade.js');if(!alive)return;
-        arcade=openMallArcade(root,score=>{arcade=null;stamp=0;clear();if(Number.isFinite(score)){const best=game.city.arcade(score);notice('Arcade score '+score+'/5 · Personal best '+best+'/5.')}root.focus({preventScroll:true})});
-      }catch{notice('The cabinet could not start. Try it again.')}finally{loadingArcade=false}
+        arcade=openMallArcade(root,score=>{arcade=null;root.hidden=true;bridge.closePanel();if(Number.isFinite(score)){const best=game.city.arcade(score);notice('Arcade score '+score+'/5 · Personal best '+best+'/5.')}bridge.focus()});
+      }catch{root.hidden=true;bridge.closePanel();notice('The cabinet could not start. Try it again.')}finally{loadingArcade=false}
       return;
     }
     if(n.focus){p.a=Math.atan2(n.focus.x-p.x,p.z-n.focus.z);if(Number.isFinite(n.focus.y))p.pitch=Math.max(-.45,Math.min(.5,Math.atan2(n.focus.y-1.59,Math.max(1,dist(p,n.focus)))))}
+    if(n.focus)bridge.look(placement.a+p.a,p.pitch);
     scene.present?.(n,bridge?.time()??simTime);audio?.venueSound?.(venue.type,'use');
-    notice((n.action?game.city.use(n.action,venue):'')||n.message||n.label,7);use.blur();
+    notice((n.action?game.city.use(n.action,venue):'')||n.message||n.label,7);
   }
-  use.onclick=interact;
-  function key(e){
-    if(!alive||root.hidden||arcade||loadingArcade||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
-    if(k==='tab'||(plan.visible&&document.activeElement?.tagName==='SELECT'&&k!=='escape'&&k!=='m'))return;
-    if((k==='enter'||k===' ')&&document.activeElement?.tagName==='BUTTON')return;
-    e.stopImmediatePropagation();e.preventDefault();if(e.type==='keyup'){held.delete(k);return}if(e.repeat)return;
-    if(k==='v'){bridge?.switchCharacter();return}
-    if(k==='escape'){if(plan.visible){plan.close();return}walkOutside();return}
-    if(k==='m'){if(plan.visible)plan.close();else plan.open();return}if(plan.visible)return;
-    if(k==='e'||k===' '){interact();return}
-    if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)){takeOver();held.add(k)}
-  }
-  function padMove(e){if(e.pointerId!==padId)return;const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.37),y=(r.top+r.height/2-e.clientY)/(r.height*.37),m=Math.max(1,Math.hypot(x,y));joyX=x/m;joyY=y/m;knob.style.transform='translate('+joyX*23+'px,'+(-joyY*23)+'px)'}
-  pad.onpointerdown=e=>{if(padId!==null)return;e.preventDefault();takeOver();padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e)};pad.onpointermove=padMove;
-  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===padId){padId=null;joyX=joyY=0;knob.style.transform=''}};
-  canvas.onpointerdown=e=>{if(look)return;takeOver();e.preventDefault();look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)};
-  canvas.onpointermove=e=>{if(look?.id!==e.pointerId)return;p.a+=horizontalLook(e.clientX-look.x,.006);p.pitch=Math.max(-.78,Math.min(.78,p.pitch+verticalLook(e.clientY-look.y,.0046)));look.x=e.clientX;look.y=e.clientY};
-  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(look?.id===e.pointerId)look=null};
-  function frame(now){
-    if(!alive)return;const dt=stamp?Math.max(0,Math.min(.12,(now-stamp)/1000)):0;stamp=now;
-    if(!root.hidden&&!plan.visible&&!document.hidden&&!arcade&&!loadingArcade){
+  function update(dt,input){
+      if(!alive||plan.visible||arcade||loadingArcade)return;
+      const live=placement.toLocal(bridge.body());p.x=live.x;p.z=live.z;
+      const manual=Math.hypot(input.moveX,input.moveY)>.05;
+      if(manual&&(trail||pending||tour.active||trip))takeOver();
+      p.a=wrap(input.viewAngle-placement.a);p.pitch=input.pitch;
       if(pending)guide();
       simTime+=dt;if(simTime>nextSound){audio?.venueSound?.(venue.type,soundIndex++);nextSound=simTime+3.8+Math.random()*2.6}
-      const arrival=bridge?.arrival?.input.read();
-      const speed=jog||held.has('shift')||arrival?.run?joggingPace:walkingPace;
+      const speed=trail?(input.sprint?joggingPace:walkingPace):(input.sprint?8:5.7);
       let dx=0,dz=0;
       if(trail&&target){
         const q=trail[next];
@@ -247,14 +225,15 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
         else{
           const d=dist(p,q),m=Math.min(d,dt*speed);
           if(d<.025)next++;
-          else{dx=(q.x-p.x)*m/d;dz=(q.z-p.z)*m/d;p.a+=wrap(Math.atan2(dx,-dz)-p.a)*Math.min(1,dt*7)}
+          else{dx=(q.x-p.x)*m/d;dz=(q.z-p.z)*m/d;p.a+=wrap(Math.atan2(dx,-dz)-p.a)*Math.min(1,dt*7);bridge.look(placement.a+p.a,p.pitch)}
         }
       }else{
-        const f=(arrival?.y||0)+joyY+Number(held.has('w')||held.has('arrowup'))-Number(held.has('s')||held.has('arrowdown')),s=(arrival?.x||0)+joyX+Number(held.has('d'))-Number(held.has('a')),v=dt*speed/Math.max(1,Math.hypot(f,s));
-        p.a+=(Number(held.has('arrowright'))-Number(held.has('arrowleft')))*dt*1.75;
+        const f=input.moveY,s=input.moveX,v=dt*speed/Math.max(1,Math.hypot(f,s));
         dx=(Math.sin(p.a)*f+Math.cos(p.a)*s)*v;dz=(-Math.cos(p.a)*f+Math.sin(p.a)*s)*v;
       }
-      const start=placement.toWorld(p),step=walk.advance(placement,p,dx,dz);
+      // Guided routes follow a measured ground speed. Manual movement is relative to the floor.
+      const floor=trail?null:scene.floorMotion?.(p.x,p.z);
+      const start=placement.toWorld(p),step=walk.advance(placement,p,dx+(floor?.x||0)*dt,dz+(floor?.z||0)*dt);
       if(step.place!==placement){
         if(target?.kind==='connector')dropTrail();
         showSection(step.place);pending=!!trip||tour.active;
@@ -263,37 +242,36 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
       if(connector)root.dataset.passage=connector.a===section.id?connector.b:connector.a;
       else delete root.dataset.passage;
       const feet=placement.toWorld(p),moved=dist(feet,start);
-      p.walking=moved>.001;
+      const walked=floor&&moved>.001?Math.hypot(dx,dz):moved;
+      p.walking=walked>.001;p.speed=p.walking&&dt?walked/dt:0;
       if(p.walking){
-        p.step+=moved*5.3;p.facing=Math.atan2(feet.x-start.x,start.z-feet.z)-placement.a;
+        p.step+=walked*1.55;p.facing=floor?Math.atan2(dx,-dz):Math.atan2(feet.x-start.x,start.z-feet.z)-placement.a;
         if(tour.active)tour.metres+=moved;
       }
       if(section.id==='entry'&&!trail&&dz>0&&Math.abs(p.x-venue.entryLocal.x)<(venue.entryLocal.width||2.1)*.47&&p.z+dz>=venue.entryLocal.z-.001){
         p.z=venue.entryLocal.z;
-        bridge?.captureExit?.(held,padId,pad,joyX,joyY);close();return
+        close();return
       }
-      sync();const outdoorButton=el('.outside'),byDoor=section.id==='entry'&&dist(p,venue.entryLocal)<.32;
-      outdoorButton.textContent=byDoor?'Exit':'Walk to exit';
+      sync();
       if(trail&&Math.hypot(dx,dz)>.01){noProgress=p.walking?0:noProgress+dt;if(noProgress>1){takeOver();notice('Path obstructed. Choose another approach.')}}
       const service=nearest(scene,p),gates=scene.gates||[];
       const gate=gates.reduce((best,g)=>dist(g,p)<2.12&&(!best||dist(g,p)<dist(best,p))?g:best,null);
       near=gate&&(!service||dist(p,gate)<dist(p,service))?gate:service;
-      const price=near?.action?game.city.price(near.action,venue):0;
-      const label=near?(near.to?'Enter '+byId.get(near.to).name:near.label+(price?' · $'+price:'')):'';
-      if(use.textContent!==label){use.hidden=!near;use.textContent=label}
-      const n=target?.node;
-      const status=n?(tour.active?'Tour · ':'Walking to ')+(n.to?byId.get(n.to).name:n.name||n.zone||n.label||section.name):near?(near.zone||near.label||byId.get(near.to)?.name):'$'+Math.floor(game.cash)+' · '+(campus.sections.length>1?'Explore on foot':venue.area);
-      if(subtitle.textContent!==status)subtitle.textContent=status;
-      if(now>msgUntil)msg.hidden=true;if(simTime>7)el('.room-hint').hidden=true;
-      if(now>saveAt){save();saveAt=now+8000}
-    }
-    frameId=requestAnimationFrame(frame);
+      if(simTime>=saveAt){save();saveAt=simTime+8}
   }
-  function onHide(){clear();if(document.hidden)save()}
+  function actionLabel(){
+    if(!near)return '';
+    if(near.to)return 'Walk to '+byId.get(near.to).name;
+    const price=near.action?game.city.price(near.action,venue):0;
+    return near.label+(price?' · $'+price:'');
+  }
   const remembered=resume?.id===venue.id?resume:null;
   begin(remembered);
+  function onHide(){if(document.hidden)save()}
   window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',onHide);
-  window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);window.addEventListener('blur',clear);window.addEventListener('resize',plan.paint);
-  document.getElementById('app').append(root);root.tabIndex=-1;root.focus({preventScroll:true});game.city.visit(venue.id);frameId=requestAnimationFrame(frame);
-  return {detach:()=>close(true)};
+  window.addEventListener('resize',plan.paint);
+  document.getElementById('app').append(root);game.city.visit(venue.id);
+  return {update,interact,walkOutside,openPlan:plan.open,interrupt:takeOver,detach:(persist=true)=>close(true,persist),
+    get action(){return actionLabel()},get description(){return target?.node?.label||section.name},
+    closePanel(){if(plan.visible)plan.close();if(arcade)arcade();root.hidden=true}};
 }

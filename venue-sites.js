@@ -1,6 +1,8 @@
+import {markForecourtParking} from './municipal-parking.js';
 import {prepareCampus} from './world-campus.js';
 import {streetParcels} from './world-campus-data.js';
 import {drawReserveYard,drawCompound,drawPedestrianLinks,parkRail,shellWall} from './world-campus-exterior.js';
+import {airportFrontage,drawTerminalWing,apronParcel} from './airport-apron.js';
 import {lettering} from './guide-lettering.js';
 
 // Surveyed street center, rotation, half-width and lot dimensions in world metres.
@@ -19,8 +21,10 @@ const parcels=[
   ["keypantry","convenience","The Key Pantry","Key Lento",1125.4685,6787.8073,0.2433,4.05,19,12,12,"K6"],
   ["gulfstar","gas","Gulfstar Service","Capri",-3426.3186,769.1032,3.0513,4.6,29,13,20,"G3"],
   ["keysfuel","gas","Overseas Fuel & Bait","Southwind",-2938.1601,7501.7618,-1.4711,4.6,30,14,20,"L3"],
+  ["airport","airport","Vice City International Airport","Airport District",1199.592116,1233.988179,0,4.25,38,22,15,"H6"],
 ];
 const palettes={
+  airport:['#cbd8cf','#64888e','#264e5b'],
   hospital:['#e4dfcf','#578f83','#43817d'],police:['#d4c5ab','#496478','#355368'],
   grocery:['#e4cfaa','#588565','#3d6859'],convenience:['#d3bda8','#e29a68','#3e6265'],
   gas:['#dddcc7','#d59453','#33686b'],zoo:['#cbb38a','#66875e','#365b48'],
@@ -80,10 +84,6 @@ function entry(f,site){
   const {box,block,floor,pipe}=f;
   floor(center,fore/2,w+1.8,fore,'#908f88',.084);
   floor(center,v-3.1,w+.3,6,paver,.102);
-  for(let u=-w/2+3.8;u<w/2-1;u+=4.4){
-    if(Math.abs(u)<6)continue;
-    floor(u,3.55,.085,4.8,'#dfdac2',.103);
-  }
   const bay=type==='gas'?2:0;
   floor(bay,7.55,3.2,.105,'#e7d9a3',.103);
   for(const u of [-1.6,1.6])floor(bay+u,4.81,.10,5.5,'#e7d9a3',.103);
@@ -91,7 +91,7 @@ function entry(f,site){
   for(let t=7;t<v-4.4;t+=1.3)floor(0,t,2.05,.40,'#e8dfc5',.103);
   f.lamp(w/2-.65,2.0);f.planter(-w/2+1.05,v-1.81,wide);
   if(w>22)f.bench(w/2-2.53,v-1.35);
-  const height={hospital:14.6,police:8.8,grocery:6.8,convenience:4.65,gas:4.8,zoo:5.8,aquarium:13.2,mall:14.5}[type];
+  const height={hospital:14.6,police:8.8,grocery:6.8,convenience:4.65,gas:4.8,zoo:5.8,aquarium:13.2,mall:14.5,airport:6.75}[type];
   const lobby=site.portalWidth;
   if(type!=='zoo'){
     // Only the four exterior walls are solid. The threshold cuts all the way
@@ -138,16 +138,7 @@ function emergency(f,site){
   canopy(f,1.55,4.24,v-2.11,14.7,4.5,trim);
   f.sign(1.55,4.48,v-4.45,shortNames[site.id],14.7,.95,ink,chalk,true);
   f.sign(sideBay(site,1,.69),2.97,v-.20,'EMERGENCY',6.1,.70,'#8c5849',chalk,true);
-  // Ambulance standby bay, separate from the player's drive-through lane.
-  const u=sideBay(site,-1,.75),z=v-7.4;
-  f.box(u,1.40,z,2.36,2.09,4.46,'#e1dfcf');f.box(u,1.13,z-2.30,2.18,1.31,1.50,trim);
-  f.box(u,1.80,z-2.29,1.91,.82,1.09,'#849da2',2);
-  f.box(u,2.06,z-2.87,1.73,.12,.14,glass);f.box(u-.44,2.52,z-1.67,.62,.15,.23,'#b5544c',4);f.box(u+.44,2.52,z-1.67,.62,.15,.23,'#759fb4',4);
-  for(const side of [-1,1]){
-    f.box(u+side*1.194,1.20,z,.055,.32,4.34,trim);
-    for(const t of [-1.82,1.45])f.box(u+side*1.12,.47,z+t,.32,.79,.79,'#383e41');
-  }
-  f.block(u,z-.34,2.45,5.92,2.54);
+
 }
 function precinct(f,site){
   const {w,fore:v}=site,[wall,trim,ink]=palettes.police;
@@ -278,13 +269,13 @@ function mall(f,site){
   f.sign(0,4.52,v-6.47,'SOUTH ATRIUM',9.35,.89,trim,chalk);
 }
 
-const builders={hospital:emergency,police:precinct,grocery:market,convenience:market,gas:fuel,zoo,aquarium,mall};
+const builders={airport:airportFrontage,hospital:emergency,police:precinct,grocery:market,convenience:market,gas:fuel,zoo,aquarium,mall};
 
 export function buildVenueSites(g,blocks,solids,nearRoad){
   const lights=[],venues=[],frames=[];
   for(const [id,type,name,area,oldX,oldZ,oldAngle,oldHalf,oldWidth,oldDepth,fore,grid] of parcels){
     const [,x,z,a,half]=streetParcels[id];
-    const approach={zoo:13,aquarium:14,mall:16,hospital:14,police:12,grocery:11,convenience:10,gas:15}[type];
+    const approach={airport:15,zoo:13,aquarium:14,mall:16,hospital:14,police:12,grocery:11,convenience:10,gas:15}[type];
     const site={id,type,name,area,x,z,a,half,fore:approach,grid,pumps:[]};
     prepareCampus(site);
     const front=site.footprints[0];
@@ -305,7 +296,7 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
       levels.set(key,lot);
     }
     const lots=[...levels.values()];
-    site.campus=['zoo','aquarium','mall','hospital','police'].includes(type)?(lots.length?lots:[{u:front.cu,v:front.cv,w:front.w,d:front.d,h:13.2,kind:'shore hall'}]):[];
+    site.campus=['zoo','aquarium','mall','hospital','police','airport'].includes(type)?(lots.length?lots:[{u:front.cu,v:front.cv,w:front.w,d:front.d,h:13.2,kind:'shore hall'}]):[];
     const c=Math.cos(a),sn=Math.sin(a);
     // Reserve the actual approach and overhead links as well as the buildings.
     // Terrain generation can still place scenery elsewhere across the park.
@@ -314,6 +305,7 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
       return n<.01||Math.min(a.y,b.y)<-.1?[]:[{a,dx,dz,n,minX:Math.min(a.x,b.x),maxX:Math.max(a.x,b.x),minZ:Math.min(a.z,b.z),maxZ:Math.max(a.z,b.z)}];
     }));
     const rectangles=[{l:front.cu-front.w/2,r:front.cu+front.w/2,n:0,s:site.fore+front.d},...lots];
+    if(type==='airport')rectangles.push(apronParcel);
     const points=rectangles.flatMap(q=>[f.at(q.l,q.n),f.at(q.r,q.n),f.at(q.r,q.s),f.at(q.l,q.s)]);
     const minX=Math.min(...points.map(q=>q.x))-5,maxX=Math.max(...points.map(q=>q.x))+5;
     const minZ=Math.min(...points.map(q=>q.z))-5,maxZ=Math.max(...points.map(q=>q.z))+5;
@@ -321,6 +313,7 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
       if(px<minX-r||px>maxX+r||pz<minZ-r||pz>maxZ+r)return false;
       const dx=px-x,dz=pz-z,u=dx*c+dz*sn,v=-dx*sn+dz*c-half;
       if(Math.abs(u-front.cu)<front.w/2+2+r&&v>=-.35-r&&v<site.fore+site.d+2+r)return true;
+      if(type==='airport'&&u>apronParcel.l-r&&u<apronParcel.r+r&&v>apronParcel.n-r&&v<apronParcel.s+r)return true;
       if(lots.some(q=>Math.abs(u-q.u)<q.w/2+2+r&&Math.abs(v-q.v)<q.d/2+2+r))return true;
       const gap=2.2+r;
       return spans.some(q=>{
@@ -330,8 +323,10 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
       });
     };
     entry(f,site);builders[type](f,site);
+    if(type!=='airport')markForecourtParking(f,site);
     for(const lot of lots){
-      if(type==='zoo')drawReserveYard(f,lot);
+      if(type==='airport')drawTerminalWing(f,lot);
+      else if(type==='zoo')drawReserveYard(f,lot);
       else drawCompound(f,lot,site,palettes[type]);
     }
     drawPedestrianLinks(g,site);
@@ -343,14 +338,14 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
     for(let i=0;i<venues.length;i++){
       const site=venues[i],f=frames[i];
       if(Math.hypot(player.x-site.door.x,player.z-site.door.z)>125)continue;
-      const busy=['zoo','aquarium','mall'].includes(site.type),uniform=palettes[site.type][2],count=busy?7:3;
+      const busy=['zoo','aquarium','mall','airport'].includes(site.type),uniform=palettes[site.type][2],count=busy?7:3;
       for(let j=0;j<count;j++){
         const visitor=!!j,span=site.w*(busy?.22:.21),period=26+(i*3+j*7)%17,phase=((time+j*7.31+i)%period)/period;
         const moving=visitor&&phase<.80,reverse=phase>.40;
         const t=phase<.40?phase/.40:phase<.8?(phase-.4)/.4:0;
         const laneCenter=site.type==='hospital'?2.8:0;
         const u=visitor?laneCenter+(phase>=.8?-span:span*(reverse?1-2*t:2*t-1)):3.5;
-        const walkway=site.type==='zoo'||site.type==='aquarium'?6.5:site.type==='hospital'?5.65:site.type==='mall'?7.5:3.4;
+        const walkway=site.type==='airport'?2.0:site.type==='zoo'||site.type==='aquarium'?6.5:site.type==='hospital'?5.65:site.type==='mall'?7.5:3.4;
         const v=visitor?site.fore-walkway-(j%3)*.81:site.fore-.98;
         const p=f.at(u,v,site.a+(moving?(reverse?-Math.PI/2:Math.PI/2):0));
         result.push({...p,id:site.id+'-'+j,role:visitor?'guest':'worker',officer:!visitor&&site.type==='police',

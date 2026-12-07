@@ -1,3 +1,4 @@
+import {installDistrictParking} from './municipal-parking.js';
 import {installRoadside} from './roadside.js';
 import {paintLaneArrow} from './lane-arrow.js';
 
@@ -710,5 +711,5 @@ export function buildWorld(g) {
       rect(n.x+(hor?dis:i),.066,n.z+(hor?i:dis),hor?1.65:.63,hor?.63:1.65,'#d9d0c3');
     }
   }
-  return world;
+  return installDistrictParking(g,world);
 }

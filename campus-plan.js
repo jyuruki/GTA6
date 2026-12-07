@@ -100,7 +100,7 @@ export function bindCampusPlan(root,api){
     tourButton.textContent=tour.done?'Walk tour again':tour.active?'Pause full tour':tour.started?'Continue full tour':'Start full walking tour';
     stats.textContent=m?'Full walk '+displayMetres(m)+' · '+walkTime(m)+(tour.metres>1?' · Walked '+displayMetres(tour.metres):''):'';
   }
-  function close(){sheet.hidden=true;viewScene=null;preview=chosen=null;dots=[];root.focus({preventScroll:true})}
+  function close(){sheet.hidden=true;viewScene=null;preview=chosen=null;dots=[];api.onClose?.();root.focus({preventScroll:true})}
   picker.onchange=()=>show(picker.value);
   el('.streetMap').onclick=()=>api.worldMap();
   follow.onclick=()=>{const id=viewId;close();api.navigate(id)};

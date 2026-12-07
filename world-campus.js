@@ -1,7 +1,7 @@
 import {sectionSurvey} from './world-campus-survey.js';
 
 const yaw=a=>Math.atan2(Math.sin(a),Math.cos(a));
-const entranceX={mall:8,hospital:4.8,police:4.6,grocery:0,convenience:0,gas:0,zoo:0,aquarium:0};
+const entranceX={airport:0,mall:8,hospital:4.8,police:4.6,grocery:0,convenience:0,gas:0,zoo:0,aquarium:0};
 
 // x follows the frontage; v points from the kerb through the public entrance.
 function position(site,u,v){

@@ -10,7 +10,7 @@ function fullMap(w,h){return {w,h,k:Math.min((w-18)/W,(h-18)/H),cx:(bounds.minX+
 test('every entrance has a separate selectable marker on the phone radar and atlas',()=>{
   for(const [w,h,r] of [[135,145,6.6],[142,132,6.6],[167,185,6.6],[330,315,9.7],[390,160,9.7],[208,130,9.7]]){
     const v=fullMap(w,h),markers=layoutVenueMarkers(venues,v,{radius:r,player:venues[2].parking});
-    assert.equal(markers.length,13);
+    assert.equal(markers.length,14);
     for(const m of markers){
       assert.equal(hitVenue(markers,m.x,m.y),m.venue,m.venue.name);
       assert.ok(Math.abs((m.ax-w/2)/v.k+v.cx-m.venue.door.x)<1e-7);
@@ -36,7 +36,7 @@ test('each street radar leads to the surveyed door and clears the player arrow',
 });
 
 test('expanded venue grounds occupy clear, level land beyond traffic lanes and are reserved from new scenery',()=>{
-  const hasCampus=venues.filter(v=>v.campus.length);assert.equal(hasCampus.length,7);
+  const hasCampus=venues.filter(v=>v.campus.length);assert.equal(hasCampus.length,8);
   for(const site of hasCampus){
     const c=Math.cos(site.a),s=Math.sin(site.a);
     const near=world.roads.filter(r=>Math.min(r.x1,r.x2)<site.x+235&&Math.max(r.x1,r.x2)>site.x-235&&Math.min(r.z1,r.z2)<site.z+235&&Math.max(r.z1,r.z2)>site.z-235);

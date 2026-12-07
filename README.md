@@ -42,10 +42,11 @@ There are 48 original free-ranging animal species across woodland, marsh, prairi
 
 ## Minimap, public campuses and walking tours
 
-[Open the city directory](https://jyuruki.github.io/GTA6/?map=leonida&directory=1) to set a waypoint for the approach road. Drive there, park, and walk up to the entrance. All 13 venues have category icons on the street minimap and road atlas. Tap **13 places** beside the street minimap for a statewide view. Tap a venue symbol to select its named route, or open **Map → Places** to filter destinations by category. Both Keys locations have their own pins.
+[Open the city directory](https://jyuruki.github.io/GTA6/?map=leonida&directory=1) to set a waypoint for the approach road. Drive there, park, and walk up to the entrance. All 14 venues have category icons on the street minimap and road atlas. Tap **14 places** beside the street minimap for a statewide view. Tap a venue symbol to select its named route, or open **Map → Places** to filter destinations by category. Both Keys locations have their own pins.
 
 | Place | What you can do on foot | Full walking tour |
 | --- | --- | ---: |
+| [Vice City International Airport](https://jyuruki.github.io/GTA6/?map=leonida&place=airport) | Check in, tag a bag, present a boarding pass at TSA and follow the transfer tunnel to gate B8. Both concourses and all 16 gate lounges are open to explore. | 648 m |
 | [Sundown Wildlife Park](https://jyuruki.github.io/GTA6/?map=leonida&place=sundownzoo) | Meet giraffes and flamingos at the gate. Follow open-air paths through Grasslands & Forest and Wetlands & Flight Gardens. The elephant waterhole, otter creek and macaw perches sit beside the viewing rails. | 146 m |
 | [Blue Current Aquarium](https://jyuruki.github.io/GTA6/?map=leonida&place=bluecurrent) | Walk beneath the whale skeleton, around the sardine column and through the acrylic predator tunnel. The adjoining galleries pair a living reef and estuary with kelp, moon jellies and hammerheads. | 147 m |
 | [Palmetto Galleria](https://jyuruki.github.io/GTA6/?map=leonida&place=palmettomall) | Shop the atrium, play Tide Runner at Pulse Arcade, watch Night Ferry at the cinema and browse the stalls in Market Crossing. | 172 m |
@@ -57,9 +58,9 @@ There are 48 original free-ranging animal species across woodland, marsh, prairi
 
 The zoo and aquarium each have 14 modeled species. Keeper stops, viewing rails and visitor groups share the paths. At Sundown the whole walk is outdoors, with small shelters along the way. At Blue Current the 10-metre tunnel passes between the shark and reef bays. [Zoo waterhole](docs/zoo-waterhole.webp) · [Aquarium welcome hall](docs/aquarium-atrium.webp) · [Reef viewing window](docs/aquarium-reef.webp)
 
-All 13 public venues occupy ground-level plots on their own streets. Keep walking through the front door, the connecting hall and into the next gallery or garden. The street camera stays behind your character. You can turn around in a passage and look back the way you came. The hotel, marina office, club and apartment use the same street view. **Floor plan → World map** shows your world position throughout a visit. [Watch the walk from the street to the reef gallery](docs/aquarium-walk.mp4) · [Mall, hospital and precinct floor plans](docs/civic-floor-plans.webp)
+All 14 public venues occupy ground-level plots on their own streets. Keep walking through the front door, the connecting hall and into the next gallery or garden. The street camera stays behind your character. You can turn around in a passage and look back the way you came. The hotel, marina office, club and apartment use the same street view. Open **Map** to see your position, or choose **Floor plan** to find a counter, exhibit or connecting passage. [Watch the walk from the street to the reef gallery](docs/aquarium-walk.mp4) · [Mall, hospital and precinct floor plans](docs/civic-floor-plans.webp)
 
-After parking, exit the car and walk to the signed public entrance. Inside, push the thumb pad up to walk forward. Drag the scenery up to look up and down to look down. The same look gestures work on foot, in the car and through the field camera. The standard indoor pace is **1.45 m/s**. The **Jog** button switches to **4.6 m/s**. On the keyboard, use WASD to walk or hold Shift to jog.
+Keep using the street controls as you cross a doorway. The stick, **Run**, **Shoot**, **Punch**, **Guard**, minimap and camera stay in place. On a keyboard, hold W to walk forward, F to fire while moving, Q to punch and E to use the nearby counter or exhibit. Use V to switch between Jason and Lucia. Either can return to the room where you left them.
 
 **Floor plan** shows the paths, obstacles, activities and doorways in the current room. **Wing map** shows how neighboring sections connect. **Follow signs** walks to another section and **Walk there** guides you to a particular shop, counter or exhibit.
 
@@ -68,6 +69,12 @@ After parking, exit the car and walk to the signed public entrance. Inside, push
 The original fictional layouts draw on real visitor planning conventions. Mall of America uses multi-level retail circuits and anchor courts, Zoo Miami groups habitats by region, Georgia Aquarium organizes galleries by environment, and Mayo Clinic’s Jacksonville campus connects public buildings with enclosed walkways. [Mall of America visitor map](https://www.mallofamerica.com/sites/default/files/2026-03/MOA_SensoryGuide2026.pdf) · [Zoo Miami map](https://www.zoomiami.org/zoo-map) · [Georgia Aquarium visitor map](https://www.georgiaaquarium.org/wp-content/uploads/2022/04/GAQ_Map_v20_2022Update_MainMap_FINAL_8.5x11.pdf) · [Mayo Clinic campus guide](https://www.mayoclinic.org/patient-visitor-guide/florida/campus-buildings-maps)
 
 Road cars use fuel while moving in State Drive. The dashboard shows the tank percentage. A full tank stops further charges, and an empty tank unlocks **Call roadside assistance** under **Journal → Player** for a 12% reserve. **Journal → Bag & visits** lets you use provisions, check purchases and review your visit totals.
+
+## Vice City International Airport
+
+The departure board and check-in kiosks face the curbside entrance. Check in for Coast Air LC 482, drop a bag if you like, then present your pass at the TSA checkpoint. Concourse A has gates A1–A8. The transfer tunnel has two moving walkways traveling in opposite directions and a fixed aisle between them. It connects Concourse A to gates B1–B8 in Concourse B. Ask the agent at B8 to scan your pass and walk down the jet bridge to the aircraft door to complete boarding. Jason and Lucia each keep their own boarding pass when you switch or reload.
+
+Arrivals has a working baggage carousel and a lost-property desk. Match the red case to its claim tag and return it for $18. The airport also has family and accessible restrooms, food and retail counters, passenger lounges, taxi stands and parking. The windows look directly onto the apron, where you can see parked airliners and ground equipment. [Check-in and arrivals](docs/airport-checkin.webp) · [View from the gate](docs/airport-gates.webp)
 
 ## Storm Watch and tropical weather
 
@@ -137,6 +144,12 @@ Jason and Lucia start free roam in different places. Switching hands control to 
 Police patrol the streets before a crime is reported. The first assignment follows a seven-second radio delay. A patrol within 500 metres by road gets priority. Otherwise, dispatch considers the drive from the other available units, including reserves at precincts. Watch the minimap for responding cruisers. They drive to the call, search the last known location and return to duty when the search ends.
 
 At one or two stars, officers can arrest you. **Surrender** raises your hands when an officer is within nine metres. Officers can return fire after a shot. From three stars upward, the arrest meter and surrender option close. The responding officers dismount, aim and fire when they have a clear view. Moving out of the line of fire or behind a building can break contact. Dispatch aims for one, two, four, six and ten responding units as the wanted level rises. Reinforcements drive in over time. In free roam, you leave a nearby precinct after paying up to $25 per star for surrender or $50 per star for a forced arrest. Your active job and parked car are saved. Arrest during a story episode offers the checkpoint retry.
+
+At four stars a helicopter lifts off from a permanent pad and a SWAT van brings two officers. A sustained five-star case can bring a second helicopter and van. The helicopters fly to the reported position, sweep the search area with spotlights and return to their pads after recall. Buildings interrupt aerial sightings. The vans drive in and both officers can leave through their own doors.
+
+Explore Leonida has 76 marked spaces, including 21 accessible spaces, four police bays, two ambulance bays, loading spaces and taxi stands. Hospitals have staffed ambulances. A serious pedestrian injury can dispatch an available ambulance, with lights and siren, from its bay. The medic carries a kit on foot, kneels beside a reachable patient and returns to the vehicle. For an indoor call, the medic responds to the public entrance.
+
+Nearby pedestrians react when they witness a fight, gunfire or a car striking someone. Some cover their heads and some run. Their reactions can alert people farther away before the crowd settles. Visitors inside shops and galleries use the same health and witness system. Walls and display cases block shots and sightlines.
 
 New ambient traffic enters the statewide simulation on distant roads or outside the current and recently viewed streets. Close cars stay present when you turn the camera. The same checks follow the chase camera, the field camera and street views through open doors.
 

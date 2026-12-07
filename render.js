@@ -1,5 +1,7 @@
 import {createRoomMeshes} from './room-mesh.js';
 import {visitPoliceRound} from './police-fire.js';
+import {visitAirSupport,addSwatLivery} from './response-models.js';
+import {addServiceLivery} from './service-livery.js';
 import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects.js';
 import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial} from './vehicle-cabin.js';
@@ -293,7 +295,7 @@ vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,u
 const mainFrag=`
 precision highp float;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
-uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
+uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
 `+lightCode+`
 float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
 float shadow(vec3 n){
@@ -423,6 +425,13 @@ void main(){
       power+=inside*inside*smoothstep(0.,3.,d.y)*(1.-smoothstep(13.,16.,d.y))*uStreet[i].w;
     }
     c+=(.11+vColor*.35)*vec3(1.,.85,.60)*min(1.,power)*max(1.-uLight,uWeather.y*.42);
+   }
+   for(int i=0;i<2;i++){
+     vec3 d=vPos-uSearch[i].xyz;float radius=uSearch[i].w;
+     if(radius>0.&&abs(d.y)<3.5){
+       float beam=max(0.,1.-dot(d.xz,d.xz)/(radius*radius));
+       c+=(.14+vColor*.68)*vec3(.94,.97,1.)*beam*beam*(1.-smoothstep(2.,3.5,abs(d.y)));
+     }
    }
    if(vMat>28.5&&vMat<29.5)c=mix(c,vec3(1.,.92,.73),max(1.-uLight,uWeather.y*.71));
    if(vMat>29.5&&vMat<30.5)c=mix(c,vColor*.84,.78*(1.-uLight));
@@ -584,7 +593,7 @@ function makePackage(falling){
   return g;
 }
 
-function makeVehicle(style,color,crush) {
+function makeVehicle(style,color,crush,livery) {
   if(style==='seaplane'||style==='plane')return makeSeaplane(color);
   const g=builder(),steel='#a8b6c0',black='#19232c',glass='#203d4e';
   if(style==='boat'){
@@ -755,6 +764,7 @@ function makeVehicle(style,color,crush) {
     g.box(0,top+.074,.0,1.23,.105,.33,'#1b2831');
     g.box(-.34,top+.146,.0,.53,.137,.28,'#ff224d',0,6);g.box(.34,top+.146,.0,.53,.137,.28,'#459dff',0,7);
   }else if(taxi){g.box(0,top+.127,.10,.73,.23,.31,'#ffde80',0,4);g.box(0,top+.125,.263,.4,.066,.015,'#665537');}
+  if(livery==='swat')addSwatLivery(g);else if(livery)addServiceLivery(g,livery,style);
   if(suv&&!van){for(const s of [-1,1])g.box(s*.59,top+.056,.37,.064,.095,1.87,black);}
   return g;
 }
@@ -1091,7 +1101,7 @@ export function createRenderer(canvas,buildWorld){
     return {vertices:new Float32Array(opaque.concat(glass)),solidCount:opaque.length/10,count:raw.length/10};
   }
   function vehicleModel(v){
-    const key='v:'+v.style+v.color;
+    const key='v:'+v.style+v.color+(v.livery||'');
     const d=vehicleDamageProfile(v);
     const damage=hasPanelDamage(d)&&!['boat','plane','seaplane'].includes(v.style);
     const cache=damage?damagedModels:modelCache,id=damage?v:key;
@@ -1100,7 +1110,7 @@ export function createRenderer(canvas,buildWorld){
       entry={buffer:gl.createBuffer()};cache.set(id,entry);if(!damage)allBuffers.push(entry.buffer);
     }
     if(entry.key!==key||(damage&&d.some((n,i)=>n!==entry.crush[i]))){
-      const data=glazingLast(getSoftwareVehicleGeometry(v.style,v.color||'#9c6f69',damage?d:null));
+      const data=glazingLast(getSoftwareVehicleGeometry(v.style,v.color||'#9c6f69',damage?d:null,v.livery));
       gl.bindBuffer(gl.ARRAY_BUFFER,entry.buffer);gl.bufferData(gl.ARRAY_BUFFER,data.vertices,damage?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
       entry.count=data.count;entry.solidCount=data.solidCount;entry.key=key;entry.crush=damage?d.slice():null;
     }
@@ -1121,6 +1131,7 @@ export function createRenderer(canvas,buildWorld){
         movingVertices.set(point,n);movingVertices.set(normal,n+3);movingVertices.set(tint,n+6);movingVertices[n+9]=material;n+=10;
       }
     }
+    visitAirSupport(frame.airUnits,eye,triangle);
     if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),triangle);
     for(const p of frame.fx||[]){
       if(p.type==='police-round')visitPoliceRound(p,heightAt,triangle);
@@ -1161,9 +1172,9 @@ export function createRenderer(canvas,buildWorld){
       if(!plane&&!boat)gl.uniform4fv(u.uWheel,wheelPose(v,f.time||0));
       gl.uniform1f(u.uBodyPivot,plane?1.9:.47);
       gl.uniform3f(u.uFlight,plane?v.bank||0:-(v.roll||0),plane?v.pitch||0:v.bodyPitch||0,plane&&v.occupied?(f.time||0)*(19+Math.abs(v.speed||0)*.13):0);
-      const m=vehicleModel(v),door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||v.officerOnFoot?.doorAngle||0;
-      gl.uniform4f(u.uDoor,door.hingeX,door.hingeZ,angle,v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||0);
-      if(u.uDispatch)gl.uniform1f(u.uDispatch,v.driver==='police'&&v.policeDuty==='response'?1:0);
+      const m=vehicleModel(v),door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||v.officerOnFoot?.doorAngle||v.passengerOnFoot?.doorAngle||0;
+      gl.uniform4f(u.uDoor,door.hingeX,door.hingeZ,angle,v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||v.passengerOnFoot?.rightDoorAngle||0);
+      if(u.uDispatch)gl.uniform1f(u.uDispatch,(v.emergencyLights||(v.driver==='police'&&v.policeDuty==='response'))?1:0);
       const range=Math.hypot(v.x-eye[0],v.z-eye[2]);
       if(range<120&&!plane&&!boat)riders.push(...seatedActors(v,eye,pose,wheelPose(v,f.time||0)[1]/.52,f.simTime));
       if(markers&&m.count>m.solidCount)glazing.push({v,m,pose,y,door,angle,range});
@@ -1189,7 +1200,7 @@ export function createRenderer(canvas,buildWorld){
     if(glazing.length){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
       for(const {v,m,pose,y,door,angle} of glazing.sort((a,b)=>b.range-a.range)){
-        gl.uniform2f(u.uSlope,pose.bank,pose.pitch);gl.uniform4f(u.uDoor,door.hingeX,door.hingeZ,angle,v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||0);
+        gl.uniform2f(u.uSlope,pose.bank,pose.pitch);gl.uniform4f(u.uDoor,door.hingeX,door.hingeZ,angle,v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||v.passengerOnFoot?.rightDoorAngle||0);
         gl.uniform1f(u.uBodyPivot,.47);gl.uniform3f(u.uFlight,-(v.roll||0),v.bodyPitch||0,0);
         gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m,m.solidCount,m.count-m.solidCount);
       }
@@ -1291,6 +1302,9 @@ export function createRenderer(canvas,buildWorld){
       const j=i*4;streetPositions[j]=p.x;streetPositions[j+1]=p.y;streetPositions[j+2]=p.z;streetPositions[j+3]=1;
     });
     gl.uniform4fv(u['uStreet[0]'],streetPositions);
+    const spots=new Float32Array(8);let si=0;
+    for(const unit of f.airUnits||[]){const b=unit.beam;if(b&&si<8){spots.set([b.x,b.y,b.z,b.r],si);si+=4}}
+    gl.uniform4fv(u['uSearch[0]'],spots);
     const playerCar=(f.cars||[]).find(v=>v.occupied);
     gl.uniform1f(u.uFogDensity,(world.kind==='state'?.00032:.00086)+cloud*.00065+rain*.0039);
     gl.uniform1f(u.uHeadY,playerCar?roadPose(playerCar).height:0);
@@ -1343,8 +1357,8 @@ export function createRenderer(canvas,buildWorld){
 }
 
 // Reuse the authored vehicle mesh on browsers without a GPU canvas.
-export function getSoftwareVehicleGeometry(style,color,crush){
-  const mesh=makeVehicle(style,color,crush);
+export function getSoftwareVehicleGeometry(style,color,crush,livery){
+  const mesh=makeVehicle(style,color,crush,livery);
   if(hasPanelDamage(crush)&&style!=='boat'&&style!=='plane'&&style!=='seaplane')
     damageVehicleMesh(mesh,style,crush);
   return mesh.map.values().next().value.v;

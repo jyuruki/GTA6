@@ -1,3 +1,4 @@
+import {installDistrictParking} from './municipal-parking.js';
 import {buildVenueSites} from './venue-sites.js';
 import {buildOceanHotel} from './ocean-hotel.js';
 import {dressHotel} from './beach-frontage.js';
@@ -506,7 +507,10 @@ export function buildStateWorld(geometry) {
       }
     }
   }
-  for(const venue of venueSites.venues)places.push({...venue.road,id:venue.id,name:venue.name,grid:venue.grid});
+  for(const venue of venueSites.venues){
+    const entry={...venue.road,id:venue.id,name:venue.name,grid:venue.grid},original=places.find(p=>p.id===venue.id);
+    if(original)Object.assign(original,entry);else places.push(entry);
+  }
   const scenery=createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ,mapCoverAt});
   const drawSceneryTile=(mesh,i,j,lod)=>{
     scenery.drawSceneryTile(mesh,i,j,lod);
@@ -524,9 +528,10 @@ export function buildStateWorld(geometry) {
     const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
     places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
   }
-  return installRoadside(g,{kind:'state',venues:venueSites.venues,venueReserved:venueSites.reserved,venuePeopleAt:venueSites.peopleAt,hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
+  const stateWorld=installRoadside(g,{kind:'state',venues:venueSites.venues,venueReserved:venueSites.reserved,venuePeopleAt:venueSites.peopleAt,hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
     trails:wilderness.trails,trailAt:wilderness.at,peaks,
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
     bridgeSections,runways,landmarks,docks:harbors.docks,keyLento:harbors.keyLento,oceanHotel,siteLights:[...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
 
+  return installDistrictParking(g,stateWorld);
 }

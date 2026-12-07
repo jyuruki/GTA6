@@ -25,13 +25,18 @@ export function createSound(){
      if(take)source.start(0,take[0],take[1]);else source.start();return true;
    }catch{return false}finally{if(id===voiceId)voiceLoading=false}
  }
- let doorFoley,ac,master,engine,bass,siren,sirenVolume,noiseBuffer,weatherAudio,radio=0,mute=false,next=0,step=0,nextFoot=0;
+ let doorFoley,ac,master,engine,bass,siren,sirenVolume,rotorRate,rotorGain,noiseBuffer,weatherAudio,radio=0,mute=false,next=0,step=0,nextFoot=0;
  try{mute=localStorage.getItem('ld-muted')==='1';radio=Number(localStorage.getItem('ld-radio'))||0}catch{}
  function unlock(){
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
   if(!ac){ac=new Audio();master=ac.createGain();master.gain.value=mute?0:.42;master.connect(ac.destination);weatherAudio=createWeatherAudio(ac,master);doorFoley=createDoorFoley(ac,master);
    engine=ac.createOscillator();engine.type='sawtooth';const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=192;bass=ac.createGain();bass.gain.value=.0001;engine.connect(filter);filter.connect(bass);bass.connect(master);engine.start();
    siren=ac.createOscillator();siren.type='triangle';sirenVolume=ac.createGain();sirenVolume.gain.value=.0001;siren.connect(sirenVolume);sirenVolume.connect(master);siren.start();
+   const turbine=ac.createOscillator(),chop=ac.createGain(),pulse=ac.createGain();
+   turbine.type='triangle';turbine.frequency.value=86;chop.gain.value=.48;
+   rotorRate=ac.createOscillator();rotorRate.type='sine';rotorRate.frequency.value=13;pulse.gain.value=.45;
+   rotorGain=ac.createGain();rotorGain.gain.value=0;rotorRate.connect(pulse);pulse.connect(chop.gain);
+   turbine.connect(chop);chop.connect(rotorGain);rotorGain.connect(master);rotorRate.start();turbine.start();
    noiseBuffer=ac.createBuffer(1,Math.round(ac.sampleRate*.32),ac.sampleRate);const samples=noiseBuffer.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1}
   if(ac.state==='suspended')ac.resume().catch(()=>{})
  }
@@ -86,8 +91,15 @@ export function createSound(){
    weatherAudio.update(game.weather,!!game.vehicle&&!boat,driving&&!boat&&!air&&game.vehicle.style!=='plane'?s:0);
  }else weatherAudio.pause();
  engine.frequency.setTargetAtTime((air?58:boat?43:32)+s*(air?.69:1.2)+throttle*7,now,.09);bass.gain.setTargetAtTime(driving?.024+throttle*.024:.0001,now,.1);
- const hasPolice=game.heat>0&&game.status==='play'&&!document.hidden;
- let nearest=Infinity;if(hasPolice){for(const c of game.cars||[])if(c.driver==='police'&&c.policeDuty==='response')nearest=Math.min(nearest,Math.hypot(c.x-game.player.x,c.z-game.player.z))}
+ const sirensActive=game.status==='play'&&!document.hidden;
+ let nearest=Infinity;if(sirensActive){for(const c of game.cars||[])if(c.emergencyLights||game.heat>0&&c.driver==='police'&&c.policeDuty==='response')nearest=Math.min(nearest,Math.hypot(c.x-game.player.x,c.z-game.player.z))}
+ let rotorLevel=0,rate=0;
+ if(game.status==='play'&&!document.hidden&&!mute)for(const u of game.policeAir||[]){
+   const d=Math.hypot(u.x-game.player.x,u.z-game.player.z,u.y-(game.player.worldY||0));
+   const gain=u.rpm*Math.max(0,1-d/210);
+   if(gain>rotorLevel){rotorLevel=gain;rate=u.rpm}
+ }
+ rotorGain.gain.setTargetAtTime(rotorLevel*.15,now,.14);if(rotorLevel)rotorRate.frequency.setTargetAtTime(5+9*rate,now,.16);
  const loud=Math.max(0,1-nearest/125);sirenVolume.gain.setTargetAtTime(loud*.044+.0001,now,.10);if(loud)siren.frequency.setTargetAtTime(520+300*(.5+.5*Math.sin(now*3.3)),now,.03);
  if(!game.vehicle&&game.status==='play'&&!document.hidden&&!mute&&s>.5&&now>nextFoot){
    nextFoot=now+(s>6?.28:.39);noise(now,.063,.064,350);tone(75,now,.06,.033);

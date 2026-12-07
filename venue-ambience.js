@@ -1,7 +1,11 @@
 // Short local sounds leave space for character speech and other room interactions.
 export function venueAmbience(kind,beat,t,tone,noise){
   const tap=beat==='use',n=tap?0:beat;
-  if(kind==='zoo'){
+  if(kind==='airport'){
+    if(tap){tone(988,t,.10,.018,'sine');tone(1319,t+.12,.12,.016,'sine')}
+    else if(n%3===0){tone(554,t,.27,.021,'sine');tone(740,t+.30,.42,.016,'sine')}
+    else noise(t,.44,.015,640,'lowpass');
+  }else if(kind==='zoo'){
     const f=[1220,1620,1380,1780][n%4];tone(f,t,.11,.022,'sine');tone(f*1.17,t+.14,.15,.017,'sine');noise(t+.40,.24,.018,1500,'lowpass');
   }else if(kind==='aquarium'){
     noise(t,.58,.027,510,'lowpass');for(let i=0;i<3;i++)tone(350+(n%5+i)*75,t+.11*i,.065,.012,'sine');

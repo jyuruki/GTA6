@@ -1,7 +1,8 @@
-export const venueNames={zoo:'Zoo',aquarium:'Aquarium',mall:'Mall',hospital:'Hospital',police:'Police station',grocery:'Grocery store',convenience:'Convenience store',gas:'Gas station'};
+export const venueNames={airport:'Airport',zoo:'Zoo',aquarium:'Aquarium',mall:'Mall',hospital:'Hospital',police:'Police station',grocery:'Grocery store',convenience:'Convenience store',gas:'Gas station'};
 import {campusDistances} from './campus-distances.js';
 import {displayMetres,walkTime} from './campus-network.js';
 const details={
+  airport:'Check in, visit the checkpoint, follow the transfer tunnel and board at B8. Both concourses offer shops, lounges and flight boards.',
   zoo:'Watch giraffes and flamingos at the gate, then follow the outdoor paths through grasslands and wetlands.',
   aquarium:'Walk beneath the whale mount and through the predator tunnel to the living reef and midnight canyons.',
   mall:'Browse the atrium shops, play the arcade and visit the adjoining Market Crossing.',
