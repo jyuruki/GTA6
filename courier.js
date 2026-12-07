@@ -8,7 +8,7 @@ export const dispatches={
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 const contacts=['Rae','Emilio','Nia','Tomas','Kim','Izzy','Sam','Bea','Alex','Jules','Marta','Noel'];
 const shirts=['#507876','#ae795c','#9c7691','#b19b62'];
-export function createCourier(world,graph,{clear,line,ground,pay,notify,changed,signal}){
+export function createCourier(world,graph,{clear,line,ground,pay,notify,changed,signal,unavailable=()=>false}){
   let sites=null,current=null,completed=0,lastPay=0,history=[];
   function counters(){
     if(sites)return sites;
@@ -81,8 +81,13 @@ export function createCourier(world,graph,{clear,line,ground,pay,notify,changed,
     if(current)return false;const quote=offer(kind,player);if(!quote)return false;
     current={kind,stops:quote.stops,payout:quote.payout,phase:0,condition:100};changed();return true;
   }
+  function locker(t){return !!(t&&unavailable(t.actor.id))}
   function handoff(player,vehicle,blocked){
-    const t=target();return !!(t&&!vehicle&&!blocked&&distance(player,t)<2.9&&line(player,t));
+    const t=target();if(!t||vehicle||blocked)return false;
+    if(!locker(t))return distance(player,t)<2.9&&line(player,t);
+    // The cabinet itself is solid. Reach the clear apron in front of its slot.
+    const bin=t.bin||t,front={x:bin.x+Math.sin(t.a)*.71,z:bin.z-Math.cos(t.a)*.71};
+    return distance(player,front)<1.65&&line(player,front);
   }
   function interact(player,vehicle,blocked){
     if(!handoff(player,vehicle,blocked))return false;
@@ -118,8 +123,8 @@ export function createCourier(world,graph,{clear,line,ground,pay,notify,changed,
        !Number.isFinite(c.payout)||!c.stops.every(id=>counters().some(s=>s.id===id)))return;
     current={kind:c.kind,stops:[...c.stops],phase:c.phase,payout:Math.max(0,c.payout),condition:Number.isFinite(c.condition)?Math.max(0,Math.min(100,c.condition)):100};
   }
-  function counterAt(player){return counters().find(c=>distance(c,player)<2.9&&line(player,c))}
-  function outfitter(player){return counters().reduce((best,c)=>c.outfitter&&(!best||distance(c,player)<distance(best,player))?c:best,null)}
+  function counterAt(player){return counters().find(c=>!unavailable(c.actor.id)&&distance(c,player)<2.9&&line(player,c))}
+  function outfitter(player){return counters().reduce((best,c)=>c.outfitter&&!unavailable(c.actor.id)&&(!best||distance(c,player)<distance(best,player))?c:best,null)}
   function items(player){return counters().filter(c=>c.bin&&distance(player,c)<185).map(c=>c.bin)}
   function addCounters(add){
     for(const s of counters())if(s.bin)add({...s.bin,w:.76,d:.58,h:1.16});
@@ -127,10 +132,11 @@ export function createCourier(world,graph,{clear,line,ground,pay,notify,changed,
   return {outfitter,counterAt,items,addCounters,offer,start,handoff,interact,impact,actors,restore,cancel(){current=null},snapshot:()=>({completed,lastPay,history,current}),
     get active(){return !!current},get target(){return target()},get title(){return dispatches[current?.kind]?.name},
     get carrying(){return !!current?.phase},get history(){return history},get completed(){return completed},
-    get label(){return current?.phase?'Hand over parcel':'Collect parcel'},
+    get label(){if(locker(target()))return current?.phase?'Leave parcel in locker':'Collect from locker';return current?.phase?'Hand over parcel':'Collect parcel'},
     get objective(){if(!current)return '';const t=target(),spec=dispatches[current.kind];
       const instruction=current.phase?'Deliver the '+spec.item+' to ':'Collect the '+spec.item+' from ';
-      return instruction+t.actor.name+' at '+t.name+'.'+(current.kind==='fragile'&&current.phase?' Condition '+Math.round(current.condition)+'%.':'')}
+      const person=locker(t)?'the parcel locker':t.actor.name;
+      return instruction+person+' at '+t.name+'.'+(current.kind==='fragile'&&current.phase?' Condition '+Math.round(current.condition)+'%.':'')}
   };
 }
 

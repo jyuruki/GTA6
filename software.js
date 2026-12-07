@@ -1,3 +1,4 @@
+import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects.js';
 import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial,rotateDoor} from './vehicle-cabin.js';
 import {exteriorHalfSpace} from './room-street.js';
@@ -634,10 +635,12 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const y=(p.seatFloor??(p.swimming?0:heightAt(p.x,p.z)))+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
    const a=p.a||0,co=Math.cos(a),si=Math.sin(a),range=Math.hypot(p.x-cam.x,p.z-cam.z);
    const mesh=actorGeometry(p,range<(p.seatFloor===undefined?20:12)),motion=actorMovement(p,frame.time||0);
-   const transformed=mesh.vertices.map(v=>{
-    const [x,h,z]=articulatePoint(v,motion,mesh.headZ);
+   const worldPoint=v=>{
+    const [x,h,z]=articulatePoint(v,motion);
     return [p.x+x*co-z*si,y+h,p.z+x*si+z*co];
-   });
+   };
+   const transformed=mesh.vertices.map(worldPoint);
+   if(range<29&&p.blood?.marks?.length)visitActorInjuries(p,mesh,worldPoint,(a,b,c,col)=>dynamic([a,b,c],col));
    if(range<30&&!p.swimming&&p.seatFloor===undefined)shadow(p.x+.07,p.z+.05,.31,.41);
    for(const f of mesh.faces){
     const points=f.ids.map(i=>transformed[i]);
@@ -663,9 +666,22 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   for(const p of frame.fx||[]){
+    if(isBloodEffect(p)){
+      if(Math.hypot(p.x-cam.x,p.z-cam.z)<65){
+        const c=cameraPoint([p.x,heightAt(p.x,p.z)+.6,p.z]);
+        if(c[2]>-4&&Math.abs(c[0])<Math.max(0,c[2])*xlim+4)visitBloodEffect(p,heightAt,(a,b,c,col)=>dynamic([a,b,c],col));
+      }
+      continue;
+    }
     if(p.type==='fragment'){
       const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
       dynamic(fragments[p.kind].points.map(([x,y,z])=>[p.x+x*c-z*s,p.y+y,p.z+x*s+z*c]),p.color);continue;
+    }
+    if(p.type==='flash'){
+      const y=heightAt(p.x,p.z)+p.y;
+      const h=[right[0]*.10,right[2]*.10],left=[p.x-h[0],y,p.z-h[1]],rightEdge=[p.x+h[0],y,p.z+h[1]];
+      dynamic([left,rightEdge,[p.x,y+.09,p.z]],'#fff0ae',4);
+      dynamic([left,[p.x,y-.09,p.z],rightEdge],'#ffb050',4);continue;
     }
     const y=heightAt(p.x,p.z);dynamic([[p.x-.16,y+.4,p.z],[p.x,y+.95,p.z],[p.x+.18,y+.64,p.z]],'#ffd699',4)}
   // Reciprocal camera depth is affine in screen space. A real depth buffer prevents

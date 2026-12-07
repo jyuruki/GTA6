@@ -1,5 +1,11 @@
 # Street gameplay audit
 
+## Why a pedestrian could ignore a hit
+
+The previous street-fighting system changed a civilian's pose without subtracting health. It also kept some outdoor crowds in the renderer alone. We reproduced both symptoms outside Palmetto Galleria. From 1.6 metres away with clear line of sight, a punch left the entrance worker talking. A shot consumed a round and left the same worker talking.
+
+The renderer and combat simulation now share those street actors. The same touch sequence on the updated build recorded 100 → 84 HP on a jab, 72 on a shove, 38 on a stomp and zero on a sidearm hit. Reloading the save kept the worker on the ground. We exercised this sequence in portrait WebKit and landscape Chromium. The test placed a fresh save beside the worker, then used the game controls.
+
 ## Why cars piled up
 
 Civilian drivers used to check the car ahead only near the player. Outside that area, cars could occupy the same stretch of lane. A queue could also enter a junction with nowhere for the lead car to go. Drivers now check their neighbors across the active road network, wait for room beyond a junction and look for a clear passing lane around a parked obstruction. A queue can clear while the player watches it.

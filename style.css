@@ -167,14 +167,19 @@
 
 .publicVenue .floorSheet header>div{flex:1;min-width:0}
 
-#footActions{position:absolute;right:max(var(--pad),env(safe-area-inset-right));bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 79px);display:grid;grid-template-columns:repeat(2,minmax(54px,1fr));gap:5px}
-#footActions .fightBtn{min-width:54px;height:44px;padding:0 8px;border-radius:12px;color:#f9f3e7;font-size:12px;font-weight:650;background:#262831e8;border:1px solid #ffffff42}
+#footActions{position:absolute;right:max(var(--pad),env(safe-area-inset-right));bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 79px);display:grid;grid-template-columns:repeat(3,minmax(48px,auto));grid-template-areas:"punch heavy guard" "shoot shoot reload";gap:5px}
+#punch{grid-area:punch}#heavy{grid-area:heavy}#guard{grid-area:guard}#shoot{grid-area:shoot}#reload{grid-area:reload}
+#footActions .fightBtn{min-width:48px;height:44px;padding:0 8px;border-radius:12px;color:#f9f3e7;font-size:12px;font-weight:650;background:#262831e8;border:1px solid #ffffff42}
 #footActions .shootBtn{background:#975044eb;border-color:#eeae90;color:white}
 #footActions .pressed{background:#716b58}
-#sight{position:absolute;width:12px;height:12px;border:2px solid #fff8e7;box-shadow:0 0 2px 1px #262028;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
-#sight.hit{width:17px;height:17px;border-color:#ff9e83}
+#sight{position:absolute;width:4px;height:4px;border:1px solid #332d2c99;background:#fff8e7be;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#sight.acquired{width:15px;height:15px;background:transparent;border:2px solid #fff6db;box-shadow:0 0 2px 1px #262028}
+#sight.hit{width:18px;height:18px;border-color:#ff9b88}
+#damageReadout{position:absolute;transform:translate(-50%,-100%);pointer-events:none;display:grid;justify-items:center;gap:3px;color:#fff1df;font:700 12px/1.1 -apple-system,sans-serif;text-shadow:0 1px 3px #180d0b,0 0 4px #180d0b}
+.targetTrack{display:block;width:44px;height:5px;background:#292024;border:1px solid #eadacd94;border-radius:2px;overflow:hidden}
+#targetHealth{display:block;height:100%;background:#ff987e;transition:width .12s}
 #hud.boarding .touch{visibility:hidden}
-@media(orientation:portrait){#hud.onfoot #context{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 179px)}}
-@media(pointer:fine) and (min-width:850px){#footActions{bottom:var(--pad);grid-template-columns:repeat(4,auto)}}
+@media(orientation:portrait){#hud.onfoot #context{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 192px)}}
+@media(pointer:fine) and (min-width:850px){#footActions{bottom:var(--pad);grid-template-columns:repeat(5,auto);grid-template-areas:"punch heavy guard shoot reload"}}
 
 #surrender{pointer-events:auto;min-height:38px;margin:0;background:#533f3b;color:#fff1cf}

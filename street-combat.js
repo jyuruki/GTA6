@@ -1,24 +1,59 @@
-// Shared target selection for street civilians, responding officers and mission actors.
+// Attack contact, pedestrian condition and reactions share simulation time with the rigs.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const bearing=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
 const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
-const profiles={
-  punch:{range:2.1,angle:.88},sidearm:{range:23,angle:.18},
-  moreland:{range:17,angle:.26},mediator:{range:38,angle:.15}
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const firearm={
+  sidearm:{range:47,cone:.22,damage:46,delay:.4},moreland:{range:29,cone:.25,damage:75,delay:.72},
+  mediator:{range:68,cone:.17,damage:37,delay:.22}
 };
-export function createStreetCombat({player,time,clear,walkable,available,crime,signal,damage}){
-  let action=null,readyAt=0,guard=false,lastHit=-10;
+const moves={
+  jab:{time:.40,contact:.34,damage:16},cross:{time:.48,contact:.41,damage:22},hook:{time:.57,contact:.48,damage:26},
+  bodyshot:{time:.54,contact:.43,damage:20},uppercut:{time:.77,contact:.54,damage:34,fall:true},
+  shove:{time:.64,contact:.43,damage:12,fall:true},frontkick:{time:.83,contact:.56,damage:37,fall:true},
+  stomp:{time:.72,contact:.58,damage:34,fall:true}
+};
+const lights=['jab','cross','hook','bodyshot'],heavies=['shove','uppercut','frontkick'];
+export const isGrounded=p=>!!(p.incapacitated||p.rival&&p.down||p.fallen>0||p.recovery!==undefined||p.duel?.phase==='fall');
+const reach=(p,heavy)=>isGrounded(p)?2.00:heavy?2.58:2.45;
+export function createStreetCombat({player,time,clear,walkable,available,crime,signal,damage,impact,engage,heightAt=()=>0}){
+  let action=null,readyAt=0,guard=false,lastImpact=null,light=0,heavy=0,chainAt=-10,queued=null;
   function aim(kind,view,actors){
-    const spec=profiles[kind]||profiles.sidearm;
-    if(kind!=='punch'&&Math.abs(view?.pitch||0)>.58)return null;
-    const heading=Number.isFinite(view?.heading)?view.heading:player.a;
+    const gun=firearm[kind],melee=!gun,heading=Number.isFinite(view?.heading)?view.heading:player.a;
+    if(gun&&!view?.project&&Math.abs(view?.pitch||0)>.58)return null;
     let chosen=null,best=Infinity;
     for(const p of actors){
-      if(!p||p.down||p.fallen>0||p.recovery!==undefined||p.lead||p.duel?.phase==='fall')continue;
-      const gap=distance(player,p);if(gap>spec.range||gap<.04)continue;
+      if(!p||p.lead||p.protected)continue;
+      const gap=distance(player,p);
+      if(gap<.015||gap>(gun?.range||reach(p,kind==='heavy')))continue;
+      const focus=!!view?.focus&&(view.focus===p||p.id!=null&&view.focus.id===p.id);
       const off=Math.abs(delta(bearing(player,p),heading));
-      const score=gap*(1+off*1.8);
-      if(off<=spec.angle&&score<best&&clear(player,p)){chosen=p;best=score}
+      let score,visible=true;
+      if(melee){
+        const facing=Math.abs(delta(bearing(player,p),player.a));
+        if(!focus&&gap>1.12&&Math.min(off,facing)>1.83)continue;
+        score=gap+.56*Math.min(off,facing)+(p.incapacitated?.7:0);
+        if(focus&&view?.project){const pt=view.project(p,isGrounded(p)?.30:1.07);visible=!!pt&&pt.x>=0&&pt.x<=1&&pt.y>=0&&pt.y<=1}
+      }else if(view?.project){
+        // The third-person camera is elevated and can slide in against a wall.
+        // Select from actual projected bodies, including crouched and downed actors.
+        const grounded=isGrounded(p),feet=view.project(p,grounded?.08:.10),top=view.project(p,grounded?.60:1.80);
+        if(!feet||!top)continue;
+        const x=(top.x+feet.x)*.5,lo=Math.min(top.y,feet.y),hi=Math.max(top.y,feet.y);
+        if(x<0||x>1||hi<0||lo>1||off>Math.PI*.72)continue;
+        const aspect=view.aspect||1,height=Math.max(.015,hi-lo);
+        const dx=Math.max(0,Math.abs(x-.5)*aspect-Math.max(.009,height*(grounded?.75:.22)));
+        const dy=Math.max(0,lo-.5,.5-hi);
+        const miss=Math.hypot(dx,dy);
+        if(!focus&&miss>.145)continue;
+        score=miss*70+gap*.038;
+      }else{
+        if(off>gun.cone)continue;
+        score=off*35+gap*.055;
+      }
+      if(focus&&!visible)continue;
+      if(focus)score=-1;
+      if(score<best&&clear(player,p)){chosen=p;best=score}
     }
     return chosen;
   }
@@ -26,34 +61,68 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     action={pose,start:time(),end:time()+duration,heading};
   }
   function playerPose(){
-    if(action&&time()<action.end)return {pose:action.pose,actionT:(time()-action.start)/(action.end-action.start),a:action.heading};
+    if(action&&time()<action.end)return {pose:action.pose,actionT:(time()-action.start)/(action.end-action.start),a:action.heading,aimPitch:action.aimPitch};
     if(guard)return {pose:'block',actionT:.55};
-    return action?.pose==='fire'&&time()<action.end+.74?{pose:'aim',actionT:1,a:action.heading}:null;
+    return action?.pose==='fire'&&time()<action.end+.74?{pose:'aim',actionT:1,a:action.heading,aimPitch:action.aimPitch}:null;
   }
-  function retreat(p){p.duel={phase:'flee',start:time(),end:time()+4.8};}
+  function retreat(p){p.duel={phase:'flee',start:time(),end:time()+4.8}}
   function witnesses(actors,target,radius){
     for(const p of actors){
-      if(p===target||p.fallen>0||p.recovery!==undefined||p.duel||distance(p,player)>radius)continue;
-      if(clear(player,p))retreat(p);
+      if(p===target||p.lead||p.protected||p.rival||p.dutyOfficer||isGrounded(p)||p.duel&&p.duel.phase!=='conversation'||distance(p,player)>radius)continue;
+      if(clear(player,p)){engage(p);retreat(p)}
+    }
+  }
+  function wound(p,amount,pose,heading,forceFall=false){
+    const gun=!!firearm[pose],grounded=isGrounded(p),now=time(),rival=p.rival===true;
+    const old=p.health??100;
+    // Gear Up tracks opponents in hits. Preserve its job progression alongside
+    // the street health display and emit one impact for either kind of actor.
+    if(rival){p.hp=Math.max(0,p.hp-(gun&&pose!=='sidearm'?2:1));p.down=p.hp===0;p.hitUntil=now+.32}
+    p.health=rival?clamp(p.hp*50,0,100):Math.max(0,old-amount);
+    const fatal=old>0&&p.health===0;
+    const kind=gun?'shot':pose==='vehicle'?'vehicle':pose==='stomp'?'stomp':'melee';
+    const reaction=pose==='bodyshot'||pose==='frontkick'?'hitBody':pose==='shove'||pose==='hook'?'stagger':'hitFace';
+    lastImpact={actor:p,damage:old-p.health,health:p.health,pose,time:now,fatal,grounded};
+    engage(p);impact(p,{kind,heading,grounded,fatal,severe:fatal||gun||forceFall,zone:gun||reaction==='hitBody'?'torso':grounded?'torso':'head'});
+    if(rival||p.incapacitated)return;
+    p.incapacitated=p.health===0;
+    const wasFighting=['hit','swing','square'].includes(p.duel?.phase);
+    p.walk=p.speed=0;
+    if(!grounded)p.a=heading+Math.PI;
+    delete p.recovery;p.fallen=0;
+    const fall=gun||grounded||forceFall||fatal||wasFighting&&p.health<=30;
+    if(fall){
+      const start=grounded?now-.56:now;
+      p.duel={phase:'fall',start,end:p.incapacitated?0:now+3.40};
+      p.pose=grounded?'down':'collapse';p.actionT=grounded?1:0;
+    }else{
+      p.duel={phase:'hit',pose:reaction,start:now,end:now+.43};p.pose=reaction;p.actionT=0;
     }
   }
   function strike(kind,view,actors,bystanders){
-    if(guard||time()<readyAt)return false;
-    const melee=kind==='punch',p=aim(kind,view,actors);
-    const a=p?bearing(player,p):Number.isFinite(view?.heading)?view.heading:player.a;
-    player.a=a;playerAction(melee?'punch':'fire',melee?.49:.31,a);
-    readyAt=time()+(melee?.54:kind==='moreland'?.72:kind==='mediator'?.22:.4);
-    signal(melee?'swing':'fire');
-    if(!melee||p){crime();witnesses(bystanders,p,melee?8:21)}
-    if(!p)return true;
-    lastHit=time();if(melee)signal('strike');
-    if(p.rival){p.hp-=melee||kind==='sidearm'?1:2;p.down=p.hp<=0;p.hitUntil=time()+.32;return true}
-    if(p.dutyOfficer){p.fallen=melee?.65:3.7;return true}
-    // A first shove provokes a brief scuffle. A second clean hit knocks the NPC down.
-    const fighting=['hit','swing','square'].includes(p.duel?.phase);
-    p.a=bearing(p,player);p.walk=0;p.speed=0;
-    p.duel={phase:(!melee||fighting)?'fall':'hit',start:time(),end:time()+(!melee||fighting?3.4:.42)};
-    return true;
+    const now=time(),gun=firearm[kind];
+    if(guard)return false;
+    if(now<readyAt){
+      if(!gun&&action?.move&&readyAt-now<=.18&&!queued){queued={kind,view,actors,bystanders};return true}
+      return false;
+    }
+    const p=aim(kind,view,actors),a=p?bearing(player,p):Number.isFinite(view?.heading)?view.heading:player.a;
+    player.a=a;
+    if(gun){
+      playerAction('fire',.31,a);
+      const dy=p?heightAt(p.x,p.z)+(p.y||0)+(isGrounded(p) ? .28 : p.pose==='sit' ? .94 : 1.31)
+        -heightAt(player.x,player.z)-1.35:0;
+      action.aimPitch=clamp(p?Math.atan2(dy,distance(player,p)):view?.cameraPitch??view?.pitch??0,-1.02,.65);
+      readyAt=now+gun.delay;signal('fire');crime();witnesses(bystanders,p,21);
+      if(p)wound(p,gun.damage,kind,a);
+      return true;
+    }
+    if(now-chainAt>1.5)light=0;
+    const pose=p&&isGrounded(p)?'stomp':kind==='heavy'?heavies[heavy++%heavies.length]:lights[light++%lights.length];
+    const move=moves[pose];chainAt=now;
+    playerAction(pose,move.time,a);
+    Object.assign(action,{p,move,bystanders,contact:false});
+    readyAt=action.end;signal('swing');return true;
   }
   function stepActor(p,a,dt,speed){
     for(const offset of [0,.62,-.62,1.38,-1.38]){
@@ -63,8 +132,32 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     }
     p.walk=0;p.speed=0;return false;
   }
+  function tick(dt){
+    if(!available()){if(action?.move)action=null;queued=null;return}
+    if(action?.move&&!action.contact){
+      const {p,move}=action,now=time(),u=(now-action.start)/move.time;
+      // The fighter steps in during the wind-up, but cannot pass through a
+      // car, wall or the target. Contact can miss if the target moved away.
+      if(p&&u<move.contact&&distance(player,p)>.86){
+        const a=bearing(player,p),step=Math.min(dt*4.7,distance(player,p)-.86);
+        const q={x:player.x+Math.sin(a)*step,z:player.z-Math.cos(a)*step};
+        if(walkable(q)){player.x=q.x;player.z=q.z}
+        action.heading=player.a=a;
+      }
+      if(u>=move.contact){
+        action.contact=true;
+        if(p&&distance(player,p)<=reach(p,move.fall)+.10&&clear(player,p)){
+          crime();witnesses(action.bystanders,p,8);
+          signal(action.pose==='stomp'?'stomp-impact':move.fall?'heavy-impact':'strike');
+          wound(p,move.damage,action.pose,action.heading,move.fall);
+        }
+      }
+    }
+    if(queued&&time()>=readyAt){const q=queued;queued=null;strike(q.kind,q.view,q.actors,q.bystanders)}
+  }
   function tickActor(p,dt){
-    const d=p.duel;if(!d)return false;
+    const d=p.duel;
+    if(!d)return false;
     const now=time(),age=now-d.start,gap=distance(player,p);
     if(d.phase==='flee'){
       if(now>=d.end||gap>34){delete p.duel;delete p.pose;delete p.actionT;return false}
@@ -76,36 +169,46 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
       p.pose='talk';p.a=bearing(p,player);return true;
     }
     if(d.phase==='fall'){
-      p.pose=age<.42?'eject':age<2.18?'down':'rise';
-      p.actionT=age<.42?age/.42:age<2.18?1:Math.min(1,(age-2.18)/1.22);
-      if(now>=d.end)retreat(p);return true;
+      const rising=!p.incapacitated&&now>d.end-1.22;
+      p.pose=age<.56?'collapse':rising?'rise':'down';
+      p.actionT=age<.56?age/.56:rising?clamp(1-(d.end-now)/1.22,0,1):1;
+      if(!p.incapacitated&&now>=d.end){
+        if(p.dutyOfficer){delete p.duel;delete p.pose;delete p.actionT;return false}
+        retreat(p);
+      }
+      return true;
     }
     p.a=bearing(p,player);
     if(d.phase==='hit'){
-      p.pose='hit';p.actionT=Math.min(1,age/.42);
-      if(now>=d.end){d.phase='square';d.start=now;d.next=now+.62;d.end=now+5}
+      p.pose=d.pose||'hitFace';p.actionT=Math.min(1,age/.43);
+      if(now>=d.end){
+        if(p.dutyOfficer){delete p.duel;delete p.pose;return false}
+        d.phase='square';d.start=now;d.next=now+.62;d.end=now+5;
+      }
       return true;
     }
     if(now>d.end||gap>7||!available()){retreat(p);return true}
     if(d.phase==='swing'){
-      const progress=(now-d.start)/.62;p.pose='punch';p.actionT=Math.min(1,progress);
-      if(!d.contact&&progress>=.48){d.contact=true;if(gap<2.05&&clear(p,player)){hurt(5);}}
+      const progress=(now-d.start)/.62;p.pose=d.pose||'cross';p.actionT=Math.min(1,progress);
+      if(!d.contact&&progress>=.43){d.contact=true;if(gap<2.05&&clear(p,player))hurt(5)}
       if(progress>=1){d.phase='square';d.next=now+.86}
-    }else if(gap>1.64){
+    }else if(gap>1.30){
       delete p.pose;delete p.actionT;stepActor(p,p.a,dt,2.1);
-    }else if(now>=d.next){d.phase='swing';d.start=now;d.contact=false}
+    }else if(now>=d.next){d.phase='swing';d.start=now;d.contact=false;d.pose=d.pose==='cross'?'bodyshot':'cross'}
     else{p.pose='block';p.actionT=.45}
     return true;
   }
   function hurt(amount){
     if(!available())return;
     damage(guard?0:amount);signal(guard?'guard':'strike');
-    if(!guard)playerAction('hit',.30,player.a);
+    if(!guard){playerAction('hitBody',.30,player.a);queued=null}
   }
-  function reset(){action=null;guard=false;readyAt=0;lastHit=-10}
-  return {aim,strike,hurt,playerPose,tickActor,reset,get hit(){return time()-lastHit<.23},get guarding(){return guard},
-    guard(value){guard=!!value;if(guard)action=null},
-    reload(){guard=false;playerAction('reload',1.05,player.a)},
+  function reset(){action=null;guard=false;readyAt=0;lastImpact=null;queued=null;light=heavy=0;chainAt=-10}
+  return {aim,strike,hurt,wound,playerPose,tick,tickActor,reset,
+    get lastImpact(){return lastImpact&&time()-lastImpact.time<1.6?lastImpact:null},
+    get hit(){return lastImpact!=null&&time()-lastImpact.time<.30},get guarding(){return guard},
+    guard(value){guard=!!value;if(guard){action=null;queued=null}},
+    reload(){queued=null;guard=false;playerAction('reload',1.05,player.a)},
     talk(p){p.duel={phase:'conversation',start:time(),end:time()+2.5}}
   };
 }

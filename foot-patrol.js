@@ -1,6 +1,7 @@
 // A responder keeps the same actor and assigned cruiser from the door crossing
 // until they are seated again. All street movement uses a pedestrian-sized body.
 import {cabinDimensions,driverIdentity,localToStreet} from './vehicle-cabin.js';
+import {saveReaction,loadReaction} from './street-life.js';
 import {doorPassage} from './vehicle-boarding.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -11,7 +12,7 @@ const valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z);
 const swingTime=1.38;
 const phaseNames=['exit','pursue','search','regroup','enter','post'];
 
-export function createFootPatrol(world,spatial,fleet,rosterChanged){
+export function createFootPatrol(world,spatial,fleet,rosterChanged,clock=()=>0){
   const roster=new Map();
   const actors=()=>Array.from(roster.values(),f=>f.actor);
   const homes=()=>[...(world.policeStations||[]),...(world.venues||[]).filter(v=>v.type==='police')];
@@ -90,7 +91,7 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged){
     if(roster.has(v.postId))return false;
     const side=[-1,1].find(s=>doorClear(v,s));
     if(!side)return false;
-    const f={id:v.postId,car:v,side,engaged:true,phase:'exit',elapsed:0,actor:{...driverIdentity(v),dutyOfficer:true,responding:true},navTime:0};
+    const f={id:v.postId,car:v,side,engaged:true,phase:'exit',elapsed:0,actor:{...driverIdentity(v),health:v.officerCondition?.health??100,blood:v.officerCondition?.blood,dutyOfficer:true,responding:true},navTime:0};
     roster.set(f.id,f);v.officerOnFoot=f;v.speed=0;v.braking=true;v.maneuver=null;v.detour=null;
     poseDoor(f);rosterChanged();return true;
   }
@@ -119,7 +120,7 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged){
   function snap(){
     return Array.from(roster.values(),f=>({id:f.id,assigned:!!f.car,engaged:f.engaged,side:f.side,phase:f.phase,elapsed:f.elapsed,
       home:f.home,actor:{...point(f.actor),a:f.actor.a,id:f.actor.id,color:f.actor.color,walk:f.actor.walk,
-        speed:f.actor.speed,fallen:f.actor.fallen,pose:f.actor.pose,actionT:f.actor.actionT,y:f.actor.y}}));
+        health:f.actor.health,incapacitated:f.actor.incapacitated,blood:f.actor.blood,reaction:saveReaction(f.actor.duel,clock()),speed:f.actor.speed,fallen:f.actor.fallen,pose:f.actor.pose,actionT:f.actor.actionT,y:f.actor.y}}));
   }
   function restore(records,units){
     for(const f of roster.values())if(f.car)delete f.car.officerOnFoot;
@@ -128,7 +129,7 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged){
       if(!valid(r.actor)||typeof r.id!=='string'||!phaseNames.includes(r.phase))continue;
       const car=r.assigned?units.find(v=>v.postId===r.id):null;
       if(!car&&['enter','exit'].includes(r.phase))continue;
-      const actor={...r.actor,a:Number(r.actor.a)||0,officer:true,dutyOfficer:true,responding:!!r.engaged};
+      const actor={...r.actor,duel:loadReaction(r.actor.reaction,clock()),a:Number(r.actor.a)||0,officer:true,dutyOfficer:true,responding:!!r.engaged};
       const f={id:r.id,phase:r.phase,side:r.side===1?1:-1,engaged:!!r.engaged,car,actor,elapsed:clamp(r.elapsed||0,1e5),home:valid(r.home)?r.home:null,navTime:0,doorAngle:0};
       roster.set(f.id,f);
       if(car){car.officerOnFoot=f;car.speed=0;car.braking=true;}
@@ -138,12 +139,12 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged){
   }
   function tick(f,dt,{stars,player,vehicle,seen,goal},seated){
     const p=f.actor,v=f.car;
-    p.responding=stars>0;f.elapsed+=dt;
+    p.responding=stars>0;if(p.duel||p.incapacitated)return false;f.elapsed+=dt;
     if(f.phase==='exit'||f.phase==='enter'){
       poseDoor(f);
       if(f.elapsed>=swingTime){
         f.doorAngle=f.rightDoorAngle=0;
-        if(f.phase==='enter'){roster.delete(f.id);delete v.officerOnFoot;seated(v);rosterChanged();}
+        if(f.phase==='enter'){v.officerCondition={health:p.health,blood:p.blood};roster.delete(f.id);delete v.officerOnFoot;seated(v);rosterChanged();}
         else setPhase(f,stars?'pursue':'regroup');
       }
       return false;

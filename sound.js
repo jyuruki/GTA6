@@ -45,6 +45,13 @@ export function createSound(){
   else if(name==='door-open'){if(!doorFoley?.()){noise(t,.065,.13,1300);tone(260,t+.04,.055,.065,'triangle')}}
   else if(name==='enter'||name==='exit'){noise(t,.08,.15,720);tone(72,t,.14,.13,'triangle')}
   else if(name==='swing'){noise(t,.10,.065,1350,'bandpass')}
+  else if(name==='stomp-impact'){
+   noise(t,.10,.23,930);tone(68,t,.16,.18,'triangle');
+   noise(t+.065,.11,.075,2140,'bandpass');
+  }
+  else if(name==='heavy-impact'){
+   noise(t,.075,.19,1080);tone(88,t,.14,.15,'triangle');noise(t+.042,.09,.07,540);
+  }
   else if(name==='strike'||name==='guard'){noise(t,.075,.16,660);tone(name==='guard'?122:84,t,.10,.08)}
   else if(name==='courier'){noise(t,.12,.08,1980,'bandpass');noise(t+.11,.08,.05,1130)}
   else if(name==='reload'){noise(t,.08,.08,1600);noise(t+.64,.095,.10,1020)}

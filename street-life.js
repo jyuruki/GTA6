@@ -82,7 +82,7 @@ export function makeResident(p,road,a,clear,day,sites=[]){
     route.address=closest.site.setting;
     route.addressIndex=closest.i===0?0:route.points.length-1;
   }
-  identity(p,key);
+  identity(p,key);p.health=100;
   const life={key,...route,goal:route.index,stop:0,round:(key>>>9)%4,wait:0,met:false};
   p.id=p.id||'local-'+key.toString(36);p.life=life;
   p.pace=1.04+((key>>>19)%35)/100;
@@ -177,14 +177,14 @@ export function tickResident(p,dt,day,time,clear,neighbors){
 // time, including whether the current swing has already made contact.
 const reactionPhases=new Set(['conversation','flee','hit','square','swing','fall']);
 const bounded=(n,max)=>Number.isFinite(n)?Math.max(0,Math.min(n,max)):0;
-function saveReaction(d,time){
+export function saveReaction(d,time){
   if(!d||!reactionPhases.has(d.phase))return;
-  return {phase:d.phase,age:bounded(time-d.start,8),remaining:bounded(d.end-time,8),
+  return {phase:d.phase,pose:d.pose,age:bounded(time-d.start,8),remaining:bounded(d.end-time,8),
     nextIn:bounded(d.next-time,2),contact:d.contact===true};
 }
-function loadReaction(r,time){
+export function loadReaction(r,time){
   if(!r||!reactionPhases.has(r.phase)||!Number.isFinite(r.age)||!Number.isFinite(r.remaining))return;
-  return {phase:r.phase,start:time-bounded(r.age,8),end:time+bounded(r.remaining,8),
+  return {phase:r.phase,pose:r.pose,start:time-bounded(r.age,8),end:time+bounded(r.remaining,8),
     next:time+bounded(r.nextIn,2),contact:r.contact===true};
 }
 export function residentSnapshot(people,player,time){
@@ -192,10 +192,10 @@ export function residentSnapshot(people,player,time){
     .sort((a,b)=>distance(a,player)-distance(b,player)).slice(0,48).map(p=>{
       const {id,x,z,a,color,role,pose,activity,greeting,pace,walk,speed,fallen,recovery,actionT}=p;
       const {chatAt,...life}=p.life;life.chatWait=bounded(chatAt-time,2.3);
-      return {id,x,z,a,color,role,pose,activity,greeting,life,pace,walk,speed,fallen,recovery,actionT,reaction:saveReaction(p.duel,time)};
+      return {id,x,z,a,color,role,pose,activity,greeting,life,pace,walk,speed,fallen,recovery,actionT,health:p.health,blood:p.blood,incapacitated:p.incapacitated,reaction:saveReaction(p.duel,time)};
     });
 }
-export function restoreResidents(saved,people,player,clear,time){
+export function restoreResidents(saved,people,player,clear,time,merge=false){
   if(!Array.isArray(saved))return;
   const restored=[],ids=new Set();
   for(const r of saved.slice(0,48)){
@@ -206,10 +206,11 @@ export function restoreResidents(saved,people,player,clear,time){
        !Number.isFinite(l.wait)||!Number.isInteger(l.round)||!Number.isInteger(l.stop))continue;
     const {reaction,...actor}=r,{chatWait,...life}=l;
     const p={...actor,duel:loadReaction(reaction,time),life:{...life,points:l.points.map(q=>({x:q.x,z:q.z})),chatAt:time+bounded(chatWait,2.3)}};
+    p.health=Number.isFinite(p.health)?Math.max(0,Math.min(100,p.health)):100;p.incapacitated=p.health===0;
     identity(p,l.key);p.pace=Math.min(2,Math.max(.7,Number(p.pace)||1.2));p.a=Number(p.a)||0;
     ids.add(p.id);restored.push(p);
   }
   if(!restored.length)return;
-  for(let i=people.length-1;i>=0;i--)if(people[i].life&&(ids.has(people[i].id)||distance(people[i],player)<225))people.splice(i,1);
+  for(let i=people.length-1;i>=0;i--)if(people[i].life&&(ids.has(people[i].id)||!merge&&distance(people[i],player)<225))people.splice(i,1);
   people.push(...restored);
 }

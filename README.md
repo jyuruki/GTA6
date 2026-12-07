@@ -18,7 +18,13 @@ The pause menu has four choices. **Resume** returns to the action. **Map** lets 
 
 [Open Neighborhood dispatch in Leonida](https://jyuruki.github.io/GTA6/?map=leonida&job=dispatch), or choose **Pause → Journal → Jobs → Neighborhood dispatch** in either world. **Market run** sends you out with groceries. **Photo lab express** pays a condition bonus of up to $50 if you drive carefully. **Neighborhood round** has two separate deliveries. Follow the route to the counter, get out and tap **Collect parcel**. At the destination, walk up to the recipient and tap **Hand over parcel**. You can resume a shift after reloading.
 
-Stop beside a resident and tap **Talk**. A cook heading for a shift, a photographer working and two neighbors catching up have different things to say. Some residents will defend themselves if hit, and nearby witnesses can run. On the street, exit your car to see **Shoot**, **Punch**, **Guard**, **Reload** and your ammunition. Drag the view to aim the starter sidearm. The reticle responds when a person is in your line of sight. To buy spare ammunition, open **Journal → Player → Loadout → Map nearest supply counter**.
+Stop beside a resident and tap **Talk**. A cook heading for a shift, a photographer working and two neighbors catching up have different things to say. Some residents defend themselves and nearby witnesses can run.
+
+### Street fights
+
+On foot, **tap a person** to select them, or drag the sight into place. From close range, tap **Punch** in succession for a jab, cross, hook and body shot. **Heavy** uses a shove, uppercut or front kick. The **Punch** button becomes **Stomp** within reach of someone on the ground. Hold **Guard** to block a counter. The camera moves to one side during melee so you can see both people. Drag to take the camera back. [Watch the melee sequence at Palmetto Galleria](docs/street-combat.mp4) · [See all eight moves](docs/melee-moves.webp).
+
+Tap **Shoot** to fire the starter sidearm and **Reload** to transfer spare ammunition into the magazine. Hits briefly show the person's remaining health. A surviving pedestrian can get back up with their injuries. At zero health they stay down, including after saving and reloading. Wounds follow the person as they move. Droplets land on the pavement and blood can pool beside a downed pedestrian. To buy ammunition, open **Journal → Player → Loadout → Map nearest supply counter**.
 
 ## Wilderness and hiking
 
@@ -102,8 +108,9 @@ The waterfront has local workers and customers who carry crates, handle lines an
 | Handbrake | Hold the lever beside the pedals | Space |
 | Walk or run | Use the stick and hold Run to sprint | WASD or arrows, Space to sprint |
 | Enter, exit or interact | Stop and tap the contextual action button | E |
-| Shoot or reload on foot | Drag the view to aim, then tap **Shoot**. Tap **Reload** to refill the magazine from your spare ammunition. | F / R |
-| Punch or block | Tap **Punch** within reach. Hold **Guard** when someone swings back. | Q / hold G |
+| Shoot or reload on foot | Tap a person to select them or drag to aim. Tap **Shoot** or **Reload**. | F / R |
+| Light combo or stomp | Tap **Punch** in succession. Tap **Stomp** when the opponent is down and within reach. | Q |
+| Heavy strike or guard | Tap **Heavy**. Hold **Guard** to block. | J / hold G |
 | Talk to a nearby resident | Tap **Talk** beside the person | T |
 | Surrender to an approaching officer | Tap **Surrender** when an officer gets close on foot | H |
 | Look around | Drag up to look up and down to look down. **Settings → Horizontal look** reverses left and right. | Drag with the mouse |
@@ -119,7 +126,7 @@ About 116 km of the state network have four or six lanes in total. Follow the pa
 
 [Drive toward Exit 41 in Port Gellhorn](https://jyuruki.github.io/GTA6/?map=leonida&place=gellhornexit) or [approach Exit 12 in Vice City](https://jyuruki.github.io/GTA6/?map=leonida&place=viceexit). Daylight changes as the world clock advances.
 
-Pedestrians, venue visitors and vehicle occupants share an articulated human model. Watch the different arm and knee movements as someone walks, sprints, swims or rises from the ground. Through a road car’s windows you can see the driver at the wheel and your companion in the passenger seat when they ride with you.
+Pedestrians, venue visitors and vehicle occupants share an articulated human model. Up close, the models have shaped jaws and noses, layered hair, cuffs, hands and clothing folds. Their appearance follows their identity across a change of pose. [View the character models](docs/human-models.webp). Watch the different arm and knee movements as someone walks, sprints, swims or rises from the ground. Through a road car’s windows you can see the driver at the wheel and your companion in the passenger seat when they ride with you.
 
 Approach an occupied car on foot and tap **Enter**. The vehicle slows, your character moves to the driver’s door, pulls the driver out and gets behind the wheel. The displaced driver falls, gets up and moves off. [Watch the in-game takeover](docs/vehicle-takeover.mp4).
 

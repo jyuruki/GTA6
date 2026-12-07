@@ -31,10 +31,48 @@ test('a nearby civilian counters, guards absorb that contact, and a clean follow
   try{
     g.act('interact');finishVehicleTransition(g);Object.assign(g.player,{x:-45,z:60,a:0});
     const p=g.people.find(p=>p.life);Object.assign(p,{x:-45,z:58.5});
-    assert(g.punch({heading:0}));assert.equal(p.duel.phase,'hit');tick(g,.6);g.guard(true);
+    assert(g.punch({heading:0}));assert.equal(p.health,100,'wind-up precedes contact');tick(g,.18);assert.equal(p.health,84);assert.equal(p.duel.phase,'hit');tick(g,.42);g.guard(true);
     tick(g,1.18);assert.equal(g.health,100);assert.equal(g.people.find(a=>a.lead===g.protagonist).pose,'block');
     g.guard(false);tick(g,1.65);assert(g.health<100,'a second counter should connect when unguarded');
-    assert(g.punch({heading:0}));assert.equal(p.duel.phase,'fall');tick(g,2.7);assert.equal(p.pose,'rise');
+    assert(g.punch({heading:0},[],true));tick(g,.36);assert.equal(p.duel.phase,'fall');tick(g,2.7);assert.equal(p.pose,'rise');
     tick(g,1);assert.equal(p.duel.phase,'flee');
+  }finally{g.destroy()}
+});
+test('authored visitors keep cumulative firearm damage, grounded melee damage and incapacitation across rebuilt crowds and reload',()=>{
+  const old=globalThis.localStorage,store=new Map();let g;
+  const person=()=>({id:'aquarium-visitor-5',x:61,z:50,a:0,pose:'watch',color:'#764951',role:'guest'});
+  const w={...world,venuePeopleAt:()=>[person()]};
+  globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  try{
+    g=createGame(w);g.start('free');g.act('interact');finishVehicleTransition(g);Object.assign(g.player,{x:61,z:51.55,a:0});
+    const p=g.streetActors().find(o=>o.id==='aquarium-visitor-5');assert.equal(g.aimTarget('sidearm',{heading:0}),p);
+    assert(g.fireWeapon('sidearm',{heading:0}));assert.equal(p.health,54);assert(p.blood);assert.equal(p.pose,'collapse');
+    tick(g,.66);assert.equal(g.streetActors().find(a=>a.id===p.id),p);assert.equal(p.pose,'down');assert.equal(g.meleeLabel({heading:0}),'Stomp');
+    assert(g.punch({heading:0},[]));tick(g,.20);assert.equal(p.health,54,'raised foot has not landed yet');
+    assert.equal(g.people.find(a=>a.lead===g.protagonist).pose,'stomp');tick(g,.25);assert.equal(p.health,20);
+    assert.equal(g.lastImpact.damage,34);assert.equal(g.lastImpact.grounded,true);
+    tick(g,.40);assert(g.fireWeapon('sidearm',{heading:0}));assert.equal(g.lastImpact.actor,p);assert.equal(g.lastImpact.damage,20);
+    assert.equal(g.lastImpact.fatal,true);assert.equal(p.health,0);
+    tick(g,4);assert.equal(p.pose,'down');assert(p.incapacitated);
+    const before=p.blood.count;
+    g.destroy();g=createGame(w);g.start('free');
+    const same=g.streetActors().find(o=>o.id===p.id);assert.equal(same.health,0);assert.equal(same.blood.count,before);
+    assert(same.incapacitated);tick(g,4);assert.equal(same.pose,'down');assert.equal(same.walk,0);
+    assert(g.fx.some(f=>f.type==='blood-pool'||f.type==='blood-impact'));
+  }finally{g?.destroy();if(old)globalThis.localStorage=old;else delete globalThis.localStorage}
+});
+test('camera projection and tapping prefer the requested visible pedestrian, never a pedestrian behind a wall',()=>{
+  const a={id:'a',x:51,z:60},b={id:'b',x:53,z:62},behind={id:'wall',x:54,z:58};
+  const w={...world,venuePeopleAt:()=>[a,b,behind].map(p=>({...p,pose:'idle',color:'#928673'}))};
+  const g=createGame(w);g.start('free');
+  try{
+    g.act('interact');finishVehicleTransition(g);Object.assign(g.player,{x:51,z:64,a:0});
+    const [first,second,wall]=['a','b','wall'].map(id=>g.streetActors().find(p=>p.id===id));
+    // The wall is placed between the selected wall pedestrian and the player.
+    Object.assign(g.player,{x:54,z:64});
+    const projection=(p,h)=>({x:p.id==='a'?.51:p.id==='b'?.68:.5,y:.56-h*.055,depth:4});
+    assert.equal(g.aimTarget('sidearm',{heading:0,aspect:.5,project:projection,focus:second}),second);
+    assert.notEqual(g.aimTarget('sidearm',{heading:0,aspect:.5,project:projection,focus:wall}),wall);
+    assert.notEqual(g.aimTarget('sidearm',{heading:0,aspect:.5,focus:first,project:(p,h)=>p===first?null:projection(p,h)}),first);
   }finally{g.destroy()}
 });

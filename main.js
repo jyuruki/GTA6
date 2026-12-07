@@ -18,7 +18,7 @@ import {createSound} from './sound.js';
 import {voicedLine} from './dialogue-audio.js';
 import {stageValetScene,walkingDirection} from './hotel-presentation.js';
 import {coastalRegion} from './coastal-audio.js';
-import {hotelGuests} from './beach-frontage.js';
+import {projectStreetView,pickStreetFocus,groundedActor,bodyHeight} from './combat-view.js';
 import {createSoftwareRenderer} from './software.js';
 import {createLoadout} from './loadout.js';
 
@@ -80,11 +80,36 @@ function virtualHold(id){
 let stickPointer=null;const stick=$('stick');
 function stickMove(e){if(e.pointerId!==stickPointer)return;const b=stick.getBoundingClientRect(),x=(e.clientX-b.left-b.width/2)/(b.width*.37),z=(b.top+b.height/2-e.clientY)/(b.height*.37),n=Math.max(1,Math.hypot(x,z));joyX=clamp(x/n,-1,1);joyY=clamp(z/n,-1,1);stick.firstElementChild.style.transform='translate('+joyX*25+'px,'+(-joyY*25)+'px)'}
 stick.onpointerdown=e=>{if(stickPointer!==null)return;e.preventDefault();stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e)};stick.onpointermove=stickMove;stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId!==stickPointer)return;stickPointer=null;joyX=joyY=0;stick.firstElementChild.style.transform=''};
-let drag=null;const hud=$('hud');hud.addEventListener('pointerdown',e=>{if(e.target!==hud)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};hud.setPointerCapture(e.pointerId)});
-hud.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;orbit+=horizontalLook(e.clientX-drag.x,.009);orbitPitch=clamp(orbitPitch+verticalLook(e.clientY-drag.y,.005),-.92,.94);orbitGrace=2.6;drag.x=e.clientX;drag.y=e.clientY};
-hud.onpointerup=hud.onpointercancel=hud.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+let drag=null,combatFocus=null,combatView=null,meleePartner=null,framePartnerUntil=0,meleeFraming=0;
+const hud=$('hud');
+hud.addEventListener('pointerdown',e=>{
+ if(e.target!==hud||drag)return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};
+ hud.setPointerCapture(e.pointerId);
+});
+hud.onpointermove=e=>{
+ if(drag?.id!==e.pointerId)return;
+ if(!drag.moved){
+   if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
+   drag.moved=true;combatFocus=meleePartner=null;
+ }
+ orbit+=horizontalLook(e.clientX-drag.x,.009);
+ orbitPitch=clamp(orbitPitch+verticalLook(e.clientY-drag.y,.005),-.92,.94);
+ orbitGrace=2.6;drag.x=e.clientX;drag.y=e.clientY;
+};
+hud.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return;
+ if(!drag.moved&&game?.canFight&&!overlay&&combatView){
+   const box=hud.getBoundingClientRect();
+   combatFocus=pickStreetFocus(gear.candidates(),combatView.project,box,
+     e.clientX-box.left,e.clientY-box.top,p=>dist(p,game.player)<=70&&game.clearStreetLine(game.player,p,true));
+   lastSightCheck=-1;
+ }
+ drag=null;
+};
+hud.onpointercancel=hud.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
 function clearInput(keepStreetInput=false){
- game?.guard(false);
+ game?.guard(false);combatFocus=combatView=meleePartner=null;meleeFraming=0;
  if(keepStreetInput!==true){streetInput?.dispose();streetInput=null}
  for(const [el,id] of [...controlPointers,[stick,stickPointer],[hud,drag?.id]]){
    if(id!=null && el.hasPointerCapture(id))el.releasePointerCapture(id);
@@ -427,8 +452,7 @@ function buildingBridge(kind,objective,arrival){
      if(fallback||!camera||overlay!=='interior')return null;
      const last=roomViewCache;
      if(last&&clock-last.time<.15&&Math.hypot(last.x-camera.x,last.y-camera.y,last.z-camera.z)<.06&&Math.hypot(last.tx-camera.tx,last.tz-camera.tz,last.ty-camera.ty)<.13&&last.fov===camera.fov&&last.streetClip?.x===camera.streetClip?.x&&last.streetClip?.z===camera.streetClip?.z)return last.image;
-     const people=game.people.filter(p=>!p.lead).concat(game.courier.actors(game.player,game.time));
-     if(world.venuePeopleAt)people.push(...world.venuePeopleAt(game.time,game.player));
+     const people=game.streetActors().filter(p=>!p.lead);
      game.setTrafficView(camera,innerWidth/innerHeight);
      renderer.draw({cam:camera,cars:game.cars,people,day:game.day,weather:game.weather,player:game.player,time:clock,simTime:game.time,forceRender:true,items:[],fx:game.fx});
      const source=$('world'),image=last?.image||document.createElement('canvas');
@@ -472,13 +496,18 @@ async function goInside(kind,objective,resume=null,walkingIn=false){
  catch(err){arrival?.input.dispose();console.error(err);if(game.interior){const d=typeof kind==='object'?kind.exteriorDoor:legacyPlacement(world,kind)?.exteriorDoor;if(d)bridge.leave(d)}closeAll();if(typeof kind==='object')info('The entrance could not open. Tap again to retry.');else if(kind==='hotel')info('The lobby could not open. Tap the entrance to try again.');else if(kind==='marina')info('The office could not open. Tap the door to try again.');else if(objective)game.act('interact');else info('The door is closed.');refresh()}
 }
 function interact(){if(game.boarding||game.surrendering)return;if(nearJournalMarker()){meetContact();return}const interior=visiting();if(game.courier.active&&game.actionLabel===game.courier.label){game.act('interact');routeAt=0}else if(gear.action)counterMenu();else if(garageEligible())shop();else if(interior)approachRoom(...interior);else if(!game.actionLabel&&game.nearbyPerson())game.talk();else game.act('interact');refresh()}
-function currentAim(){return {heading:yaw+orbit,pitch:orbitPitch}}
+function currentAim(){return {...combatView,heading:yaw+orbit,pitch:orbitPitch,focus:combatFocus}}
 function combatAction(kind){
  if(!game?.canFight||overlay)return;
- audio.unlock();if(kind==='reload')gear.reload();else gear[kind](currentAim());refresh();
+ audio.unlock();const view=currentAim(),melee=kind==='punch'||kind==='heavy';
+ const opponent=melee?gear.meleeTarget(view,kind==='heavy'):null;
+ const used=kind==='reload'?gear.reload():gear[kind](view);
+ if(used&&opponent){meleePartner=opponent;framePartnerUntil=game.time+2.7}
+ if(used&&kind==='fire')framePartnerUntil=0;
+ lastSightCheck=-1;refresh();
 }
 $('shoot').onclick=()=>combatAction('fire');$('punch').onclick=()=>combatAction('punch');
-$('reload').onclick=()=>combatAction('reload');
+$('heavy').onclick=()=>combatAction('heavy');$('reload').onclick=()=>combatAction('reload');
 function auxiliary(){if(game.boarding)return;if(['boat','seaplane'].includes(game.vehicle?.style)){game.act('anchor')}else if(game.vehicle){audio.horn();game.act('horn')}else{combatAction('fire')}refresh()}
 $('pumpFuel').onclick=()=>{const station=pumpSite();if(station){info(game.city.use('fuel',station));refresh()}};
 function surrender(){if(game.canSurrender&&!overlay){clearInput();game.act('surrender');refresh()}}
@@ -621,7 +650,7 @@ function showHelp(){
  for(const [name,text] of [
    ['Driving','Steer with the arrows. Hold the tall pedal to accelerate or the wide pedal to brake and reverse. The lever is the handbrake.'],
    ['On foot','Stop and use the action button to get out. Move with the stick and hold Run to sprint. Drag the scenery to look around.'],
-   ['On-foot actions','Tap Shoot or press F to use your starter sidearm. Drag the street view toward a person to aim. Tap Punch (Q) up close. Hold Guard (G) to block a counter and reload with R. Surrender (H) appears when an officer approaches on foot. Use Talk (T) beside a resident to hear what they’re doing.'],
+   ['On-foot actions','Tap a person to aim, or drag the sight onto them. Shoot with F and reload with R. Up close, tap Punch (Q) in succession for a combination, or Heavy (J) for a stronger strike. Punch becomes Stomp beside a fallen opponent. Hold Guard (G) to block. Surrender (H) appears when an officer approaches on foot. Use Talk (T) beside a resident to hear what they’re doing.'],
    ['Navigation','Tap the minimap, then touch a road or choose Places to mark a destination. Auto-drive follows the route in a road vehicle. Any driving input takes over.'],
    ['Keyboard','WASD or arrows move. Space sprints or applies the handbrake. E interacts, F shoots or sounds the horn, M opens the map, and Esc goes back.']
  ]){const el=document.createElement('p');el.className='log';const title=document.createElement('b'),sub=document.createElement('small');title.textContent=name;sub.textContent=text;el.append(title,sub);r.append(el)}
@@ -669,7 +698,7 @@ window.addEventListener('keydown',e=>{if(overlay==='interior'||!active||e.metaKe
  if(k==='escape'){if(overlay==='atlas')closeMap();else if(overlay==='sub'&&backPage)backPage();else if(overlay==='directory')document.querySelector('.directoryClose').click();else if(overlay==='journal')$('watchBack').click();else if(overlay==='photo')$('photoClose').click();else if(overlay){if(game.status==='failed')game.act('retry');closeAll();}else openMenu();return}if(k==='m'){if(overlay==='atlas')closeMap();else if(!overlay||overlay==='menu')openMap();return}
  if(overlay)return;
  if(game.autoDriving&&['a','d','s','w','arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)){game.stopAutoDrive('Manual driving');localNoticeUntil=0;routeAt=0;refresh()}
- if(game.status==='scene'){if(k===' '||k==='enter'||k==='e')advance();return}if(game.status==='play'){if(k==='t')converse();if(k==='h')surrender();if(k==='e')interact();if(k==='f')auxiliary();if(k==='q')combatAction('punch');if(k==='g')game.guard(true);if(k==='v'){game.act('switch');refresh()}if(k==='r'){if(game.vehicle){audio.cycle();info(audio.station)}else combatAction('reload')}}});
+ if(game.status==='scene'){if(k===' '||k==='enter'||k==='e')advance();return}if(game.status==='play'){if(k==='t')converse();if(k==='h')surrender();if(k==='e')interact();if(k==='f')auxiliary();if(k==='q')combatAction('punch');if(k==='j')combatAction('heavy');if(k==='g')game.guard(true);if(k==='v'){game.act('switch');refresh()}if(k==='r'){if(game.vehicle){audio.cycle();info(audio.station)}else combatAction('reload')}}});
 window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys.delete(k);if(k==='g')game?.guard(false)});
 document.querySelector('#scene').addEventListener('click',e=>{if(e.target.id==='scene')advance()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){audio.pauseWeather?.();audio.stopVoice();if(overlay==='photo')watch.journal(watch.nearest?.id);game.save?.();if(game.status==='play'&&overlay!=='interior')openMenu();clearInput()}});
@@ -739,7 +768,7 @@ function refresh(){
  visible('surrender',game.canSurrender&&!game.surrendering);
  visible('footActions',game.canFight&&!game.surrendering);$('reload').disabled=!gear.canReload;
  hud.classList.toggle('boarding',game.boarding);
- setText('keyboard',foot?'WASD Move   E Interact   Q Punch   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD  Drive    SPACE  Handbrake    E  Interact    F  Horn    M  Map');
+ setText('keyboard',foot?'WASD Move   E Interact   Q Punch / Stomp   J Heavy   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD  Drive    SPACE  Handbrake    E  Interact    F  Horn    M  Map');
  setText('toast',performance.now()<localNoticeUntil?localNotice:game.toast||'');
  const target=custom||game.target;if(routeAt<=clock||foot&&hike&&target===hike.lookout){path=travelPath(target);routeAt=clock+.55}
  setText('navStep',game.autoDriving&&game.autoDriveStatus?game.autoDriveStatus:target?navigation():'');
@@ -775,9 +804,22 @@ function camera(dt,scene){
  if(scene){const i=game.scene?.index||1;a=p.a+(i%2?-.97:2.32)+Math.sin(sceneClock*.25)*.15;back=(isCar?6.6:3.6)+Math.min(1.4,sceneClock*.08);height=i%2?2.2:1.65;lead=0;ty=isCar?.9:1.1}
  else if(camMode===1&&isCar){back=-1.26;lead=13;height=1.42;ty=1.15;a=p.a+orbit}
  if(plane&&!scene&&camMode!==1){back+=6;height+=3;lead+=5}
- const forward={x:Math.sin(a),z:-Math.cos(a)},tx=p.x+forward.x*lead,tz=p.z+forward.z*lead;
- let bx=p.x-forward.x*back,bz=p.z-forward.z*back,cy=height;
- const fov=scene?53:(innerHeight>innerWidth?77:66)+Math.min(7,v*.16);
+ const forward={x:Math.sin(a),z:-Math.cos(a)},side={x:Math.cos(a),z:Math.sin(a)};
+ // Frame both fighters when a strike starts. Looking around releases the view.
+ const paired=!scene&&!isCar&&!drag&&meleePartner&&game.time<framePartnerUntil&&
+   dist(p,meleePartner)<3.5&&!motionPreference.matches;
+ meleeFraming+=((paired?1:0)-meleeFraming)*(1-Math.exp(-dt*(paired?6:4)));
+ if(meleeFraming<.005&&!paired){meleeFraming=0;meleePartner=null}
+ const shoulder=!isCar&&!scene ? .75+meleeFraming*1.85 : 0;
+ back-=meleeFraming*1.75;height-=meleeFraming*.30;
+ let tx=p.x+forward.x*lead+side.x*shoulder*.45,tz=p.z+forward.z*lead+side.z*shoulder*.45;
+ if(meleePartner&&meleeFraming){
+   tx+=((meleePartner.x+p.x)*.5-tx)*meleeFraming;
+   tz+=((meleePartner.z+p.z)*.5-tz)*meleeFraming;
+   ty-=meleeFraming*(groundedActor(meleePartner) ? .35 : .12);
+ }
+ let bx=p.x-forward.x*back+side.x*shoulder,bz=p.z-forward.z*back+side.z*shoulder,cy=height;
+ const fov=scene?53:(innerHeight>innerWidth?77:66)+Math.min(7,v*.16)-meleeFraming*5;
  const wanted={x:bx,y:cy+floor(bx,bz),z:bz,tx,ty:ty+floor(tx,tz),tz,fov};
  if(!cam||dist({x:cam.x,z:cam.z},p)>36)cam=wanted;else{const k=camMode===1&&!scene?1:1-Math.exp(-dt*(scene?4:12));for(const key of Object.keys(wanted))cam[key]+=(wanted[key]-cam[key])*k}
  if(land)cam.y=Math.max(cam.y,world.heightAt(cam.x,cam.z)+.35);
@@ -791,22 +833,35 @@ function camera(dt,scene){
 }
 let lastSightCheck=-1,sighted=null;
 function updateSight(camera){
- const el=$('sight');
- if(!game.canFight||overlay||!camera){el.hidden=true;sighted=null;lastSightCheck=-1;return}
- if(clock-lastSightCheck>.09){sighted=gear.aim(currentAim());lastSightCheck=clock}
- const p=sighted,hit=game.combatHit;
- if(!p&&!hit){el.hidden=true;return}
- let x=.5,y=.5;
- if(p){
-   const dx=camera.tx-camera.x,dy=camera.ty-camera.y,dz=camera.tz-camera.z;
-   const flat=Math.hypot(dx,dz)||1,len=Math.hypot(flat,dy),rx=-dz/flat,rz=dx/flat;
-   const vx=p.x-camera.x,vy=(world.heightAt?.(p.x,p.z)||0)+1.29-camera.y,vz=p.z-camera.z;
-   const depth=(vx*dx+vy*dy+vz*dz)/len;if(depth<.2){el.hidden=true;return}
-   const scale=.5/(depth*Math.tan(camera.fov*Math.PI/360));
-   x+=scale*(vx*rx+vz*rz)*innerHeight/innerWidth;
-   y-=scale*(vy*flat/len-(vx*dx+vz*dz)*dy/(flat*len));
+ const reticle=$('sight'),readout=$('damageReadout');
+ if(!game.canFight||overlay||!camera){
+   reticle.hidden=readout.hidden=true;sighted=combatFocus=combatView=null;lastSightCheck=-1;return;
  }
- el.hidden=x<0||x>1||y<0||y>1;el.style.left=x*100+'%';el.style.top=y*100+'%';el.classList.toggle('hit',hit);
+ const aspect=innerWidth/innerHeight,project=projectStreetView(camera,aspect,world.heightAt);
+ combatView={project,aspect,cameraPitch:Math.atan2(camera.ty-camera.y,Math.hypot(camera.tx-camera.x,camera.tz-camera.z))};
+ if(clock-lastSightCheck>.085||lastSightCheck<0){
+   const view=currentAim();
+   sighted=gear.aim(view);
+   setText('punch',gear.meleeLabel(view));
+   lastSightCheck=clock;
+ }
+ const impact=game.lastImpact;
+ const target=sighted||(impact?.actor);
+ const pt=target&&project(target,bodyHeight(target,1.15,.33));
+ const onScreen=pt&&pt.x>0&&pt.x<1&&pt.y>0&&pt.y<1;
+ reticle.hidden=false;
+ reticle.style.left=(onScreen?pt.x*100:50)+'%';reticle.style.top=(onScreen?pt.y*100:50)+'%';
+ reticle.classList.toggle('acquired',!!onScreen);
+ reticle.classList.toggle('hit',!!impact&&game.time-impact.time<.24);
+ readout.hidden=true;
+ if(!impact)return;
+ const at=project(impact.actor,bodyHeight(impact.actor,1.84,.44));
+ if(!at||at.x<0||at.x>1||at.y<0||at.y>1)return;
+ readout.hidden=false;
+ readout.style.left=clamp(at.x*innerWidth,60,innerWidth-60)+'px';
+ readout.style.top=clamp(at.y*innerHeight-11,30,innerHeight-25)+'px';
+ setText('impactLabel',impact.health===0?'Down':Math.ceil(impact.health)+' HP');
+ $('targetHealth').style.width=clamp(impact.health,0,100)+'%';
 }
 function drawFrame(now){
  const dt=tLast?Math.min(.145,Math.max(.001,(now-tLast)/1000)):1/60;tLast=now;clock+=dt;
@@ -833,14 +888,7 @@ function drawFrame(now){
   }sceneClock+=dt;
   if(overlay)entrancePreview?.hide();
   if(!game.interior&&overlay!=='interior'&&(!overlay||overlay==='photo'||hudTime<=0)){
-   let people=game.people.concat(game.courier.actors(game.player,game.time));
-   if(world.venuePeopleAt)people=people.concat(world.venuePeopleAt(game.time,game.player));
-   if(gear.people.length)people=people.concat(gear.people);
-   const harbor=world.keyLento;
-   if(harbor&&dist(game.player,harbor.office)<210)people=people.concat(harbor.peopleAt(game.time,game.marinaBusyHarbor));
-   if(world.oceanHotel)people=people.concat(world.oceanHotel.peopleAt(game.time,game.valetPhase,game.player));
-   if(world.hotelFrontages?.length&&Math.abs(game.player.z-world.spawn.z)<680&&Math.abs(game.player.x-world.spawn.x)<270)
-     people=people.concat(hotelGuests(world.hotelFrontages,game.player,game.time));
+   const people=game.streetActors().concat(gear.people);
    const goal=meetingGoal()||pin||hikeGoal()||venueDoorGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
    updateSight(frame.cam);game.setTrafficView(frame.cam,innerWidth/innerHeight);
    if(fauna)frame.wildlife={animals:fauna.update(!overlay||overlay==='photo'?dt:0,game.player,game.time,game.day),triangles:animalTriangles,time:game.time};

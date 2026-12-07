@@ -56,3 +56,69 @@ test('foot combat and handling a parcel use distinct visible work and recovery p
   assert.notEqual(actorGeometry(parcel),actorGeometry({...parcel,pose:'fire'}));
   assert.equal(actorGeometry({...parcel,swimming:true}),actorGeometry(actor));
 });
+
+test('street attacks follow distinct arcs, reach different heights, and plant the supporting shoe',()=>{
+  const subject={...actor,lead:'Lucia'};
+  const grounded={jab:.34,cross:.41,hook:.48,bodyshot:.43,uppercut:.54,shove:.43,frontkick:.56,stomp:.58};
+  function pose(name,t){
+    const p={...subject,pose:name,actionT:t},mesh=actorGeometry(p),motion=actorMovement(p,0,mesh);
+    const sample=(x,y,z,bone)=>articulatePoint([x,y,z,bone],motion);
+    return {left:sample(-.235,.838,-.033,16),right:sample(.235,.838,-.033,17),toe:sample(.123,.06,-.15,35),
+      soles:[34,35].map(bone=>Math.min(...mesh.soles.filter(v=>v[3]===bone).map(v=>articulatePoint(v,motion)[1])))};
+  }
+  const frames=Object.fromEntries(Object.entries(grounded).map(([move,t])=>[move,pose(move,t)]));
+  assert(frames.jab.left[2]<-.69&&frames.jab.right[2]>-.55);
+  assert(frames.cross.right[2]<-.64&&frames.cross.left[2]>-.5);
+  assert(frames.hook.left[0]>frames.jab.left[0]+.13);
+  assert(frames.uppercut.right[1]>1.65&&frames.bodyshot.right[1]<1.11);
+  assert(frames.shove.left[2]<-.75&&Math.abs(frames.shove.left[2]-frames.shove.right[2])<.035);
+  assert(frames.frontkick.toe[1]>.87&&frames.frontkick.toe[2]<-.65);
+  assert(pose('stomp',.29).soles[1]>frames.stomp.soles[1]+.29);
+  assert(frames.stomp.soles[1]<.23&&frames.stomp.toe[2]<-.32);
+  for(const name of Object.keys(grounded))for(let i=0;i<=20;i++){
+    const p=pose(name,i/20);
+    assert(p.left.every(Number.isFinite)&&p.right.every(Number.isFinite));
+    assert(Math.abs(Math.min(...p.soles)-.014)<.001,'planting during '+name);
+  }
+});
+
+test('new impact and collapse clips articulate independently, ending in the grounded pose',()=>{
+  const p=(pose,t)=>sample({...actor,pose,actionT:t});
+  assert(difference(p('hitFace',.26),p('hitBody',.26))>.28);
+  assert(difference(p('stagger',.23),p('stagger',.61))>.40);
+  assert(difference(p('collapse',0),p('idle',0))<1e-5);
+  assert(difference(p('collapse',1),p('down',1))<.03);
+  assert(Math.max(...p('collapse',1).map(v=>v[1]))<.85);
+});
+test('profile selection survives movement, gives shared shirts distinct heads, and bounds distant geometry',()=>{
+  const p={role:'guest',color:'#7c9996',id:'guest-0',x:4,z:3};
+  assert.equal(actorGeometry(p),actorGeometry({...p,x:65,z:-43}));
+  const variants=new Set(Array.from({length:32},(_,i)=>actorGeometry({...p,id:'guest-'+i})));
+  assert.equal(variants.size,4);
+  assert(new Set(Array.from(variants,g=>Math.max(...g.vertices.filter(v=>v[3]===32).map(v=>v[0])).toFixed(4))).size>=3);
+  const far=actorGeometry(p,false),near=actorGeometry(p,true);
+  assert(far.faces.length<near.faces.length*.49);
+  for(const clenched of ['cross','uppercut','stomp'])assert.equal(actorGeometry({...p,pose:clenched}),actorGeometry({...p,pose:'jab'}));
+});
+
+test('aim and fire lower the muzzle towards a prone target and elevate it for a high aim',()=>{
+  for(const pose of ['aim','fire']){
+    function muzzle(aimPitch){
+      const p={...actor,pose,aimPitch,actionT:.14},mesh=actorGeometry(p),motion=actorMovement(p,0,mesh);
+      const slide=mesh.faces.filter(f=>f.bone===17&&f.color==='#303b40').flatMap(f=>f.ids).map(id=>mesh.vertices[id]);
+      assert(slide.length>0);
+      const near=Math.max(...slide.map(v=>v[1])),far=Math.min(...slide.map(v=>v[1]));
+      const average=height=>{
+        const points=slide.filter(v=>Math.abs(v[1]-height)<.0001).map(v=>articulatePoint(v,motion));
+        return points[0].map((_,i)=>points.reduce((sum,p)=>sum+p[i],0)/points.length);
+      };
+      const a=average(near),b=average(far);
+      return {height:b[1],angle:Math.atan2(b[1]-a[1],Math.hypot(b[0]-a[0],b[2]-a[2]))};
+    }
+    const low=muzzle(-1.02),level=muzzle(0),high=muzzle(.65);
+    assert(low.height<level.height-.32&&low.angle<level.angle-.75);
+    assert(high.height>level.height+.19&&high.angle>level.angle+.41);
+    assert.deepEqual(muzzle(-2),low);assert.deepEqual(muzzle(2),high);
+    assert.deepEqual(muzzle(undefined),level);
+  }
+});

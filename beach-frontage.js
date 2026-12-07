@@ -52,9 +52,9 @@ export function hotelGuests(sites,p,t){
       const a=j<11?s.curb:j<17?s.outside:j<23?s.entry:s.outside;
       const b=j<11?s.outside:j<17?s.entry:j<23?s.outside:s.curb;
       const f=j<11?j/11:j<17?(j-11)/6:j<23?(j-17)/6:(j-23)/9;
-      actors.push({x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,a:Math.atan2(b.x-a.x,a.z-b.z),walk:t*5,pose:'carry',color:s.index%2?'#a87c73':'#698e92'});
+      actors.push({id:"frontage-"+s.index+"-porter",x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,a:Math.atan2(b.x-a.x,a.z-b.z),walk:t*5,pose:'carry',color:s.index%2?'#a87c73':'#698e92'});
     }
-    if(s.chairs.length)actors.push({...s.chairs[0],pose:'sit',walk:0,color:'#cbac79'});
+    if(s.chairs.length)actors.push({...s.chairs[0],id:'frontage-'+s.index+'-guest',pose:'sit',walk:0,color:'#cbac79'});
   }
   return actors;
 }

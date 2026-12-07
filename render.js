@@ -1,9 +1,10 @@
+import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects.js';
 import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial} from './vehicle-cabin.js';
 import {drawWildlife} from './wildlife-draw.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
-import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial} from './actor-model.js';
+import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articulatePoint} from './actor-model.js';
 import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
 import {createSceneryStream} from './state-scenery.js';
@@ -189,7 +190,7 @@ export function addStreetDetails(g,world){
 function builder(tiled=false) {
   const map=new Map();
   let material=0,nearTile=110;
-  function triangle(a,b,c,col,tag=material,normal) {
+  function triangle(a,b,c,col,tag=material,normal,cornerNormals) {
     const loX=Math.min(a[0],b[0],c[0]), hiX=Math.max(a[0],b[0],c[0]),loZ=Math.min(a[2],b[2],c[2]),hiZ=Math.max(a[2],b[2],c[2]);
     const span=Math.max(hiX-loX,hiZ-loZ),cell=span>1600?1600:span>180?480:nearTile;
     const key=tiled?cell+':'+Math.floor((loX+hiX)/(2*cell))+','+Math.floor((loZ+hiZ)/(2*cell)):'model';
@@ -197,8 +198,10 @@ function builder(tiled=false) {
     if(!part){part={v:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};map.set(key,part);}
     const n=normal||unit(cross(sub(b,a),sub(c,a))), co=rgb(col);
     if(tiled)tag=surfaceMaterial(col,tag);
+    let corner=0;
     for(const p of [a,b,c]){
-      part.v.push(p[0],p[1],p[2],n[0],n[1],n[2],co[0],co[1],co[2],tag);
+      const lightNormal=cornerNormals?cornerNormals[corner++]:n;
+      part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],co[0],co[1],co[2],tag);
       for(let i=0;i<3;i++){part.min[i]=Math.min(part.min[i],p[i]);part.max[i]=Math.max(part.max[i],p[i]);}
     }
   }
@@ -926,9 +929,27 @@ function hasPanelDamage(crush){
 
 function makePerson(p,detail) {
   const g=builder(),mesh=actorGeometry(p,detail);
-  for(const f of mesh.faces){
-    const points=f.ids.map(i=>mesh.vertices[i]);
-    for(let i=1;i+1<points.length;i++)g.tri(points[0],points[i],points[i+1],f.color,actorMaterial(f.bone));
+  // Smooth across the rings of a cheek, sleeve or calf while retaining sharp
+  // seams at the jaw, cap, cuffs and pockets. Normals are uploaded once.
+  const adjacent=mesh.vertices.map(()=>[]);
+  const normals=mesh.faces.map(f=>{
+    const [a,b,c]=f.ids.map(i=>mesh.vertices[i]);
+    const normal=unit(cross(sub(b,a),sub(c,a)));
+    for(const id of f.ids)adjacent[id].push({normal,color:f.color});
+    return normal;
+  });
+  for(let fi=0;fi<mesh.faces.length;fi++){
+    const f=mesh.faces[fi],normal=normals[fi],points=f.ids.map(i=>mesh.vertices[i]);
+    const corners=f.ids.map(id=>{
+      const total=[0,0,0];
+      for(const other of adjacent[id]){
+        if(other.color!==f.color||dot(other.normal,normal)<.52)continue;
+        for(let k=0;k<3;k++)total[k]+=other.normal[k];
+      }
+      return unit(total);
+    });
+    for(let i=1;i+1<points.length;i++)
+      g.tri(points[0],points[i],points[i+1],f.color,actorMaterial(f.bone),normal,[corners[0],corners[i],corners[i+1]]);
   }
   return g;
 }
@@ -1082,25 +1103,42 @@ export function createRenderer(canvas,buildWorld){
     }
     return entry;
   }
-  let faunaVertices=new Float32Array(0),faunaMesh=null,gpuBytes=0;
-  function prepareFauna(frame,eye,planes){
-    if(faunaMesh)faunaMesh.count=0;
-    if(!frame.wildlife?.animals.length)return;
+  // Batch the world-space triangles for wildlife, impact spray and wound overlays.
+  // All the blood geometry shares the same upload and draw as moving wildlife.
+  let movingVertices=new Float32Array(0),movingMesh=null,gpuBytes=0;
+  function prepareMovingGeometry(frame,eye,planes){
+    if(movingMesh)movingMesh.count=0;
     let n=0;
-    drawWildlife(frame.wildlife,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),(a,b,c,color)=>{
-      if(n+30>faunaVertices.length){
-        const next=new Float32Array(Math.max(30*256,faunaVertices.length*2));next.set(faunaVertices);faunaVertices=next;
+    function triangle(a,b,c,color){
+      if(n+30>movingVertices.length){
+        const next=new Float32Array(Math.max(30*256,movingVertices.length*2));next.set(movingVertices);movingVertices=next;
       }
       const normal=unit(cross(sub(b,a),sub(c,a))),tint=rgb(color);
       for(const point of [a,b,c]){
-        faunaVertices.set(point,n);faunaVertices.set(normal,n+3);faunaVertices.set(tint,n+6);faunaVertices[n+9]=0;n+=10;
+        movingVertices.set(point,n);movingVertices.set(normal,n+3);movingVertices.set(tint,n+6);movingVertices[n+9]=0;n+=10;
       }
-    });
+    }
+    if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),triangle);
+    for(const p of frame.fx||[]){
+      if(isBloodEffect(p)&&Math.hypot(p.x-eye[0],p.z-eye[2])<65&&sphereVisible(planes,p.x,heightAt(p.x,p.z)+.6,p.z,4))
+        visitBloodEffect(p,heightAt,triangle);
+    }
+    for(const p of frame.people||[]){
+      if(!p.blood?.marks?.length)continue;
+      const range=Math.hypot(p.x-eye[0],p.z-eye[2]),y=(p.seatFloor??(p.swimming?0:heightAt(p.x,p.z)))+actorElevation(p,frame.time||0);
+      if(range>29||!sphereVisible(planes,p.x,y+.9,p.z,1.5))continue;
+      const mesh=actorGeometry(p,range<(p.seatFloor===undefined?32:16)),motion=actorMovement(p,frame.time||0);
+      const a=p.a||0,co=Math.cos(a),si=Math.sin(a);
+      visitActorInjuries(p,mesh,v=>{
+        const [u,h,z]=articulatePoint(v,motion);
+        return [p.x+u*co-z*si,y+h,p.z+u*si+z*co];
+      },triangle);
+    }
     if(!n)return;
-    if(!faunaMesh){faunaMesh={buffer:gl.createBuffer(),count:0};allBuffers.push(faunaMesh.buffer)}
-    gl.bindBuffer(gl.ARRAY_BUFFER,faunaMesh.buffer);
-    if(gpuBytes<faunaVertices.byteLength){gpuBytes=faunaVertices.byteLength;gl.bufferData(gl.ARRAY_BUFFER,gpuBytes,gl.DYNAMIC_DRAW)}
-    gl.bufferSubData(gl.ARRAY_BUFFER,0,faunaVertices.subarray(0,n));faunaMesh.count=n/10;
+    if(!movingMesh){movingMesh={buffer:gl.createBuffer(),count:0};allBuffers.push(movingMesh.buffer)}
+    gl.bindBuffer(gl.ARRAY_BUFFER,movingMesh.buffer);
+    if(gpuBytes<movingVertices.byteLength){gpuBytes=movingVertices.byteLength;gl.bufferData(gl.ARRAY_BUFFER,gpuBytes,gl.DYNAMIC_DRAW)}
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,movingVertices.subarray(0,n));movingMesh.count=n/10;
   }
   function drawObjects(shader,planes,f,eye,markers){
     const u=shader.u;
@@ -1108,7 +1146,7 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
     gl.uniform4f(u.uDoor,0,0,0,0);
     const glazing=[],riders=[];
-    if(faunaMesh?.count)drawMesh(shader,faunaMesh);
+    if(movingMesh?.count)drawMesh(shader,movingMesh);
     for(const chunk of city)if(boxVisible(planes,chunk))drawMesh(shader,chunk);
     foliage?.forEach(chunks=>{for(const chunk of chunks)if(boxVisible(planes,chunk))drawMesh(shader,chunk);});
     for(const v of f.cars||[]){
@@ -1175,12 +1213,24 @@ export function createRenderer(canvas,buildWorld){
     }
     marker(f.target,false);for(const p of f.items||[])marker(p,true);
     for(const p of f.fx||[]){
+      if(isBloodEffect(p))continue;
       if(p.type==='fragment'){
         if(!sphereVisible(planes,p.x,p.y,p.z,.28))continue;
         const part=cached('fragment:'+p.kind+p.color,()=>{const g=builder();g.quad(...fragments[p.kind].points,p.color);return g});
         gl.uniform4f(u.uModel,p.x,p.y,p.z,p.yaw);drawMesh(shader,part);continue;
       }
       const floor=heightAt(p.x,p.z);if(!sphereVisible(planes,p.x,floor+.8,p.z,1))continue;
+      if(p.type==='flash'){
+        const flash=cached('muzzle-flash',()=>{const g=builder();
+          for(let i=0;i<5;i++){
+            const a=i*TAU/5,b=(i+1)*TAU/5;
+            const v=[.08*Math.cos(a),.08*Math.sin(a),0],w=[.08*Math.cos(b),.08*Math.sin(b),0];
+            g.tri(v,w,[0,0,-.13],'#fff0ae',4);g.tri(w,v,[0,0,.10],'#ffb050',4);
+          }
+          return g;
+        });
+        gl.uniform4f(u.uModel,p.x,floor+p.y,p.z,0);drawMesh(shader,flash);continue;
+      }
       const m=cached('spark',()=>{const g=builder();for(let i=0;i<4;i++){const a=i*TAU/4;g.tri([0,.6,0],[Math.sin(a)*.20,.91,Math.cos(a)*.20],[Math.sin(a+.33)*.46,1.34,Math.cos(a+.33)*.46],'#ffcb85',4);}return g;});
       gl.uniform4f(u.uModel,p.x,floor+(p.y||0),p.z,f.time||0);drawMesh(shader,m);
     }
@@ -1204,7 +1254,7 @@ export function createRenderer(canvas,buildWorld){
     const right=unit(cross(forward,[0,1,0])),up=cross(right,forward);
     const fov=clamp(cam.fov||61,32,100),aspect=width/height;
     const view=multiply(perspective(fov,aspect,.24,world.kind==='state'?6500:2700),lookAt(eye,target)),planes=clipPlanes(view);
-    prepareFauna(f,eye,planes);
+    prepareMovingGeometry(f,eye,planes);
     const day=Number.isFinite(f.day)?f.day:.72;
     const elevation=-Math.cos(day*TAU),angle=(day-.5)*TAU;
     const sun=unit([-Math.sin(angle)*.53,elevation*.97,-.78]);

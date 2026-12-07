@@ -88,7 +88,7 @@ export function createCollisionWorld(world){
   const cells=new Map(),cell=24,{bounds}=world;
   function addStatic(raw){
     const b=raw.r?{x:raw.x,z:raw.z,r:raw.r}:rect(raw.x,raw.z,raw.w/2,raw.d/2,raw.a||0);
-    b.h=raw.h;b.baseY=raw.baseY||0;
+    b.h=raw.h;b.baseY=Number.isFinite(raw.baseY)?raw.baseY:world.heightAt?.(raw.x,raw.z)||0;
     const w=b.r||projection(b,1,0),d=b.r||projection(b,0,1);
     for(let i=Math.floor((b.x-w)/cell);i<=Math.floor((b.x+w)/cell);i++)for(let j=Math.floor((b.z-d)/cell);j<=Math.floor((b.z+d)/cell);j++){
       const key=i+','+j;if(!cells.has(key))cells.set(key,[]);cells.get(key).push(b);
@@ -102,6 +102,8 @@ export function createCollisionWorld(world){
     return world.visitScenerySolids?.(x0,z0,x1,z1,callback)||false;
   }
   const hit=(p,r)=>each(p.x-r,p.z-r,p.x+r,p.z+r,b=>circleTouches(p.x,p.z,r,b));
+  const hitAtHeight=(p,r,y)=>each(p.x-r,p.z-r,p.x+r,p.z+r,b=>
+    (!Number.isFinite(b.h)||y>=(b.baseY||0)-r&&y<=(b.baseY||0)+b.h+r)&&circleTouches(p.x,p.z,r,b));
   function nearby(v,dx,dz,vehicles,ignore){
     const pad=Math.hypot(...(halfSize[v.style]||halfSize.sedan))+.25;
     const x0=v.x+Math.min(0,dx)-pad,x1=v.x+Math.max(0,dx)+pad;
@@ -201,5 +203,5 @@ export function createCollisionWorld(world){
     const b=v.style==='seaplane'?rect(v.x,v.z,.78,3.65,v.a):hull(v);
     return circleTouches(p.x,p.z,r,b);
   }
-  return {hit,move,canPlace,touchesVehicle,addStatic};
+  return {hit,hitAtHeight,move,canPlace,touchesVehicle,addStatic};
 }

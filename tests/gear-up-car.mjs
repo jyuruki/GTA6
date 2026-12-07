@@ -40,3 +40,24 @@ test('the SUV outside Chuck’s exists before purchase, survives completion and 
     assert(!hasSeatedDriver(find()));assert.equal(find().fuel,.41);
   }finally{g?.destroy();globalThis.localStorage=oldStorage}
 });
+
+test('the final rival falls on melee contact, completes the job and stays down after reload',()=>{
+  const saved=new Map(),previous=globalThis.localStorage;
+  globalThis.localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
+  const place={id:'tackle',name:'Chuck’s',x:-110,z:45};
+  const fixture={spawn:{x:0,z:0,a:0},bounds:{minX:-160,maxX:160,minZ:-160,maxZ:160},
+    roads:[{x1:0,z1:-120,x2:0,z2:120,w:12}],blocks:[],ground:()=>'land',places:[place]};
+  saved.set('leonida-drive.campaign.3',JSON.stringify({v:3,x:54,z:67,a:0,style:null,crew:'Jason',health:100}));
+  saved.set('leonida-drive.loadout.1',JSON.stringify({stage:'encounter',rivals:[{x:54,z:65.55,a:Math.PI,hp:1,color:'#706f51'}]}));
+  let g;
+  try{
+    g=createGame(fixture);g.start('free');
+    let gear=createLoadout(g,fixture,()=>{}),rival=gear.people[0];
+    assert(gear.punch({heading:0,focus:rival}));assert.equal(gear.complete,false);
+    for(let i=0;i<80;i++){g.update(1/60);gear.tick(1/60)}
+    assert.equal(gear.complete,true);assert.equal(rival.pose,'down');assert.equal(rival.health,0);assert(rival.blood?.count);
+    assert(gear.people.includes(rival));g.save();g.destroy();
+    g=createGame(fixture);g.start('free');gear=createLoadout(g,fixture,()=>{});
+    assert.equal(gear.complete,true);assert.equal(gear.people[0].hp,0);assert.equal(gear.people[0].blood.count,rival.blood.count);
+  }finally{g?.destroy();globalThis.localStorage=previous}
+});
