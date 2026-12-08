@@ -18,7 +18,7 @@ const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const unit=a=>{const l=Math.hypot(...a)||1;return a.map(n=>n/l)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function actorKey(p,detail=true){
-  return [p.lead||'',p.swat?'swat':p.officer?'uniform':p.role||'',p.color||'#ca8074',appearanceVariant(p),p.scale||1,meshPose(p),armedPoses.has(p.pose)?p.weapon||'sidearm':'',detail?1:0].join('/');
+  return [p.lead||'',p.swat?'swat':p.officer?'uniform':p.role||'',p.color||'#ca8074',appearanceVariant(p),p.scale||1,meshPose(p),armedPoses.has(p.pose)?p.weapon||'sidearm':'',p.headDestroyed?'headless':'',detail?1:0].join('/');
 }
 export function actorGeometry(p,detail=true){
   const key=actorKey(p,detail);
@@ -177,9 +177,9 @@ export function actorGeometry(p,detail=true){
   loft([section(0,1.455+base,depth+.012,.071,.064),section(0,headStart+.067,headZ+.012,.065,.066)],skin,33);
   const style=lucia||concierge?'tie':host?'fade':['crop','waves','bob','part','tie'][(skinId+profile)%5];
   const cap=p.swat?null:cop?'#233948':keeper?'#847951':worker?'#52767c':jason?'#696e55':null;
-  sculptHead({face,loft,tube,detail,start:headStart,z:headZ,skin,hair,slim,profile,style,cap,
+  if(!p.headDestroyed)sculptHead({face,loft,tube,detail,start:headStart,z:headZ,skin,hair,slim,profile,style,cap,
     shades:host,stubble:jason||(!slim&&!lucia&&skinId%3===2)});
-  if(p.swat){
+  if(p.swat&&!p.headDestroyed){
     loft([section(0,headStart+.142,headZ+.015,.137,.157),section(0,headStart+.226,headZ+.017,.138,.15),
       section(0,headStart+.283,headZ+.027,.106,.113),section(0,headStart+.299,headZ+.025,.047,.051)],'#404d50',32);
     loft([section(0,1.105+base,depth*.35,.193,.163),section(0,1.342+base,depth*.76,.247,.187),

@@ -20,7 +20,7 @@ const standingMoves=['jab','hook','shove','cross','uppercut','bodyshot','tackle'
 const groundMoves=['stomp','stampLeft','heelDrop'];
 export const isGrounded=p=>!!(p.incapacitated||p.rival&&p.down||p.fallen>0||p.recovery!==undefined||p.duel?.phase==='fall');
 const reach=(p,heavy)=>isGrounded(p)?2.00:heavy?2.58:2.45;
-export function createStreetCombat({player,time,clear,walkable,available,crime,signal,damage,impact,engage,heightAt=()=>0,impactBlocked}){
+export function createStreetCombat({player,time,clear,walkable,available,crime,signal,damage,impact,engage,heightAt=()=>0,impactBlocked,onDriverDeath}){
   let action=null,readyAt=0,guard=false,lastImpact=null,light=0,heavy=0,chainAt=-10,queued=null;
   let standingIndex=0,groundIndex=0,previousStanding='';
   function aim(kind,view,actors){
@@ -29,7 +29,7 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     if(gun&&!view?.project&&Math.abs(view?.pitch||0)>.58)return null;
     let chosen=null,best=Infinity;
     for(const p of actors){
-      if(!p||p.lead||p.protected)continue;
+      if(!p||p.lead||p.protected||p.incapacitated||p.down||p.health===0)continue;
       const gap=distance(player,p);
       if(gap<.015||gap>(gun?.range||reach(p,kind==='heavy')))continue;
       const focus=!!view?.focus&&(view.focus===p||p.id!=null&&view.focus.id===p.id);
@@ -74,7 +74,7 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
   function retreat(p){p.duel={phase:'flee',start:time(),end:time()+4.8}}
   function witnesses(actors,target,radius){
     const now=time(),major=radius>10,direct=[];
-    const eligible=p=>p!==target&&!p.lead&&!p.rival&&!p.protected&&!p.dutyOfficer&&!isGrounded(p)&&
+    const eligible=p=>p!==target&&!p.vehicleRef&&!p.lead&&!p.rival&&!p.protected&&!p.dutyOfficer&&!isGrounded(p)&&
       (!p.duel||p.duel.phase==='conversation'||p.duel.phase==='flee'||p.duel.phase==='care');
     function alarm(p,delay=0){
       const existing=p.duel?.phase==='flee'?p.duel:null;
@@ -98,7 +98,7 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
       if(witness)alarm(p,.32+distance(witness,p)*.065);
     }
   }
-  function wound(p,amount,pose,heading,forceFall=false){
+  function wound(p,amount,pose,heading,forceFall=false,zone='torso'){
     const gun=!!firearm[pose],grounded=isGrounded(p),now=time(),rival=p.rival===true,previousRig=p.duel?.rig;
     const old=p.health??100;
     // Gear Up tracks opponents in hits. Preserve its job progression alongside
@@ -109,7 +109,10 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     const kind=gun?'shot':pose==='vehicle'?'vehicle':moves[pose]?.ground?'stomp':'melee';
     const reaction=pose==='bodyshot'||pose==='frontkick'||pose==='tackle'?'hitBody':pose==='shove'||pose==='hook'?'stagger':'hitFace';
     lastImpact={actor:p,damage:old-p.health,health:p.health,pose,time:now,fatal,grounded};
-    engage(p);impact(p,{kind,heading,grounded,fatal,severe:fatal||gun||forceFall,zone:gun||reaction==='hitBody'?'torso':grounded?'torso':'head'});
+    if(fatal&&zone==='head'&&gun)p.headDestroyed=true;
+    if(!p.vehicleRef)engage(p);
+    impact(p,{kind,heading,grounded,fatal,severe:fatal||gun||forceFall,zone:gun?zone:reaction==='hitBody'?'torso':grounded?'torso':'head'});
+    if(p.vehicleRef){if(fatal){p.incapacitated=true;onDriverDeath?.(p)}return;}
     if(rival||p.incapacitated)return;
     p.incapacitated=p.health===0;
     const wasFighting=['hit','swing','square'].includes(p.duel?.phase);
@@ -149,7 +152,11 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
         -heightAt(player.x,player.z)-1.35:0;
       action.aimPitch=clamp(p?Math.atan2(dy,distance(player,p)):view?.cameraPitch??view?.pitch??0,-Math.PI/2,Math.PI/2);
       readyAt=now+gun.delay;signal('fire');crime();witnesses(bystanders,p,21);
-      if(p)wound(p,gun.damage,kind,a);
+      if(p){
+        const head=view?.project?.(p,1.73),body=view?.project?.(p,1.12),aspect=view?.aspect||1;
+        const headshot=head&&body&&Math.abs(head.x-.5)*aspect<.038&&Math.abs(head.y-.5)<.055&&Math.abs(head.y-body.y)>.009;
+        wound(p,headshot?Math.max(110,gun.damage*2):gun.damage,kind,a,false,headshot?'head':'torso');
+      }
       return true;
     }
     if(now-chainAt>1.5)light=0;

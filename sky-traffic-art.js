@@ -37,8 +37,8 @@ function projectile(r,tri){
   }
 }
 function flare(p,tri){
-  const t=p.age/.62;
-  const at=(ang,r,y)=>[p.x+Math.cos(ang)*r,p.y+y,p.z+Math.sin(ang)*r];
+  const t=Math.min(1,p.age/(p.duration||.62)),scale=p.scale||1;
+  const at=(ang,r,y)=>[p.x+Math.cos(ang)*r*scale,p.y+y*scale,p.z+Math.sin(ang)*r*scale];
   for(let i=0;i<9;i++){
     const a=i*2.399+.23,ring=(.28+t*2.2)*(1+i%3*.25),lift=t*(1.5+i%4*.41),size=(1-t)*(.72+i%4*.18);
     const top=at(a,ring,lift+size),bottom=at(a,ring,lift-size*.7);
@@ -46,7 +46,7 @@ function flare(p,tri){
     const mid=at(a,ring,lift);
     for(let j=0;j<4;j++){
       const left=j*Math.PI/2,right=(j+1)*Math.PI/2;
-      const b=[mid[0]+Math.cos(left)*size,mid[1],mid[2]+Math.sin(left)*size],c=[mid[0]+Math.cos(right)*size,mid[1],mid[2]+Math.sin(right)*size];
+      const b=[mid[0]+Math.cos(left)*size*scale,mid[1],mid[2]+Math.sin(left)*size*scale],c=[mid[0]+Math.cos(right)*size*scale,mid[1],mid[2]+Math.sin(right)*size*scale];
       tri(top,c,b,color,t<.32?4:0);tri(bottom,b,c,color,t<.32?4:0);
     }
   }

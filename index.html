@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
-<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-4.2">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-4.3">
 <title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=99449b5d8bc4">
 <link rel="stylesheet" href="./story-interface.css?v=81194540db63">
 <link rel="stylesheet" href="./gamepad-ui.css?v=db05f389c26f">
+<link rel="stylesheet" href="./weapon-wheel.css?v=combat42">
 </head>
 <body><main id="app">
 <canvas id="world" aria-label="Game world"></canvas>
@@ -67,7 +68,7 @@
 <script type="importmap">
 {
   "imports": {
-    "./actor-model.js": "./actor-model.js?v=626e4e59051e",
+    "./actor-model.js": "./actor-model.js?v=combat43",
     "./airport-apron.js": "./airport-apron.js?v=c31cad951db8",
     "./airport-campus.js": "./airport-campus.js?v=2355a68c3f6e",
     "./airport-passengers.js": "./airport-passengers.js?v=4ae56993f272",
@@ -77,7 +78,7 @@
     "./atlas-cartography.js": "./atlas-cartography.js?v=5d5bb30a1347",
     "./autodrive.js": "./autodrive.js?v=f6ceec82f704",
     "./beach-frontage.js": "./beach-frontage.js?v=2e26a690e5b8",
-    "./blood-effects.js": "./blood-effects.js?v=e78ca73551c5",
+    "./blood-effects.js": "./blood-effects.js?v=combat43",
     "./bodywork.js": "./bodywork.js?v=21ebdb872f3f",
     "./camera.js": "./camera.js?v=3559d23ccc4b",
     "./campaign-cinema.js": "./campaign-cinema.js?v=757c5324326a",
@@ -95,10 +96,10 @@
     "./civic-venues.js": "./civic-venues.js?v=375b8bbbe70f",
     "./coastal-audio.js": "./coastal-audio.js?v=73634b1ae13b",
     "./collision-fragments.js": "./collision-fragments.js?v=c52eb51e1b82",
-    "./combat-view.js": "./combat-view.js?v=d7deecd7faa9",
+    "./combat-view.js": "./combat-view.js?v=combat43",
     "./courier.js": "./courier.js?v=39cc28bbb9bc",
     "./crew-conversation.js": "./crew-conversation.js?v=43db70fb1a07",
-    "./damage.js": "./damage.js?v=042a0c52a306",
+    "./damage.js": "./damage.js?v=combat43",
     "./destination-life.js": "./destination-life.js?v=f8bc19584cea",
     "./dialogue-audio.js": "./dialogue-audio.js?v=2c091905a6cd",
     "./doorway-input.js": "./doorway-input.js?v=1b5061dd8230",
@@ -123,9 +124,9 @@
     "./key-lento-waterfront.js": "./key-lento-waterfront.js?v=bc0d1550c982",
     "./lane-arrow.js": "./lane-arrow.js?v=020ef2be805b",
     "./legacy-sites.js": "./legacy-sites.js?v=3d150cf7fa48",
-    "./loadout.js": "./loadout.js?v=296d494f3fd6",
+    "./loadout.js": "./loadout.js?v=combat43",
     "./look-controls.js": "./look-controls.js?v=2f09fd297426",
-    "./main.js": "./main.js?v=77d8d7769ff1",
+    "./main.js": "./main.js?v=combat43",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=bc3b47b166de",
@@ -161,9 +162,9 @@
     "./save-slots.js": "./save-slots.js?v=7b5342598e08",
     "./service-livery.js": "./service-livery.js?v=c2c01e6a30ad",
     "./show-cues.js": "./show-cues.js?v=1043770d7988",
-    "./sim.js": "./sim.js?v=c885a3b9c2c3",
-    "./sky-rockets.js": "./sky-rockets.js?v=97277aeeb988",
-    "./sky-traffic-art.js": "./sky-traffic-art.js?v=1b35a882cb6d",
+    "./sim.js": "./sim.js?v=combat43",
+    "./sky-rockets.js": "./sky-rockets.js?v=combat43",
+    "./sky-traffic-art.js": "./sky-traffic-art.js?v=combat43",
     "./software.js": "./software.js?v=2cfe9020465f",
     "./sound.js": "./sound.js?v=fa1b5b926255",
     "./state-architecture.js": "./state-architecture.js?v=6127d31c7ce3",
@@ -186,7 +187,7 @@
     "./story-map.js": "./story-map.js?v=4f47ef9634cf",
     "./story-voices.js": "./story-voices.js?v=80b5885563eb",
     "./street-cast.js": "./street-cast.js?v=f32a64e3a619",
-    "./street-combat.js": "./street-combat.js?v=17d3363a0b7d",
+    "./street-combat.js": "./street-combat.js?v=combat43",
     "./street-incidents.js": "./street-incidents.js?v=a11fba08e304",
     "./street-life.js": "./street-life.js?v=c1dd04505ea2",
     "./surface-pose.js": "./surface-pose.js?v=84bb7049f846",
@@ -194,8 +195,8 @@
     "./traffic-flow.js": "./traffic-flow.js?v=6ceac312dce4",
     "./traffic-stream.js": "./traffic-stream.js?v=a752257f3bce",
     "./valet-job.js": "./valet-job.js?v=263359f4094f",
-    "./vehicle-boarding.js": "./vehicle-boarding.js?v=c9e8618ef46a",
-    "./vehicle-cabin.js": "./vehicle-cabin.js?v=71dc27f3f464",
+    "./vehicle-boarding.js": "./vehicle-boarding.js?v=combat43",
+    "./vehicle-cabin.js": "./vehicle-cabin.js?v=combat43",
     "./vehicle-foley.js": "./vehicle-foley.js?v=c69ae2721f3a",
     "./vehicle-handling.js": "./vehicle-handling.js?v=a43d07446e1d",
     "./vehicle-hull.js": "./vehicle-hull.js?v=8d6562fab887",
@@ -237,4 +238,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=77d8d7769ff1"></script></body></html>
+<script type="module" src="./main.js?v=combat43"></script></body></html>

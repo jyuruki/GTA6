@@ -26,7 +26,7 @@ export function addBloodImpact(fx,actor,{kind='melee',heading=0,grounded=false,s
   const old=actor.blood,count=(old?.count||0)+1,seed=seedFor(actor,count),r=randomSequence(seed);
   const region=zone==='head'||zone==='torso'||zone==='leg'?zone:projectile||kind==='vehicle'?'torso':stomp?'torso':'head';
   const localAngle=heading+Math.PI-(actor.a||0)+(r()-.5)*.36;
-  const level=fatal?3:heavy?2:1;
+  const level=fatal&&region==='head'?4:fatal?3:heavy?2:1;
   const mark={region,angle:localAngle,level,seed,shot:projectile};
   const marks=[...(old?.marks||[]),mark].slice(-5);
   // An exit stain faces away from an especially severe projectile impact.
@@ -60,7 +60,7 @@ export function restoreBloodEffects(fx,entries){
     if(p.type==='blood-pool'&&!Number.isFinite(p.size))continue;
     const duration=limit(p.duration,.1,180);
     const entry={type:p.type,x:p.x,z:p.z,y:limit(p.y,0,4),heading:p.heading,seed:p.seed>>>0,
-      level:limit(Math.round(p.level),1,3),duration,life:Math.min(duration,p.life)};
+      level:limit(Math.round(p.level),1,4),duration,life:Math.min(duration,p.life)};
     if(p.type==='blood-pool'){
       entry.size=limit(p.size,.22,1.06);
       if(Number.isFinite(p.spreadAge))entry.spreadAge=limit(p.spreadAge,0,4.5);
@@ -71,7 +71,7 @@ export function restoreBloodEffects(fx,entries){
 function effectShape(p){
   if(shapes.has(p))return shapes.get(p);
   const r=randomSequence(p.seed),drops=[],lobes=[];
-  for(let i=0,n=p.level===1?7:p.level===2?14:19;i<n;i++){
+  for(let i=0,n=p.level===1?7:p.level===2?14:p.level===4?36:19;i<n;i++){
     const back=i%4===0,angle=p.heading+(r()-.5)*(back?1.6:2.05)+(back?Math.PI:0);
     const speed=(.80+r()*2.52)*(p.level===1?.62:1),[dx,dz]=forward(angle),up=.52+r()*1.17;
     drops.push({vx:dx*speed,vz:dz*speed,up,r:(.021+r()*.028)*(p.level===1?.8:1.2),angle,color:i%4});

@@ -28,7 +28,7 @@ export function bodyHeight(p,upright,down){
 export function pickStreetFocus(people,project,screen,x,y,visible){
   let choice=null,best=Infinity;
   for(const p of people){
-    if(!p||p.lead||p.protected||p.seated||p.seatFloor!==undefined)continue;
+    if(!p||p.lead||p.protected||p.incapacitated||p.down||p.health===0||p.seated)continue;
     const low=groundedActor(p),top=project(p,bodyHeight(p,1.80,.48)),base=project(p,.06);
     if(!top||!base)continue;
     const h=Math.abs(base.y-top.y)*screen.height;

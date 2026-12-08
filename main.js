@@ -25,6 +25,7 @@ import {createSoftwareRenderer} from './software.js';
 import {createLoadout} from './loadout.js';
 import {createGamepadInput} from './gamepad.js';
 import {createGamepadUI} from './gamepad-ui.js';
+import {createWeaponWheel} from './weapon-wheel.js';
 
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -78,6 +79,7 @@ const controllerUI=createGamepadUI({
 });
 let controllerMode=false,controllerType='standard',controllerFrame=null,controllerScreen='';
 let controllerSprint=false,controllerGuard=false,inputBlurred=false;
+const weaponWheel=createWeaponWheel($('app'),equipWeapon,closeWeaponWheel);
 
 function usePointerOrKeyboard(){
  if(!controllerMode)return;
@@ -579,12 +581,21 @@ function combatAction(kind){
  lastSightCheck=-1;refresh();
 }
 for(const id of ['shoot','driveShoot'])$(id).onclick=e=>{if(e.detail===0)combatAction('fire')};
+function closeWeaponWheel(){
+ if(overlay==='weapon')overlay='';
+ weaponWheel.dismiss();controllerUI.reset();refresh();
+}
+function equipWeapon(id){
+ if(!gear||!gear.owned.includes(id))return;
+ gear.choose(id);combatFocus=null;lastSightCheck=-1;
+ closeWeaponWheel();info(gear.stock[id].name);
+}
 function changeWeapon(id){
- if(!gear||!game.canFight)return;
- const options=gear.owned;
- const next=id||options[(options.indexOf(gear.equipped)+1)%options.length];
- if(!next||!options.includes(next))return;
- gear.choose(next);combatFocus=null;lastSightCheck=-1;info(gear.stock[next].name);
+ if(id){equipWeapon(id);return}
+ if(!gear||!game.canFight||overlay)return;
+ clearInput();
+ overlay='weapon';weaponWheel.open(gear.owned,gear.equipped,gear.stock,gear.infiniteAmmo);
+ refresh();
 }
 $('punch').onclick=()=>combatAction('melee');
 $('cycleWeapon').onclick=()=>changeWeapon();$('reload').onclick=()=>combatAction('reload');
@@ -740,7 +751,7 @@ function markStateFishing(){
  clearWaypoint();const dock=world.places.find(p=>p.id==='keyquay');if(!dock)return;
  choosePin(dock,dock);fishingTracked=true;routeAt=0;closeAll();info('Meet Cal on foot at Key Lento’s marina office or Slip 1.');
 }
-$('ammo').onclick=()=>{if(game.canFight){pauseAction();loadoutMenu('quick')}};
+$('ammo').onclick=()=>changeWeapon();
 function loadoutMenu(from){
  const quick=from==='quick',back=quick?closeAll:playerPage;
  const r=page('Loadout',gear.ammo+' · Magazine / spare',back);
@@ -812,12 +823,12 @@ function showHelp(){
  const r=page('Controls','',settings);
  for(const [name,text] of [
    ['Controller · driving','Left stick steers. RT / R2 accelerates. LT / L2 brakes and reverses. B / Circle is the handbrake. Click the left stick for the horn or anchor. D-pad right toggles auto-drive. Move the right stick to look around or click it to recenter.'],
-   ['Controller · on foot','Move with the left stick. Hold LB / L1 to sprint, or click the left stick while moving. A / Cross interacts, enters or exits a vehicle. Y / Triangle talks. RT / R2 fires, LT / L2 guards, RB / R1 performs melee combos, B / Circle cycles weapons and X / Square reloads. In a car, RB / R1 fires.'],
+   ['Controller · on foot','Move with the left stick. Hold LB / L1 to sprint, or click the left stick while moving. A / Cross interacts, enters or exits a vehicle. Y / Triangle talks. RT / R2 fires, LT / L2 guards, RB / R1 performs melee combos, B / Circle opens the weapon wheel, D-pad selects and A / Cross equips, X / Square reloads. In a car, RB / R1 fires.'],
    ['Controller · navigation','Menu / Options pauses. View / Create opens the map. In the atlas, move the cursor with the left stick, pan with the right stick, pin with A / Cross, browse Places with X / Square and zoom with the bumpers. In menus, use the D-pad to select, A / Cross to confirm and B / Circle to go back.'],
    ['Controller · shortcuts','D-pad up opens available actions, including fuel and the field camera. D-pad down switches character. D-pad left cycles the car radio. During a cutscene, A / Cross advances the dialogue and Y / Triangle skips a directed scene.'],
    ['Driving','Steer with the arrows. Hold the tall pedal to accelerate or the wide pedal to brake and reverse. The lever is the handbrake.'],
    ['On foot','Stop and use the action button to get out. Move with the stick and hold Run to sprint. Drag the scenery to look around.'],
-   ['On-foot actions','Tap a person to aim, or drag the sight onto them. Hold Shoot or F while moving to keep firing. Hold the stick with one thumb and Shoot with the other. Reload with R. Tap Melee (Q) repeatedly for a combo. The same button switches to Stomp at a grounded opponent. Weapon (Z) cycles your loadout. Keys 1–8 select directly. Hold Guard (G) to block. Surrender (H) appears when an officer approaches on foot. Use Talk (T) beside a resident to hear what they’re doing.'],
+   ['On-foot actions','Tap a person to aim, or drag the sight onto them. Hold Shoot or F while moving to keep firing. Hold the stick with one thumb and Shoot with the other. Reload with R. Tap Melee (Q) repeatedly for a combo. The same button switches to Stomp at a grounded opponent. Weapon (Z) opens the weapon wheel; tap a weapon to equip it. Keys 1–8 select directly. Hold Guard (G) to block. Surrender (H) appears when an officer approaches on foot. Use Talk (T) beside a resident to hear what they’re doing.'],
    ['Navigation','Tap the minimap, then touch a road or choose Places to mark a destination. Auto-drive follows the route in a road vehicle. Any driving input takes over.'],
    ['Keyboard','WASD or arrows move. Space sprints or applies the handbrake. E interacts, F shoots on foot or sounds the horn in a car, X fires the sidearm while driving, V switches characters, M opens the map, and Esc goes back.']
  ]){const el=document.createElement('p');el.className='log';const title=document.createElement('b'),sub=document.createElement('small');title.textContent=name;sub.textContent=text;el.append(title,sub);r.append(el)}
@@ -929,6 +940,7 @@ $('freePlay').onclick=()=>location.assign('./?mode=free');
 $('hotelOffer').onclick=trackHotel;
 $('marinaOffer').onclick=trackMarina;$('dockFishing').onclick=joinFishing;
 function goBack(){
+ if(overlay==='weapon'){closeWeaponWheel();return}
  if(overlay==='sub'&&backPage){backPage();return}
  if(!active){titleScreen();return}
  if(overlay==='floorplan'||overlay==='arcade'){indoorHUD?.closePanel();return}
@@ -952,6 +964,11 @@ window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){tit
    return;
  }
  if(k==='escape'){goBack();return}if(k==='m'){if(overlay==='floorplan')indoorHUD?.closePanel();else if(overlay==='atlas')closeMap();else if(!overlay||overlay==='menu')openMap();return}
+ if(overlay==='weapon'){
+   if(/^[1-8]$/.test(k)&&gear.owned[Number(k)-1])equipWeapon(gear.owned[Number(k)-1]);
+   else if(k==='z'||k==='escape')closeWeaponWheel();
+   return;
+ }
  if(overlay)return;
  if(game.autoDriving&&['a','d','s','w','arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)){game.stopAutoDrive('Manual driving');localNoticeUntil=0;routeAt=0;refresh()}
  if(game.status==='scene'){if(k===' '||k==='enter'||k==='e')advance();return}if(game.status==='play'){if(k==='t')converse();if(k==='h')surrender();if(k==='e')interact();if(k==='f')auxiliary();if(k==='q')combatAction('melee');if(k==='z')changeWeapon();if(/^[1-8]$/.test(k)&&gear.owned[Number(k)-1])changeWeapon(gear.owned[Number(k)-1]);if(k==='g')game.guard(true);if(k==='v')switchCharacter();if(k==='x'&&game.vehicle)combatAction('fire');if(k==='r'){if(game.vehicle){audio.cycle();info(audio.station)}else combatAction('reload')}}});
@@ -1002,6 +1019,7 @@ function pollController(now,dt){
    refresh();
  }
  if(!controllerMode)return;
+ if(screen==='weapon'){weaponWheel.controller(pad);return}
  if(controllerUI.update(pad,dt,screen)||screen||!active||game.status!=='play')return;
  if(pad.pressed('menu')){openMenu();return}
  if(pad.pressed('view')){openMap();return}
@@ -1030,7 +1048,7 @@ function pollController(now,dt){
 }
 function refresh(){
  if(!game)return;const scenic=active&&!overlay&&game.status==='scene',play=active&&!overlay&&game.status==='play';
- visible('scene',scenic);visible('hud',play);visible('menu',!!overlay&&!['atlas','floorplan','arcade','photo','journal','directory'].includes(overlay));visible('cityDirectory',overlay==='directory');visible('watchJournal',overlay==='journal');visible('viewfinder',overlay==='photo');visible('atlas',overlay==='atlas');
+ visible('scene',scenic);visible('hud',play);visible('menu',!!overlay&&!['atlas','floorplan','arcade','photo','journal','directory','weapon'].includes(overlay));visible('cityDirectory',overlay==='directory');visible('watchJournal',overlay==='journal');visible('viewfinder',overlay==='photo');visible('atlas',overlay==='atlas');
  const radio=active&&!overlay&&game.status==='play'&&game.storyRadio;
  visible('fieldRadio',!!radio);
  if(radio){

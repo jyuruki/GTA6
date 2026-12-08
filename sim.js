@@ -16,7 +16,8 @@ import {weapons} from './armory.js';
 import {createPoliceDispatch} from './police-dispatch.js';
 import {handling,pavedTopSpeed,wheelbase} from './vehicle-handling.js';
 import {beginBoarding,animateBoarding,beginPassage,animatePassage} from './vehicle-boarding.js';
-import {hasSeatedDriver,isRoadVehicle} from './vehicle-cabin.js';
+import {hasSeatedDriver,isRoadVehicle,cabinDimensions,driverIdentity,localToStreet} from './vehicle-cabin.js';
+import {createVehicleDestruction,EXPLOSION_WEAR} from './vehicle-destruction.js';
 import {makeResident,tickResident,residentSnapshot,restoreResidents,saveReaction,loadReaction} from './street-life.js';
 import {createTrafficFlow,trafficCorner,pointOnCorner,bypassOffset,alignTrafficRoute} from './traffic-flow.js';
 import {trafficView,trafficVisible,trafficRoads} from './traffic-stream.js';
@@ -523,6 +524,12 @@ export function createGame(world, callbacks={}) {
   const safe=(p,r=.4)=>inBounds(p,r)&&!spatial.hit(p,r);
   const streetCombat=createStreetCombat({player,time:()=>s.time,available:canFight,crime,signal,heightAt:world.heightAt,
     clear:(a,b)=>clearStreetLine(a,b,true),walkable:personCanWalk,impactBlocked:spatial.hitAtHeight,
+    onDriverDeath(p){
+      const v=p.vehicleRef;if(!v||v.destroyed)return;
+      v.deadDriver={id:p.id,color:p.color,officer:p.officer,health:0,incapacitated:true,down:true,headDestroyed:!!p.headDestroyed};
+      delete v.driverActor;delete v.nav;v.driver=null;v.waitingDriver=false;v.speed=v.lateral=0;v.braking=true;
+      refreshPeople();
+    },
     engage:p=>{
       streetCast.engage(p);
       if(incidents.drivers.includes(p)){
@@ -544,14 +551,29 @@ export function createGame(world, callbacks={}) {
     for(let i=1;i<steps;i++){
       const t=i/steps,q={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
       const y=gunY+(targetY-gunY)*t;
-      if((aiming?spatial.hitAtHeight(q,.10,y):spatial.hit(q,.10))||insideVehicle(q,.11,aiming&&a===player?activeCar:null))return false;
+      if((aiming?spatial.hitAtHeight(q,.10,y):spatial.hit(q,.10)))return false;
+      if(b.vehicleRef){
+        if(fleet.some(v=>v!==b.vehicleRef&&v!==activeCar&&spatial.touchesVehicle(q,.11,v)))return false;
+      }else if(insideVehicle(q,.11,aiming&&a===player?activeCar:null))return false;
     }
     return true;
   }
   function canFight(){return s.status==='play'&&!footPerson?.duel?.rig&&!s.surrendering&&!boardingCar&&!activeCar&&(building||!isWater(player))&&!valet.handling}
   function canShoot(){return canFight()||!!(s.status==='play'&&!s.surrendering&&!building&&!boardingCar&&isRoadVehicle(activeCar))}
   function streetActors(){return s.people.concat(streetCast.nearby())}
-  function targets(rivals){return pedTraffic.concat(police.actors(),incidents.drivers,streetCast.nearby(),rivals||[])}
+  function vehicleOccupants(){
+    const actors=[];
+    if(building)return actors;
+    for(const v of fleet){
+      if(v.destroyed||v.deadDriver||v.occupied||v.inactiveLead||!(v.driver==='traffic'||v.driver==='police'||v.waitingDriver)||distance(v,player)>130)continue;
+      const {seatX,seatZ,seatY}=cabinDimensions(v.style),pos=localToStreet(v,seatX,seatZ);
+      const p=v.driverActor||(v.driverActor={...driverIdentity(v),health:100,vehicleRef:v});
+      Object.assign(p,pos,{a:v.a,y:seatY,seatFloor:(world.heightAt?.(v.x,v.z)||0)+(v.y||0),pose:'drive'});
+      actors.push(p);
+    }
+    return actors;
+  }
+  function targets(rivals){return pedTraffic.concat(police.actors(),incidents.drivers,streetCast.nearby(),vehicleOccupants(),rivals||[])}
   function meleeLabel(view,rivals){const p=aimTarget('melee',view,rivals);return p&&isGrounded(p)?'Stomp':'Melee'}
   function aimTarget(kind,view,rivals){return (['heavy','melee','punch'].includes(kind)?canFight():canShoot())?streetCombat.aim(kind,view,targets(rivals)):null}
   function melee(view,rivals,kind='melee'){if(!canFight())return false;const actors=targets(rivals);return streetCombat.strike(kind,view,actors,actors)}
@@ -1063,7 +1085,9 @@ export function createGame(world, callbacks={}) {
     const direction=p.a+Math.PI*.62;
     p.path={anchor:point(p),dir:direction,t:0,sign:1,max:10};
     p.pace=1.65;p.walk=0;p.y=0;
-    p.recovery=down?0:undefined;p.pose=down?'down':'idle';pedTraffic.push(p);
+    p.recovery=down&&!p.incapacitated?0:undefined;p.pose=down?'down':'idle';
+    if(p.incapacitated){p.health=0;p.down=true;p.speed=0;p.walk=0;}
+    pedTraffic.push(p);
   }
   function cancelBoarding(){
     if(!boardingCar)return;
@@ -1110,6 +1134,7 @@ export function createGame(world, callbacks={}) {
     Object.assign(player,{x:footPerson.x,z:footPerson.z,a:footPerson.a,speed:0});
     if(wasSeated!==b.inSeat)refreshPeople();
     if(!done)return;
+    if(b.deadDriver){b.driver.incapacitated=true;b.driver.health=0;b.driver.down=true;delete b.driver.recovery;delete v.deadDriver;}
     releasePedestrian(b.driver,true);delete v.boarding;boardingCar=null;
     sit(v);if(valet.active)chooseTarget();refreshContext();signal('enter');notify(names[v.style],1.5);save();
   }
@@ -1118,6 +1143,7 @@ export function createGame(world, callbacks={}) {
     for(const p of police.actors())if(p.duel)streetCombat.tickActor(p,dt);
     for(const p of pedTraffic){
       if(distance(p,player)>218)continue;
+      if(p.incapacitated){p.pose='down';p.walk=p.speed=0;delete p.recovery;continue;}
       if(streetCombat.tickActor(p,dt))continue;
       if(p.recovery!==undefined){
         p.recovery+=dt;
@@ -1192,7 +1218,7 @@ export function createGame(world, callbacks={}) {
     return Math.round(45+(routeLength()+routeLength(delivery))/8);
   }
   function bodySnapshot(v){
-    return {parkingBayId:v?.parkingBayId,livery:v?.livery,fuel:roadFuel(v)?fuelLevel(v):undefined,damage:v?.damaged||0,crush:v?.crush?.slice()||null,panelDepths:v?.panelDepths?.slice()||null};
+    return {parkingBayId:v?.parkingBayId,livery:v?.livery,fuel:roadFuel(v)?fuelLevel(v):undefined,damage:v?.damaged||0,crush:v?.crush?.slice()||null,panelDepths:v?.panelDepths?.slice()||null,destroyed:!!v?.destroyed,deadDriver:v?.deadDriver||null};
   }
   function parkedSnapshot(){
     if(activeCar||!parkedCar)return null;
@@ -1262,13 +1288,28 @@ export function createGame(world, callbacks={}) {
     enterStage();notify('Passenger aboard · Fare $'+reward,3);signal('checkpoint');
   }
   const police=createPoliceDispatch(world,graph,fleet,car,spatial,mayStreamTraffic,refreshPeople,()=>s.time);
+  const destruction=createVehicleDestruction({
+    fleet:()=>fleet,
+    burst:p=>sky.scene.bursts.push({...p,age:0,y:(world.heightAt?.(p.x,p.z)||0)+1.2+(p.y||0)}),
+    onExplode(v,source){
+      if(distance(v,player)<70)stopAutoDrive();
+      signal('rocket-impact');
+      if(v===activeCar){s.health=0;notify('Vehicle destroyed',2);}
+      for(const p of pedTraffic.concat(police.actors(),streetCast.nearby())){
+        if(!p||p.protected||p.lead||p.incapacitated)continue;
+        const gap=distance(p,v);if(gap>14)continue;
+        const harm=Math.max(0,Math.round(132-gap*10));
+        if(harm>0)streetCombat.wound(p,harm,'vehicle',angleTo(v,p),true);
+      }
+    }
+  });
   const sky=createSkyTraffic(world,spatial,{
     cars:()=>fleet,air:()=>police.aircraft,disableAir:police.disableAir,
     hitCar(v,shot){
       const horizontal=Math.hypot(shot.d.x,shot.d.z);
       const nx=horizontal>.01?-shot.d.x/horizontal:-Math.sin(v.a);
       const nz=horizontal>.01?-shot.d.z/horizontal:Math.cos(v.a);
-      damageVehicle(v,22,nx,nz,0,shot);v.braking=true;
+      destruction.detonate(v,'rpg');v.braking=true;
     },
     onImpact(kind,p){
       if(distance(p,player)<250)signal('rocket-impact');
@@ -1388,6 +1429,7 @@ export function createGame(world, callbacks={}) {
       const share=other?otherMass/(mass+otherMass):1;
       damageVehicle(v,closing*share,h.nx,h.nz,contact.peak*share,h.point);
       if(other)damageVehicle(other,closing*(1-share),-h.nx,-h.nz,contact.peak*(1-share),h.point);
+      destruction.hit(v,0,'collision');if(other)destruction.hit(other,0,'collision');
       if(v===activeCar||other===activeCar){
         const playerShare=v===activeCar?share:1-share;
         const power=closing*playerShare,previousPower=contact.peak*playerShare;
@@ -1404,7 +1446,7 @@ export function createGame(world, callbacks={}) {
     if(contactDelay>0||!activeCar)return;
     contactDelay=.68;const impact=Math.max(0,power-3.8);
     if(impact<.6)return;
-    if(!bodyDamageApplied)activeCar.damaged=clamp(activeCar.damaged+impact*.004,0,.99);
+    if(!bodyDamageApplied){activeCar.damaged=clamp(activeCar.damaged+impact*.004,0,1);destruction.hit(activeCar,0,'collision');}
     s.health=Math.max(0,s.health-Math.max(0,power-8)*.28);
     if(step()?.mode==='fragile'&&(!step().missionVan||activeCar===missionVan))cargo=Math.max(0,cargo-impact*1.2);
     if(power>8)fx.push({type:'spark',x:contactPoint?.x??player.x,z:contactPoint?.z??player.z,life:.3});
@@ -1414,6 +1456,7 @@ export function createGame(world, callbacks={}) {
   function tickCar(dt,input) {
     if(activeCar.style==='seaplane'){fly(dt,input);return;}
     const v=activeCar,stats=handling[v.style]||handling.sedan;
+    if(v.destroyed){s.health=0;return;}
     const powered=!regional||!roadFuel(v)||fuelLevel(v)>0;
     const boat=v.style==='boat',throttle=powered?clamp(+input.throttle||0,0,1):0,brake=clamp(+input.brake||0,0,1);
     const hand=!!input.handbrake;
@@ -1656,7 +1699,7 @@ export function createGame(world, callbacks={}) {
     if(!activeCar){
       let best=7.4;
       for(const c of fleet){
-        if(c.inactiveLead||c.officerOnFoot&&['exit','enter'].includes(c.officerOnFoot.phase))continue;
+        if(c.destroyed||c.inactiveLead||c.officerOnFoot&&['exit','enter'].includes(c.officerOnFoot.phase))continue;
         const d=distance(player,c);
         if(d<best&&Math.abs(c.speed)<16){best=d;nearestCar=c;}
       }
@@ -1789,11 +1832,13 @@ export function createGame(world, callbacks={}) {
     watchTrafficContact();
     flow.refresh(s.time,fleet);
     for(const c of fleet){
+      if(c.destroyed)continue;
       if(c!==activeCar&&c.impactMotion){slideRoadCar(c,dt);continue}
       if(c!==activeCar&&(c.impactX||c.impactZ))contactDrift(c,dt);
       if(c.driver==='traffic'||c.driver==='police'&&c.policeDuty==='patrol')trafficTick(c,dt);
       else if(c.driver==='police'&&c.policeDuty==='return')police.returnToStation(c,dt,recordImpact);
     }
+    for(const v of fleet)if(!v.destroyed&&v.damaged>=EXPLOSION_WEAR)destruction.hit(v,0,'collision');
     municipal.tick(dt,Math.ceil(heatMeter));
     streetCombat.tick(dt);
     if(building){
@@ -1843,11 +1888,30 @@ export function createGame(world, callbacks={}) {
     if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color))activeCar.color=color;
     signal('service');save();return true;
   }
+  function damageShotVehicle(kind,view,heading){
+    const gun=weapons[kind];if(!gun||gun.projectile)return;
+    let best=null,score=Infinity;
+    const origin=player;
+    for(const v of fleet){
+      if(v===activeCar||v.destroyed||distance(origin,v)>Math.min(gun.range,95))continue;
+      const angle=angleTo(origin,v),off=Math.abs(turn(angle-heading));
+      if(off>.25)continue;
+      const projection=view?.project?.(v,1.0),screenError=projection?Math.hypot((projection.x-.5)*(view.aspect||1),projection.y-.5):off;
+      if(projection&&(projection.x<0||projection.x>1||projection.y<0||projection.y>1)||screenError>.14)continue;
+      const visibility={x:v.x,z:v.z,vehicleRef:v};
+      if(!clearStreetLine(origin,visibility,true))continue;
+      const value=screenError+distance(origin,v)*.0008;
+      if(value<score){score=value;best=v}
+    }
+    if(best)destruction.hit(best,kind==='marksman'?.20:kind==='moreland'?.16:kind==='carbine'?.11:kind==='mediator'?.08:kind==='compact'?.045:.12,'bullet');
+  }
   function drawWeapon(kind='sidearm',view,rivals){
     if(!canShoot()||(activeCar&&kind!=='sidearm'))return false;
-    const actors=targets(rivals);if(!streetCombat.strike(kind,view,actors,actors))return false;
+    const actors=targets(rivals),human=streetCombat.aim(kind,view,actors);
+    if(!streetCombat.strike(kind,view,actors,actors))return false;
     police.heardShot(player);
     const aim=streetCombat.playerPose(),heading=aim.a,pitch=aim.aimPitch||0;
+    if(kind!=='launcher'&&!human)damageShotVehicle(kind,view,heading);
     if(kind==='launcher'){
       const from={x:player.x,y:(player.worldY??world.heightAt?.(player.x,player.z)??0)+1.43,z:player.z};
       return sky.launch(from,heading,pitch,view?.camera,weapons.launcher.range);

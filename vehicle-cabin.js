@@ -20,21 +20,21 @@ export function driverIdentity(v,passenger=false){
   return {id:(passenger?'observer-':'driver-')+v.id,swat:v.livery==='swat'&&v.driver==='police',color:shirts[Math.abs(v.id||0)%shirts.length],officer:v.driver==='police'};
 }
 export const hasSeatedDriver=v=>isRoadVehicle(v)&&!v.officerOnFoot&&!v.incident?.driver&&!v.boarding&&
-  (v.occupied||v.inactiveLead||v.driver==='police'||v.driver==='traffic'||v.waitingDriver);
+  !v.destroyed&&(v.occupied||v.inactiveLead||v.driver==='police'||v.driver==='traffic'||v.waitingDriver||v.deadDriver);
 export function seatedActors(v,eye,surface,steer=0,time=Infinity){
   if(!isRoadVehicle(v)||v.incident?.driver)return [];
   const normal=hasSeatedDriver(v);
   const observer=v.driver==='police'&&v.livery==='swat'&&!v.passengerOnFoot&&!v.boarding;
   if(!normal&&!v.boarding?.inSeat&&!observer)return [];
   const {seatX,seatY,seatZ}=cabinDimensions(v.style);
-  const identities=v.occupied?[{lead:v.crewLead||'Lucia'},...(v.companion?[{lead:v.companion}]:[])]:v.inactiveLead?[{lead:v.inactiveLead}]:[normal||v.boarding?.inSeat?v.boarding?.identity||driverIdentity(v):null,...(observer?[driverIdentity(v,true)]:[])];
+  const identities=v.occupied?[{lead:v.crewLead||'Lucia'},...(v.companion?[{lead:v.companion}]:[])]:v.inactiveLead?[{lead:v.inactiveLead}]:[normal||v.boarding?.inSeat?v.boarding?.identity||v.deadDriver||driverIdentity(v):null,...(observer?[driverIdentity(v,true)]:[])];
   return identities.flatMap((id,i)=>{
     if(!id)return [];
     const x=i?-seatX:seatX,p=localToStreet(v,x,seatZ);
     const floor=surface.height+(v.y||0)-x*Math.sin(surface.bank)-seatZ*Math.sin(surface.pitch);
     if(Math.hypot(p.x-eye[0],p.z-eye[2])<.58&&Math.abs(eye[1]-floor-seatY-1.30)<.62)return [];
     const elapsed=time-v.shotTime,shooting=i===0&&v.occupied&&elapsed>=0&&elapsed<.68;
-    return [{...id,...p,a:v.a,pose:i?'ride':shooting?'driveFire':'drive',
+    return [{...id,...p,a:v.a,pose:i?'ride':v.deadDriver?'down':shooting?'driveFire':'drive',
       actionT:shooting?elapsed/.68:0,aimYaw:shooting?v.shotHeading:0,aimPitch:shooting?v.shotPitch:0,seatFloor:floor,y:seatY,steer:Math.max(-1,Math.min(1,steer)),walk:0}];
   });
 }

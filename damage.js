@@ -48,7 +48,10 @@ export function damageVehicle(vehicle, speed, nx, nz, previousSpeed = 0, point) 
 export function restoreVehicleDamage(vehicle, snapshot) {
   if(typeof snapshot?.parkingBayId==='string')vehicle.parkingBayId=snapshot.parkingBayId;else delete vehicle.parkingBayId;
   if(['ambulance','parcel','swat'].includes(snapshot?.livery))vehicle.livery=snapshot.livery;else delete vehicle.livery;
-  vehicle.damaged = Math.max(0, Math.min(.99, Number(snapshot?.damage) || 0));
+  vehicle.destroyed=!!snapshot?.destroyed;
+  vehicle.damaged = vehicle.destroyed?1:Math.max(0, Math.min(.99, Number(snapshot?.damage) || 0));
+  vehicle.deadDriver=snapshot?.deadDriver?.incapacitated?{...snapshot.deadDriver,health:0,incapacitated:true}:null;
+  if(vehicle.destroyed){vehicle.driver=null;vehicle.waitingDriver=false;vehicle.speed=0;vehicle.color='#292a2d';}
   const savedZones = snapshot?.crush;
   const zones = [0, 1, 2, 3].map(i => Math.max(0, Math.min(1, Number(savedZones?.[i]) || 0)));
   // Old saves only know overall wear. Spread it evenly when no struck panel was recorded.
@@ -59,6 +62,7 @@ export function restoreVehicleDamage(vehicle, snapshot) {
 }
 
 export function repairVehicleDamage(vehicle){
+  vehicle.destroyed=false;
   vehicle.damaged=0;
   vehicle.crush=[0,0,0,0];
   delete vehicle.panelDepths;

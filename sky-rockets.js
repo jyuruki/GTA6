@@ -56,7 +56,7 @@ export function createSkyTraffic(world,spatial,{cars,air,disableAir,hitCar,onImp
     for(const u of air())if(['launch','enroute','orbit','return','landing'].includes(u.phase))
       offer(u,boxHit(from,d,limit,u,u.y+1.40,1.52+aimAllowance,1.56+aimAllowance,3.6));
     for(const v of cars()){
-      if(v===ignore||Math.abs(v.x-from.x)>limit+5||Math.abs(v.z-from.z)>limit+5)continue;
+      if(v===ignore||v.destroyed||Math.abs(v.x-from.x)>limit+5||Math.abs(v.z-from.z)>limit+5)continue;
       const tall=v.style==='van'||v.style==='suv',base=ground(v.x,v.z)+(v.y||0);
       offer(v,boxHit(from,d,limit,v,base+(tall?1.12:.78),v.style==='boat'?1.42:1.04,tall?1.12:.78,tall?2.74:2.30));
     }
@@ -106,7 +106,7 @@ export function createSkyTraffic(world,spatial,{cars,air,disableAir,hitCar,onImp
   }
   function tick(dt,free,observer){
     enabled=free;scene.planes=enabled?planes:empty;
-    for(let i=bursts.length-1;i>=0;i--)if((bursts[i].age+=dt)>.62)bursts.splice(i,1);
+    for(let i=bursts.length-1;i>=0;i--)if((bursts[i].age+=dt)>(bursts[i].duration||.62))bursts.splice(i,1);
     if(enabled)for(const p of planes){
       if(p.state==='flying'){p.angle=(p.angle+dt*.102)%tau;fly(p)}
       if(p.state==='falling'){

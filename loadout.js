@@ -62,6 +62,7 @@ export function createLoadout(game,world,notice){
   game.save();save();return true
  }
  const weapon=()=>game.vehicle?'sidearm':equipped;
+ const unlimited=()=>!!game.freePlaySlot||(!game.missionActive&&game.completed>=2);
  let reloadWeapon=null,reloadTravel=null;
  function grantFreePlayKit(){
   if((!game.freePlaySlot&&!(game.completed>=2))||unlocked.size===weaponIds.length)return;
@@ -71,7 +72,7 @@ export function createLoadout(game,world,notice){
  grantFreePlayKit();
  function reload(){
   const k=weapon();
-  if(reloading||!game.canShoot||rounds[k]===stock[k].capacity)return false;
+  if(unlimited()||reloading||!game.canShoot||rounds[k]===stock[k].capacity)return false;
   if(reserve[k]<=0){notice('Out of spare ammo. Mark a gun store under Journal → Player → Loadout.');return false}
   if(!game.beginReload())return false;reloading=1.05;reloadWeapon=k;reloadTravel=!!game.vehicle;return true
  }
@@ -84,9 +85,9 @@ export function createLoadout(game,world,notice){
  function fire(view){
   const k=weapon();
   if(reloading||!game.canShoot)return false;
-  if(!rounds[k]){reload();return false}
+  if(!unlimited()&&!rounds[k]){reload();return false}
   if(!game.fireWeapon(k,view,enemies))return false;
-  rounds[k]--;resolveEncounter();save();return true;
+  if(!unlimited())rounds[k]--;resolveEncounter();save();return true;
  }
  function melee(view,kind='melee'){
   if(reloading||!game.melee(view,enemies,kind))return false;
@@ -122,8 +123,8 @@ export function createLoadout(game,world,notice){
   if(game.cash<w.boxPrice)return false;
   game.cash-=w.boxPrice;reserve[k]+=w.box;game.save();save();return true;
  }
- return {start,stop,fire,melee,punch:view=>melee(view,'punch'),owner,save,get canRepeatFire(){return !reloading&&(rounds[weapon()]>0||reserve[weapon()]>0)},candidates:()=>game.aimCandidates(enemies),heavy:view=>melee(view,'heavy'),meleeLabel:view=>game.meleeLabel(view,enemies),meleeTarget:(view,heavy)=>game.aimTarget(heavy?'heavy':'melee',view,enemies),reload,tick,purchase,restock,aim:view=>game.aimTarget(weapon(),view,enemies),get reloading(){return reloading>0},get canReload(){const k=weapon();return !reloading&&rounds[k]<stock[k].capacity&&reserve[k]>0},get active(){return !!stage},get complete(){return complete},get stage(){return stage},get owned(){return weaponIds.filter(k=>unlocked.has(k))},get equipped(){return equipped},
- get ammo(){if(reloading)return 'Reloading…';const k=weapon();return stock[k].name+'  '+rounds[k]+' / '+reserve[k]},get people(){return enemies},get inRange(){return storeRange()},get staffed(){return staffed()},get shop(){return shop()},
+ return {start,stop,fire,melee,punch:view=>melee(view,'punch'),owner,save,get canRepeatFire(){return !reloading&&(unlimited()||rounds[weapon()]>0||reserve[weapon()]>0)},candidates:()=>game.aimCandidates(enemies),heavy:view=>melee(view,'heavy'),meleeLabel:view=>game.meleeLabel(view,enemies),meleeTarget:(view,heavy)=>game.aimTarget(heavy?'heavy':'melee',view,enemies),reload,tick,purchase,restock,aim:view=>game.aimTarget(weapon(),view,enemies),get reloading(){return reloading>0},get canReload(){const k=weapon();return !unlimited()&&!reloading&&rounds[k]<stock[k].capacity&&reserve[k]>0},get active(){return !!stage},get complete(){return complete},get stage(){return stage},get owned(){return weaponIds.filter(k=>unlocked.has(k))},get equipped(){return equipped},
+ get infiniteAmmo(){return unlimited()},get ammo(){if(reloading)return 'Reloading…';const k=weapon();return stock[k].name+'  '+(unlimited()?'∞':rounds[k]+' / '+reserve[k])},get people(){return enemies},get inRange(){return storeRange()},get staffed(){return staffed()},get shop(){return shop()},
  spares(k){return reserve[k]??0},get target(){return stage==='shop'?(shop()?.door||counter):stage==='encounter'?nearest():null},
  get objective(){return stage==='shop'?'Go to Chuck’s in Key Lento. Get out and buy a longarm from Andrew.':'On foot, face the approaching Kingfishers and tap Shoot or press F. '+enemies.filter(e=>!e.down).length+' remaining.'},
  choose(k){if(unlocked.has(k)){equipped=k;reloading=0;save()}},stock}

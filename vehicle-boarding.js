@@ -50,8 +50,8 @@ export function beginBoarding(v,person,clear){
   const landing=[{x:-2.82,z:seatZ+.60},{x:-2.48,z:seatZ+1.25},{x:-2.48,z:seatZ-.92}]
     .find(end=>clearRoute(v,[door,end],clear)&&[[-.42,0],[.42,0],[0,.45],[0,-.45]].every(([x,z])=>clear(localToStreet(v,end.x+x,end.z+z))));
   if(!approach||!landing)return null;
-  const identity=driverIdentity(v);
-  return {...approach,door,landing,identity,driver:{...identity},start:{x:person.x,z:person.z,a:person.a},
+  const identity=v.deadDriver?{...driverIdentity(v),...v.deadDriver}:driverIdentity(v);
+  return {...approach,door,landing,identity,deadDriver:!!v.deadDriver,driver:{...identity},start:{x:person.x,z:person.z,a:person.a},
     elapsed:0,inSeat:true,doorAngle:0,landed:false};
 }
 export function animateBoarding(v,state,person,dt){
