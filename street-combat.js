@@ -1,25 +1,30 @@
+import {weapons as firearm} from './armory.js';
 import {startVehicleRagdoll,tickImpactFall} from './vehicle-ragdoll.js';
 // Attack contact, pedestrian condition and reactions share simulation time with the rigs.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const bearing=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
 const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-const firearm={
-  sidearm:{range:47,cone:.22,damage:46,delay:.4},moreland:{range:29,cone:.25,damage:75,delay:.72},
-  mediator:{range:68,cone:.17,damage:37,delay:.22}
-};
+
 const moves={
   jab:{time:.40,contact:.34,damage:16},cross:{time:.48,contact:.41,damage:22},hook:{time:.57,contact:.48,damage:26},
   bodyshot:{time:.54,contact:.43,damage:20},uppercut:{time:.77,contact:.54,damage:34,fall:true},
-  shove:{time:.64,contact:.43,damage:12,fall:true},frontkick:{time:.83,contact:.56,damage:37,fall:true},
-  stomp:{time:.72,contact:.58,damage:34,fall:true}
+  shove:{time:.64,contact:.43,damage:12,fall:true,push:.77},frontkick:{time:.83,contact:.56,damage:37,fall:true},
+  tackle:{time:.98,contact:.42,damage:25,fall:true,push:1.05,carry:true},
+  stomp:{time:.72,contact:.58,damage:34,fall:true,ground:true},
+  stampLeft:{time:.59,contact:.48,damage:25,fall:true,ground:true},
+  heelDrop:{time:.87,contact:.62,damage:37,fall:true,ground:true}
 };
 const lights=['jab','cross','hook','bodyshot'],heavies=['shove','uppercut','frontkick'];
+const standingMoves=['jab','hook','shove','cross','uppercut','bodyshot','tackle','frontkick'];
+const groundMoves=['stomp','stampLeft','heelDrop'];
 export const isGrounded=p=>!!(p.incapacitated||p.rival&&p.down||p.fallen>0||p.recovery!==undefined||p.duel?.phase==='fall');
 const reach=(p,heavy)=>isGrounded(p)?2.00:heavy?2.58:2.45;
 export function createStreetCombat({player,time,clear,walkable,available,crime,signal,damage,impact,engage,heightAt=()=>0,impactBlocked}){
   let action=null,readyAt=0,guard=false,lastImpact=null,light=0,heavy=0,chainAt=-10,queued=null;
+  let standingIndex=0,groundIndex=0,previousStanding='';
   function aim(kind,view,actors){
+    if(firearm[kind]?.projectile)return null;
     const gun=firearm[kind],melee=!gun,heading=Number.isFinite(view?.heading)?view.heading:player.a;
     if(gun&&!view?.project&&Math.abs(view?.pitch||0)>.58)return null;
     let chosen=null,best=Infinity;
@@ -101,8 +106,8 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     if(rival){p.hp=Math.max(0,p.hp-(gun&&pose!=='sidearm'?2:1));p.down=p.hp===0;p.hitUntil=now+.32}
     p.health=rival?clamp(p.hp*50,0,100):Math.max(0,old-amount);
     const fatal=old>0&&p.health===0;
-    const kind=gun?'shot':pose==='vehicle'?'vehicle':pose==='stomp'?'stomp':'melee';
-    const reaction=pose==='bodyshot'||pose==='frontkick'?'hitBody':pose==='shove'||pose==='hook'?'stagger':'hitFace';
+    const kind=gun?'shot':pose==='vehicle'?'vehicle':moves[pose]?.ground?'stomp':'melee';
+    const reaction=pose==='bodyshot'||pose==='frontkick'||pose==='tackle'?'hitBody':pose==='shove'||pose==='hook'?'stagger':'hitFace';
     lastImpact={actor:p,damage:old-p.health,health:p.health,pose,time:now,fatal,grounded};
     engage(p);impact(p,{kind,heading,grounded,fatal,severe:fatal||gun||forceFall,zone:gun||reaction==='hitBody'?'torso':grounded?'torso':'head'});
     if(rival||p.incapacitated)return;
@@ -121,11 +126,19 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
       p.duel={phase:'hit',pose:reaction,start:now,end:now+.43};p.pose=reaction;p.actionT=0;
     }
   }
+  function nextMelee(p){
+    if(p&&isGrounded(p))return groundMoves[groundIndex++%groundMoves.length];
+    let pose=standingMoves[standingIndex++%standingMoves.length];
+    if(p&&player.speed>6.2&&distance(player,p)>1.05&&previousStanding!=='tackle')pose='tackle';
+    if(pose===previousStanding)pose=standingMoves[standingIndex++%standingMoves.length];
+    previousStanding=pose;
+    return pose;
+  }
   function strike(kind,view,actors,bystanders){
     const now=time(),gun=firearm[kind];
     if(guard)return false;
     if(now<readyAt){
-      if(!gun&&action?.move&&readyAt-now<=.18&&!queued){queued={kind,view,actors,bystanders};return true}
+      if(!gun&&action?.move&&!queued&&(kind==='melee'||readyAt-now<=.18)){queued={kind,view,actors,bystanders};return true}
       return false;
     }
     const p=aim(kind,view,actors),a=p?bearing(player,p):Number.isFinite(view?.heading)?view.heading:player.a;
@@ -134,13 +147,13 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
       playerAction('fire',.31,a);
       const dy=p?heightAt(p.x,p.z)+(p.y||0)+(isGrounded(p) ? .28 : p.pose==='sit' ? .94 : 1.31)
         -heightAt(player.x,player.z)-1.35:0;
-      action.aimPitch=clamp(p?Math.atan2(dy,distance(player,p)):view?.cameraPitch??view?.pitch??0,-1.02,.65);
+      action.aimPitch=clamp(p?Math.atan2(dy,distance(player,p)):view?.cameraPitch??view?.pitch??0,-Math.PI/2,Math.PI/2);
       readyAt=now+gun.delay;signal('fire');crime();witnesses(bystanders,p,21);
       if(p)wound(p,gun.damage,kind,a);
       return true;
     }
     if(now-chainAt>1.5)light=0;
-    const pose=p&&isGrounded(p)?'stomp':kind==='heavy'?heavies[heavy++%heavies.length]:lights[light++%lights.length];
+    const pose=kind==='melee'?nextMelee(p):p&&isGrounded(p)?'stomp':kind==='heavy'?heavies[heavy++%heavies.length]:lights[light++%lights.length];
     const move=moves[pose];chainAt=now;
     playerAction(pose,move.time,a);
     Object.assign(action,{p,move,bystanders,contact:false});
@@ -153,6 +166,26 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
       p.x=q.x;p.z=q.z;p.a=dir;p.speed=speed;p.walk=(p.walk||0)+dt*speed*1.85;return true;
     }
     p.walk=0;p.speed=0;return false;
+  }
+  function followThrough(){
+    // Apply the authored displacement in short steps so both rigs stop at
+    // their own collision surfaces, even if a frame comes in late.
+    const {p,move,heading}=action;
+    const phase=clamp(((time()-action.start)/move.time-move.contact)/.35,0,1);
+    const distanceNow=move.push*(1-(1-phase)**2);
+    const dx=Math.sin(heading),dz=-Math.cos(heading);
+    while(action.pushed+1e-6<distanceNow){
+      const step=Math.min(.12,distanceNow-action.pushed);
+      const next={x:p.x+dx*step,z:p.z+dz*step};
+      if(!walkable(next,p)){delete action.pushed;return}
+      p.x=next.x;p.z=next.z;
+      if(move.carry&&distance(player,p)<=1.32){
+        const body={x:player.x+dx*step,z:player.z+dz*step};
+        if(walkable(body,player)){player.x=body.x;player.z=body.z}
+      }
+      action.pushed+=step;
+    }
+    if(phase===1)delete action.pushed;
   }
   function tick(dt){
     if(!available()){if(action?.move)action=null;queued=null;return}
@@ -169,12 +202,15 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
       if(u>=move.contact){
         action.contact=true;
         if(p&&distance(player,p)<=reach(p,move.fall)+.10&&clear(player,p)){
+          const standing=!isGrounded(p);
           crime();witnesses(action.bystanders,p,8);
-          signal(action.pose==='stomp'?'stomp-impact':move.fall?'heavy-impact':'strike');
+          signal(move.ground?'stomp-impact':move.fall?'heavy-impact':'strike');
           wound(p,move.damage,action.pose,action.heading,move.fall);
+          if(move.push&&standing)action.pushed=0;
         }
       }
     }
+    if(action?.pushed!=null)followThrough();
     if(queued&&time()>=readyAt){const q=queued;queued=null;strike(q.kind,q.view,q.actors,q.bystanders)}
   }
   function tickActor(p,dt){
@@ -251,7 +287,7 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     damage(guard?0:amount);signal(guard?'guard':'strike');
     if(!guard){playerAction('hitBody',.30,player.a);queued=null}
   }
-  function reset(){action=null;guard=false;readyAt=0;lastImpact=null;queued=null;light=heavy=0;chainAt=-10}
+  function reset(){action=null;guard=false;readyAt=0;lastImpact=null;queued=null;light=heavy=0;chainAt=-10;standingIndex=groundIndex=0;previousStanding=''}
   function vehicleStrike(p,speed,heading,nearby,side=0){
     const direction=speed<0?heading+Math.PI:heading;
     const rig=startVehicleRagdoll(p,speed,direction,side);

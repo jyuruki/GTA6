@@ -169,7 +169,8 @@ test('a driver pulling away sends the officer back through the door before the c
   try{
     const v=officers(g)[0],lead=g.vehicle;
     g.cars.splice(0,g.cars.length,lead,v);g.act('fire');
-    until(g,()=>v.officerOnFoot?.phase==='pursue');
+    // Keep passing cars from shunting the waiting player off the test lane.
+    until(g,()=>{g.cars.splice(0,g.cars.length,lead,v);return v.officerOnFoot?.phase==='pursue'});
     const bay=pointOf(v);let approached=false,reboarded=false;
     for(let i=0;i<450&&v.officerOnFoot;i++){
       // Keep this straight test lane clear of unrelated regional traffic.

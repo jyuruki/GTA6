@@ -43,6 +43,12 @@ export function createWalkableWorld(world){
     return result;
   };
   world.streamedRoom=record=>sites.find(s=>(s.kind.id||s.kind)===record?.id)?.loaded?.sections.get(record.section||'entry');
+  world.roomRayFraction=(a,b)=>{
+    let t=1;
+    for(const site of sites)if(site.loaded)for(const room of site.loaded.sections.values())
+      t=Math.min(t,roomSightLimit(room,a,b,a.y,b.y,true));
+    return t;
+  };
   world.roomLineClear=(a,b,head,body)=>{
     for(const site of sites){
       if(!site.loaded)continue;

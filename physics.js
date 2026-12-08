@@ -88,6 +88,7 @@ export function createCollisionWorld(world){
   const cells=new Map(),cell=24,{bounds}=world;
   function addStatic(raw){
     const b=raw.r?{x:raw.x,z:raw.z,r:raw.r}:rect(raw.x,raw.z,raw.w/2,raw.d/2,raw.a||0);
+    if(raw.prop)b.prop=raw.prop;
     b.h=raw.h;b.baseY=Number.isFinite(raw.baseY)?raw.baseY:world.heightAt?.(raw.x,raw.z)||0;
     const w=b.r||projection(b,1,0),d=b.r||projection(b,0,1);
     for(let i=Math.floor((b.x-w)/cell);i<=Math.floor((b.x+w)/cell);i++)for(let j=Math.floor((b.z-d)/cell);j<=Math.floor((b.z+d)/cell);j++){
@@ -97,19 +98,20 @@ export function createCollisionWorld(world){
   for(const raw of [...world.blocks,...(world.solids||[])])addStatic(raw);
   function each(x0,z0,x1,z1,callback){
     for(let i=Math.floor(x0/cell);i<=Math.floor(x1/cell);i++)for(let j=Math.floor(z0/cell);j<=Math.floor(z1/cell);j++){
-      for(const b of cells.get(i+','+j)||[])if(callback(b))return true;
+      for(const b of cells.get(i+','+j)||[])if(!b.prop?.loose&&callback(b))return true;
     }
     return world.visitScenerySolids?.(x0,z0,x1,z1,callback)||false;
   }
   const hit=(p,r)=>each(p.x-r,p.z-r,p.x+r,p.z+r,b=>circleTouches(p.x,p.z,r,b));
   const hitAtHeight=(p,r,y)=>each(p.x-r,p.z-r,p.x+r,p.z+r,b=>
     (!Number.isFinite(b.h)||y>=(b.baseY||0)-r&&y<=(b.baseY||0)+b.h+r)&&circleTouches(p.x,p.z,r,b));
-  function nearby(v,dx,dz,vehicles,ignore){
+  function nearby(v,dx,dz,vehicles,ignore,moveLoose=false){
     const pad=Math.hypot(...(halfSize[v.style]||halfSize.sedan))+.25;
     const x0=v.x+Math.min(0,dx)-pad,x1=v.x+Math.max(0,dx)+pad;
     const z0=v.z+Math.min(0,dz)-pad,z1=v.z+Math.max(0,dz)+pad;
     const out=new Set(),alt=v.style==='seaplane'?v.y||0:0;
     each(x0,z0,x1,z1,b=>{if(alt<=1.7||Number.isFinite(b.h)&&(b.baseY||0)+b.h+.2>=alt)out.add(b)});
+    if(moveLoose&&alt<=1.7)world.roadProps?.nearby(x0,z0,x1,z1,b=>out.add(b.collider));
     for(const other of vehicles){
       if(other===v||other===ignore||other.x<x0-6||other.x>x1+6||other.z<z0-6||other.z>z1+6)continue;
       if(other.style==='seaplane'||v.style==='seaplane'){
@@ -157,14 +159,14 @@ export function createCollisionWorld(world){
     return null;
   }
   function move(v,desiredAngle,dx,dz,vehicles=[],medium='land',ignore=null){
-    const obstacles=nearby(v,dx,dz,vehicles,ignore);
+    const obstacles=nearby(v,dx,dz,vehicles,ignore,!!(dx||dz));
     const initial=hull(v),yaw=Math.atan2(Math.sin(desiredAngle-v.a),Math.cos(desiredAngle-v.a));
     const base=new Map();for(const b of obstacles){const h=contact(initial,b,0,0);if(h?.depth)base.set(b,h.depth)}
     if(Math.abs(yaw)>.00001){
       const startsBad=probe(initial,medium);let fraction=0;
       const rotatedOK=k=>{const r=hull(v,v.a+yaw*k);
         if(!startsBad&&probe(r,medium))return false;
-        for(const b of obstacles)if((contact(r,b,0,0)?.depth||0)>(base.get(b)||0)+.0001)return false;
+        for(const b of obstacles)if(!b.loose&&(contact(r,b,0,0)?.depth||0)>(base.get(b)||0)+.0001)return false;
         return true};
       const steps=Math.max(1,Math.ceil(Math.abs(yaw)/.045));
       for(let i=1;i<=steps;i++){const t=i/steps;if(rotatedOK(t)){fraction=t;continue}
@@ -181,6 +183,11 @@ export function createCollisionWorld(world){
         if(h&&(!first||h.t<first.t))first=h;
       }
       if(!first){body.x+=dx;body.z+=dz;break}
+      if(first.obstacle?.prop&&world.roadProps.strike(first.obstacle,v,dx,dz,first)){
+        // Continue the same sweep through the released mount. Other obstacles
+        // immediately behind the prop must still stop the vehicle.
+        obstacles.delete(first.obstacle);pass--;continue;
+      }
       const {t,nx,nz,depth}=first;
       if(!first.point)first.point=contactPoint(body,first.obstacle,dx,dz,first);
       body.x+=dx*t+nx*(depth+.0015);body.z+=dz*t+nz*(depth+.0015);

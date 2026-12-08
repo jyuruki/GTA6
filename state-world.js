@@ -87,7 +87,7 @@ export function buildStateWorld(geometry) {
   const g=geometry.quad?geometry:{...geometry,quad(a,b,c,d,col,mat){geometry.tri(a,b,c,col,mat);geometry.tri(a,c,d,col,mat);}};
   const facades=new Map();
   let oceanHotel=null,venueSites=null,wilderness=null,storySites=null;
-  const blocks=[],solids=[],roads=[],roadCells=new Map(),buildingCells=new Map();
+  const beachFurniture=[],blocks=[],solids=[],roads=[],roadCells=new Map(),buildingCells=new Map();
   const groundRaster=new Uint8Array(mapWidth*mapHeight);
   const cell=100,bin=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
   function quad(a,b,c,d,color) {if(g.quad)g.quad(a,b,c,d,color);else{g.tri(a,b,c,color);g.tri(a,c,d,color);}}
@@ -443,21 +443,16 @@ export function buildStateWorld(geometry) {
     hotel(z,i);palmAt(z+1,out(1,2.6));if(i%2===0)palmAt(z+7,23.5);
     const lamp=beachPoint(z+9,out(1,3.05));
     if(i%2===0&&lamp&&clearSite(lamp.x,lamp.z,.32)){
-      markSite(lamp.x,lamp.z,.32);solids.push({x:lamp.x,z:lamp.z,r:.14,h:5.6});
-      g.cyl(lamp.x,2.75,lamp.z,.14,.09,5.5,'#66837c',7);
-      g.box(lamp.x-.55,5.52,lamp.z,1.23,.11,.13,'#66837c');
-      g.box(lamp.x-.94,5.47,lamp.z,.67,.14,.42,'#ffe5be',0,4);
+      markSite(lamp.x,lamp.z,.32);
+      const solid={x:lamp.x,z:lamp.z,r:.14,h:5.6};solids.push(solid);
+      beachFurniture.push({item:{kind:'beachLamp',x:lamp.x,z:lamp.z,h:5.5},solid});
     }
     if(i%3===1){
       const p=beachPoint(z+9,28.2);
       if(p&&clearSite(p.x,p.z,1.3)){
         markSite(p.x,p.z,1.3);
-        const co=Math.cos(p.a),si=Math.sin(p.a);
-        const seat=(u,y,v,w,h,d,color)=>g.box(p.x+u*co-v*si,y,p.z+u*si+v*co,w,h,d,color,p.a);
-        for(const v of [-.78,.78])seat(0,.23,v,.54,.38,.085,'#4c6261');
-        for(const u of [-.21,-.07,.07,.21])seat(u,.45,0,.115,.08,2.0,'#aa805b');
-        for(const y of [.63,.81])seat(-.27,y,0,.08,.13,2.0,'#b48b65');
-        solids.push({x:p.x,z:p.z,w:.61,d:2.0,a:p.a,h:.89});
+        const solid={x:p.x,z:p.z,w:.61,d:2.0,a:p.a,h:.89};solids.push(solid);
+        beachFurniture.push({item:{kind:'bench',x:p.x,z:p.z,a:p.a},solid});
       }
     }
     if(i%2===0){
@@ -571,7 +566,7 @@ export function buildStateWorld(geometry) {
     const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
     places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
   }
-  const stateWorld=installRoadside(g,{kind:'state',storyDoors:storySites.doors,transferBay:storySites.transferBay,
+  const stateWorld=installRoadside(g,{kind:'state',beachFurniture,storyDoors:storySites.doors,transferBay:storySites.transferBay,
     tackleBay:venueSites.venues.find(site=>site.id==='tackle').serviceBay,venues:venueSites.venues,fieldSites:fieldPlaces.sites,
     venueReserved:(x,z,r)=>storySites.reserved(x,z,r)||venueSites.reserved(x,z,r)||fieldPlaces.reserved(x,z,r),
     venuePeopleAt:(t,p)=>venueSites.peopleAt(t,p).concat(fieldPlaces.peopleAt(t,p)),hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,

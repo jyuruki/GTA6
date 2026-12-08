@@ -1,15 +1,17 @@
+import {cameraRight} from './look-controls.js';
 // Use the final, wall-clipped camera for both touch targeting and the sight.
 export function projectStreetView(camera,aspect,heightAt){
   const dx=camera.tx-camera.x,dy=camera.ty-camera.y,dz=camera.tz-camera.z;
-  const flat=Math.hypot(dx,dz)||1,length=Math.hypot(flat,dy);
+  const length=Math.hypot(dx,dy,dz)||1,forward=[dx/length,dy/length,dz/length],right=cameraRight(forward,camera.viewHeading);
+  const up=[-right[2]*forward[1],right[2]*forward[0]-right[0]*forward[2],right[0]*forward[1]];
   const lens=.5/Math.tan(camera.fov*Math.PI/360);
   return (p,height=1.12)=>{
     const floor=p.seatFloor??(p.swimming?0:heightAt?.(p.x,p.z)||0);
     const x=p.x-camera.x,y=floor+(p.y||0)+height-camera.y,z=p.z-camera.z;
-    const forward=x*dx+z*dz,depth=(forward+y*dy)/length;
+    const depth=x*forward[0]+y*forward[1]+z*forward[2];
     if(depth<=.24)return null;
-    return {x:.5+lens*(z*dx-x*dz)/(flat*aspect*depth),
-      y:.5-lens*(y*flat-forward*dy/flat)/(length*depth),depth};
+    return {x:.5+lens*(x*right[0]+z*right[2])/(aspect*depth),
+      y:.5-lens*(x*up[0]+y*up[1]+z*up[2])/depth,depth};
   };
 }
 export function groundedActor(p){

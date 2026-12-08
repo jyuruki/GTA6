@@ -46,8 +46,8 @@ test('a parking impact leaves the rendered bumper and its contact distance near 
   const intact=barrierImpact(0);
   assert.deepEqual(barrierImpact(5),intact);
   const low=barrierImpact(10);
-  assert.ok(low.nose-intact.nose>0 && low.nose-intact.nose<.035);
-  assert.ok(intact.contact-low.contact>0 && intact.contact-low.contact<.035);
+  assert.ok(low.nose-intact.nose>0 && low.nose-intact.nose<.055);
+  assert.ok(intact.contact-low.contact>0 && intact.contact-low.contact<.055);
   assert.equal(low.headlights,intact.headlights);
   assert.equal(low.wear,0);
   const hard=barrierImpact(40);

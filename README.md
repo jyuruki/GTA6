@@ -2,13 +2,15 @@
 
 [Play Leonida Drive](https://jyuruki.github.io/GTA6/)
 
-A mobile browser driving game set in a fan recreation of Leonida. Open the link in Safari on iPhone, or play in a desktop browser. Play with touch, a keyboard or a standard game controller. The game supports WebGL and a software 3D renderer. On iPhone, turn the phone sideways for a wider view.
+A mobile browser driving game set in a fan recreation of Leonida. Open the link in Safari on iPhone, Chrome on Android or a desktop browser. Play with touch, a keyboard or a standard game controller. The game supports WebGL and a software 3D renderer. On iPhone, turn the phone sideways for a wider view.
 
 ## Where to start
 
-Choose **Start game** to join Lucia and Jason at Ocean Beach. All fifteen story episodes take place on the same 124.93 km² map. In *Welcome to Vice City*, drive to Jack of Hearts, walk inside to meet Dre’Quan, then pick up your apartment keys at Bayside. *Getaway Driver* starts with Raul’s call. After its payout, you can keep driving, return to the apartment, take a side job or meet the next story contact. Both opening missions, free play and later chapters use one browser save.
+Choose **Start campaign** to join Lucia and Jason at Ocean Beach. All fifteen story episodes take place on the same 124.93 km² map. In *Welcome to Vice City*, drive to Jack of Hearts, walk inside to meet Dre’Quan, then pick up your apartment keys at Bayside. *Getaway Driver* starts with Raul’s call. After its payout, you can keep driving, return to the apartment, take a side job or meet the next story contact. All campaign chapters and the time spent exploring between episodes use your campaign save.
 
-Use **Map** to set a waypoint, **Journal → Story** to find your next contact, and **Journal → Jobs** to mark optional work. New story contacts wait for you to arrive on foot and choose **Meet**. **Continue** restores your place, including an unfinished conversation. The **Settings** menu holds sound, camera and touch-look preferences.
+Choose **Free play** on the title or pause menu to start directly at Ocean Beach with side jobs, both characters and eight weapons. Free play saves its own position, wallet, vehicles and inventory. **Pause → Return to campaign** restores your campaign checkpoint. [Open Free play](https://jyuruki.github.io/GTA6/?mode=free)
+
+Use **Map** to set a waypoint, **Journal → Story** to find your next contact, and **Journal → Jobs** to mark optional work. New story contacts wait for you to arrive on foot and choose **Meet**. **Continue campaign** restores your place, including an unfinished conversation. The **Settings** menu holds sound, camera and touch-look preferences.
 
 ## Story chapters
 
@@ -35,7 +37,7 @@ At a cue board, start the sequence and press the action button when the displaye
 
 The in-engine cutscenes have voiced dialogue, subtitles, camera cuts and close-ups of the objects the crew exchanges. **Next** advances one line. **Skip scene** returns control or continues into the next opening episode. The episode log records completed missions and the finale outcome. The opening uses the existing voice recording. Additional dialogue is synthesized with Kokoro. [View a campaign scene](docs/story-campaign.webp)
 
-The first visit from the former separate Story and Explore modes starts a fresh save and keeps sound and control preferences. Controller support uses the same unified save as touch and keyboard. Later, choose **New game** from the title screen or **Pause → Settings → New game**. Choose **Start over** to erase the current save and return to Ocean Beach.
+Choose **New game** from the campaign title screen or under **Pause → Settings** to restart the active save. Resetting Free play leaves campaign checkpoints intact. Sound and control preferences apply across both saves.
 
 ## A shift on the streets
 
@@ -53,7 +55,9 @@ Stop beside a resident and tap **Talk**. A cook heading for a shift, a photograp
 
 ### Street fights
 
-On foot, **tap a person** to select them, or drag the sight into place. From close range, tap **Punch** in succession for a jab, cross, hook and body shot. **Heavy** uses a shove, uppercut or front kick. The **Punch** button becomes **Stomp** within reach of someone on the ground. Hold **Guard** to block a counter. The camera moves to one side during melee so you can see both people. Drag to take the camera back. [Watch the melee sequence at Palmetto Galleria](docs/street-combat.mp4) · [See all eight moves](docs/melee-moves.webp).
+Tap **Melee** to start a combo and tap again to queue the next move. Standing moves include jabs, crosses, hooks, body shots, shoves, uppercuts, tackles and front kicks. In reach of a grounded opponent the same button becomes **Stomp** and cycles between three animations. Hold **Guard** to block. The camera frames both people during a combo. Drag or use the right stick to look away.
+
+Free play supplies the Sidearm, Moreland 850, Mediator, Sandbar Revolver, Vice Compact SMG, Palmetto Carbine, Lookout Rifle and RPG. The campaign grants the same kit after *Getaway Driver*. On foot, tap **Weapon**, press **Z** or press **B / Circle** to cycle. Tap the weapon name beside your wallet to pick directly, or use keys **1–8**. The same list is under **Pause → Journal → Player → Loadout**. Each character keeps their own ammunition and equipped weapon. Uncrewed display planes fly circuits over Ocean Beach and Mile Zero. In Free play the RPG fires a visible projectile that can hit those planes, police helicopters, vehicles and scenery. On foot or in chase view you can look all the way overhead with touch or the right stick.
 
 Tap **Shoot** to fire the starter sidearm and **Reload** to transfer spare ammunition into the magazine. Hits briefly show the person's remaining health. A surviving pedestrian can get back up with their injuries. At zero health they stay down, including after saving and reloading. Wounds follow the person as they move. Droplets land on the pavement and blood can pool beside a downed pedestrian. To buy ammunition, choose **Journal → Player → Loadout → Map nearest gun store**. Walk inside, approach the staffed register and tap **Browse ammunition**. Each $25 box adds 36 sidearm rounds, 18 Moreland rounds or 54 Mediator rounds to the buyer’s spare ammunition. The two protagonists keep separate wallets and inventories.
 
@@ -92,7 +96,7 @@ The zoo and aquarium each have 14 modeled species. Keeper stops, viewing rails a
 
 All 17 public venues occupy ground-level plots on their own streets. Keep walking through the front door, the connecting hall and into the next gallery or garden. The street camera stays behind your character. You can turn around in a passage and look back the way you came. The hotel, marina office, club and apartment use the same street view. Open **Map** to see your position, or choose **Floor plan** to find a counter, exhibit or connecting passage. [Watch the walk from the street to the reef gallery](docs/aquarium-walk.mp4) · [Mall, hospital and precinct floor plans](docs/civic-floor-plans.webp)
 
-Keep using the street controls as you cross a doorway. The stick, **Run**, **Shoot**, **Punch**, **Guard**, minimap and camera stay in place. On a keyboard, hold W to walk forward, F to fire while moving, Q to punch and E to use the nearby counter or exhibit. Use V to switch between Jason and Lucia. Either can return to the room where you left them.
+Keep using the street controls as you cross a doorway. The stick, **Run**, **Shoot**, **Melee**, **Guard**, minimap and camera stay in place. On a keyboard, hold W to walk forward, F to fire while moving, Q for melee and E to use the nearby counter or exhibit. Use V to switch between Jason and Lucia. Either can return to the room where you left them.
 
 **Floor plan** shows the paths, obstacles, activities and doorways in the current room. **Wing map** shows how neighboring sections connect. **Follow signs** walks to another section and **Walk there** guides you to a particular shop, counter or exhibit.
 
@@ -151,7 +155,7 @@ Connect a controller that the browser recognizes with the standard gamepad layou
 | Interact, enter or exit a vehicle, advance dialogue | A | Cross |
 | Talk or use an alternate interaction / skip a directed cutscene | Y | Triangle |
 | Fire on foot / fire from a road vehicle | RT / RB | R2 / R1 |
-| Guard / punch / heavy strike / reload | LT / RB / B / X | L2 / R1 / Circle / Square |
+| Guard / melee / cycle weapon / reload | LT / RB / B / X | L2 / R1 / Circle / Square |
 | Pause / open atlas | Menu / View | Options / Create or Share |
 | Available nearby actions / switch character | D-pad up / down | D-pad up / down |
 | Auto-drive / cycle car radio | D-pad right / left | D-pad right / left |
@@ -171,8 +175,8 @@ In the atlas, move the cursor with the left stick, pan with the right stick, and
 | Shoot while walking or running | Use the stick with one thumb and hold **Shoot** with the other. Tap a person to select them or drag to aim. Tap **Reload** to change magazines. | Move with WASD or arrows and hold F. R reloads. |
 | Shoot from a road car | Hold **Shoot** while using the pedals or steering. The driver uses their sidearm. | Hold X while driving. |
 | Switch between Jason and Lucia | Tap the active character’s name on the HUD, or **Switch** inside a building. **Journal → Player** shows the other character’s location and can find their initial on the map. | V |
-| Light combo or stomp | Tap **Punch** in succession. Tap **Stomp** when the opponent is down and within reach. | Q |
-| Heavy strike or guard | Tap **Heavy**. Hold **Guard** to block. | J / hold G |
+| Melee combo or stomp | Tap **Melee** in succession. The button changes to **Stomp** near a grounded opponent. | Q |
+| Guard / change weapon | Hold **Guard** / tap **Weapon** | Hold G / Z or 1–8 |
 | Talk to a nearby resident | Tap **Talk** beside the person | T |
 | Surrender at one or two stars | Tap **Surrender** when an officer gets close on foot | H |
 | Look around | Drag up to look up and down to look down. **Settings → Horizontal look** reverses left and right. | Drag with the mouse |
@@ -230,6 +234,8 @@ Traffic collisions can knock down either a pedestrian or your on-foot character.
 After dark, moonlight reveals curbs, people and parked vehicles between streetlights. Streetlamps light a wider patch of pavement, and working headlights reach farther down the road in both renderers. [Compare Ocean Beach at midnight](docs/night-driving.webp)
 
 Cars use separate longitudinal and lateral speeds. Grip, steering response and the handbrake affect cornering. Swept collision shapes follow each car’s damaged outline as it moves and rotates near buildings, posts, railings, shorelines and traffic. Tyres retain their own points of contact when a panel folds inside the wheel line. Slopes tilt the car across its four wheels and affect acceleration and coasting. A glancing impact preserves motion along the surface, and the chase camera shortens its distance near obstacles. Vehicle models show suspension movement and brake lights. The WebGL and software renderers share the vehicle geometry.
+
+Off-center collisions can rotate or spin either car. The affected traffic car can slide sideways before its driver gets back on route. Road lamps, warning signs, bins and benches can tip, slide and settle when struck. A fallen lamp goes dark, and a vehicle can move a fallen prop again. [See an Ocean Beach streetlamp before and after impact](docs/road-lamp-impact.jpg).
 
 Road-car damage follows the speed lost into the obstacle. Parking taps leave the bumper intact. A harder hit can dent a panel before it affects the engine. A scrape along a wall or a bump against a moving car can cause much less damage than a head-on hit at the same speedometer reading. A collision changes the local panel depth on both vehicles. A post can crush one corner while a wall can push in the whole bumper. The same twelve measurements shape the drawn bodywork and the collision outline. Paint, lamp and glass fragments can scatter from the point of contact. A hard hit can fold a hood or trunk, crease a door, break lamps, or crack the glass nearest the impact. A crushed radiator releases steam above the hood. Park and drag the scenery to inspect the bodywork from another angle. Damage persists when you leave a car and reload. Vehicle service restores the visible panels, lamps, glass and collision shape.
 

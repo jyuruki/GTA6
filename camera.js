@@ -7,7 +7,7 @@ export function createCameraClip(world) {
     const c = Math.cos(a), s = Math.sin(a);
     const hx = w/2, hz = d/2;
     const rx = r || Math.abs(hx*c)+Math.abs(hz*s), rz = r || Math.abs(hx*s)+Math.abs(hz*c);
-    const shape = {x,z,r,hx,hz,c,s,top:(block.baseY||0)+(block.h ?? block.height ?? Infinity)};
+    const shape = {x,z,r,hx,hz,c,s,prop:block.prop,top:(block.baseY||0)+(block.h ?? block.height ?? Infinity)};
     for (let i = Math.floor((x-rx-margin)/tile); i <= Math.floor((x+rx+margin)/tile); i++) {
       for (let j = Math.floor((z-rz-margin)/tile); j <= Math.floor((z+rz+margin)/tile); j++) {
         const id = key(i,j);
@@ -20,7 +20,7 @@ export function createCameraClip(world) {
     const dx = eye.x-p.x, dz = eye.z-p.z, dy = eye.y-height, seen = new Set();
     let keep = 1;
     function shorten(b){
-      if(seen.has(b)) return;
+      if(b.prop?.loose||seen.has(b)) return;
       seen.add(b);
       const x=p.x-b.x, z=p.z-b.z;
       let near=0,far=keep;

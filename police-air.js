@@ -4,7 +4,7 @@ const gap=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const turn=x=>Math.atan2(Math.sin(x),Math.cos(x));
 const toward=(x,y,step)=>x+clamp(y-x,-step,step);
-const modes=['parked','launch','enroute','orbit','return','landing'];
+const modes=['parked','launch','enroute','orbit','return','landing','falling','grounded'];
 
 function airfields(world){
   const terrain=world.heightAt||(()=>0),blocks=world.blocks||[];
@@ -53,8 +53,28 @@ export function createAirSupport(world,spatial){
   let highest,airAge=0,secondAge=0;
   const units=pads.map((base,i)=>({...base,base,index:i,phase:'parked',speed:0,clock:0,rotor:0,rpm:0,seen:false}));
   const assigned=u=>['launch','enroute','orbit'].includes(u.phase);
+  function disable(u){
+    if(!units.includes(u)||u.phase==='parked'||u.phase==='grounded'||u.phase==='falling')return false;
+    Object.assign(u,{phase:'falling',clock:0,beam:null,seen:false,roll:0});
+    return true;
+  }
   function tickUnit(u,dt,report,player,hidden){
     if(u.phase==='parked')return false;
+    if(u.phase==='falling'){
+      u.clock+=dt;u.y-=dt*(3.5+u.clock*7);u.roll=Math.min(.9,u.clock*.7);
+      u.a=turn(u.a+dt*.85);u.rotor+=dt*11;
+      if(u.y<=ground(u.x,u.z)+.25||spatial.hitAtHeight(u,.6,u.y)){
+        u.phase='grounded';u.clock=0;u.speed=u.rpm=0;u.y=Math.max(ground(u.x,u.z)+.2,u.y);
+      }
+      return false;
+    }
+    if(u.phase==='grounded'){
+      u.clock+=dt;
+      if(u.clock>36&&gap(u,player)>430&&gap(u.base,player)>430){
+        Object.assign(u,u.base,{phase:'parked',clock:0,roll:0,rpm:0,rotor:0});
+      }
+      return false;
+    }
     u.clock+=dt;u.rpm=toward(u.rpm,1,dt*.44);u.rotor=(u.rotor+dt*u.rpm*29)%(Math.PI*2);
     if(u.phase==='launch'){
       if(u.clock>1.7)u.y=toward(u.y,u.base.y+18,dt*6);
@@ -126,7 +146,7 @@ export function createAirSupport(world,spatial){
       const u=onCall.pop();u.phase='return';u.beam=null;u.seen=false;
     }
     if(onCall.length<wanted&&report){
-      const next=units.filter(u=>!assigned(u)).sort((a,b)=>gap(a,report)-gap(b,report))[0];
+      const next=units.filter(u=>['parked','landing','return'].includes(u.phase)).sort((a,b)=>gap(a,report)-gap(b,report))[0];
       if(next){next.phase=next.phase==='parked'||next.phase==='landing'?'launch':'enroute';next.clock=0;next.scan=0;next.recheck=0}
     }
     let found=false;
@@ -140,12 +160,12 @@ export function createAirSupport(world,spatial){
   function restore(records){
     for(const u of units){
       const r=Array.isArray(records)&&records.find(p=>p?.id===u.id);
-      Object.assign(u,u.base,{phase:'parked',rpm:0,rotor:0,speed:0,clock:0,seen:false,beam:null,recheck:0,scan:0});
+      Object.assign(u,u.base,{phase:'parked',rpm:0,rotor:0,speed:0,clock:0,roll:0,seen:false,beam:null,recheck:0,scan:0});
       if(!r||!modes.includes(r.phase)||r.phase==='parked'||![r.x,r.y,r.z,r.a].every(Number.isFinite))continue;
       Object.assign(u,{phase:r.phase,x:r.x,y:r.y,z:r.z,a:r.a,speed:clamp(Number(r.speed)||0,0,70),rotor:Number(r.rotor)||0,
-        rpm:clamp(Number(r.rpm)||0,0,1),clock:Math.max(0,Number(r.clock)||0)});
+        rpm:clamp(Number(r.rpm)||0,0,1),roll:clamp(Number(r.roll)||0,0,.9),clock:Math.max(0,Number(r.clock)||0)});
     }
   }
-  return {units,tick,resetCase,restore,caseData:()=>({airAge,secondAge}),
-    snapshot:()=>units.filter(u=>u.phase!=='parked').map(({id,phase,x,y,z,a,speed,rpm,rotor,clock})=>({id,phase,x,y,z,a,speed,rpm,rotor,clock}))};
+  return {units,tick,disable,resetCase,restore,caseData:()=>({airAge,secondAge}),
+    snapshot:()=>units.filter(u=>u.phase!=='parked').map(({id,phase,x,y,z,a,speed,rpm,rotor,clock,roll})=>({id,phase,x,y,z,a,speed,rpm,rotor,clock,roll}))};
 }

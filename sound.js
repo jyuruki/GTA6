@@ -50,6 +50,7 @@ export function createSound(){
   else if(name==='door-open'){if(!doorFoley?.()){noise(t,.065,.13,1300);tone(260,t+.04,.055,.065,'triangle')}}
   else if(name==='enter'||name==='exit'){noise(t,.08,.15,720);tone(72,t,.14,.13,'triangle')}
   else if(name==='swing'){noise(t,.10,.065,1350,'bandpass')}
+  else if(name==='rocket-impact'){noise(t,.32,.45,740);tone(64,t,.34,.26,'triangle')}
   else if(name==='stomp-impact'){
    noise(t,.10,.23,930);tone(68,t,.16,.18,'triangle');
    noise(t+.065,.11,.075,2140,'bandpass');

@@ -147,8 +147,15 @@ export function createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ
 // more than the fixed square around the current camera.
 export function createSceneryStream(world,build,release,radius){
   if(!world.drawSceneryTile)return null;
-  const cache=new Map();let pending=[],cx=Infinity,cz=Infinity;
+  const cache=new Map();let pending=[],cx=Infinity,cz=Infinity,revision=world.roadProps?.revision;
   function update(x,z){
+    if(world.roadProps?.revision!==revision){
+      revision=world.roadProps.revision;
+      for(const tile of cache.values()){
+        const version=world.roadProps.tileRevision(tile.key);if(tile.version===version)continue;
+        release(tile.value);tile.value=build(tile.x,tile.z,tile.lod);tile.version=version;
+      }
+    }
     const tx=Math.floor(x/world.sceneryTileSize),tz=Math.floor(z/world.sceneryTileSize);
     if(tx!==cx||tz!==cz){
       cx=tx;cz=tz;pending=[];
@@ -164,7 +171,7 @@ export function createSceneryStream(world,build,release,radius){
     }
     for(let n=0;n<2&&pending.length;n++){
       const item=pending.shift();
-      cache.set(item.key,{...item,value:build(item.x,item.z,item.lod)});
+      cache.set(item.key,{...item,version:world.roadProps?.tileRevision(item.key),value:build(item.x,item.z,item.lod)});
     }
   }
   return {update,forEach(fn){for(const item of cache.values())fn(item.value);},dispose(){for(const item of cache.values())release(item.value);cache.clear();pending=[];}};

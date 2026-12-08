@@ -7,9 +7,9 @@ import {suitcaseMesh} from './hotel-luggage.js';
 const TAU=2*Math.PI, geometry=new Map();
 const hues=['#b57c5d','#dba986','#825637','#c39172','#9f6d4b'];
 const hairs=['#382a24','#43342c','#292627','#5b4133','#5b5147'];
-const armedPoses=new Set(['aim','fire','reload','driveFire']);
+const armedPoses=new Set(['aim','fire','reload','driveFire','carryArms']);
 const actionPoses=new Set(['attend','drive','ride','pull','eject','down','rise','board','unboard','punch','block','hit','restrain','surrender',...armedPoses,...combatPoseNames]);
-const fists=new Set(['punch','jab','cross','hook','bodyshot','uppercut','frontkick','stomp','block']);
+const fists=new Set(['punch','jab','cross','hook','bodyshot','uppercut','frontkick','stomp','stampLeft','heelDrop','block']);
 const poseOf=p=>p.carryParcel&&!p.swimming&&(!p.pose||p.pose==='walk'||p.pose==='idle'||p.pose==='watch')?'carry':p.pose||'idle';
 const fearPoses=new Set(['cower','startled','panicRun']);
 const meshPose=p=>fearPoses.has(p.pose)?'idle':armedPoses.has(p.pose)?'armed':fists.has(p.pose)?'fists':actionPoses.has(p.pose)?'idle':poseOf(p);
@@ -18,7 +18,7 @@ const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const unit=a=>{const l=Math.hypot(...a)||1;return a.map(n=>n/l)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function actorKey(p,detail=true){
-  return [p.lead||'',p.swat?'swat':p.officer?'uniform':p.role||'',p.color||'#ca8074',appearanceVariant(p),p.scale||1,meshPose(p),detail?1:0].join('/');
+  return [p.lead||'',p.swat?'swat':p.officer?'uniform':p.role||'',p.color||'#ca8074',appearanceVariant(p),p.scale||1,meshPose(p),armedPoses.has(p.pose)?p.weapon||'sidearm':'',detail?1:0].join('/');
 }
 export function actorGeometry(p,detail=true){
   const key=actorKey(p,detail);
@@ -259,10 +259,27 @@ export function actorGeometry(p,detail=true){
     else tube(elbow,hand,.060,.035,skin,fore);
     buildHand({hand,elbow,sign:s,closed:pose==='fists'||pose==='armed',skin,bone:fore,detail,loft,tube});
     if(s>0&&pose==='armed'){
-      // The prop shares the palm transform so the slide tracks the wrist.
-      box(hand[0],hand[1]-.091,hand[2]-.037,.047,.166,.052,'#303b40',fore);
-      box(hand[0],hand[1]-.050,hand[2]-.006,.042,.046,.089,'#383a38',fore);
-      if(detail)box(hand[0],hand[1]-.139,hand[2]-.064,.023,.036,.011,'#748084',fore);
+      const [x,y,z]=hand,weapon=p.weapon||'sidearm';
+      // Props attach to the animated palm in the mesh's resting coordinates.
+      if(weapon==='launcher'){
+        tube([x,y+.31,z-.09],[x,y-.52,z-.09],.091,.089,'#59654f',fore,8);
+        tube([x,y-.50,z-.09],[x,y-.65,z-.09],.105,.045,'#434948',fore,8);
+        tube([x,y-.15,z-.09],[x,y-.24,z-.09],.104,.104,'#bdad77',fore,8);
+      }else if(['moreland','carbine','marksman','compact'].includes(weapon)){
+        const length={moreland:.53,carbine:.59,marksman:.73,compact:.29}[weapon];
+        const accent=weapon==='moreland'?'#975d3b':weapon==='marksman'?'#a08d6a':'#4c605d';
+        box(x,y-.11,z-.057,.061,.28,.10,'#3a4144',fore);
+        tube([x,y-.19,z-.077],[x,y-length,z-.077],.033,.027,'#4b5353',fore);
+        box(x,y+.13,z-.04,.067,.19,.10,accent,fore);
+        box(x,y-.18,z+.012,.046,.075,.084,'#343b3d',fore);
+        if(weapon==='marksman')tube([x,y-.03,z-.15],[x,y-.22,z-.15],.026,.031,'#455051',fore);
+      }else{
+        const revolver=weapon==='revolver',long=weapon==='mediator';
+        box(x,y-(long?.12:.091),z-.037,.047,long?.23:.166,.052,revolver?'#85817a':'#303b40',fore);
+        box(x,y-.050,z-.006,.042,.046,.089,revolver?'#794e36':'#383a38',fore);
+        if(revolver)tube([x,y-.055,z-.036],[x,y-.11,z-.036],.048,.048,'#737777',fore);
+        if(detail)box(x,y-.139,z-.064,.023,.036,.011,'#748084',fore);
+      }
     }
     if(s>0&&pose==='phone'){box(hand[0]-.016,hand[1]+.021,hand[2]-.017,.02,.138,.076,'#242d37',fore)}
     if(s<0&&pose==='fish'){tube(hand,add(hand,[.12,.94,-1.36]),.018,.007,'#75513a',fore);tube(add(hand,[.12,.94,-1.36]),add(hand,[.11,-.17,-1.64]),.004,.004,'#c3cfb9',fore,3)}
@@ -361,15 +378,15 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const crouch=pose==='attend'?.95*t:fear?.95*fear:rising?Math.sin(Math.PI*t):exit?.53*Math.sin(Math.PI*t):board?Math.sin(Math.PI*t)*.65:0;
   const impact=collapse?Math.sin(Math.PI*ramp(t,.70,1))*.042:eject?Math.sin(Math.PI*ramp(t,.66,1))*.075:0;
   const melee=pose==='punch',guard=pose==='block'||pose==='restrain',hit=pose==='hit';
-  const aiming=pose==='aim'||pose==='fire',reload=pose==='reload';
+  const aiming=pose==='aim'||pose==='fire',carrying=pose==='carryArms',reload=pose==='reload';
   const seatTurn=carShot?Math.max(-1.20,Math.min(1.20,p.aimYaw||0)):0;
-  const aimPitch=(aiming||carShot)&&Number.isFinite(p.aimPitch)?Math.max(-1.02,Math.min(.65,p.aimPitch)):0;
+  const aimPitch=(aiming||carShot)&&Number.isFinite(p.aimPitch)?Math.max(-Math.PI/2,Math.min(Math.PI/2,p.aimPitch)):0;
   const jab=melee?ramp(t,.16,.38)*(1-ramp(t,.40,.89)):0,windup=melee?Math.sin(Math.PI*ramp(t,0,.22)):0;
   const recoil=pose==='fire'||carShot?Math.sin(Math.PI*ramp(t,0,.67)):0;
   const flinch=hit?Math.sin(Math.PI*ramp(t,0,.95)):0;
   const load=reload?Math.sin(Math.PI*t):0,weight=melee||guard||aiming||reload?.085:0;
   const exitStep=exit?Math.sin(Math.PI*t):0,doorSide=p.doorSide||-1;
-  const walking=!!p.walk&&(!actionPoses.has(pose)||aiming||melee||guard||reload)&&pose!=='sit'&&pose!=='helm';
+  const walking=!!p.walk&&(!actionPoses.has(pose)||aiming||carrying||melee||guard||reload)&&pose!=='sit'&&pose!=='helm';
   const swim=p.swimming?1:0,crawl=swim&&p.walk?1:0;
   const run=walking&&!swim?clamp(((Math.abs(p.speed)||2)-(p.lead?5.6:1.8))/(p.lead?2.4:1.2)):0;
   const gait=walking&&!swim?(p.gaitBlend??1)*Math.min(1.38,Math.max(.72,Math.abs(p.speed||2)*.42))*(pose==='carry'?.64:aiming||guard?.55:1):0;
@@ -423,6 +440,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
       else{elbow+=.24*jab;upper-=.16*jab}
       if(pose==='restrain'){upper+=.48;elbow-=.9;inward=sign*.22}
     }
+    if(carrying){upper+=side?.57:.83;elbow+=side?.8:.64;inward=side?-.31:.48}
     if(aiming||reload){
       upper-=.8*(-stride*(.46+.24*run));
       upper+=(side?1.31:1.08)+.77*aimPitch;elbow+=side?.29:.58;inward=side?-.31:.48;

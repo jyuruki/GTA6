@@ -27,3 +27,5 @@
 .using-gamepad #hud #context{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 32px)}
 .using-gamepad #miniBtn,.using-gamepad #speedo{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 17px)}
 .using-gamepad #context [data-pad-key]::before,.using-gamepad #scene [data-pad-key]::before{content:attr(data-pad-key);display:inline-grid;place-items:center;min-width:1.35em;height:1.35em;margin-right:.45em;line-height:1;border:1px solid currentColor;border-radius:50%;font-size:.92em;vertical-align:middle}
+#ammo{font-family:inherit;padding:4px 5px;min-height:28px;border:0;border-radius:4px;background:#1b1c2399;pointer-events:auto}
+#ammo:disabled{pointer-events:none;background:transparent;opacity:1}

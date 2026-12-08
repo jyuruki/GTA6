@@ -118,7 +118,9 @@ test('aim and fire lower the muzzle towards a prone target and elevate it for a 
     const low=muzzle(-1.02),level=muzzle(0),high=muzzle(.65);
     assert(low.height<level.height-.32&&low.angle<level.angle-.75);
     assert(high.height>level.height+.19&&high.angle>level.angle+.41);
-    assert.deepEqual(muzzle(-2),low);assert.deepEqual(muzzle(2),high);
+    const nadir=muzzle(-Math.PI/2),zenith=muzzle(Math.PI/2);
+    assert(nadir.angle<low.angle&&zenith.angle>high.angle);
+    assert.deepEqual(muzzle(-2),nadir);assert.deepEqual(muzzle(2),zenith);
     assert.deepEqual(muzzle(undefined),level);
   }
 });

@@ -1,7 +1,9 @@
+import {cameraRight} from './look-controls.js';
 import {ferryFilm} from './matinee-screen.js';
 import {projectRoom,textureTriangle} from './room-mesh.js';
 import {visitPoliceRound} from './police-fire.js';
 import {visitAirSupport} from './response-models.js';
+import {visitSkyTraffic} from './sky-traffic-art.js';
 import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects.js';
 import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial,rotateDoor} from './vehicle-cabin.js';
@@ -387,7 +389,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(disposed||!frame.cam)return false;
   const now=timeNow();if(!frame.forceRender&&lastTime>=0&&now-lastTime<29)return false;lastTime=now;
   const {cam}=frame,camPos=[cam.x,cam.y,cam.z],forward=unit([cam.tx-cam.x,cam.ty-cam.y,cam.tz-cam.z]);
-  const right=unit(cross(forward,[0,1,0])),up=cross(right,forward);
+  const right=cameraRight(forward,cam.viewHeading),up=cross(right,forward);
   const cw=Math.max(1,canvas.clientWidth||canvas.width),ch=Math.max(1,canvas.clientHeight||canvas.height),size=Math.min(1.12,Math.sqrt(410000/(cw*ch)))*performanceScale;
   const w=Math.max(4,Math.round(cw*size)),h=Math.max(4,Math.round(ch*size));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
@@ -583,6 +585,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const v=p.map(cameraPoint);if(v.some(q=>q[2]<near))return;
    ctx.fillStyle='rgba(28,28,39,'+opacity+')';ctx.beginPath();v.forEach((q,i)=>{const sx=w/2+q[0]*lens/q[2],sy=h/2-q[1]*lens/q[2];if(i)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy)});ctx.closePath();ctx.fill();
   }
+  world.roadProps?.drawNear(cam.x,cam.z,far,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
+  visitSkyTraffic(frame.sky,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   visitAirSupport(frame.airUnits,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam},queue,glazing);
   const riders=[];

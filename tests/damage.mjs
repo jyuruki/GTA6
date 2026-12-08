@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {damageVehicle} from '../damage.js';
 import {createGame} from '../sim.js';
+import {createCollisionWorld} from '../physics.js';
 
 const dt=1/60;
 const wall={x:0,z:0,w:70,d:.2};
@@ -25,12 +26,12 @@ test('impact normals select the struck end and side at different headings',()=>{
     const x=Math.sin(a),z=-Math.cos(a);
     damageVehicle(v,19,-x,-z);
     const first=v.crush[0];
-    assert.ok(first>.45&&first<.55);
+    assert.ok(first>.58&&first<.68);
     assert.ok(v.crush.slice(1).every(n=>n<1e-10));
     damageVehicle(v,23,-x,-z);
     assert.equal(v.crush[0],1);
     damageVehicle(v,7,x,z);
-    assert.ok(v.crush[1]>.014&&v.crush[1]<.015);
+    assert.ok(v.crush[1]>.03&&v.crush[1]<.05);
     damageVehicle(v,19,-z,x);
     assert.ok(v.crush[2]>.45&&v.crush[3]<1e-10);
     damageVehicle(v,19,z,-x);
@@ -55,8 +56,8 @@ test('reversing into a wall bends the rear at attainable reverse speed',()=>{
   const game=roadGame({x:0,z:-11,a:0},[wall]);
   drive(game,200,{brake:1});
   const [front,rear,left,right]=game.vehicle.crush;
-  assert.ok(rear>.015&&rear<.025);
-  assert.equal(game.vehicleHealth,100);
+  assert.ok(rear>.04&&rear<.065);
+  assert.ok(game.vehicleHealth>=95&&game.vehicleHealth<100);
   assert.deepEqual([front,left,right],[0,0,0]);
 });
 test('rear-ending a parked car damages the facing panels on both vehicles',()=>{
@@ -65,8 +66,8 @@ test('rear-ending a parked car damages the facing panels on both vehicles',()=>{
   game.cars.push(parked);
   car.speed=16;
   for(let i=0;i<45&&!car.crush?.[0];i++)game.update(dt,{});
-  assert.ok(car.crush[0]>.025&&car.crush[0]<.036);
-  assert.ok(parked.crush[1]>.015&&parked.crush[1]<car.crush[0], 'the heavier sedan loses less velocity than the sports car');
+  assert.ok(car.crush[0]>.05&&car.crush[0]<.09);
+  assert.ok(parked.crush[1]>.035&&parked.crush[1]<car.crush[0], 'the heavier sedan loses less velocity than the sports car');
   assert.deepEqual(car.crush.slice(1),[0,0,0]);
   assert.deepEqual([parked.crush[0],...parked.crush.slice(2)],[0,0,0]);
 });
@@ -78,7 +79,7 @@ test('cross traffic striking a stationary player dents the correct door and its 
   game.cars.push(traffic);
   drive(game,4,{});
   const dents=game.vehicle.crush;
-  assert.ok(dents[2]>.018&&dents[2]<.03);
+  assert.ok(dents[2]>.04&&dents[2]<.08);
   assert.ok([dents[0],dents[1],dents[3]].every(value=>value<1e-10));
   assert.ok(traffic.crush[0]>.01&&traffic.crush[0]<dents[2]);
 });
@@ -127,7 +128,7 @@ test('parking taps, even with the accelerator kept down, leave the car in workin
 test('repeated minor impacts can only dent a panel shallowly',()=>{
   const car={a:0};
   for(let n=0;n<100;n++)damageVehicle(car,4.47,0,1);
-  assert.ok(car.crush[0]>0&&car.crush[0]<.002,'ten-mph bumps have a small finite crush budget');
+  assert.ok(car.crush[0]>0&&car.crush[0]<.012,'ten-mph bumps have a small finite crush budget');
   assert.equal(car.damaged,0);
   damageVehicle(car,24.6,0,1);
   assert.ok(car.crush[0]>.95&&car.damaged>.55,'a 55 mph barrier strike still crushes the nose');
@@ -159,4 +160,41 @@ test('closing speeds split between two cars but a hard head-on collision still c
       assert.deepEqual(car.crush||[0,0,0,0],[0,0,0,0]);
     }
   }
+});
+
+test('an offset contact spins a traffic car, keeps its hull solid, and hands it back to its driver',()=>{
+  const city={bounds:{minX:-200,maxX:200,minZ:-200,maxZ:200},blocks:[],ground:()=>'land'};
+  const spatial=createCollisionWorld(city);
+  for(const side of [-1,1]){
+    const game=roadGame({x:side*5,z:1.5,a:-side*Math.PI/2}),car=game.vehicle;
+    const from={x:-2.1,z:100},to={x:-2.1,z:-100};
+    const npc={id:302,style:'sedan',x:0,z:0,a:0,speed:3,cruise:3,driver:'traffic',
+      nav:{from,to,edge:{length:200,w:12},t:100,lateralOffset:2.1}};
+    game.cars.push(npc);car.speed=16;
+    let headingChange=0,hadMotion=false;
+    for(let i=0;i<230;i++){
+      game.update(dt,{});
+      headingChange=Math.max(headingChange,side*npc.a);
+      hadMotion||=!!npc.impactMotion;
+      assert.ok(spatial.canPlace(car,[npc]),'the rotating body cannot clip through its neighbour');
+    }
+    assert.ok(headingChange>Math.PI/3,'the two offsets produce visibly opposite rotations');
+    assert.ok(hadMotion&&!npc.impactMotion,'the driver regains vehicle control as the slide settles');
+    assert.equal(npc.driver,'traffic');
+    assert.ok(Math.abs((100-npc.z)-npc.nav.t)<3,'lane progress restarts at the displaced car');
+  }
+});
+
+test('traffic can also rotate the player, while a centred bumper hit has no yaw',()=>{
+  const game=roadGame({x:0,z:0,a:0}),player=game.vehicle;
+  const from={x:-100,z:0},to={x:100,z:0},offset=1.6;
+  const npc={id:303,style:'sedan',x:-4.8,z:offset,a:Math.PI/2,speed:16,cruise:16,driver:'traffic',
+    nav:{from,to,edge:{length:200,w:12},t:95.2,lateralOffset:offset}};
+  game.cars.push(npc);
+  drive(game,45,{});
+  assert.ok(Math.abs(player.a)>.48&&Math.abs(player.x)>1,'the player chassis translates and rotates from the incoming hit');
+  const straight=roadGame({x:0,z:8,a:0}),car=straight.vehicle;
+  const parked={id:304,style:'sedan',x:0,z:0,a:0,speed:0};
+  straight.cars.push(parked);car.speed=16;drive(straight,24,{});
+  assert.ok(Math.abs(parked.a)<.01&&parked.z<-1);
 });

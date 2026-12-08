@@ -61,7 +61,9 @@ test('a five-star campaign call brings physical SWAT vehicles and two individual
     g.act('interact');finishVehicleTransition(g);
     let volleys=0,arrived=null;
     for(let i=0;i<1100;i++){
-      if(i%40===0&&volleys<5){g.act('fire');volleys++}
+      // A passing vehicle can knock the on-foot player down during dispatch.
+      // Wait for the next available shot before counting that volley.
+      if(i%40===0&&volleys<5&&g.fireWeapon())volleys++;
       g.update(.1);g.health=100;
       const v=vans.find(v=>v.officerOnFoot?.phase==='pursue'&&v.passengerOnFoot?.phase==='pursue');
       if(v){arrived=v;break}

@@ -84,7 +84,7 @@ export function createStormWatch(world,game,ui){
   }
   function camera(){
     const p=game.player,y=eyeHeight();
-    return {x:p.x,y,z:p.z,tx:p.x+Math.sin(heading)*20,ty:y+20*Math.tan(pitch),tz:p.z-Math.cos(heading)*20,fov:64/zoom};
+    return {x:p.x,y,z:p.z,viewHeading:heading,tx:p.x+Math.sin(heading)*20*Math.cos(pitch),ty:y+20*Math.sin(pitch),tz:p.z-Math.cos(heading)*20*Math.cos(pitch),fov:64/zoom};
   }
   function problem(){
     if(!subject)return '';
@@ -120,7 +120,7 @@ export function createStormWatch(world,game,ui){
   pad.onpointerdown=e=>{if(e.target!==pad||drag)return;pad.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};};
   function look(dx,dy){
     if(!subject)return;
-    fresh=false;heading+=horizontalLook(dx,.0055/zoom);pitch=clamp(pitch+verticalLook(dy,.004/zoom),-.97,.97);updateControls();
+    fresh=false;heading+=horizontalLook(dx,.0055/zoom);pitch=clamp(pitch+verticalLook(dy,.004/zoom),-Math.PI/2,Math.PI/2);updateControls();
   }
   pad.onpointermove=e=>{if(drag?.id!==e.pointerId)return;look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;};
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};

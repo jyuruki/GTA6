@@ -1,7 +1,8 @@
-// Both entry links use the same statewide campaign and browser save.
-export const progressSaveKey='leonida-drive.world.1';
+// The URL selects the slot before the world, its venues and its inventory open.
+export const freePlaySlot=new URLSearchParams(globalThis.location?.search||'').get('mode')==='free';
+export const progressSaveKey=freePlaySlot?'leonida-drive.freeroam.1':'leonida-drive.world.1';
 const part=progressSaveKey+'.progress.';
-const initializedKey=progressSaveKey+'.initialized';
+const initializedKey='leonida-drive.world.1.initialized';
 
 export const progressKeys={
   garageDone:part+'garage.done',

@@ -1,5 +1,6 @@
 import {planSignals,lensMaterial} from './road-signals.js';
 import {drawDestination,installDestinationLife} from './destination-life.js';
+import {createRoadProps} from './road-prop-physics.js';
 import {lettering} from './guide-lettering.js';
 
 const cell=192;
@@ -80,7 +81,22 @@ function shelter(g,o,lod){
   if(lod)return;
   box(-.18,1.46,-2.6,.12,2.86,.12,'#647078');box(-.20,2.43,-2.60,.08,.8,.5,'#3d8079');
   box(-.25,2.49,-2.60,.05,.25,.31,'#ebd9a5');box(-.19,1.62,-2.62,.08,.55,.38,'#e8e4d2');
-  g.cyl(...p(.12,.46,3.10),.30,.28,.92,'#536a66',8);g.cyl(...p(.12,.94,3.10),.31,.26,.09,'#354a4b',8);
+}
+function bin(g,o){
+  g.cyl(o.x,o.y+.46,o.z,.30,.28,.92,'#536a66',8);
+  g.cyl(o.x,o.y+.94,o.z,.31,.26,.09,'#354a4b',8);
+}
+function beachLamp(g,{x,y,z}){
+  g.cyl(x,y+2.75,z,.14,.09,5.5,'#66837c',7);
+  g.box(x-.55,y+5.52,z,1.23,.11,.13,'#66837c');
+  g.box(x-.94,y+5.47,z,.67,.14,.42,'#ffe5be',0,4);
+}
+function bench(g,{x,y,z,a}){
+  const co=Math.cos(a),si=Math.sin(a);
+  const seat=(u,h,v,w,d,t,color)=>g.box(x+u*co-v*si,y+h,z+u*si+v*co,w,d,t,color,a);
+  for(const v of [-.78,.78])seat(0,.23,v,.54,.38,.085,'#4c6261');
+  for(const u of [-.21,-.07,.07,.21])seat(u,.45,0,.115,.08,2.0,'#aa805b');
+  for(const h of [.63,.81])seat(-.27,h,0,.08,.13,2.0,'#b48b65');
 }
 function boulevardTree(g,o,lod){
   const {x,y,z,h,seed,palm}=o;
@@ -167,6 +183,7 @@ function sign(g,o,lod){
   g.tri(p(s+.38,b+.73,.13),p(s+.38,b+.25,.13),p(s-.10,b+.73,.13),ink,30);
 }
 
+const drawItem={signal:housing,lamp,shelter,bin,beachLamp,bench,tree:boulevardTree,sidewalk,destination:drawDestination,bend:sign,guide:sign};
 export function installRoadside(mesh,world){
   const g=geometry(mesh),height=world.heightAt||(()=>0),state=world.kind==='state';
   const byTile=new Map(),roadIndex=new Map(),occupied=new Map(),lightIndex=new Map();
@@ -193,19 +210,25 @@ export function installRoadside(mesh,world){
       return Math.abs(dx*cs+dz*sn)<o.w/2+r+.18&&Math.abs(dz*cs-dx*sn)<o.d/2+r+.18;
     });
   }
-  const counts={lamp:0,signal:0,streetSign:0,shelter:0,bend:0,guide:0,tree:0,sidewalk:0,destination:0};
+  const roadProps=createRoadProps(height);world.roadProps=roadProps;
+  const counts={bin:0,beachLamp:0,bench:0,lamp:0,signal:0,streetSign:0,shelter:0,bend:0,guide:0,tree:0,sidewalk:0,destination:0};
   const lights=[...(world.siteLights||[])];
+  const lightMount=new WeakMap();
   for(const source of lights)add(lightIndex,key(source.x,source.z),source);
   function place(item,r,h,baseY){
     item.y=baseY??height(item.x,item.z);
     add(byTile,key(item.x,item.z),item);counts[item.kind]++;
     if(r){
       const solid={x:item.x,z:item.z,r,h,baseY:item.y};world.solids.push(solid);occupy(solid,r);
+      roadProps.add(item,solid,drawItem[item.kind]);
     }
     if(item.kind==='lamp'){
       const source={x:item.x-item.dz*item.arm,y:item.y+item.h+.04,z:item.z+item.dx*item.arm};
-      lights.push(source);add(lightIndex,key(source.x,source.z),source);
+      lights.push(source);lightMount.set(source,item);add(lightIndex,key(source.x,source.z),source);
     }
+  }
+  for(const {item,solid} of world.beachFurniture||[]){
+    place(item,0,0,solid.baseY||0);roadProps.add(item,solid,drawItem[item.kind]);
   }
   const signals=planSignals(world),signedJunctions=new Set();
   for(const j of signals)for(const arm of j.arms){
@@ -312,6 +335,8 @@ export function installRoadside(mesh,world){
           place(item,0,0);
           const roof={x:bx,z:bz,w:1.45,d:4.7,h:2.60,a:Math.atan2(item.dx,-item.dz),baseY:item.y};
           world.solids.push(roof);occupy(roof,2.6);hasShelter=true;
+          const binX=bx-.12*item.dz-3.10*item.dx,binZ=bz+.12*item.dx-3.10*item.dz;
+          if(fits(binX,binZ,.31))place({kind:'bin',x:binX,z:binZ},.30,.98);
         }
       }
     }else if(forest&&length>85&&seed%3===0){
@@ -348,16 +373,15 @@ export function installRoadside(mesh,world){
   world.drawSceneryTile=(builder,i,j,lod)=>{
     original?.(builder,i,j,lod);
     for(const o of byTile.get(i+','+j)||[]){
-      const draw=o.kind==='signal'?housing:o.kind==='lamp'?lamp:o.kind==='shelter'?shelter:o.kind==='tree'?boulevardTree:o.kind==='sidewalk'?sidewalk:o.kind==='destination'?drawDestination:sign;
-      draw(geometry(builder),o,lod);
+      if(!o.loose)drawItem[o.kind](geometry(builder),o,lod);
     }
   };
-  let prevKey='',near=[];
+  let prevKey='',lightRevision=-1,near=[];
   function lightsNear(x,z){
-    const k=Math.floor(x/8)+','+Math.floor(z/8);if(k===prevKey)return near;
-    prevKey=k;near=[];
+    const k=Math.floor(x/8)+','+Math.floor(z/8);if(k===prevKey&&lightRevision===roadProps.revision)return near;
+    prevKey=k;lightRevision=roadProps.revision;near=[];
     range(x-80,z-80,x+80,z+80,t=>{for(const light of lightIndex.get(t)||[]){
-      if((light.x-x)**2+(light.z-z)**2<6400)near.push(light);
+      if(!lightMount.get(light)?.loose&&(light.x-x)**2+(light.z-z)**2<6400)near.push(light);
     }});
     near.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));near.length=Math.min(near.length,4);return near;
   }

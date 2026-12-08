@@ -42,3 +42,22 @@ test('walking, hood and wall-clipped cameras tilt by the same angle around their
     assert.equal(aimWithPitch(neutral,0),neutral);
   }
 });
+
+test('an overhead camera keeps a finite horizontal basis, a centered overhead sight and the same yaw on the way back down',async()=>{
+  const {cameraRight}=await import('../look-controls.js');
+  const {projectStreetView}=await import('../combat-view.js');
+  for(const a of [0,1.28,-2.5]){
+    const cam={x:5100,y:3,z:-1260,tx:5100+4*Math.sin(a),ty:1,tz:-1260-4*Math.cos(a),fov:60};
+    const top=aimWithPitch(cam,Math.PI/2);
+    assert.equal(top.x,top.tx);assert.equal(top.z,top.tz);assert.ok(top.ty>top.y);
+    const right=cameraRight([0,1,0],top.viewHeading);
+    assert.ok(Math.abs(right[0]-Math.cos(a))<1e-8&&Math.abs(right[2]-Math.sin(a))<1e-8);
+    const project=projectStreetView(top,2,()=>0),aim=project({x:cam.x,y:36,z:cam.z},0);
+    assert.equal(aim.x,.5);assert.equal(aim.y,.5);
+    assert.ok(project({x:cam.x+right[0],y:36,z:cam.z+right[2]},0).x>.5);
+    const down=aimWithPitch(cam,-Math.PI/2);
+    assert.equal(down.x,down.tx);assert.equal(down.z,down.tz);assert.ok(down.ty<down.y);
+    const back=aimWithPitch(cam,1.52);
+    assert.ok(Math.abs(Math.atan2(back.tx-back.x,back.z-back.tz)-a)<1e-8);
+  }
+});

@@ -2,9 +2,9 @@
 // Speed is the normal change in velocity (m/s). The bumper absorbs a parking
 // tap. Above this, depth grows faster than speed; the body mesh takes the
 // square root of this value to convert absorbed energy to displacement.
-export const bumperAllowance = 3.3;
-const crushAtSpeed = speed => Math.min(1, (Math.max(0, speed - bumperAllowance) / 21.5) ** 2.4);
-const wearAtSpeed = speed => Math.min(.88, .7 * (Math.max(0, speed - 8) / 18) ** 2);
+export const bumperAllowance = 2.8;
+const crushAtSpeed = speed => Math.min(1, (Math.max(0, speed - bumperAllowance) / 20.5) ** 2.05);
+const wearAtSpeed = speed => Math.min(.92, .86 * (Math.max(0, speed - 5.3) / 18) ** 1.65);
 
 // Hitting metal which is already indented at low speed does little more work.
 // A faster second impact can reach deeper into the same crumple zone.

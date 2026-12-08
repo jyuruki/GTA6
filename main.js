@@ -1,11 +1,11 @@
-import {initializeWorldProgress,openProgressStorage,progressKeys,clearWorldProgress,readResetStamp,resetStampKey} from './save-slots.js';
+import {freePlaySlot,initializeWorldProgress,openProgressStorage,progressKeys,clearWorldProgress,readResetStamp,resetStampKey} from './save-slots.js';
 import {createCampaignCinema} from './campaign-cinema.js';
 import {bindMapGestures} from './map-gestures.js';
 import {dispatches} from './courier.js';
 import {legacyDoor,legacyPlacement} from './legacy-sites.js';
 import {createWalkableWorld} from './walkable-world.js';
 import {remainingTrail} from './hike-navigation.js';
-import {aimWithPitch,verticalLook,horizontalLook,lookReversed,setLookReversed} from './look-controls.js';
+import {lookLimit,aimWithPitch,verticalLook,horizontalLook,lookReversed,setLookReversed} from './look-controls.js';
 import {bindDirectory,venueNames} from './venue-directory.js';
 import {photoWalkRoute} from './photo-route.js';
 import {createStormWatch} from './storm-watch.js';
@@ -129,7 +129,7 @@ hud.onpointermove=e=>{
    drag.moved=true;combatFocus=meleePartner=null;
  }
  orbit+=horizontalLook(e.clientX-drag.x,.009);
- orbitPitch=clamp(orbitPitch+verticalLook(e.clientY-drag.y,.005),-.92,.94);
+ orbitPitch=clamp(orbitPitch+verticalLook(e.clientY-drag.y,.005),-lookLimit,lookLimit);
  orbitGrace=2.6;drag.x=e.clientX;drag.y=e.clientY;
 };
 hud.onpointerup=e=>{
@@ -453,7 +453,7 @@ function pumpSite(){
 }
 function roomDoor(kind){return typeof kind==='object'?kind.threshold:legacyDoor(world,kind)}
 function storyMeeting(kind){return game.storyRoom===kind}
-function apartmentLocked(){return game.completed===0&&!storyMeeting('apartment')}
+function apartmentLocked(){return !freePlaySlot&&game.completed===0&&!storyMeeting('apartment')}
 function visiting(crossing=false){
  if(game.vehicle||game.recoveringFromImpact)return null;
  const venue=localVenue();if(venue&&dist(game.player,venue.threshold)<3.5)return [venue,false];
@@ -467,7 +467,7 @@ function visiting(crossing=false){
    }
  }
  if(game.missionActive||game.sideActive||gear.active||garage)return null;
- for(const [id,key] of [['hearts','club'],['bayside','apartment']]){const p=world.places.find(q=>q.id===id),d=legacyDoor(world,key);if(p&&(dist(game.player,p)<9.5||(d&&dist(game.player,d)<3.5))&&(id!=='bayside'||game.completed>0))return [key,false]}return null}
+ for(const [id,key] of [['hearts','club'],['bayside','apartment']]){const p=world.places.find(q=>q.id===id),d=legacyDoor(world,key);if(p&&(dist(game.player,p)<9.5||(d&&dist(game.player,d)<3.5))&&(id!=='bayside'||freePlaySlot||game.completed>0))return [key,false]}return null}
 function approachRoom(kind,objective){
  const door=roomDoor(kind);if(!door||game.vehicle||overlay)return;
  if(kind==='apartment'&&apartmentLocked()){info('Bayside Apartment · The front door is locked.');return}
@@ -543,7 +543,7 @@ async function goInside(kind,objective,resume=null){
    }
    const {enterInterior}=await import('./interior.js');if(enteringRoom!==request)return;audio.stopVoice();
    const available=kind==='hotel'?(!game.sideActive||game.valetActive):kind==='marina'?(!game.sideActive||game.marinaActive):true;
-   const canRest=()=>kind==='apartment'&&game.completed>0&&!game.missionActive&&!game.sideActive&&!gear.active&&!garage;
+   const canRest=()=>kind==='apartment'&&(freePlaySlot||game.completed>0)&&!game.missionActive&&!game.sideActive&&!gear.active&&!garage;
    indoorHUD=enterInterior(kind,done=>{
      audio.stopVoice();refresh();
      if(done==='goneFishing'){if(game.canStartFishing)joinFishing();return}
@@ -570,8 +570,8 @@ function currentAim(){return {...combatView,heading:yaw+orbit,pitch:orbitPitch,f
 function combatAction(kind){
  if(overlay||!(kind==='fire'||kind==='reload'?game?.canShoot:game?.canFight))return;
  if(kind!=='reload')indoorHUD?.interrupt();
- audio.unlock();const view=currentAim(),melee=kind==='punch'||kind==='heavy';
- const opponent=melee?gear.meleeTarget(view,kind==='heavy'):null;
+ audio.unlock();const view=currentAim(),melee=kind==='melee';
+ const opponent=melee?gear.meleeTarget(view):null;
  const used=kind==='reload'?gear.reload():gear[kind](view);
  if(!used&&kind==='fire')return;
  if(used&&opponent){meleePartner=opponent;framePartnerUntil=game.time+2.7}
@@ -579,8 +579,15 @@ function combatAction(kind){
  lastSightCheck=-1;refresh();
 }
 for(const id of ['shoot','driveShoot'])$(id).onclick=e=>{if(e.detail===0)combatAction('fire')};
-$('punch').onclick=()=>combatAction('punch');
-$('heavy').onclick=()=>combatAction('heavy');$('reload').onclick=()=>combatAction('reload');
+function changeWeapon(id){
+ if(!gear||!game.canFight)return;
+ const options=gear.owned;
+ const next=id||options[(options.indexOf(gear.equipped)+1)%options.length];
+ if(!next||!options.includes(next))return;
+ gear.choose(next);combatFocus=null;lastSightCheck=-1;info(gear.stock[next].name);
+}
+$('punch').onclick=()=>combatAction('melee');
+$('cycleWeapon').onclick=()=>changeWeapon();$('reload').onclick=()=>combatAction('reload');
 function switchCharacter(){
  if(!game?.canSwitchCharacter)return false;
  if(game.interior&&!detachIndoor())return false;
@@ -615,6 +622,9 @@ function counterMenu(){
  const row=$('menuItems');row.replaceChildren();
  const balance=()=>Math.floor(game.cash);
  setText('menuStatus',game.protagonist+' · $'+balance());
+ if(gear.stage==='shop'&&gear.owned.includes('moreland')){
+   button(row,'Collect Moreland 850 for Gear Up',()=>{if(gear.purchase('moreland')){closeAll();info('The Kingfishers are outside.')}});
+ }
  for(const k of gear.owned){
    const w=gear.stock[k];
    const b=button(row,'',()=>{
@@ -626,7 +636,7 @@ function counterMenu(){
    b.disabled=balance()<w.boxPrice;
  }
  for(const [k,w] of Object.entries(gear.stock)){
-   if(gear.owned.includes(k))continue;
+   if(gear.owned.includes(k)||w.price===undefined)continue;
    const b=button(row,w.name+' · $'+w.price,()=>{
      if(!gear.purchase(k))return;
      if(gear.stage==='encounter'){closeAll();info('The Kingfishers are outside.');return}
@@ -701,7 +711,7 @@ function showActivities(){
    if(world.oceanHotel)button(row,'Late Checkout · Palm Court Hotel',trackHotel);
    if(world.keyLento){button(row,'Low Tide · Boat Yard',trackMarina);button(row,'Gone Fishing · Key Lento',()=>markStateFishing())}
    button(row,'Just a Scratch',startGarage);
-   button(row,'Gear Up',()=>{if(game.cash<350&&!gear.complete){setText('menuStatus','Andrew’s stock starts at $350.');return}markContact('gear')});
+   button(row,'Gear Up',()=>{if(game.cash<350&&!gear.complete&&gear.owned.length===1){setText('menuStatus','Andrew’s stock starts at $350.');return}markContact('gear')});
    button(row,'Coast Cab',()=>markContact('cab'));
  }
  if(!game.missionActive&&!game.sideActive&&!gear.active&&!garage){
@@ -730,8 +740,12 @@ function markStateFishing(){
  clearWaypoint();const dock=world.places.find(p=>p.id==='keyquay');if(!dock)return;
  choosePin(dock,dock);fishingTracked=true;routeAt=0;closeAll();info('Meet Cal on foot at Key Lento’s marina office or Slip 1.');
 }
-function loadoutMenu(){const r=page('Loadout',gear.ammo+' · Magazine / spare',playerPage);
- for(const k of gear.owned)button(r,(gear.equipped===k?'Equipped · ':'Equip · ')+gear.stock[k].name,()=>{gear.choose(k);loadoutMenu()});
+$('ammo').onclick=()=>{if(game.canFight){pauseAction();loadoutMenu('quick')}};
+function loadoutMenu(from){
+ const quick=from==='quick',back=quick?closeAll:playerPage;
+ const r=page('Loadout',gear.ammo+' · Magazine / spare',back);
+ for(const k of gear.owned)button(r,(gear.equipped===k?'Equipped · ':'Equip · ')+gear.stock[k].name,()=>{gear.choose(k);if(quick){lastSightCheck=-1;combatFocus=null;closeAll()}else loadoutMenu()});
+ if(quick){finishPage(r,back);return}
  const shop=gear.shop;
  if(shop)button(r,'Map nearest gun store · '+shop.name,()=>{
    closeAll();pinVenue(shop);routeAt=0;refresh();info('Waypoint · '+shop.name);
@@ -749,7 +763,8 @@ function menu(){
  overlay='menu';backPage=null;$('menu').dataset.page='pause';const row=$('menuItems');row.replaceChildren();
  setText('menuTitle',game.status==='failed'?'Checkpoint':'Paused');setText('menuStatus',game.status==='failed'?game.toast:game.district+' · '+game.protagonist);
  if(game.status==='failed'){button(row,'Retry checkpoint',()=>{game.act('retry');closeAll();if(game.interior)void resumeBuilding()},'strong');return}
- button(row,'Resume',closeAll,'strong');button(row,'Map',openMap);button(row,'Journal',journal);button(row,'Settings',settings);refresh();
+ button(row,'Resume',closeAll,'strong');button(row,'Map',openMap);button(row,'Journal',journal);button(row,'Settings',settings);
+ button(row,freePlaySlot?'Return to campaign':'Free play',()=>{game.save();location.assign(freePlaySlot?'./?play=story':'./?mode=free')});refresh();
 }
 function journal(){
  const activeJob=game.missionActive||game.sideActive?game.missionTitle:garage?'Just a Scratch':gear.active?'Gear Up':'';
@@ -783,12 +798,12 @@ function settings(){
 }
 function quickActions(){
  // These are the same offers and actions currently available on the HUD.
- const choices=['pumpFuel','dockFishing','hotelOffer','marinaOffer','fieldCamera','surrender','hudAutoDrive','venueRadarMode']
+ const choices=['pumpFuel','dockFishing','hotelOffer','marinaOffer','fieldCamera','surrender','hudAutoDrive','ammo','venueRadarMode']
    .map($).filter(el=>el&&!el.hidden&&!el.disabled);
  pauseAction();
  const row=page('Quick actions','',closeAll);
  for(const el of choices){
-   const label=el.id==='venueRadarMode'?el.getAttribute('aria-label'):el.textContent.trim()||el.getAttribute('aria-label');
+   const label=el.id==='venueRadarMode'||el.id==='ammo'?el.getAttribute('aria-label'):el.textContent.trim()||el.getAttribute('aria-label');
    button(row,label,()=>{closeAll();el.click()});
  }
  finishPage(row,closeAll);
@@ -797,12 +812,12 @@ function showHelp(){
  const r=page('Controls','',settings);
  for(const [name,text] of [
    ['Controller · driving','Left stick steers. RT / R2 accelerates. LT / L2 brakes and reverses. B / Circle is the handbrake. Click the left stick for the horn or anchor. D-pad right toggles auto-drive. Move the right stick to look around or click it to recenter.'],
-   ['Controller · on foot','Move with the left stick. Hold LB / L1 to sprint, or click the left stick while moving. A / Cross interacts, enters or exits a vehicle. Y / Triangle talks. RT / R2 fires, LT / L2 guards, RB / R1 punches, B / Circle uses a heavy strike and X / Square reloads. In a car, RB / R1 fires.'],
+   ['Controller · on foot','Move with the left stick. Hold LB / L1 to sprint, or click the left stick while moving. A / Cross interacts, enters or exits a vehicle. Y / Triangle talks. RT / R2 fires, LT / L2 guards, RB / R1 performs melee combos, B / Circle cycles weapons and X / Square reloads. In a car, RB / R1 fires.'],
    ['Controller · navigation','Menu / Options pauses. View / Create opens the map. In the atlas, move the cursor with the left stick, pan with the right stick, pin with A / Cross, browse Places with X / Square and zoom with the bumpers. In menus, use the D-pad to select, A / Cross to confirm and B / Circle to go back.'],
    ['Controller · shortcuts','D-pad up opens available actions, including fuel and the field camera. D-pad down switches character. D-pad left cycles the car radio. During a cutscene, A / Cross advances the dialogue and Y / Triangle skips a directed scene.'],
    ['Driving','Steer with the arrows. Hold the tall pedal to accelerate or the wide pedal to brake and reverse. The lever is the handbrake.'],
    ['On foot','Stop and use the action button to get out. Move with the stick and hold Run to sprint. Drag the scenery to look around.'],
-   ['On-foot actions','Tap a person to aim, or drag the sight onto them. Hold Shoot or F while moving to keep firing. Hold the stick with one thumb and Shoot with the other. Reload with R. Up close, tap Punch (Q) in succession for a combination, or Heavy (J) for a stronger strike. Punch becomes Stomp beside a fallen opponent. Hold Guard (G) to block. Surrender (H) appears when an officer approaches on foot. Use Talk (T) beside a resident to hear what they’re doing.'],
+   ['On-foot actions','Tap a person to aim, or drag the sight onto them. Hold Shoot or F while moving to keep firing. Hold the stick with one thumb and Shoot with the other. Reload with R. Tap Melee (Q) repeatedly for a combo. The same button switches to Stomp at a grounded opponent. Weapon (Z) cycles your loadout. Keys 1–8 select directly. Hold Guard (G) to block. Surrender (H) appears when an officer approaches on foot. Use Talk (T) beside a resident to hear what they’re doing.'],
    ['Navigation','Tap the minimap, then touch a road or choose Places to mark a destination. Auto-drive follows the route in a road vehicle. Any driving input takes over.'],
    ['Keyboard','WASD or arrows move. Space sprints or applies the handbrake. E interacts, F shoots on foot or sounds the horn in a car, X fires the sidearm while driving, V switches characters, M opens the map, and Esc goes back.']
  ]){const el=document.createElement('p');el.className='log';const title=document.createElement('b'),sub=document.createElement('small');title.textContent=name;sub.textContent=text;el.append(title,sub);r.append(el)}
@@ -849,7 +864,7 @@ function showLog(){
 function confirmRestart(back){
  const row=page('Start a new game?','',back);
  const message=document.createElement('p');message.className='episodeEntry';
- message.textContent='Starting over erases your saved missions, money, inventory and activities across Leonida.';
+ message.textContent=freePlaySlot?'Start Free play again with a fresh loadout, vehicle and wallet?':'Start the campaign again at Ocean Beach? This erases your campaign missions, money and inventory.';
  row.append(message);
  const cancel=button(row,'Keep playing',back,'strong');cancel.focus();
  button(row,'Start over',restart);
@@ -862,7 +877,7 @@ function restart(){
  try{clearWorldProgress(storage)}catch{setText('menuStatus','The browser could not reset this save.');return}
  restarting=true;active=false;enteringRoom=null;doorApproach=null;
  clearInput();audio.stopVoice();detachIndoor(false);game.destroy(true);
- location.replace('./?play=story');
+ location.replace(freePlaySlot?'./?mode=free':'./?play=story');
 }
 function discardOldSession(){
  if(restarting||readResetStamp()===openedStamp)return;
@@ -875,16 +890,17 @@ window.addEventListener('pageshow',event=>{if(event.persisted)discardOldSession(
 function titleScreen(){
  overlay='';backPage=null;visible('home',true);
  visible('newGame',game.canContinue);
- setText('storyText',game.canContinue?'Continue':'Start game');refresh();
+ setText('storyText',game.canContinue?'Continue campaign':'Start campaign');refresh();
 }
 function home(){
  game.save?.();
+ if(freePlaySlot){location.assign('./');return}
  clearInput();active=false;overlay='';journalMarker=null;clearWaypoint();visible('home',true);
  titleScreen();
 }
 function start(){
  if(!game)return;audio.unlock();active=true;overlay='';clearWaypoint();cam=null;orbit=orbitPitch=0;routeAt=0;clearInput();
- game.start('story');
+ game.start(freePlaySlot?'free':'story');
  selectInventory();
  // Older saves could lock a forecast from the old menu. Natural fronts now resume in place.
  if(game.weather.mode!=='auto')game.setWeather('auto');
@@ -909,6 +925,7 @@ async function enterGame(){
  start();await resumeBuilding();applySharedDestination();
 }
 $('story').onclick=enterGame;
+$('freePlay').onclick=()=>location.assign('./?mode=free');
 $('hotelOffer').onclick=trackHotel;
 $('marinaOffer').onclick=trackMarina;$('dockFishing').onclick=joinFishing;
 function goBack(){
@@ -937,7 +954,7 @@ window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){tit
  if(k==='escape'){goBack();return}if(k==='m'){if(overlay==='floorplan')indoorHUD?.closePanel();else if(overlay==='atlas')closeMap();else if(!overlay||overlay==='menu')openMap();return}
  if(overlay)return;
  if(game.autoDriving&&['a','d','s','w','arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)){game.stopAutoDrive('Manual driving');localNoticeUntil=0;routeAt=0;refresh()}
- if(game.status==='scene'){if(k===' '||k==='enter'||k==='e')advance();return}if(game.status==='play'){if(k==='t')converse();if(k==='h')surrender();if(k==='e')interact();if(k==='f')auxiliary();if(k==='q')combatAction('punch');if(k==='j')combatAction('heavy');if(k==='g')game.guard(true);if(k==='v')switchCharacter();if(k==='x'&&game.vehicle)combatAction('fire');if(k==='r'){if(game.vehicle){audio.cycle();info(audio.station)}else combatAction('reload')}}});
+ if(game.status==='scene'){if(k===' '||k==='enter'||k==='e')advance();return}if(game.status==='play'){if(k==='t')converse();if(k==='h')surrender();if(k==='e')interact();if(k==='f')auxiliary();if(k==='q')combatAction('melee');if(k==='z')changeWeapon();if(/^[1-8]$/.test(k)&&gear.owned[Number(k)-1])changeWeapon(gear.owned[Number(k)-1]);if(k==='g')game.guard(true);if(k==='v')switchCharacter();if(k==='x'&&game.vehicle)combatAction('fire');if(k==='r'){if(game.vehicle){audio.cycle();info(audio.station)}else combatAction('reload')}}});
 window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys.delete(k);if(k==='g')game?.guard(false)});
 document.querySelector('#scene').addEventListener('click',e=>{if(e.target.id==='scene'&&!game.scene?.direction)advance()});
 document.addEventListener('visibilitychange',()=>{
@@ -1001,13 +1018,13 @@ function pollController(now,dt){
  if(pad.pressed('rs')){yaw=game.player.a;orbit=orbitPitch=0;orbitGrace=2.6;cam=null}
  if(pad.lookX||pad.lookY){
    combatFocus=meleePartner=null;
-   orbit+=horizontalLook(pad.lookX,dt*2.65);orbitPitch=clamp(orbitPitch+verticalLook(pad.lookY,dt*1.65),-.92,.94);orbitGrace=2.6;
+   orbit+=horizontalLook(pad.lookX,dt*2.65);orbitPitch=clamp(orbitPitch+verticalLook(pad.lookY,dt*1.65),-lookLimit,lookLimit);orbitGrace=2.6;
  }
  const guarding=!vehicle&&pad.held('lt');
  if(guarding!==controllerGuard){controllerGuard=guarding;game.guard(guarding||held.has('guard')||keys.has('g'))}
  if(!vehicle&&pad.pressed('west'))combatAction('reload');
- if(!vehicle&&pad.pressed('east'))combatAction('heavy');
- if(pad.pressed('rb'))combatAction(vehicle?'fire':'punch');
+ if(!vehicle&&pad.pressed('east'))changeWeapon();
+ if(pad.pressed('rb'))combatAction(vehicle?'fire':'melee');
  if(!vehicle&&pad.pressed('rt'))combatAction('fire');
  controllerFrame=pad;
 }
@@ -1088,14 +1105,14 @@ function refresh(){
  visible('aux',!foot&&!game.boarding);
  if($('aux').dataset.name!==aux){icon('aux',aux);$('aux').dataset.name=aux;$('aux').setAttribute('aria-label',moor?'Anchor':'Sound horn')}
  visible('surrender',game.canSurrender&&!game.surrendering);
- visible('driveShoot',!!game.vehicle&&game.canShoot);visible('footActions',game.canFight&&!game.surrendering);$('reload').disabled=!gear.canReload;
+ visible('driveShoot',!!game.vehicle&&game.canShoot);visible('footActions',game.canFight&&!game.surrendering);visible('cycleWeapon',gear.owned.length>1);$('reload').disabled=!gear.canReload;
  hud.classList.toggle('boarding',game.boarding);
  setText('keyboard',controllerMode?(controllerType==='playstation'?'Create / Share  Map     Options  Pause     ↑  Quick actions':'View  Map     Menu  Pause     ↑  Quick actions'):
-   foot?'WASD Move   E Interact   Q Punch / Stomp   J Heavy   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD Drive   E Interact   F Horn   X Shoot   V Switch   M Map');
+   foot?'WASD Move   E Interact   Q Melee   Z Weapon   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD Drive   E Interact   F Horn   X Shoot   V Switch   M Map');
  setText('toast',performance.now()<localNoticeUntil?localNotice:game.toast||'');
  const target=custom||game.target;if(routeAt<=clock||foot&&hike&&target===hike.lookout){path=travelPath(target);routeAt=clock+.55}
  setText('navStep',cue?'':game.autoDriving&&game.autoDriveStatus?game.autoDriveStatus:target?navigation():'');
- setText('ammo',foot||game.time-lastFire<2?gear.ammo:'');maps.drawMini(game,path,custom||null);
+ $('ammo').disabled=!game.canFight||gear.owned.length<2;setText('ammo',foot||game.time-lastFire<2?gear.ammo:'');maps.drawMini(game,path,custom||null);
 }
 function camera(dt,scene){
  const p=game.player,v=Math.abs(p.speed),isCar=!!game.vehicle;
@@ -1156,13 +1173,17 @@ function updateSight(camera){
    reticle.hidden=readout.hidden=true;sighted=combatFocus=combatView=null;lastSightCheck=-1;return;
  }
  const aspect=innerWidth/innerHeight,project=projectStreetView(camera,aspect,world.heightAt);
- combatView={project,aspect,cameraPitch:Math.atan2(camera.ty-camera.y,Math.hypot(camera.tx-camera.x,camera.tz-camera.z))};
+ combatView={project,aspect,camera, cameraPitch:Math.atan2(camera.ty-camera.y,Math.hypot(camera.tx-camera.x,camera.tz-camera.z))};
  if(game.vehicle&&!combatFocus&&game.time-lastFire>1.2){reticle.hidden=readout.hidden=true;sighted=null;return}
  if(clock-lastSightCheck>.085||lastSightCheck<0){
    const view=currentAim();
    sighted=gear.aim(view);
    if(!game.vehicle)setText('punch',gear.meleeLabel(view));
    lastSightCheck=clock;
+ }
+ if(!game.vehicle&&gear.equipped==='launcher'){
+   reticle.hidden=false;reticle.style.left=reticle.style.top='50%';
+   reticle.classList.remove('acquired','hit');readout.hidden=true;return;
  }
  const impact=game.lastImpact;
  const target=sighted||(impact?.actor);
@@ -1221,8 +1242,15 @@ function drawFrame(now){
   }else if(!overlay){sceneClock+=Math.min(frameSeconds,.75)}
   if(!overlay||overlay==='photo'||hudTime<=0){
    const people=game.streetActors().concat(gear.people);
+   if(!sc&&!game.vehicle){
+     const i=people.findIndex(p=>p.lead===game.protagonist);
+     if(i>=0){
+       const p=people[i],carry=gear.equipped!=='sidearm'&&!p.carryParcel&&!p.swimming&&(!p.pose||p.pose==='idle'||p.pose==='walk');
+       people[i]={...p,weapon:gear.equipped,pose:carry?'carryArms':p.pose};
+     }
+   }
    const goal=meetingGoal()||venueDoorGoal()||pin||hikeGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
-   frame.airUnits=game.policeAir;
+   frame.airUnits=game.policeAir;frame.sky=game.sky;
    frame.rooms=walkableWorld.visible(game,clock);
    if(game.interior){
      const here=frame.rooms.find(r=>(r.site.id||r.site)===game.interior.id&&(r.place.id||'entry')===game.interior.section);
@@ -1287,7 +1315,7 @@ async function initialize(){
   const wildlife=await import('./wilderness-fauna.js');
   fauna=wildlife.createWildernessFauna(world);animalTriangles=wildlife.animalTriangles;
 
-  game=createGame(world,{event:gameEvent,storyAvailable:()=>!gear?.active&&!garage});maps=createMaps(world,$('mini'),$('bigmap'));
+  game=createGame(world,{freePlay:freePlaySlot,event:gameEvent,storyAvailable:()=>!gear?.active&&!garage});maps=createMaps(world,$('mini'),$('bigmap'));
   if(fallback){const c=document.createElement('canvas');c.id='world';$('world').replaceWith(c);aerial=createAerial(c,world,maps)}
   if(!fallback){
     watch=createStormWatch(world,game,{
@@ -1307,7 +1335,7 @@ async function initialize(){
   garagePlace=world.places.find(p=>p.id==='garage');
   listPlaces();setText('loadstatus','');titleScreen();$('story').disabled=false;
   bindVenueMapControls(world,maps,{open:openMap,select:marker=>{if(marker.kind==='story'||marker.kind==='storyChoice')selectStoryPin(marker);else pinVenue(marker)},refresh,redraw:mapPaint});
-  if(new URLSearchParams(location.search).get('play')==='story')await enterGame();
+  if(freePlaySlot||new URLSearchParams(location.search).get('play')==='story')await enterGame();
   nextFrame(drawFrame)
  }catch(err){console.error(err);setText('loadstatus','The city could not start. Tap here to reload.');$('loadstatus').onclick=()=>location.reload()}
 }

@@ -64,7 +64,8 @@ export function visitAirSupport(units,eye,triangle){
     }
     if(Math.hypot(u.x-eye[0],u.y-eye[1],u.z-eye[2])>far)continue;
     const c=Math.cos(u.a),s=Math.sin(u.a);
-    const p=([x,y,z])=>[u.x+c*x-s*z,u.y+y+.09,u.z+s*x+c*z];
+    const cr=Math.cos(u.roll||0),sr=Math.sin(u.roll||0);
+    const p=([x,y,z])=>{const right=cr*x-sr*y;return [u.x+c*right-s*z,u.y+sr*x+cr*y+.09,u.z+s*right+c*z]};
     for(const [a,b,c,col,mat] of hull)triangle(p(a),p(b),p(c),col,mat);
     const blade=(a,b,c,d,col)=>{const vs=[a,b,c,d].map(p);triangle(vs[0],vs[2],vs[1],col);triangle(vs[0],vs[3],vs[2],col);triangle(vs[0],vs[1],vs[2],col);triangle(vs[0],vs[2],vs[3],col)};
     for(let i=0;i<4;i++){

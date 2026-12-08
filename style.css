@@ -166,8 +166,8 @@
 
 .publicVenue .floorSheet header>div{flex:1;min-width:0}
 
-#footActions{position:absolute;right:max(var(--pad),env(safe-area-inset-right));bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 79px);display:grid;grid-template-columns:repeat(3,minmax(48px,auto));grid-template-areas:"punch heavy guard" "shoot shoot reload";gap:5px}
-#punch{grid-area:punch}#heavy{grid-area:heavy}#guard{grid-area:guard}#shoot{grid-area:shoot}#reload{grid-area:reload}
+#footActions{position:absolute;right:max(var(--pad),env(safe-area-inset-right));bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 79px);display:grid;grid-template-columns:repeat(3,minmax(48px,auto));grid-template-areas:"punch weapon guard" "shoot shoot reload";gap:5px}
+#punch{grid-area:punch}#cycleWeapon{grid-area:weapon}#guard{grid-area:guard}#shoot{grid-area:shoot}#reload{grid-area:reload}
 #footActions .fightBtn{min-width:48px;height:44px;padding:0 8px;border-radius:12px;color:#f9f3e7;font-size:12px;font-weight:650;background:#262831e8;border:1px solid #ffffff42}
 #footActions .shootBtn{background:#975044eb;border-color:#eeae90;color:white}
 #footActions .pressed{background:#716b58}
@@ -179,7 +179,7 @@
 #targetHealth{display:block;height:100%;background:#ff987e;transition:width .12s}
 #hud.boarding .touch{visibility:hidden}
 @media(orientation:portrait){#hud.onfoot #context{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 192px)}}
-@media(pointer:fine) and (min-width:850px){#footActions{bottom:var(--pad);grid-template-columns:repeat(5,auto);grid-template-areas:"punch heavy guard shoot reload"}}
+@media(pointer:fine) and (min-width:850px){#footActions{bottom:var(--pad);grid-template-columns:repeat(5,auto);grid-template-areas:"punch weapon guard shoot reload"}}
 
 #surrender{pointer-events:auto;min-height:38px;margin:0;background:#533f3b;color:#fff1cf}
 

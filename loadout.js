@@ -1,12 +1,10 @@
+import {weapons as stock} from './armory.js';
 import {progressKeys,openProgressStorage} from './save-slots.js';
 // The shop, ammunition and optional encounter all use the same loadout.
 
 export const salesCounter={x:0,z:-.98},clerkPosition={x:0,z:-3.46};
-const stock={
- sidearm:{name:'Sidearm',capacity:12,price:0,box:36,boxPrice:25},
- moreland:{name:'Moreland 850',capacity:6,price:350,box:18,boxPrice:25},
- mediator:{name:'Mediator',capacity:18,price:450,box:54,boxPrice:25}
-};
+
+const weaponIds=Object.keys(stock);
 const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createLoadout(game,world,notice){
  const owner=game.protagonist,storage=openProgressStorage(),inventoryKey=progressKeys.loadout(owner);
@@ -57,7 +55,7 @@ export function createLoadout(game,world,notice){
  function start(){if(!counter)return;stage='shop';save();notice('Meet Andrew at Chuck’s Tackle & Shot in Key Lento.')}
  function stop(){stage='';enemies=[];save()}
  function purchase(kind){
-  if(!storeRange()||!staffed())return false;const spec=stock[kind];if(!spec)return false;
+  if(!storeRange()||!staffed())return false;const spec=stock[kind];if(!spec||(!unlocked.has(kind)&&spec.price===undefined))return false;
   if(!unlocked.has(kind)){if(game.cash<spec.price){notice('You need $'+spec.price+' for the '+spec.name+'.');return false}game.cash-=spec.price;unlocked.add(kind)}
   equipped=kind;reloading=0;
   if(stage==='shop'&&kind!=='sidearm'){stage='encounter';spawn()}
@@ -65,6 +63,12 @@ export function createLoadout(game,world,notice){
  }
  const weapon=()=>game.vehicle?'sidearm':equipped;
  let reloadWeapon=null,reloadTravel=null;
+ function grantFreePlayKit(){
+  if((!game.freePlaySlot&&!(game.completed>=2))||unlocked.size===weaponIds.length)return;
+  for(const key of weaponIds)unlocked.add(key);
+  save();
+ }
+ grantFreePlayKit();
  function reload(){
   const k=weapon();
   if(reloading||!game.canShoot||rounds[k]===stock[k].capacity)return false;
@@ -84,12 +88,13 @@ export function createLoadout(game,world,notice){
   if(!game.fireWeapon(k,view,enemies))return false;
   rounds[k]--;resolveEncounter();save();return true;
  }
- function punch(view,heavy=false){
-  if(reloading||!game.punch(view,enemies,heavy))return false;
+ function melee(view,kind='melee'){
+  if(reloading||!game.melee(view,enemies,kind))return false;
   resolveEncounter();return true;
  }
  function finish(msg){stage='';complete=true;enemies=enemies.filter(e=>e.down);game.save();save();notice('Gear Up complete · '+msg)}
  function tick(dt){
+  grantFreePlayKit();
   if(reloading&&(game.boarding||!game.canShoot||reloadTravel!==!!game.vehicle))reloading=0;
   if(reloading){reloading=Math.max(0,reloading-dt);if(!reloading){const k=reloadWeapon,n=Math.min(stock[k].capacity-rounds[k],reserve[k]);rounds[k]+=n;reserve[k]-=n;save()}}
   let settled=false;
@@ -117,7 +122,7 @@ export function createLoadout(game,world,notice){
   if(game.cash<w.boxPrice)return false;
   game.cash-=w.boxPrice;reserve[k]+=w.box;game.save();save();return true;
  }
- return {start,stop,fire,punch,owner,save,get canRepeatFire(){return !reloading&&(rounds[weapon()]>0||reserve[weapon()]>0)},candidates:()=>game.aimCandidates(enemies),heavy:view=>punch(view,true),meleeLabel:view=>game.meleeLabel(view,enemies),meleeTarget:(view,heavy)=>game.aimTarget(heavy?'heavy':'melee',view,enemies),reload,tick,purchase,restock,aim:view=>game.aimTarget(weapon(),view,enemies),get reloading(){return reloading>0},get canReload(){const k=weapon();return !reloading&&rounds[k]<stock[k].capacity&&reserve[k]>0},get active(){return !!stage},get complete(){return complete},get stage(){return stage},get owned(){return [...unlocked]},get equipped(){return equipped},
+ return {start,stop,fire,melee,punch:view=>melee(view,'punch'),owner,save,get canRepeatFire(){return !reloading&&(rounds[weapon()]>0||reserve[weapon()]>0)},candidates:()=>game.aimCandidates(enemies),heavy:view=>melee(view,'heavy'),meleeLabel:view=>game.meleeLabel(view,enemies),meleeTarget:(view,heavy)=>game.aimTarget(heavy?'heavy':'melee',view,enemies),reload,tick,purchase,restock,aim:view=>game.aimTarget(weapon(),view,enemies),get reloading(){return reloading>0},get canReload(){const k=weapon();return !reloading&&rounds[k]<stock[k].capacity&&reserve[k]>0},get active(){return !!stage},get complete(){return complete},get stage(){return stage},get owned(){return weaponIds.filter(k=>unlocked.has(k))},get equipped(){return equipped},
  get ammo(){if(reloading)return 'Reloading…';const k=weapon();return stock[k].name+'  '+rounds[k]+' / '+reserve[k]},get people(){return enemies},get inRange(){return storeRange()},get staffed(){return staffed()},get shop(){return shop()},
  spares(k){return reserve[k]??0},get target(){return stage==='shop'?(shop()?.door||counter):stage==='encounter'?nearest():null},
  get objective(){return stage==='shop'?'Go to Chuck’s in Key Lento. Get out and buy a longarm from Andrew.':'On foot, face the approaching Kingfishers and tap Shoot or press F. '+enemies.filter(e=>!e.down).length+' remaining.'},

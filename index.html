@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
-<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-4.1">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=965d72f3cfa4">
-<link rel="stylesheet" href="./story-interface.css?v=e7d718afb855">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-4.2">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=99449b5d8bc4">
+<link rel="stylesheet" href="./story-interface.css?v=81194540db63">
 <link rel="stylesheet" href="./gamepad-ui.css?v=db05f389c26f">
 </head>
 <body><main id="app">
@@ -16,17 +16,17 @@
 <div class="art"></div><div class="coverwash"></div>
 <header class="coverhead"><span class="brandmark" aria-hidden="true">LD</span><span>GTA VI FAN GAME</span></header>
 <section class="coverbody"><p class="kicker"><i></i>VICE CITY, LEONIDA</p><h1><span>Leonida</span><strong>Drive</strong></h1>
-<div class="launch"><button id="story" class="primary" disabled><span class="playicon"></span><span id="storyText">Start game</span></button><button id="newGame" class="glass" hidden>New game</button></div><p id="loadstatus" role="status">Loading Leonida…</p></section>
+<div class="launch"><button id="story" class="primary" disabled><span class="playicon"></span><span id="storyText">Start campaign</span></button><button id="freePlay" class="glass">Free play</button><button id="newGame" class="glass" hidden>New game</button></div><p id="loadstatus" role="status">Loading Leonida…</p></section>
 </div>
 <section id="hud" hidden aria-label="Game controls">
 <div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div><button id="pumpFuel" class="driveButton" hidden>Fill tank</button><button id="hotelOffer" class="driveButton" hidden>Track hotel job</button><button id="marinaOffer" class="driveButton" hidden>Track marina job</button><button id="dockFishing" class="driveButton" hidden>Gone Fishing · Cast off</button><button id="hudAutoDrive" class="driveButton" hidden>Auto-drive</button></div></div>
 <div class="hudtop"><button id="fieldCamera" class="iconbtn" aria-label="Open Storm Watch camera" title="Storm Watch camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="mapBtn" class="iconbtn" aria-label="Open map"></button><button id="pauseBtn" class="iconbtn" aria-label="Pause"></button></div>
-<div class="status"><button id="protag" class="switchLead" aria-label="Switch character"><span id="leadName"></span><span aria-hidden="true">⇄</span></button><span id="cash"></span><span id="ammo"></span><span id="heat" aria-label="Wanted level"></span><button id="surrender" class="driveButton" hidden>Surrender</button><span class="hp"><i id="health"></i></span></div>
+<div class="status"><button id="protag" class="switchLead" aria-label="Switch character"><span id="leadName"></span><span aria-hidden="true">⇄</span></button><span id="cash"></span><button id="ammo" aria-label="Choose weapon" type="button"></button><span id="heat" aria-label="Wanted level"></span><button id="surrender" class="driveButton" hidden>Surrender</button><span class="hp"><i id="health"></i></span></div>
 <button id="miniBtn" aria-label="Open road map"><canvas id="mini"></canvas><span id="region"></span></button>
 <div id="speedo"><b id="speed">0</b><span id="speedUnit">MPH</span><small id="carname"></small></div>
 <div id="context"><button id="talk" class="control ctx" hidden>Talk</button><button id="action" class="control ctx"></button><button id="driveShoot" class="control ctx" hidden>Shoot</button><button id="aux" class="control small" aria-label="Sound horn"></button></div>
 <div class="driving touch"><div id="steering"><button id="left" class="control" aria-label="Steer left"></button><button id="right" class="control" aria-label="Steer right"></button></div><div id="pedals"><button id="hand" class="control minor" aria-label="Handbrake"></button><button id="brake" class="control brake" aria-label="Brake or reverse"></button><button id="gas" class="control gas" aria-label="Accelerate"></button></div></div>
-<div id="footActions" aria-label="On-foot actions" hidden><button id="punch" class="control fightBtn">Punch</button><button id="heavy" class="control fightBtn" aria-label="Heavy strike">Heavy</button><button id="guard" class="control fightBtn" aria-label="Hold to guard">Guard</button><button id="shoot" class="control fightBtn shootBtn">Shoot</button><button id="reload" class="control fightBtn">Reload</button></div><i id="sight" aria-hidden="true" hidden></i><div id="damageReadout" hidden><span id="impactLabel"></span><span class="targetTrack"><i id="targetHealth"></i></span></div>
+<div id="footActions" aria-label="On-foot actions" hidden><button id="punch" class="control fightBtn">Melee</button><button id="cycleWeapon" class="control fightBtn" aria-label="Next weapon">Weapon</button><button id="guard" class="control fightBtn" aria-label="Hold to guard">Guard</button><button id="shoot" class="control fightBtn shootBtn">Shoot</button><button id="reload" class="control fightBtn">Reload</button></div><i id="sight" aria-hidden="true" hidden></i><div id="damageReadout" hidden><span id="impactLabel"></span><span class="targetTrack"><i id="targetHealth"></i></span></div>
 <div class="walking touch"><div id="stick" aria-label="Move"><i></i></div><button id="run" class="control gas">Run</button></div>
 <aside id="cueBoard" hidden><small id="cueWanted"></small><strong id="cueCard"></strong></aside>
 <div id="episodeResult" role="status" hidden><small id="resultLabel"></small><strong id="resultName"></strong><span id="resultDetail"></span></div>
@@ -67,18 +67,19 @@
 <script type="importmap">
 {
   "imports": {
-    "./actor-model.js": "./actor-model.js?v=5394fc6b7310",
+    "./actor-model.js": "./actor-model.js?v=626e4e59051e",
     "./airport-apron.js": "./airport-apron.js?v=c31cad951db8",
     "./airport-campus.js": "./airport-campus.js?v=2355a68c3f6e",
     "./airport-passengers.js": "./airport-passengers.js?v=4ae56993f272",
     "./aquarium-art.js": "./aquarium-art.js?v=16f0d25dbae2",
     "./aquarium-galleries.js": "./aquarium-galleries.js?v=c990452d957b",
+    "./armory.js": "./armory.js?v=cc95995bb015",
     "./atlas-cartography.js": "./atlas-cartography.js?v=5d5bb30a1347",
     "./autodrive.js": "./autodrive.js?v=f6ceec82f704",
     "./beach-frontage.js": "./beach-frontage.js?v=2e26a690e5b8",
     "./blood-effects.js": "./blood-effects.js?v=e78ca73551c5",
     "./bodywork.js": "./bodywork.js?v=21ebdb872f3f",
-    "./camera.js": "./camera.js?v=f50b4300e89f",
+    "./camera.js": "./camera.js?v=3559d23ccc4b",
     "./campaign-cinema.js": "./campaign-cinema.js?v=757c5324326a",
     "./campaign-stories.js": "./campaign-stories.js?v=8e38b464eabe",
     "./campus-distances.js": "./campus-distances.js?v=b9bf4a92dfcf",
@@ -94,10 +95,10 @@
     "./civic-venues.js": "./civic-venues.js?v=375b8bbbe70f",
     "./coastal-audio.js": "./coastal-audio.js?v=73634b1ae13b",
     "./collision-fragments.js": "./collision-fragments.js?v=c52eb51e1b82",
-    "./combat-view.js": "./combat-view.js?v=b49fe5cb3ecf",
+    "./combat-view.js": "./combat-view.js?v=d7deecd7faa9",
     "./courier.js": "./courier.js?v=39cc28bbb9bc",
     "./crew-conversation.js": "./crew-conversation.js?v=43db70fb1a07",
-    "./damage.js": "./damage.js?v=23dedfcb9de7",
+    "./damage.js": "./damage.js?v=042a0c52a306",
     "./destination-life.js": "./destination-life.js?v=f8bc19584cea",
     "./dialogue-audio.js": "./dialogue-audio.js?v=2c091905a6cd",
     "./doorway-input.js": "./doorway-input.js?v=1b5061dd8230",
@@ -116,15 +117,15 @@
     "./hotel-luggage.js": "./hotel-luggage.js?v=3d0f4a562b64",
     "./hotel-presentation.js": "./hotel-presentation.js?v=897a9ab8b4b3",
     "./human-appearance.js": "./human-appearance.js?v=9b6fc28997ed",
-    "./human-combat-motion.js": "./human-combat-motion.js?v=141e6679e219",
+    "./human-combat-motion.js": "./human-combat-motion.js?v=bb75bb3be917",
     "./interior.js": "./interior.js?v=8622030f623a",
     "./key-lento-job.js": "./key-lento-job.js?v=0ce466a76c18",
     "./key-lento-waterfront.js": "./key-lento-waterfront.js?v=bc0d1550c982",
     "./lane-arrow.js": "./lane-arrow.js?v=020ef2be805b",
     "./legacy-sites.js": "./legacy-sites.js?v=3d150cf7fa48",
-    "./loadout.js": "./loadout.js?v=7a98965a7c3d",
-    "./look-controls.js": "./look-controls.js?v=aff1dbba55c5",
-    "./main.js": "./main.js?v=5df4ea211563",
+    "./loadout.js": "./loadout.js?v=296d494f3fd6",
+    "./look-controls.js": "./look-controls.js?v=2f09fd297426",
+    "./main.js": "./main.js?v=77d8d7769ff1",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=bc3b47b166de",
@@ -138,30 +139,33 @@
     "./ocean-hotel.js": "./ocean-hotel.js?v=c49de5bddeb8",
     "./passing-corridor.js": "./passing-corridor.js?v=56562b4d578d",
     "./photo-route.js": "./photo-route.js?v=98c74aa1f468",
-    "./physics.js": "./physics.js?v=5b09b9cd40e1",
-    "./police-air.js": "./police-air.js?v=58d2d806d1ff",
-    "./police-dispatch.js": "./police-dispatch.js?v=9211322a7c23",
+    "./physics.js": "./physics.js?v=4983b661a748",
+    "./police-air.js": "./police-air.js?v=1e55930df39f",
+    "./police-dispatch.js": "./police-dispatch.js?v=d2fcbc6e1078",
     "./police-fire.js": "./police-fire.js?v=b5677867e6d2",
     "./police-search.js": "./police-search.js?v=dcf593ae0dd0",
     "./regional-highways.js": "./regional-highways.js?v=16741b5b2b84",
-    "./render.js": "./render.js?v=3aa95818aac6",
-    "./response-models.js": "./response-models.js?v=13e435f36a50",
+    "./render.js": "./render.js?v=aad3cd46f840",
+    "./response-models.js": "./response-models.js?v=5063d8ed65af",
     "./road-lighting.js": "./road-lighting.js?v=d74219d97415",
     "./road-maneuver.js": "./road-maneuver.js?v=e3851a7e9f6a",
     "./road-markings.js": "./road-markings.js?v=0e0aa50ed86a",
     "./road-network.js": "./road-network.js?v=ff963ff71940",
+    "./road-prop-physics.js": "./road-prop-physics.js?v=40099a45dd4c",
     "./road-signals.js": "./road-signals.js?v=28ae68aaeb24",
-    "./roadside.js": "./roadside.js?v=7dc29670842c",
+    "./roadside.js": "./roadside.js?v=2a7374060029",
     "./room-actor.js": "./room-actor.js?v=dbcae128651e",
     "./room-mesh.js": "./room-mesh.js?v=02ef8b5fcf88",
     "./room-sight.js": "./room-sight.js?v=708acf0cefc2",
     "./room-street.js": "./room-street.js?v=dc5aedf4464b",
-    "./save-slots.js": "./save-slots.js?v=01c6cd2b361e",
+    "./save-slots.js": "./save-slots.js?v=7b5342598e08",
     "./service-livery.js": "./service-livery.js?v=c2c01e6a30ad",
     "./show-cues.js": "./show-cues.js?v=1043770d7988",
-    "./sim.js": "./sim.js?v=3cadf4dfc674",
-    "./software.js": "./software.js?v=1ab5fbdf4683",
-    "./sound.js": "./sound.js?v=c4c1bd499b2f",
+    "./sim.js": "./sim.js?v=c885a3b9c2c3",
+    "./sky-rockets.js": "./sky-rockets.js?v=97277aeeb988",
+    "./sky-traffic-art.js": "./sky-traffic-art.js?v=1b35a882cb6d",
+    "./software.js": "./software.js?v=2cfe9020465f",
+    "./sound.js": "./sound.js?v=fa1b5b926255",
     "./state-architecture.js": "./state-architecture.js?v=6127d31c7ce3",
     "./state-bridges.js": "./state-bridges.js?v=a3669a7cdad4",
     "./state-geography.js": "./state-geography.js?v=4e19c1649f64",
@@ -170,24 +174,24 @@
     "./state-north-county.js": "./state-north-county.js?v=c74dd6635f89",
     "./state-relief.js": "./state-relief.js?v=6dea534cc84e",
     "./state-roadbed.js": "./state-roadbed.js?v=c4c71f926b4c",
-    "./state-scenery.js": "./state-scenery.js?v=35492b1f3476",
+    "./state-scenery.js": "./state-scenery.js?v=2df646cda44e",
     "./state-story-sites.js": "./state-story-sites.js?v=1d0e9ca330ae",
     "./state-town-streets.js": "./state-town-streets.js?v=dd92340353f6",
     "./state-trails.js": "./state-trails.js?v=9d78ccaeb207",
-    "./state-world.js": "./state-world.js?v=ab3f22a20a4f",
+    "./state-world.js": "./state-world.js?v=716f578f159c",
     "./steam.js": "./steam.js?v=92f9daafa560",
     "./storm-sky.js": "./storm-sky.js?v=518afb28434b",
-    "./storm-watch.js": "./storm-watch.js?v=5889fdc0a76c",
+    "./storm-watch.js": "./storm-watch.js?v=73f9338c1947",
     "./story-contacts.js": "./story-contacts.js?v=8f268c583c69",
     "./story-map.js": "./story-map.js?v=4f47ef9634cf",
     "./story-voices.js": "./story-voices.js?v=80b5885563eb",
     "./street-cast.js": "./street-cast.js?v=f32a64e3a619",
-    "./street-combat.js": "./street-combat.js?v=209c8dd40334",
-    "./street-incidents.js": "./street-incidents.js?v=53120698fe53",
+    "./street-combat.js": "./street-combat.js?v=17d3363a0b7d",
+    "./street-incidents.js": "./street-incidents.js?v=a11fba08e304",
     "./street-life.js": "./street-life.js?v=c1dd04505ea2",
     "./surface-pose.js": "./surface-pose.js?v=84bb7049f846",
     "./traffic-approach.js": "./traffic-approach.js?v=129439a677a6",
-    "./traffic-flow.js": "./traffic-flow.js?v=4b936033b58c",
+    "./traffic-flow.js": "./traffic-flow.js?v=6ceac312dce4",
     "./traffic-stream.js": "./traffic-stream.js?v=a752257f3bce",
     "./valet-job.js": "./valet-job.js?v=263359f4094f",
     "./vehicle-boarding.js": "./vehicle-boarding.js?v=c9e8618ef46a",
@@ -205,7 +209,7 @@
     "./venue-sites.js": "./venue-sites.js?v=7bf036741051",
     "./venue-symbols.js": "./venue-symbols.js?v=acc0567485d1",
     "./venue-visit.js": "./venue-visit.js?v=bad2307e912f",
-    "./walkable-world.js": "./walkable-world.js?v=27f7f917a2a6",
+    "./walkable-world.js": "./walkable-world.js?v=ac96eed714d7",
     "./weather-audio.js": "./weather-audio.js?v=561607bbb5e7",
     "./weather-effects.js": "./weather-effects.js?v=e831bb8f4863",
     "./weather.js": "./weather.js?v=878315ddd57b",
@@ -233,4 +237,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=5df4ea211563"></script></body></html>
+<script type="module" src="./main.js?v=77d8d7769ff1"></script></body></html>

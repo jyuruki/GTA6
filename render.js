@@ -1,3 +1,5 @@
+import {visitSkyTraffic} from './sky-traffic-art.js';
+import {cameraRight} from './look-controls.js';
 import {ferryFilm} from './matinee-screen.js';
 import {createRoomMeshes} from './room-mesh.js';
 import {visitPoliceRound} from './police-fire.js';
@@ -1151,7 +1153,9 @@ export function createRenderer(canvas,buildWorld){
         movingVertices.set(point,n);movingVertices.set(normal,n+3);movingVertices.set(tint,n+6);movingVertices[n+9]=material;n+=10;
       }
     }
+    world.roadProps?.drawNear(eye[0],eye[2],260,triangle);
     visitAirSupport(frame.airUnits,eye,triangle);
+    visitSkyTraffic(frame.sky,eye,triangle);
     if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),triangle);
     for(const p of frame.fx||[]){
       if(p.type==='police-round')visitPoliceRound(p,heightAt,triangle);
@@ -1296,9 +1300,9 @@ export function createRenderer(canvas,buildWorld){
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     foliage?.update(f.cam.x,f.cam.z);
     const {cam}=f,eye=[cam.x,cam.y,cam.z],target=[cam.tx,cam.ty,cam.tz],forward=unit(sub(target,eye));
-    const right=unit(cross(forward,[0,1,0])),up=cross(right,forward);
+    const right=cameraRight(forward,cam.viewHeading),up=cross(right,forward);
     const fov=clamp(cam.fov||61,32,100),aspect=width/height;
-    const view=multiply(perspective(fov,aspect,.24,world.kind==='state'?6500:2700),lookAt(eye,target)),planes=clipPlanes(view);
+    const view=multiply(perspective(fov,aspect,.24,world.kind==='state'?6500:2700),lookAt(eye,target,up)),planes=clipPlanes(view);
     prepareMovingGeometry(f,eye,planes);
     const day=Number.isFinite(f.day)?f.day:.72;
     const elevation=-Math.cos(day*TAU),angle=(day-.5)*TAU;

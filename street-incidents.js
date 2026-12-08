@@ -1,4 +1,5 @@
 import {driverIdentity} from './vehicle-cabin.js';
+import {alignTrafficRoute} from './traffic-flow.js';
 // A roadside incident lasts in simulation time. Nearby walkers keep their regular
 // routes and resume them when the driver has had a look at the damage.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -39,13 +40,7 @@ export function createStreetIncidents(){
           delete v.incident;delete v.hazards;
           // A hit physically pushes the car beyond its previous point on the route.
           // Resume from that position so a bumper behind it cannot trap it in reverse.
-          const n=v.nav;
-          if(v.driver==='traffic'&&n?.from&&n.to){
-            const dx=n.to.x-n.from.x,dz=n.to.z-n.from.z,length=Math.hypot(dx,dz)||1;
-            const x=v.x-n.from.x,z=v.z-n.from.z;
-            n.t=Math.max(0,Math.min(n.edge.length,(x*dx+z*dz)/length));
-            n.lateralOffset=(-x*dz+z*dx)/length;
-          }
+          if(v.driver==='traffic')alignTrafficRoute(v);
         }
         if(s.driver){drivers.splice(drivers.indexOf(s.driver),1);changed=true}
         scenes.splice(i,1);continue;
@@ -59,7 +54,7 @@ export function createStreetIncidents(){
         d.pose=towardCurb<1?'idle':'watch';d.walk=towardCurb<1?2+time*5:0;
         continue;
       }
-      if(!v||time<s.start+1.7||time>=s.end-2||Math.abs(v.speed)>1.1)continue;
+      if(!v||v.impactMotion||time<s.start+1.7||time>=s.end-2||Math.abs(v.speed)>1.1)continue;
       const rx=Math.cos(v.a),rz=Math.sin(v.a),fx=Math.sin(v.a),fz=-Math.cos(v.a);
       const lateral=Math.max(2.2,(v.nav?.edge?.w||10)/2-(v.nav?.lateralOffset||2)+.65);
       // If the vehicle couldn't reach the outer lane, the driver stays inside.

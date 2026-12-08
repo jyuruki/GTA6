@@ -9,6 +9,15 @@ const along=(from,to)=>{
 const curb=(p,d,lane,run=0)=>({x:p.x-d.z*lane+d.x*run,z:p.z+d.x*lane+d.z*run});
 const maxLane=(edge,index)=>laneCenter(edge,Math.min(index||0,(edge.lanes||1)-1));
 
+export function alignTrafficRoute(v){
+  const n=v.nav;
+  if(!n?.from||!n.to)return;
+  const dx=n.to.x-n.from.x,dz=n.to.z-n.from.z,length=Math.hypot(dx,dz)||1;
+  const x=v.x-n.from.x,z=v.z-n.from.z;
+  n.t=Math.max(0,Math.min(n.edge.length,(x*dx+z*dz)/length));
+  n.lateralOffset=(-x*dz+z*dx)/length;
+}
+
 export function trafficCorner(nav,next){
   if(!next)return null;
   const inDir=along(nav.from,nav.to),outDir=along(nav.to,next.node);
