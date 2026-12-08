@@ -1,3 +1,4 @@
+import {storyTakes} from './story-voices.js';
 // Offsets and durations in seconds for the original dock and opening dialogue.
 const takes={
   "At the channel buoy": [
@@ -128,6 +129,11 @@ const hotelTakes={
   ]
 };
 export function voicedLine(scene){
+  if(scene.direction){
+    const take=storyTakes[scene.text];
+    if(take)return {clip:take[0],take:[take[1],take[2]]};
+    if(scene.direction.beat!=='intro')return null;
+  }
   const hotel=hotelTakes[scene.title],line=(hotel||takes[scene.title])?.[scene.index-1]?.[scene.speaker];
   return line?{clip:hotel?'valet-crew':'dock-crew',take:line}:null;
 }

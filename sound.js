@@ -65,6 +65,26 @@ export function createSound(){
   else if(name==='driver-horn'){tone(216,t,.16,.046,'triangle');tone(272,t,.16,.038,'sawtooth')}
   else if(name==='deck'){noise(t,.16,.19,900);tone(370,t+.02,.12,.032,'triangle')}
   else if(name==='marina-radio'){tone(760,t,.075,.06);tone(1010,t+.095,.095,.05)}
+  else if(name==='harbor-bell'){
+   // A second clapper strike overlaps the inharmonic partials of the first.
+   for(const [delay,gain] of [[0,1],[.79,.67]]){
+    noise(t+delay,.047,.15*gain,1360,'bandpass');
+    for(const [hz,decay,level] of [[174,2.40,.19],[351,1.91,.14],[429,1.48,.10],[528,1.16,.061],[729,.74,.054],[1108,.37,.035]])
+     tone(hz,t+delay,decay,level*gain);
+   }
+  }
+  else if(name==='record-start'||name==='record-finish'){
+   noise(t,.032,.10,1500,'bandpass');
+   tone(name==='record-start'?920:690,t+.04,.095,.046);
+  }
+  else if(name==='radio-tune'||name==='radio-click'){noise(t,.045,.095,1900,'bandpass');tone(390,t,.045,.022,'triangle')}
+  else if(name==='radio-transmit'){
+   noise(t,.21,.11,1650,'bandpass');tone(990,t+.07,.085,.051);
+   tone(740,t+.18,.12,.042);noise(t+.31,.074,.075,2380,'bandpass');
+  }
+  else if(name==='story-complete'){
+   for(const [delay,hz] of [[0,220],[.18,329.63],[.34,392],[.66,440]])tone(hz,t+delay,.92,.073,'triangle');
+  }
   else if(name==='checkpoint')tone(410,t,.12,.045)
  }
  function wilderness(animals,game){

@@ -10,7 +10,8 @@ import {captureRainRoofs,cloudCover,createWeatherEffects,skyFlash} from './weath
 import {createStormPanorama} from './storm-sky.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
-import {actorElevation,actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
+import {cinematicActorGeometry} from './cinematic-props.js';
+import {actorElevation,actorMovement,articulatePoint} from './actor-model.js';
 import {lensLit} from './road-signals.js';
 import {createPavementLighting} from './road-lighting.js';
 import {fragments} from './collision-fragments.js';
@@ -653,7 +654,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   for(const p of [...(frame.people||[]),...riders]){
    const y=(p.seatFloor??(p.swimming?0:heightAt(p.x,p.z)))+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
    const a=p.a||0,co=Math.cos(a),si=Math.sin(a),range=Math.hypot(p.x-cam.x,p.z-cam.z);
-   const mesh=actorGeometry(p,range<(p.seatFloor===undefined?20:12)),motion=actorMovement(p,frame.time||0);
+   const mesh=cinematicActorGeometry(p,range<(p.seatFloor===undefined?20:12)),motion=actorMovement(p,frame.time||0);
    const worldPoint=v=>{
     const [x,h,z]=articulatePoint(v,motion);
     return [p.x+x*co-z*si,y+h,p.z+x*si+z*co];

@@ -18,7 +18,7 @@ const go=()=>{
     if(s.vehicle){driveTo(s.target);s.vehicle.speed=0;s.act('interact');finishVehicleTransition(s);}
     if(s.vehicle)throw Error('Failed to exit '+st);
     footTo(s.target);s.act('interact');finishVehicleTransition(s);
-  }else if(!s.vehicle){const options=s.cars.filter(c=>c.driver===null);const c=options.reduce((a,b)=>Math.hypot(a.x-s.player.x,a.z-s.player.z)<Math.hypot(b.x-s.player.x,b.z-s.player.z)?a:b);footTo(c);s.act('interact');finishVehicleTransition(s);}
+  }else if(!s.vehicle){const options=s.cars.filter(c=>c.driver===null&&!c.waitingDriver&&!c.inactiveLead&&!c.officerOnFoot);const c=options.reduce((a,b)=>Math.hypot(a.x-s.player.x,a.z-s.player.z)<Math.hypot(b.x-s.player.x,b.z-s.player.z)?a:b);footTo(c);s.act('interact');finishVehicleTransition(s);}
   else driveTo(s.target);
 };
 assert.equal(s.status,'ready');s.start('story');assert.equal(s.missionTitle,'Welcome to Vice City');skip();
@@ -28,7 +28,13 @@ const orig=s.vehicle.color;assert(s.serviceVehicle('#443322'));assert.equal(s.ve
 s.act('pause');assert.equal(s.status,'pause');s.resume();assert.equal(s.status,'play');
 const pre=s.cash,title=s.missionTitle;s.act('roam');assert.equal(s.missionActive,false);s.act('mission');assert.equal(s.missionTitle,title);
 for(let job=0;job<6;job++){
-  skip();if(!s.missionActive)s.act('mission');
+  skip();
+  if(!s.missionActive){
+    assert.ok(s.storyContact);
+    if(s.vehicle){s.vehicle.speed=0;s.act('interact');finishVehicleTransition(s);}
+    footTo(s.storyContact);s.act('interact');
+    assert(s.missionActive,'physical mission offer '+job);
+  }
   let loops=0,prev;
   while(s.missionActive&&loops++<25){skip();const key=s.missionTitle+' '+s.progress+' '+s.vehicleLabel;
     if(prev===key)throw Error('Stuck at '+key+' '+s.objective+' '+s.actionLabel);

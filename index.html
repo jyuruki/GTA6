@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
-<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="state-drive-2.8">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=40595fe96fdc">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-3.0">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=bf6b124d8cbb">
+<link rel="stylesheet" href="./story-interface.css?v=3f066ede3ed6">
 </head>
 <body><main id="app">
 <canvas id="world" aria-label="Game world"></canvas>
@@ -14,7 +15,7 @@
 <div class="art"></div><div class="coverwash"></div>
 <header class="coverhead"><span class="brandmark" aria-hidden="true">LD</span><span>GTA VI FAN GAME</span></header>
 <section class="coverbody"><p class="kicker"><i></i>VICE CITY, LEONIDA</p><h1><span>Leonida</span><strong>Drive</strong></h1>
-<div class="launch"><button id="state" class="primary"><span class="playicon"></span>Explore Leonida · 125 km²</button><button id="story" class="glass"><span id="storyText">Story mode</span></button></div><p id="loadstatus" role="status">Loading the city…</p></section>
+<div class="launch"><button id="story" class="primary"><span class="playicon"></span><span id="storyText">Start story</span></button><button id="state" class="glass">Explore Leonida · 125 km²</button><button id="newGame" class="glass" hidden>New game</button></div><p id="loadstatus" role="status">Loading the city…</p></section>
 </div>
 <section id="hud" hidden aria-label="Game controls">
 <div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div><button id="pumpFuel" class="driveButton" hidden>Fill tank</button><button id="hotelOffer" class="driveButton" hidden>Track hotel job</button><button id="marinaOffer" class="driveButton" hidden>Track marina job</button><button id="dockFishing" class="driveButton" hidden>Gone Fishing · Cast off</button><button id="hudAutoDrive" class="driveButton" hidden>Auto-drive</button></div></div>
@@ -26,9 +27,16 @@
 <div class="driving touch"><div id="steering"><button id="left" class="control" aria-label="Steer left"></button><button id="right" class="control" aria-label="Steer right"></button></div><div id="pedals"><button id="hand" class="control minor" aria-label="Handbrake"></button><button id="brake" class="control brake" aria-label="Brake or reverse"></button><button id="gas" class="control gas" aria-label="Accelerate"></button></div></div>
 <div id="footActions" aria-label="On-foot actions" hidden><button id="punch" class="control fightBtn">Punch</button><button id="heavy" class="control fightBtn" aria-label="Heavy strike">Heavy</button><button id="guard" class="control fightBtn" aria-label="Hold to guard">Guard</button><button id="shoot" class="control fightBtn shootBtn">Shoot</button><button id="reload" class="control fightBtn">Reload</button></div><i id="sight" aria-hidden="true" hidden></i><div id="damageReadout" hidden><span id="impactLabel"></span><span class="targetTrack"><i id="targetHealth"></i></span></div>
 <div class="walking touch"><div id="stick" aria-label="Move"><i></i></div><button id="run" class="control gas">Run</button></div>
+<div id="episodeResult" role="status" hidden><small id="resultLabel"></small><strong id="resultName"></strong><span id="resultDetail"></span></div>
 <p id="toast" aria-live="polite"></p><div id="keyboard"></div>
 </section>
-<section id="scene" class="screen" hidden><div class="letter top"></div><div class="letter low"></div><div class="dialog"><div class="fine" id="sceneTitle"></div><b id="speaker"></b><p id="line"></p><button class="primary" id="next">Continue</button></div></section>
+<section id="scene" class="screen" hidden><button id="skipScene" class="glass" type="button" hidden>Skip scene</button><div class="letter top"></div><div class="letter low"></div><div class="dialog"><div class="fine" id="sceneTitle"></div><b id="speaker"></b><p id="line"></p><button class="primary" id="next">Continue</button></div></section>
+<section id="fieldRadio" class="screen overlay" role="dialog" aria-modal="true" aria-labelledby="radioTitle" hidden>
+ <div class="radioSet"><header><div><small>FM TRANSCEIVER</small><h2 id="radioTitle">Relay radio</h2></div><button class="glass" id="closeRadio" type="button">Close</button></header>
+ <div class="radioDisplay"><output id="radioFrequency" aria-label="Tuned frequency"></output><span>MHz</span><i id="radioCarrier"></i></div>
+ <p id="radioInstruction"></p><div class="radioKeys"><button id="tuneDown" aria-label="Tune down">−</button><button id="tuneUp" aria-label="Tune up">+</button><button id="radioSend">Transmit</button></div>
+ <p id="radioFeedback" role="status"></p></div>
+</section>
 <section id="menu" class="screen overlay" hidden><div class="sheet"><div class="sheetTop"><span class="kicker">LEONIDA DRIVE</span><button id="closeMenu" class="iconbtn" aria-label="Resume game"></button></div><h2 id="menuTitle">Paused</h2><div id="menuStatus" class="menuStatus"></div><div class="menuitems" id="menuItems"></div></div></section>
 <section id="cityDirectory" class="screen overlay" hidden aria-label="City directory">
  <div class="directorySheet"><header><div><small>STATE DRIVE</small><h2>City directory</h2></div><button class="glass directoryClose">Back</button></header>
@@ -69,12 +77,15 @@
     "./blood-effects.js": "./blood-effects.js?v=e78ca73551c5",
     "./bodywork.js": "./bodywork.js?v=21ebdb872f3f",
     "./camera.js": "./camera.js?v=f50b4300e89f",
+    "./campaign-cinema.js": "./campaign-cinema.js?v=50ae1bddf264",
+    "./campaign-stories.js": "./campaign-stories.js?v=e9adead982f7",
     "./campus-distances.js": "./campus-distances.js?v=b9bf4a92dfcf",
     "./campus-floor.js": "./campus-floor.js?v=df3bc98c3a3b",
     "./campus-network.js": "./campus-network.js?v=0683574e07db",
     "./campus-passage.js": "./campus-passage.js?v=e951c7f3507c",
     "./campus-plan.js": "./campus-plan.js?v=12938c163d7c",
     "./care-campus.js": "./care-campus.js?v=6c3045e578f6",
+    "./cinematic-props.js": "./cinematic-props.js?v=e79aaf70afcb",
     "./city-fleet.js": "./city-fleet.js?v=297018a7005e",
     "./city-frontages.js": "./city-frontages.js?v=8585322cb72f",
     "./city-services.js": "./city-services.js?v=bac9df9bdd2f",
@@ -86,7 +97,7 @@
     "./crew-conversation.js": "./crew-conversation.js?v=43db70fb1a07",
     "./damage.js": "./damage.js?v=23dedfcb9de7",
     "./destination-life.js": "./destination-life.js?v=f8bc19584cea",
-    "./dialogue-audio.js": "./dialogue-audio.js?v=e948ad5b9e87",
+    "./dialogue-audio.js": "./dialogue-audio.js?v=2c091905a6cd",
     "./doorway-input.js": "./doorway-input.js?v=1b5061dd8230",
     "./entrance-preview.js": "./entrance-preview.js?v=552ee9879c84",
     "./foot-patrol.js": "./foot-patrol.js?v=5c9c36954142",
@@ -105,12 +116,12 @@
     "./legacy-sites.js": "./legacy-sites.js?v=d5b3672009f6",
     "./loadout.js": "./loadout.js?v=bd441baf1433",
     "./look-controls.js": "./look-controls.js?v=aff1dbba55c5",
-    "./main.js": "./main.js?v=8e2d90792489",
+    "./main.js": "./main.js?v=bb857c62a168",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=bc3b47b166de",
     "./map-gestures.js": "./map-gestures.js?v=c8d5a638b82a",
-    "./maps.js": "./maps.js?v=d1804036c3c6",
+    "./maps.js": "./maps.js?v=bf259c7f0409",
     "./marina-office.js": "./marina-office.js?v=0e9e3fb17b46",
     "./marina-sampler.js": "./marina-sampler.js?v=95f6c1eb367d",
     "./market-campus.js": "./market-campus.js?v=cc02e2a78181",
@@ -123,7 +134,7 @@
     "./police-fire.js": "./police-fire.js?v=b5677867e6d2",
     "./police-search.js": "./police-search.js?v=dcf593ae0dd0",
     "./regional-highways.js": "./regional-highways.js?v=16741b5b2b84",
-    "./render.js": "./render.js?v=30afb8f86f8a",
+    "./render.js": "./render.js?v=6d6d77be8aec",
     "./response-models.js": "./response-models.js?v=13e435f36a50",
     "./road-lighting.js": "./road-lighting.js?v=d74219d97415",
     "./road-maneuver.js": "./road-maneuver.js?v=e3851a7e9f6a",
@@ -135,10 +146,11 @@
     "./room-mesh.js": "./room-mesh.js?v=02ef8b5fcf88",
     "./room-sight.js": "./room-sight.js?v=708acf0cefc2",
     "./room-street.js": "./room-street.js?v=dc5aedf4464b",
+    "./save-slots.js": "./save-slots.js?v=9811c763193d",
     "./service-livery.js": "./service-livery.js?v=c2c01e6a30ad",
-    "./sim.js": "./sim.js?v=dae645f1762c",
-    "./software.js": "./software.js?v=ea30e43f960b",
-    "./sound.js": "./sound.js?v=36a5e8b10cf2",
+    "./sim.js": "./sim.js?v=2f3a4007ae17",
+    "./software.js": "./software.js?v=2d308baf4cb3",
+    "./sound.js": "./sound.js?v=c4c1bd499b2f",
     "./state-architecture.js": "./state-architecture.js?v=6127d31c7ce3",
     "./state-bridges.js": "./state-bridges.js?v=a3669a7cdad4",
     "./state-geography.js": "./state-geography.js?v=4e19c1649f64",
@@ -154,6 +166,9 @@
     "./steam.js": "./steam.js?v=92f9daafa560",
     "./storm-sky.js": "./storm-sky.js?v=518afb28434b",
     "./storm-watch.js": "./storm-watch.js?v=58d5953919eb",
+    "./story-contacts.js": "./story-contacts.js?v=0add262d5a4f",
+    "./story-map.js": "./story-map.js?v=4f47ef9634cf",
+    "./story-voices.js": "./story-voices.js?v=87afa2d8a970",
     "./street-cast.js": "./street-cast.js?v=f32a64e3a619",
     "./street-combat.js": "./street-combat.js?v=209c8dd40334",
     "./street-incidents.js": "./street-incidents.js?v=53120698fe53",
@@ -173,7 +188,7 @@
     "./venue-campus.js": "./venue-campus.js?v=93217717a302",
     "./venue-directory.js": "./venue-directory.js?v=e87bcbe8c15e",
     "./venue-fittings.js": "./venue-fittings.js?v=ba1d499b3854",
-    "./venue-map-controls.js": "./venue-map-controls.js?v=f6b3751116a3",
+    "./venue-map-controls.js": "./venue-map-controls.js?v=ab759519bad8",
     "./venue-routes.js": "./venue-routes.js?v=99254f56ac6c",
     "./venue-sites.js": "./venue-sites.js?v=6d5704ef1a39",
     "./venue-symbols.js": "./venue-symbols.js?v=8e737e028036",
@@ -206,4 +221,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=8e2d90792489"></script></body></html>
+<script type="module" src="./main.js?v=bb857c62a168"></script></body></html>

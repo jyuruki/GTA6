@@ -1,6 +1,6 @@
 # GTA6 · Leonida Drive
 
-[Play on GitHub Pages](https://jyuruki.github.io/GTA6/) · [Explore Leonida](https://jyuruki.github.io/GTA6/?map=leonida)
+[Play Story mode](https://jyuruki.github.io/GTA6/?play=story) · [Explore Leonida](https://jyuruki.github.io/GTA6/?map=leonida)
 
 A mobile browser driving game set in a fan recreation of Leonida. It runs directly on GitHub Pages with touch controls, WebGL graphics and a software 3D renderer for devices without WebGL. Open the play link in Safari on iPhone. Rotate to landscape for a wider road view.
 
@@ -8,11 +8,27 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 
 | Mode | What you can do |
 | --- | --- |
-| Story mode | Follow six playable episodes through a compact city as Lucia and Jason. Two episodes adapt documented missions and four are original. The episode log identifies each. |
+| Story mode | Play nine episodes as Lucia and Jason. Two connected opening jobs introduce the city. After the second payout, choose when to meet the next story contact. |
 | Between story jobs | Drive, walk, switch characters, enter vehicles, collect film rolls, and take cab fares. Optional jobs include Gone Fishing, Just a Scratch and Gear Up. |
 | Explore Leonida | Drive across 124.93 km² of land, from the Keys through Vice City to the northern lake and farm towns. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. Pick up a hotel valet shift at Ocean Beach, or head down to Key Lento for two waterfront jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
 
 The pause menu has four choices. **Resume** returns to the action. **Map** lets you set a route. **Journal** holds jobs, the city directory, your bag, photos and player options where available. **Settings** holds sound, radio, camera and touch-look direction. Each world resumes its own local save.
+
+## Story mode and On the Air
+
+Select **Start story** to begin outside Ocean Beach with Lucia and Jason. *Welcome to Vice City* takes you through the club and into your first apartment. *Getaway Driver* picks up from there. After the second job, the crew gets paid and you have free play. The next contact waits until you arrive on foot and choose **Meet**. Tapping their initial in the atlas or marking them in **Pause → Journal → Story** sets your GPS. **Continue story** resumes your current episode, conversation, or free play.
+
+**On the Air** is an original three-episode story about a waterfront radio station and the people who want one last record of its harbor. It follows the first six Story mode episodes. The same arc is available independently in Explore Leonida, where the drives run through Port Gellhorn and North County. Start by meeting Alma in Little Cuba. [Mark the next On the Air contact in Explore Leonida](https://jyuruki.github.io/GTA6/?map=leonida&job=onair)
+
+| Episode | What you do |
+| --- | --- |
+| The Last Broadcast | Take Alma’s field recorder to the waterfront. Stand still for the harbor bell, record Captain Ellis, and bring the takes back. |
+| Borrowed Time | Pick up Inez’s van and work its FM dial from the driver’s seat. Send the recording from two relays before the ridge broadcast window closes. |
+| The Morning Edition | Pick up Rosa’s papers and decide where the first bundle goes. The delivery order changes the remaining stop, final conversation, and pay. |
+
+The in-engine cutscenes have voiced dialogue, subtitles, camera cuts and close-ups of the objects the crew exchanges. **Next** advances one line. **Skip scene** returns control or continues into the next opening episode. The episode log records completed missions and the finale outcome. The opening uses the existing voice recording. Additional dialogue is synthesized with Kokoro. [View a campaign scene](docs/story-campaign.webp)
+
+To start from scratch, choose **New game** on the title screen with an existing story save, or **Pause → Settings → New game** in either world. The confirmation names the world you will restart. Check the second world only if you also want to erase its progress, then choose **Start over**. Sound and control preferences carry over.
 
 ## A shift on the streets
 

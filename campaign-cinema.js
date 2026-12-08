@@ -1,0 +1,191 @@
+// All shot positions, including the remote end of a phone call, are locations
+// in the running world. The director only edits the frame passed to the renderer.
+import {actorMovement,articulatePoint} from './actor-model.js';
+import {openFloor} from './venue-routes.js';
+import {storyContactActor} from './story-contacts.js';
+
+const leads=['Lucia','Jason'];
+const wardrobe={
+  Lucia:'#b1574c',Jason:'#b5b99e',Raul:'#879252','Dre’Quan':'#773397',Boobie:'#c86c38',
+  Host:'#bd9147',Dockhand:'#7e664d',Glassmaker:'#ac6860',Alma:'#bd9147',Inez:'#428e89',Rosa:'#ac6860',
+  'Captain Ellis':'#476a86'
+};
+const actions={
+  'Welcome to Vice City':{outro:'key'},
+  'Dead Air':{outro:'recorder'},
+  'Last Light':{intro:'camera',outro:'camera'},
+  'The Last Broadcast':{intro:'recorder',meeting:'recorder',outro:'recorder'},
+  'Borrowed Time':{intro:'tape',meeting:'tape',outro:'tape'},
+  'The Morning Edition':{intro:'paper',meeting:'paper',outro:'paper'}
+};
+const facing=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const mix=(a,b,t)=>a+(b-a)*t;
+const ease=t=>{const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x)};
+const blend=(a,b,t)=>({x:mix(a.x,b.x,t),z:mix(a.z,b.z,t)});
+
+export function lineDuration(scene,voiceDuration=0){
+  const words=scene.text.trim().split(/\s+/).length;
+  return Math.max(3.3,Math.min(12,.85+words/2.55),Number(voiceDuration)||0)+(scene.index===1?.8:.35);
+}
+
+function actorsInShot(names){
+  if(names.length===1)return [[0,0]];
+  return names.length===2?[[-.84,.02],[.84,-.16]]:[[-1.02,.09],[.89,.29],[.00,-1.00],[1.63,-.76]];
+}
+function local(set,x,z){
+  return {x:set.origin.x-set.nz*x+set.nx*z,z:set.origin.z+set.nx*x+set.nz*z};
+}
+function circleInBox(p,b,r){
+  const x=p.x-b.x,z=p.z-b.z;
+  if(b.r)return x*x+z*z<(r+b.r)**2;
+  const a=b.a||0,c=Math.cos(a),s=Math.sin(a);
+  return Math.hypot(Math.max(0,Math.abs(x*c+z*s)-b.w/2),Math.max(0,Math.abs(z*c-x*s)-b.d/2))<r;
+}
+function clipEye(focus,eye,clip,world){
+  clip?.(focus,focus.y,eye);
+  world.clipRoomCamera?.(focus,focus.y,eye);
+  return eye;
+}
+
+function chooseSet(world,game,names,remote,clip){
+  const player=game.player,car=remote?null:game.vehicle;
+  const anchor=remote||player,room=!remote&&game.interior&&world.streamedRoom?.(game.interior);
+  const floor=p=>room?(player.worldY??room.y):(world.heightAt?.(p.x,p.z)||0);
+  const solids=room?[]:[...(world.blocks||[]),...(world.solids||[])].filter(b=>
+    distance(b,anchor)<14+(b.r||Math.hypot(b.w,b.d)*.5));
+  const parked=(game.cars||[]).filter(c=>distance(c,anchor)<11).map(c=>({...c,w:2.08,d:c.style==='van'?5.1:4.7}));
+  function clear(p){
+    if(room){
+      const q=room.place.toLocal(p);
+      return openFloor(room.scene,q.x,q.z);
+    }
+    return world.ground?.(p.x,p.z)!=='water'&&
+      !solids.some(b=>circleInBox(p,b,.29))&&!parked.some(c=>circleInBox(p,c,.33));
+  }
+  const positions=actorsInShot(names),base=car?.a??anchor.a??0;
+  let best,bestScore=-Infinity;
+  // Work from the outside of the parked car inward. At a counter or pier the
+  // same trial finds a clear eyeline and keeps each performer on a usable floor.
+  for(const offset of [0,Math.PI,Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4,3*Math.PI/4,-3*Math.PI/4]){
+    const a=base+offset,nx=Math.cos(a),nz=Math.sin(a);
+    for(const space of (car?[2.16,3.1]:[0,1.05])){
+      const origin={x:anchor.x+nx*space,z:anchor.z+nz*space};
+      const set={origin,nx,nz,floor},spots=positions.slice(0,names.length).map(([x,z])=>local(set,x,z));
+      const goal={...origin,y:floor(origin)+1.32};
+      const dest=local(set,1.32,room?3.5:6.7),eye=clipEye(goal,{...dest,y:floor(dest)+(room?1.65:2.4)},clip,world);
+      let score=30*spots.filter(clear).length+Math.min(1,distance(eye,goal)/distance(dest,goal))*5;
+      score-=Math.abs(offset)*.048+space*.025;
+      if(!clear(dest))score-=1.6;
+      if(score>bestScore){bestScore=score;best={...set,spots,room,car}}
+    }
+  }
+  const cast=names.map((name,i)=>{
+    const p=best.spots[i],at=best.floor(p),color=wardrobe[name]||'#987e70';
+    const contactName=name==='Host'?'Alma':name==='Glassmaker'?'Rosa':name;
+    const identity=leads.includes(name)?{lead:name,color}:storyContactActor({...p,name:contactName,color,a:0});
+    return {...identity,...p,cinemaName:name,y:at-(world.heightAt?.(p.x,p.z)||0),walk:0};
+  });
+  const entrance={x:cast[0].x+best.nz*.67,z:cast[0].z-best.nx*.67};
+  return {...best,cast,entrance:clear(entrance)?entrance:null};
+}
+
+function handAt(actor,time){
+  const [x,y,z]=articulatePoint([.23,1.26,-.35,17],actorMovement(actor,time));
+  const c=Math.cos(actor.a),s=Math.sin(actor.a);
+  return {x:actor.x+c*x-s*z,z:actor.z+s*x+c*z,y};
+}
+
+export function createCampaignCinema(world,clip){
+  let last=null;
+  function stage(frame,scene,game,elapsed){
+    const direction=scene?.direction;
+    if(!direction){last=null;return false}
+    const episode=direction.episode||scene.title,beat=direction.beat||'meeting';
+    const phone=episode==='Getaway Driver'&&beat==='intro';
+    const caller=phone&&scene.speaker==='Raul';
+    const destination=caller?'beach':direction.cutaway;
+    const remote=typeof destination==='string'?world.places.find(p=>p.id===destination):destination;
+    const names=caller?['Raul']:Array.from(new Set([...(direction.cast||[scene.speaker]),...leads]))
+      .filter(name=>!phone||name!=='Raul').slice(0,4);
+    const here=remote||game.player;
+    const key=[episode,beat,direction.place,here.x,here.z,names.join(),game.interior?.id].join('|');
+    if(!last||last.key!==key||last.game!==game){
+      last={game,key,set:chooseSet(world,game,names,remote,clip)};
+    }
+    const set=last.set,cast=set.cast;
+    const arrival=beat==='intro'&&scene.index===1&&!remote&&set.entrance&&!frame.reducedMotion;
+    const approach=arrival?ease(elapsed/1.38):1;
+    const arrivalActor=cast[0],mark=set.spots[0];
+    Object.assign(arrivalActor,blend(set.entrance||mark,mark,approach));
+    arrivalActor.y=set.floor(arrivalActor)-(world.heightAt?.(arrivalActor.x,arrivalActor.z)||0);
+    arrivalActor.walk=approach<1?elapsed*7+.01:0;
+    arrivalActor.gaitBlend=approach<1?Math.sin(Math.PI*approach):0;
+    const speaker=cast.find(a=>a.cinemaName===scene.speaker)||cast[0];
+    const others=cast.filter(a=>a!==speaker);
+    const listener=others.find(a=>a.lead===game.protagonist)||others[0];
+    const prop=actions[episode]?.[beat];
+    // Keep the object with the same actor when the other person answers.
+    const holder=prop&&(cast.find(a=>!a.lead)||cast.find(a=>a.lead==='Lucia')||speaker);
+    for(const a of cast){
+      const to=a===speaker?listener:speaker;
+      a.a=to?facing(a,to):facing(a,local(set,-.60,2.7));
+      // Cheat eyelines a little toward the common camera side.
+      const cameraYaw=facing(a,local(set,0,3.3));
+      a.a+=Math.atan2(Math.sin(cameraYaw-a.a),Math.cos(cameraYaw-a.a))*.21;
+      a.pose=phone&&(caller||a===speaker)?'phone':a===speaker?'talk':'watch';
+      a.cinemaProp=a===holder?prop:null;
+    }
+    frame.people=frame.people.filter(p=>!leads.includes(p.lead)&&
+      !cast.some(a=>distance(p,a)<.95)&&
+      !(p.contact&&distance(p,set.origin)<7)&&
+      !(p.role==='performer'&&cast.some(a=>a.cinemaName==='Dre’Quan')&&distance(p,set.origin)<6))
+      .concat(cast);
+    // Removing occupancy from a render-only copy prevents a second lead from
+    // appearing through the window while the same person stands at the curb.
+    if(set.car)frame.cars=frame.cars.map(c=>c===set.car?{...c,driver:null,occupied:false,
+      inactiveLead:null,waitingDriver:false,boarding:null}:c);
+    frame.target=null;frame.items=[];
+    const first=scene.index===1;
+    const wide=first&&!set.room&&!caller&&elapsed<(beat==='intro'?1.52:1.05);
+    const insert=holder&&first&&!wide&&elapsed<(set.room?1.45:2.85);
+    const portrait=typeof innerWidth==='number'&&innerWidth<innerHeight;
+    const dolly=frame.reducedMotion?0:ease(elapsed/4.5);
+    let focus,eye,height,aimHeight,fov;
+    if(wide){
+      focus=blend(set.origin,listener||speaker,.13);
+      const distanceBack=set.car?7.4:6.5;
+      eye=local(set,2.25-.65*dolly,distanceBack-.50*dolly);
+      height=2.48;aimHeight=.95;fov=portrait?62:49;
+    }else if(insert){
+      const hand=handAt(holder,frame.time);
+      focus=hand;aimHeight=hand.y;
+      const co=Math.cos(holder.a),si=Math.sin(holder.a);
+      eye={x:hand.x+si*.62+co*.13,z:hand.z-co*.62+si*.13};
+      height=hand.y+.13;fov=43;
+    }else{
+      // Camera and reverse both stay on this side of the line of action.
+      // A little of the listener's shoulder locates the answer in the scene.
+      const group=first&&scene.count>1&&others.length>0&&beat==='intro'&&!phone;
+      const sign=(speaker.x-set.origin.x)*-set.nz+(speaker.z-set.origin.z)*set.nx>0?1:-1;
+      focus=group?blend(speaker,listener,.38):blend(speaker,listener||speaker,.045);
+      const reach=(group?(portrait?4.30:2.85):1.83)-.11*dolly;
+      eye={x:focus.x+set.nx*reach+set.nz*sign*.87,z:focus.z+set.nz*reach-set.nx*sign*.87};
+      height=group?1.55:1.66;aimHeight=group?1.22:1.49;fov=group?48:42;
+    }
+    const target={...focus,y:set.floor(focus)+aimHeight};
+    const cam=clipEye(target,{...eye,y:set.floor(eye)+height},clip,world);
+    frame.cam={...cam,tx:target.x,ty:target.y,tz:target.z,fov};
+    if(!wide){
+      const dx=target.x-cam.x,dz=target.z-cam.z,len=Math.hypot(dx,dz)||1;
+      // Keep a passing extra from covering a face or hand on the reverse.
+      frame.people=frame.people.filter(p=>{
+        if(p.cinemaName)return true;
+        const rx=p.x-cam.x,rz=p.z-cam.z,along=(rx*dx+rz*dz)/len;
+        return along<0||along>len+.5||Math.abs(rx*dz-rz*dx)/len>.67;
+      });
+    }
+    return true;
+  }
+  return {stage,duration:lineDuration};
+}

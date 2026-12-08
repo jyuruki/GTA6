@@ -41,14 +41,15 @@ export function bindVenueMapControls(world,maps,{open,select,refresh,redraw}){
     maps.setRadar(statewide);mini.classList.toggle('venueRadar',statewide);mode.setAttribute('aria-pressed',String(statewide));
     mode.textContent=statewide?'Street view':venues.size+' places';
     mode.setAttribute('aria-label',statewide?'Return to the street minimap':'Show all '+venues.size+' venues on the minimap');
-    mini.setAttribute('aria-label',statewide?'Pinch to zoom or tap a venue to open the atlas':'Open road map, or pinch to zoom the minimap');
+    mini.setAttribute('aria-label',statewide?'Pinch to zoom or tap a marker to open the atlas':'Open road map, or pinch to zoom the minimap');
     placeSwitch();refresh();
   }
   mode.onclick=()=>{statewide=!statewide;updateRadar()};
   mini.onclick=e=>{
     if(!statewide){open();return}
-    const r=canvas.getBoundingClientRect(),v=maps.radarVenueAt(e.clientX-r.left,e.clientY-r.top);
-    open();apply('venues');if(v)select(v);
+    const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    const story=maps.radarContactAt(x,y),venue=story?null:maps.radarVenueAt(x,y);
+    open();apply(story?'all':'venues');if(story||venue)select(story||venue);
   };
   new ResizeObserver(placeSwitch).observe(mini);new MutationObserver(placeSwitch).observe(hud,{attributes:true,attributeFilter:['class','hidden']});
   window.addEventListener('resize',placeSwitch);updateRadar();

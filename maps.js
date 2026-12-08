@@ -1,3 +1,4 @@
+import {storyMapSymbols,drawStoryMapSymbol,drawStoryMapLabels} from './story-map.js';
 import {streetLabelRuns,drawStreetNames,drawAtlasScale} from './atlas-cartography.js';
 import {deformVehiclePoint,panelDepth,vehicleDamageProfile} from './bodywork.js';
 import {venueIcon,layoutVenueMarkers,hitVenue} from './venue-symbols.js';
@@ -11,6 +12,7 @@ export function createMaps(world, mini, big){
   }]));
   const venues=world.venues||[],venueIds=new Set(venues.map(v=>v.id));
   let trailMarkers=[],atlasMarkers=[],placeMarkers=[],miniMarkers=[],radar=false,venueFilter='all';
+  let atlasContacts=[],miniContacts=[],storyLabels=[];
   const exitGroups=new Map();
   for(const r of roads){
     if(r.roadClass!=='ramp'||r.exitNumber==null)continue;
@@ -251,22 +253,30 @@ export function createMaps(world, mini, big){
     for(const [q,color] of [[game.target,'#ffca78'],[pin,'#7aefd9']]){
       if(!q)continue;ctx.save();ctx.translate(px(q.x),pz(q.z));ctx.rotate(Math.PI/4);ctx.fillStyle=color;ctx.strokeStyle='#2e2630';ctx.lineWidth=1.8;const r=wide&&q===pin?6:4.5;ctx.fillRect(-r,-r,2*r,2*r);ctx.strokeRect(-r,-r,2*r,2*r);ctx.restore()
     }
-    if(venues.length){
-      const marks=layoutVenueMarkers(venues,{cx,cz,k,w,h},{radius:wide?9.7:overview?6.6:7.0,circular:streetMini,player:p,filter:wide?venueFilter:'all'});
-      if(wide)atlasMarkers=marks;else miniMarkers=marks;
+    const storySymbols=!wide||venueFilter==='all'?storyMapSymbols(game):[];
+    if(venues.length||storySymbols.length){
+      const marks=layoutVenueMarkers(venues.concat(storySymbols),{cx,cz,k,w,h},{radius:wide?9.7:overview?6.6:7.0,circular:streetMini,player:p,filter:wide?venueFilter:'all'});
+      const contacts=marks.filter(m=>storySymbols.includes(m.venue)),sites=marks.filter(m=>!storySymbols.includes(m.venue));
+      if(wide){atlasMarkers=sites;atlasContacts=contacts}else{miniMarkers=sites;miniContacts=contacts}
       for(const m of marks){
         ctx.beginPath();ctx.moveTo(m.ax,m.ay);ctx.lineTo(m.x,m.y);ctx.lineWidth=2.4;ctx.strokeStyle='#283b42';ctx.stroke();
         ctx.lineWidth=1;ctx.strokeStyle='#fff1d5';ctx.stroke();ctx.beginPath();ctx.arc(m.ax,m.ay,1.5,0,Math.PI*2);ctx.fillStyle='#263a42';ctx.fill();
       }
-      for(const m of marks)venueIcon(ctx,m.venue.type,m.x,m.y,m.radius,pin?.place?.id===m.venue.id);
-      if(streetMini&&!marks.length){
-        // The selected venue takes precedence over the nearest venue on the HUD compass.
-        const v=venues.find(v=>v.id===pin?.place?.id)||venues.reduce((best,q)=>Math.hypot(q.door.x-p.x,q.door.z-p.z)<Math.hypot(best.door.x-p.x,best.door.z-p.z)?q:best);
+      for(const m of sites)venueIcon(ctx,m.venue.type,m.x,m.y,m.radius,pin?.place?.id===m.venue.id);
+      for(const m of contacts)drawStoryMapSymbol(ctx,m.venue,m.x,m.y,m.radius);
+      if(wide)storyLabels=drawStoryMapLabels(ctx,contacts,marks.concat({x:px(p.x),y:pz(p.z),radius:8}),w,h);
+      const selected=pin?.place||pin;
+      const tracked=streetMini&&storySymbols.find(s=>s.kind===selected?.kind&&
+        (s.kind==='story'||'story-choice-'+s.id===selected.id));
+      if(streetMini&&((tracked&&!contacts.some(m=>m.venue===tracked))||(!marks.length&&venues.length))){
+        // Keep the compass pointed at the selected contact as they leave the street view.
+        const v=tracked||venues.find(v=>v.id===pin?.place?.id)||venues.reduce((best,q)=>Math.hypot(q.door.x-p.x,q.door.z-p.z)<Math.hypot(best.door.x-p.x,best.door.z-p.z)?q:best);
         const dx=v.door.x-p.x,dz=v.door.z-p.z,d=Math.hypot(dx,dz)||1,r=Math.min(w,h)/2;
         const x=w/2+dx/d*(r-10),y=h/2+dz/d*(r-10);ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dz,dx));
-        ctx.fillStyle='#fff3d6';ctx.strokeStyle='#21343a';ctx.lineWidth=1.35;ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(4.2,-3.5);ctx.lineTo(4.2,3.5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();venueIcon(ctx,v.type,x,y,5.8);
+        ctx.fillStyle='#fff3d6';ctx.strokeStyle='#21343a';ctx.lineWidth=1.35;ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(4.2,-3.5);ctx.lineTo(4.2,3.5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+        if(tracked)drawStoryMapSymbol(ctx,tracked,x,y,5.8);else venueIcon(ctx,v.type,x,y,5.8);
       }
-    }
+    }else if(wide){atlasMarkers=[];atlasContacts=[];storyLabels=[]}else{miniMarkers=[];miniContacts=[]}
     if(streetMini){
       ctx.fillStyle=game.time%1>.5?'#ff8888':'#83aaff';
       function responder(at){ctx.beginPath();ctx.arc(px(at.x),pz(at.z),2,0,Math.PI*2);ctx.fill()}
@@ -315,11 +325,13 @@ export function createMaps(world, mini, big){
       }
       return best;
     },
+    contactAt:(x,y)=>hitVenue(atlasContacts,x,y,5)||storyLabels.find(box=>x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom)?.entry||null,
+    radarContactAt:(x,y)=>radar?hitVenue(miniContacts,x,y,4):null,
     venueAt:(x,y)=>hitVenue(atlasMarkers,x,y,4),
     radarVenueAt:(x,y)=>radar?hitVenue(miniMarkers,x,y,4):null,
-    setRadar(value){radar=value;miniMarkers=[]},
+    setRadar(value){radar=value;miniMarkers=[];miniContacts=[]},
     setVenueFilter(value){
-      venueFilter=value;atlasMarkers=[];placeMarkers=[];zoomBy(1/zoom);
+      venueFilter=value;atlasMarkers=[];atlasContacts=[];storyLabels=[];placeMarkers=[];zoomBy(1/zoom);
       if(value!=='north'||!atlasTransform)return;
       const county=world.places.filter(p=>p.northCounty);
       if(!county.length)return;

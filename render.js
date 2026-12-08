@@ -8,6 +8,7 @@ import {cabinDimensions,seatedActors,glassMaterial} from './vehicle-cabin.js';
 import {drawWildlife} from './wildlife-draw.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
+import {cinematicActorGeometry} from './cinematic-props.js';
 import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articulatePoint} from './actor-model.js';
 import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
@@ -957,7 +958,7 @@ function hasPanelDamage(crush){
 }
 
 function makePerson(p,detail) {
-  const g=builder(),mesh=actorGeometry(p,detail);
+  const g=builder(),mesh=cinematicActorGeometry(p,detail);
   // Smooth across the rings of a cheek, sleeve or calf while retaining sharp
   // seams at the jaw, cap, cuffs and pockets. Normals are uploaded once.
   const adjacent=mesh.vertices.map(()=>[]);
@@ -1206,7 +1207,7 @@ export function createRenderer(canvas,buildWorld){
       if(!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
       if(Math.hypot(p.x-eye[0],p.z-eye[2])>230)continue;
       const detail=Math.hypot(p.x-eye[0],p.z-eye[2])<(p.seatFloor===undefined?32:16);
-      const m=cached('p:'+actorKey(p,detail),()=>makePerson(p,detail));
+      const m=cached('p:'+actorKey(p,detail)+(p.cinemaProp||''),()=>makePerson(p,detail));
       const motion=actorMovement(p,f.time||0);
       gl.uniformMatrix4fv(u['uJoint[0]'],false,motion.matrices);
       const py=actorElevation(p,f.time||0);
