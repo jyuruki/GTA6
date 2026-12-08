@@ -1,3 +1,4 @@
+import {installCityFrontages} from './city-frontages.js';
 import {installDistrictParking} from './municipal-parking.js';
 import {buildVenueSites} from './venue-sites.js';
 import {buildOceanHotel} from './ocean-hotel.js';
@@ -533,5 +534,10 @@ export function buildStateWorld(geometry) {
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
     bridgeSections,runways,landmarks,docks:harbors.docks,keyLento:harbors.keyLento,oceanHotel,siteLights:[...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
 
-  return installDistrictParking(g,stateWorld);
+  installDistrictParking(g,stateWorld);
+  return installCityFrontages(stateWorld,(x,z,r)=>{
+    if(wilderness.near(x,z,r)||airstripAt(x,z,r)||harbors.support(x,z)>0)return true;
+    const beach=z>=beachZ0-r&&z<=beachZ1+r&&beachPoint(z);
+    return beach&&x+r>beach.x-beach.half&&x-r<beach.x+185;
+  },markSite);
 }

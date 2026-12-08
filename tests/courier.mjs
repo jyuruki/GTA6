@@ -32,9 +32,9 @@ for(const [mode,build] of [['Story',buildWorld],['Explore',buildStateWorld]]){
       const payout=g.courier.snapshot().current.payout;approach();assert.equal(g.courier.history[0].pay,payout+35);
       g.act('courier-market');g.act('roam');assert(!g.courier.active);assert.equal(g.courier.completed,2);
       if(mode==='Explore'){
-        const gear=createLoadout(g,w,()=>{}),vendor=gear.shop;assert(vendor.outfitter);
-        Object.assign(g.player,{x:vendor.x,z:vendor.z});assert(gear.inRange);assert.equal(gear.action,'Browse supplies');
-        const balance=g.cash;assert(gear.restock());assert.equal(g.cash,balance-25);assert.match(gear.ammo,/12 \/ 72/);
+        const gear=createLoadout(g,w,()=>{}),vendor=g.courier.outfitter(g.player);
+        Object.assign(g.player,{x:vendor.x,z:vendor.z});assert(!gear.inRange);
+        const balance=g.cash;assert(!gear.restock());assert.equal(g.cash,balance);
       }
     }finally{g?.destroy();globalThis.localStorage=old}
   });

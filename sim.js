@@ -1,3 +1,4 @@
+import {startVehicleRagdoll,tickImpactFall} from './vehicle-ragdoll.js';
 import {createCityFleet} from './city-fleet.js';
 import {createCourier} from './courier.js';
 import {createStreetCast} from './street-cast.js';
@@ -425,7 +426,7 @@ export function createGame(world, callbacks={}) {
       if(!weather.setMode(mode,immediate))return false;
       save();return true;
     },
-    get medicalCalls(){return municipal.calls},get vehicle(){return activeCar;},get boarding(){return !!boardingCar;},get protagonist(){return crew;},get otherProtagonist(){return otherLead()},get switchDestination(){return switchDestination()},get canSwitchCharacter(){return canSwitchCharacter()},get role(){return crew==='Lucia'?'Driver':'Partner';},
+    get medicalCalls(){return municipal.calls},get vehicle(){return activeCar;},get recoveringFromImpact(){return !!footPerson?.duel?.rig},get boarding(){return !!boardingCar;},get protagonist(){return crew;},get otherProtagonist(){return otherLead()},get switchDestination(){return switchDestination()},get canSwitchCharacter(){return canSwitchCharacter()},get role(){return crew==='Lucia'?'Driver':'Partner';},
     get speedKmh(){return Math.round(Math.abs(player.speed)*3.6);},get district(){return building?.name||district||'Vice City';},
     get heat(){return Math.ceil(heatMeter);},get heatEscape(){return police.escape;},
     get policeAir(){return police.aircraft},get specialResponse(){return police.special},get policeAssigned(){return police.assigned;},get wantedState(){return police.phase;},get custodyProgress(){return police.custody},
@@ -472,7 +473,7 @@ export function createGame(world, callbacks={}) {
   const city=createCityServices(s,()=>activeCar||parkedCar,save,()=>setHeat(Math.min(5,Math.ceil(heatMeter)+1)));
   const safe=(p,r=.4)=>inBounds(p,r)&&!spatial.hit(p,r);
   const streetCombat=createStreetCombat({player,time:()=>s.time,available:canFight,crime,signal,heightAt:world.heightAt,
-    clear:(a,b)=>clearStreetLine(a,b,true),walkable:personCanWalk,
+    clear:(a,b)=>clearStreetLine(a,b,true),walkable:personCanWalk,impactBlocked:spatial.hitAtHeight,
     engage:p=>{
       streetCast.engage(p);
       if(incidents.drivers.includes(p)){
@@ -498,7 +499,7 @@ export function createGame(world, callbacks={}) {
     }
     return true;
   }
-  function canFight(){return s.status==='play'&&!s.surrendering&&!boardingCar&&!activeCar&&(building||!isWater(player))&&!valet.handling}
+  function canFight(){return s.status==='play'&&!footPerson?.duel?.rig&&!s.surrendering&&!boardingCar&&!activeCar&&(building||!isWater(player))&&!valet.handling}
   function canShoot(){return canFight()||!!(s.status==='play'&&!s.surrendering&&!building&&!boardingCar&&isRoadVehicle(activeCar))}
   function streetActors(){return s.people.concat(streetCast.nearby())}
   function targets(rivals){return pedTraffic.concat(police.actors(),incidents.drivers,streetCast.nearby(),rivals||[])}
@@ -641,7 +642,7 @@ export function createGame(world, callbacks={}) {
       const other=crew==='Lucia'?'Jason':'Lucia';
       partner.lead=fishing()?null:other;partner.color=fishing()?(side.phase>=5?'#bac9aa':'#b9a06f'):crewColors[other];
     }
-    if(footPerson&&!boardingCar)footPerson.pose=s.surrendering?'surrender':valet.handling?'handlebags':undefined;
+    if(footPerson&&!footPerson.duel?.rig&&!boardingCar)footPerson.pose=s.surrendering?'surrender':valet.handling?'handlebags':undefined;
     const withPartner=paired()||boardingCar?.boarding?.passenger||fishing()&&side.phase!==3&&side.phase!==4;
     const walkers=activeCar?[]:withPartner?[partner,footPerson]:[footPerson];
     if(standby&&!crewTogether&&!standby.vehicleRef)walkers.push(standby.actor);
@@ -921,7 +922,7 @@ export function createGame(world, callbacks={}) {
     const blend=1-Math.exp(-dt*6);
     const dx=(pos.x-v.x)*blend,dz=(pos.z-v.z)*blend,angle=v.a+turn(a-v.a)*Math.min(1,dt*6);
     if(local){
-      if(!activeCar&&near&&!building&&spatial.touchesVehicle(player,.38,{...v,x:v.x+dx,z:v.z+dz,a:angle})){
+      if(!activeCar&&near&&!building&&!footPerson?.duel?.rig&&Math.abs(v.speed)<3.4&&spatial.touchesVehicle(player,.38,{...v,x:v.x+dx,z:v.z+dz,a:angle})){
         if(oldNav)Object.assign(nav,oldNav);else nav.t=oldT;
         v.speed=0;v.braking=true;return;
       }
@@ -1287,10 +1288,11 @@ export function createGame(world, callbacks={}) {
     const fX=Math.sin(v.a),fZ=-Math.cos(v.a);
     if(boat){if(hits.length)v.speed=vx*fX+vz*fZ;}
     else{v.speed=vx*fX+vz*fZ;v.lateral=vx*(-fZ)+vz*fX;}
-    if(Math.abs(v.speed)>8&&contactDelay<=0){
+    if(!boat&&Math.abs(v.speed)>4.6){
       const nearby=targets();
       for(const n of nearby)if(!isGrounded(n)&&Math.abs(n.x-v.x)<3&&Math.abs(n.z-v.z)<3&&spatial.touchesVehicle(n,.28,v)){
-        streetCombat.vehicleStrike(n,v.speed,v.a,nearby);v.speed*=.94;crime();contactDelay=.8;break;}
+        const side=(n.x-v.x)*Math.cos(v.a)+(n.z-v.z)*Math.sin(v.a);
+        streetCombat.vehicleStrike(n,v.speed,v.a,nearby,side);v.speed*=.94;crime();}
     }
     if(regional&&!boat){
       const level=fuelLevel(v);v.fuel=Math.max(0,level-Math.hypot(v.x-player.x,v.z-player.z)/55000);
@@ -1307,6 +1309,12 @@ export function createGame(world, callbacks={}) {
     return nearestRoad.edge&&nearestRoad.d<=nearestRoad.edge.w*.5;
   }
   function tickFoot(dt,input) {
+    if(footPerson.duel?.rig){
+      const done=tickImpactFall(footPerson,dt,world.heightAt||flatGround,spatial.hitAtHeight);
+      Object.assign(player,point(footPerson),{a:footPerson.a,speed:0});
+      if(done){delete footPerson.duel;delete footPerson.pose;delete footPerson.actionT}
+      return;
+    }
     const mx=s.surrendering?0:clamp(input.moveX||0,-1,1),my=s.surrendering?0:clamp(input.moveY||0,-1,1);
     const formerX=player.x,formerZ=player.z;
     const attack=streetCombat.playerPose(),aiming=attack?.pose==='fire'||attack?.pose==='aim';
@@ -1367,7 +1375,7 @@ export function createGame(world, callbacks={}) {
   }
   function refreshContext() {
     nearestCar=null;
-    if(boardingCar){currentAction='';return}
+    if(boardingCar||footPerson?.duel?.rig){currentAction='';return}
     if(!activeCar){
       let best=7.4;
       for(const c of fleet){
@@ -1456,6 +1464,33 @@ export function createGame(world, callbacks={}) {
     }
     return control;
   }
+  const flatGround=()=>0;
+  const nearbyMovingCars=new Map();
+  function watchTrafficContact(){
+    nearbyMovingCars.clear();
+    if(activeCar||building||boardingCar||!footPerson||footPerson.duel?.rig)return;
+    for(const v of fleet){
+      if(!isRoadVehicle(v)||Math.abs(v.x-player.x)>8||Math.abs(v.z-player.z)>8)continue;
+      if(v.driver||v.emergencyLights||v.impactX||v.impactZ)nearbyMovingCars.set(v,point(v));
+    }
+  }
+  function checkTrafficImpact(dt){
+    if(activeCar||building||boardingCar||!footPerson||footPerson.duel?.rig)return;
+    for(const [v,previous] of nearbyMovingCars){
+      const dx=v.x-previous.x,dz=v.z-previous.z,speed=Math.hypot(dx,dz)/dt;
+      if(speed<3.4||!spatial.touchesVehicle(player,.33,v))continue;
+      if((player.x-previous.x)*dx+(player.z-previous.z)*dz<0)continue;
+      const heading=Math.atan2(dx,-dz),side=(player.x-v.x)*Math.cos(heading)+(player.z-v.z)*Math.sin(heading);
+      const damage=Math.min(100,Math.round((Math.min(35,speed)-2.3)*3.2));
+      s.health=Math.max(0,s.health-damage);footPerson.incapacitated=s.health===0;
+      const rig=startVehicleRagdoll(footPerson,speed,heading,side);
+      footPerson.duel={phase:'fall',start:s.time,end:s.time+rig.recoverAt+1.2,rig};
+      footPerson.pose='collapse';footPerson.actionT=0;footPerson.speed=footPerson.walk=player.speed=0;
+      streetCombat.reset();v.braking=true;signal('bump');
+      if(damage>=14)addBloodImpact(fx,footPerson,{kind:'vehicle',heading,zone:'torso',severe:damage>38});
+      return;
+    }
+  }
   function tick(dt,input){
     weather.update(dt);
     s.time+=dt;s.elapsedSeconds+=dt;s.day=(s.day+dt/1060)%1;
@@ -1468,6 +1503,7 @@ export function createGame(world, callbacks={}) {
       mapTimer=1;nearestRoad=graph.nearestEdge(player);routeTo(target);
       let closest=null,d=Infinity;for(const p of world.places){const nd=distance(player,p);if(nd<d){d=nd;closest=p;}}district=closest?.name||'Vice City';
     }
+    watchTrafficContact();
     flow.refresh(s.time,fleet);
     for(const c of fleet){
       if(c!==activeCar&&(c.impactX||c.impactZ))contactDrift(c,dt);
@@ -1489,9 +1525,9 @@ export function createGame(world, callbacks={}) {
     else if(boardingCar)tickBoarding(dt);else if(activeCar)tickCar(dt,automaticInput(dt,input));else tickFoot(dt,input);
     if(activeCar?.marinaId==='boat'||coast&&fishing()&&activeCar?.style==='boat')refreshPeople();
     if(incidents.update(s.time,player,fleet,p=>safe(p,.4)&&!isWater(p)&&!insideVehicle(p,.4)))refreshPeople();
-    citizens(dt);tickHeat(dt);
+    citizens(dt);tickHeat(dt);checkTrafficImpact(dt);
     if(s.status!=='play')return;
-    if(s.health<=0){fail(heatMeter?'Downed during the pursuit.':'The crew needs a fresh start.');return;}
+    if(s.health<=0&&(!footPerson?.duel?.rig||footPerson.duel.rig.rested||footPerson.duel.rig.age>1.6)){fail(heatMeter?'Downed during the pursuit.':'The crew needs a fresh start.');return;}
     tickMission(dt);refreshContext();
     autoSaveTimer+=dt;if(autoSaveTimer>=5){autoSaveTimer=0;save();}
   }
@@ -1582,7 +1618,7 @@ export function createGame(world, callbacks={}) {
   function jointOuting(){return missionOn||marina.phase>0||valet.phase>0}
   function paired(){return jointOuting()&&!valet.separate}
   function canSwitchCharacter(){
-    return !!standby&&['play','pause'].includes(s.status)&&!boardingCar&&!s.surrendering&&!fishing()&&!marina.busy&&valet.phase<=0;
+    return !!standby&&['play','pause'].includes(s.status)&&!footPerson?.duel?.rig&&!boardingCar&&!s.surrendering&&!fishing()&&!marina.busy&&valet.phase<=0;
   }
   function placeAt(p){
     return world.places.reduce((best,place)=>!best||distance(place,p)<distance(best,p)?place:best,null)?.name||'Leonida';
@@ -1853,7 +1889,7 @@ export function createGame(world, callbacks={}) {
     launch();
   }
   function act(action){
-    if(s.surrendering&&s.status==='play'&&action!=='pause')return;
+    if((s.surrendering||footPerson?.duel?.rig)&&s.status==='play'&&action!=='pause')return;
     if(action==='surrender'){
       if(s.canSurrender&&police.surrender(player)){
         streetCombat.reset();player.speed=0;refreshPeople();save();
@@ -1907,7 +1943,7 @@ export function createGame(world, callbacks={}) {
     });
     const away=[...injuredResidents.values()];
     for(const p of pedTraffic)if(p.life&&p.health<100&&distance(player,p)>=225)away.push(residentSnapshot([p],p,s.time)[0]);
-    const data={v:3,municipal:municipal.snapshot(),standby:standbyRecord(),lastBooking,injuredResidents:away.slice(-72),streetCast:streetCast.snapshot(),streetBlood:snapshotBloodEffects(fx,player),looseWalkers,courier:courier.snapshot(),residents:residentSnapshot(pedTraffic,player,s.time),boarding,tackleSuv:tackleSnapshot(),interior:building?{...building,worldY:player.worldY}:null,city:city.record,weather:weather.save(),...point(feetAtSave),a:feetAtSave.a,style:activeCar?.style||null,color:activeCar?.color||null,...bodySnapshot(activeCar),parkedCar:parkedSnapshot(),
+    const data={v:3,playerFall:!activeCar&&footPerson?.duel?.rig?saveReaction(footPerson.duel,s.time):undefined,municipal:municipal.snapshot(),standby:standbyRecord(),lastBooking,injuredResidents:away.slice(-72),streetCast:streetCast.snapshot(),streetBlood:snapshotBloodEffects(fx,player),looseWalkers,courier:courier.snapshot(),residents:residentSnapshot(pedTraffic,player,s.time),boarding,tackleSuv:tackleSnapshot(),interior:building?{...building,worldY:player.worldY}:null,city:city.record,weather:weather.save(),...point(feetAtSave),a:feetAtSave.a,style:activeCar?.style||null,color:activeCar?.color||null,...bodySnapshot(activeCar),parkedCar:parkedSnapshot(),
       valet:valet.save(),marina:marina.save(),marinaId:activeCar?.marinaId,fishingComplete,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,health:s.health,cash:s.cash,crew,day:s.day,story,stage,missionOn,checkpoint,cargo,side,completedSide,films:[...found],shelved,timer,heat:Math.ceil(heatMeter),police:police.snapshot(),elapsed:s.elapsedSeconds};
     saved=data;try{globalThis.localStorage?.setItem(saveKey,JSON.stringify(data));}catch{}
   }
@@ -1966,6 +2002,10 @@ export function createGame(world, callbacks={}) {
     if(building)player.worldY=Number.isFinite(building.worldY)?building.worldY:0;
     else delete player.worldY;
     restoreBoarding(data.boarding);
+    if(!activeCar&&!boardingCar&&!building&&data.playerFall){
+      const fall=loadReaction(data.playerFall,s.time);
+      if(fall?.phase==='fall'&&fall.rig){footPerson.duel=fall;footPerson.incapacitated=data.health===0;if(footPerson.incapacitated)s.health=0}
+    }
     installTackleSuv(data.tackleSuv);
     if(regional){
       if(activeCar){delete activeCar.marinaId;if(data.marinaId==='boat'&&activeCar.style==='boat'||data.marinaId==='plane'&&activeCar.style==='seaplane')activeCar.marinaId=data.marinaId}

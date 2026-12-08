@@ -10,7 +10,7 @@ function fullMap(w,h){return {w,h,k:Math.min((w-18)/W,(h-18)/H),cx:(bounds.minX+
 test('every entrance has a separate selectable marker on the phone radar and atlas',()=>{
   for(const [w,h,r] of [[135,145,6.6],[142,132,6.6],[167,185,6.6],[330,315,9.7],[390,160,9.7],[208,130,9.7]]){
     const v=fullMap(w,h),markers=layoutVenueMarkers(venues,v,{radius:r,player:venues[2].parking});
-    assert.equal(markers.length,14);
+    assert.equal(markers.length,16);
     for(const m of markers){
       assert.equal(hitVenue(markers,m.x,m.y),m.venue,m.venue.name);
       assert.ok(Math.abs((m.ax-w/2)/v.k+v.cx-m.venue.door.x)<1e-7);

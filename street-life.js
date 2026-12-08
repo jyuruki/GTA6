@@ -1,3 +1,4 @@
+import {restoreVehicleRagdoll} from './vehicle-ragdoll.js';
 // A resident keeps a small circuit of reachable addresses on their side of the
 // street. Their shift, time of day and last errand determine which stop is next.
 const first=['Marisol','Jonah','Tess','Dante','Eva','Nico','Imani','Rafa','Ana','Theo','Sol','Lena','Mateo','Kay','June','Miles'];
@@ -183,12 +184,12 @@ function alarmRecord(d){
 }
 export function saveReaction(d,time){
   if(!d||!reactionPhases.has(d.phase))return;
-  return {...alarmRecord(d),phase:d.phase,pose:d.pose,age:bounded(time-d.start,8),remaining:bounded(d.end-time,8),
+  return {...alarmRecord(d),rig:d.rig,phase:d.phase,pose:d.pose,age:bounded(time-d.start,8),remaining:bounded(d.end-time,8),
     nextIn:bounded(d.next-time,2),contact:d.contact===true};
 }
 export function loadReaction(r,time){
   if(!r||!reactionPhases.has(r.phase)||!Number.isFinite(r.age)||!Number.isFinite(r.remaining))return;
-  return {...alarmRecord(r),phase:r.phase,pose:r.pose,start:time-bounded(r.age,8),end:time+bounded(r.remaining,8),
+  return {...alarmRecord(r),rig:restoreVehicleRagdoll(r.rig),phase:r.phase,pose:r.pose,start:time-bounded(r.age,8),end:time+bounded(r.remaining,8),
     next:time+bounded(r.nextIn,2),contact:r.contact===true};
 }
 export function residentSnapshot(people,player,time){

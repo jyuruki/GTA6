@@ -1,5 +1,5 @@
 // Each marker uses a recognizable pictogram and a high-contrast fill at both map scales.
-export const venueColors={airport:'#385f86',hospital:'#a33f4b',police:'#345589',grocery:'#40734b',convenience:'#945229',gas:'#8d5131',zoo:'#486037',aquarium:'#14607b',mall:'#78476f'};
+export const venueColors={gunshop:'#80513e',airport:'#385f86',hospital:'#a33f4b',police:'#345589',grocery:'#40734b',convenience:'#945229',gas:'#8d5131',zoo:'#486037',aquarium:'#14607b',mall:'#78476f'};
 const circle=(c,x,y,r)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()};
 function path(c,points,fill=false){c.beginPath();c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p);if(fill){c.closePath();c.fill()}else c.stroke()}
 export function venueIcon(c,type,x,y,r,selected=false){
@@ -8,6 +8,7 @@ export function venueIcon(c,type,x,y,r,selected=false){
   c.fillStyle='#fff1d5';circle(c,0,0,9.8);c.fillStyle=venueColors[type];circle(c,0,0,8.7);
   c.fillStyle=c.strokeStyle='#fff9e8';c.lineWidth=1.65;c.lineCap='round';c.lineJoin='round';
   switch(type){
+    case 'gunshop':c.strokeRect(-4.4,-2.8,8.8,7.1);path(c,[[-5,-2.8],[-3.4,-5.0],[3.4,-5.0],[5,-2.8]],true);for(const x of [-2.5,0,2.5])c.fillRect(x-.55,-1.1,1.1,3.6);break;
     case 'airport':path(c,[[0,-6],[1.2,-4.6],[1.2,-1.3],[5.7,1.7],[5.7,3],[1,1.7],[.8,3.7],[2.6,4.9],[2.6,5.8],[0,5],[-2.6,5.8],[-2.6,4.9],[-.8,3.7],[-1,1.7],[-5.7,3],[-5.7,1.7],[-1.2,-1.3],[-1.2,-4.6]],true);break;
     case 'hospital':c.fillRect(-1.9,-5.8,3.8,11.6);c.fillRect(-5.8,-1.9,11.6,3.8);break;
     case 'police':path(c,[[-5.1,-4.1],[0,-5.6],[5.1,-4.1],[4.4,1.3],[2.8,3.7],[0,5.5],[-2.8,3.7],[-4.4,1.3],[-5.1,-4.1]]);path(c,[[-2,-.9],[0,1.1],[2.5,-1.4]]);break;

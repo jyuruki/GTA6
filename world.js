@@ -1,4 +1,6 @@
+import {installCityFrontages} from './city-frontages.js';
 import {installDistrictParking} from './municipal-parking.js';
+import {campaignGunShop} from './venue-sites.js';
 import {installRoadside} from './roadside.js';
 import {paintLaneArrow} from './lane-arrow.js';
 
@@ -694,9 +696,7 @@ export function buildWorld(g) {
   shed(-50,296,14,8,4.4,'#b8c4b7','#98aaa5');
   B(-50,3.35,301.5,13,.32,4,'#a4c8ba');
   sign(-50,4.2,300.22,'COASTAL AUTO',.23,'#406d75','#f4d69f');
-  shed(-58.5,341,8.4,6.8,3.3,'#8eaaa0','#ae8b72');
-  B(-58.5,2.5,336.8,9.0,.25,2.4,'#d7b891');
-  sign(-58.5,3.3,337.4,'TACKLE',.20,'#5d7479','#ffd799');
+  const gunshop=campaignGunShop(g,blocks,solids);
   const places=[
     ['beach','Ocean Beach',282,78],['downtown','Downtown Vice City',84,-15],['cuba','Little Cuba',-7,56],
     ['hearts','Jack of Hearts',56,56],['bayside','Bayside Apartments',112,-48],['rialto','Rialto transfer lot',238,-82],
@@ -704,12 +704,13 @@ export function buildWorld(g) {
     ['marina','Key Lento Marina',-28,326],['tackle','Chuck’s Tackle & Shot',-57,331],['garage','Coastal Auto Care',-50,308],['marsh','Grassrivers',-210,172],['gellhorn','Port Gellhorn',-373,-123],
     ['motel','Starlet Motel',-340,-170],['sugar','Ambrosia',-167,-170],['park','Mount Kalaga National Park',-98,-353]
   ].map(([id,name,x,z])=>({id,name,x,z}));
-  const world=installRoadside(g,{kind:'campaign',policeStations:[{id:'downtown-precinct',road:{x:61,z:4},door:{x:49,z:-18},bay:{x:61,z:-4,a:-Math.PI/2}}],storyDoors:{club:{x:56,z:45.60,y:.043,a:0},apartment:{x:112,z:-57.75,y:.043,a:0}},roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
+  const world=installRoadside(g,{kind:'campaign',venues:[gunshop.site],venueReserved:gunshop.site.reserved,siteLights:gunshop.lights,policeStations:[{id:'downtown-precinct',road:{x:61,z:4},door:{x:49,z:-18},bay:{x:61,z:-4,a:-Math.PI/2}}],storyDoors:{club:{x:56,z:45.60,y:.043,a:0},apartment:{x:112,z:-57.75,y:.043,a:0}},roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
   for(const {n,r,hor,dis} of crossings){
     if(r.x1===n.x&&r.z1===n.z?r.signalAtStart:r.signalAtEnd)continue;
     for(let i=-r.w/2+1;i<r.w/2-.55;i+=1.35){
       rect(n.x+(hor?dis:i),.066,n.z+(hor?i:dis),hor?1.65:.63,hor?.63:1.65,'#d9d0c3');
     }
   }
-  return installDistrictParking(g,world);
+  installDistrictParking(g,world);
+  return installCityFrontages(world,(x,z,r)=>x-r< -60&&x+r> -155&&z+r>48&&z-r<122);
 }

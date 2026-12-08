@@ -3,7 +3,7 @@ import {writeFileSync} from 'node:fs';
 import {geometry} from '../interior.js';
 import {loadCampus} from '../venue-campus.js';
 
-const representatives={zoo:'sundownzoo',aquarium:'bluecurrent',mall:'palmettomall',hospital:'vicemedical',police:'viceprecinct',grocery:'palmmarket',convenience:'corner24',gas:'gulfstar',airport:'airport'};
+const representatives={zoo:'sundownzoo',aquarium:'bluecurrent',mall:'palmettomall',hospital:'vicemedical',police:'viceprecinct',grocery:'palmmarket',convenience:'corner24',gas:'gulfstar',airport:'airport',gunshop:'vicearms'};
 const atlas=(width,height)=>({width,height,getContext:()=>null});
 const round=v=>Number(v.toFixed(5));
 const families=[];

@@ -1,3 +1,4 @@
+import {applyVehicleRagdoll} from './vehicle-ragdoll.js';
 import {appearanceVariant,buildHand,sculptHead,tint} from './human-appearance.js';
 import {combatChannelCount,combatPoseNames,combatRotations} from './human-combat-motion.js';
 import {suitcaseMesh} from './hotel-luggage.js';
@@ -348,7 +349,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
     }
     plantFeet(mesh,m,.014);
     state.lastFallen=Math.max(0,p.fallen||0);
-    return state;
+    return finishImpactPose(p,mesh,state);
   }
   const phase=p.walk||time*2.15+((p.x||0)%4)*.7,beat=Math.sin(phase),glance=Math.sin(time*.81+((p.z||0)%6));
   const exit=pose==='unboard',ride=pose==='ride',carShot=pose==='driveFire',drive=pose==='drive'||carShot,board=pose==='board',pull=pose==='pull',eject=pose==='eject',rising=pose==='rise',down=pose==='down',collapse=pose==='collapse';
@@ -451,6 +452,11 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   if((walking&&!swim)||reach>1e-5||fall>1e-5||crouch>1e-5||weight||flinch){
     plantFeet(mesh,m,walking?.024:.014);
   }
+  return finishImpactPose(p,mesh,state);
+}
+function finishImpactPose(p,mesh,state){
+  const r=p.duel?.rig;
+  if(r)applyVehicleRagdoll(state.matrices,mesh,r,p.pose==='rise'?1-ramp(p.actionT,0,.75):1);
   return state;
 }
 function plantFeet(mesh,m,height){

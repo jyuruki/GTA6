@@ -1,9 +1,10 @@
 // The shop, ammunition and optional encounter all use the same loadout.
 
+export const salesCounter={x:0,z:-.98},clerkPosition={x:0,z:-3.46};
 const stock={
- sidearm:{name:'Sidearm',capacity:12,price:0},
- moreland:{name:'Moreland 850',capacity:6,price:350},
- mediator:{name:'Mediator',capacity:18,price:450}
+ sidearm:{name:'Sidearm',capacity:12,price:0,box:36,boxPrice:25},
+ moreland:{name:'Moreland 850',capacity:6,price:350,box:18,boxPrice:25},
+ mediator:{name:'Mediator',capacity:18,price:450,box:54,boxPrice:25}
 };
 const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createLoadout(game,world,notice){
@@ -41,13 +42,29 @@ export function createLoadout(game,world,notice){
   });
  }
  if(stage==='encounter'&&!enemies.length)spawn(Math.max(1,Math.min(3,Number(loaded.remaining)||3)));
- const shop=()=>counter||game.courier.outfitter(game.player);
- const storeRange=()=>{const p=shop();return !!p&&!game.vehicle&&!game.boarding&&d(game.player,p)<(counter?10:3.2)};
+ const shops=(world.venues||[]).filter(v=>v.type==='gunshop');
+ function shop(){
+  const inside=shops.find(s=>s.id===game.interior?.id);
+  return inside||shops.reduce((nearest,s)=>!nearest||d(game.player,s.door)<d(game.player,nearest.door)?s:nearest,null);
+ }
+ function storeRange(){
+  if(game.vehicle||game.boarding||!['play','pause'].includes(game.status)||game.interior?.section!=='entry')return false;
+  const venue=shops.find(s=>s.id===game.interior.id);
+  return !!venue&&d(game.player,venue.footprints[0].toWorld(salesCounter))<2.04;
+ }
+ function staffed(){
+  if(!world.indoorPeopleAt)return true;
+  const venue=shops.find(s=>s.id===game.interior?.id);
+  if(!venue)return false;
+  const clerk=game.streetActors().find(p=>p.indoorSite===venue.id&&p.role==='shopkeeper');
+  return !!clerk&&!clerk.incapacitated&&!clerk.duel&&!clerk.returning&&
+    d(clerk,venue.footprints[0].toWorld(clerkPosition))<1.8;
+ }
  const nearest=()=>enemies.filter(e=>!e.down).sort((a,b)=>d(a,game.player)-d(b,game.player))[0];
  function start(){if(!counter)return;stage='shop';save();notice('Meet Andrew at Chuck’s Tackle & Shot in Key Lento.')}
  function stop(){stage='';enemies=[];save()}
  function purchase(kind){
-  if(!storeRange())return false;const spec=stock[kind];if(!spec)return false;
+  if(!storeRange()||!staffed())return false;const spec=stock[kind];if(!spec)return false;
   if(!unlocked.has(kind)){if(game.cash<spec.price){notice('You need $'+spec.price+' for the '+spec.name+'.');return false}game.cash-=spec.price;unlocked.add(kind)}
   equipped=kind;reloading=0;
   if(stage==='shop'&&kind!=='sidearm'){stage='encounter';spawn()}
@@ -58,7 +75,7 @@ export function createLoadout(game,world,notice){
  function reload(){
   const k=weapon();
   if(reloading||!game.canShoot||rounds[k]===stock[k].capacity)return false;
-  if(reserve[k]<=0){notice('Out of spare ammo. Mark a supply counter under Journal → Player → Loadout.');return false}
+  if(reserve[k]<=0){notice('Out of spare ammo. Mark a gun store under Journal → Player → Loadout.');return false}
   if(!game.beginReload())return false;reloading=1.05;reloadWeapon=k;reloadTravel=!!game.vehicle;return true
  }
  function resolveEncounter(){
@@ -101,10 +118,15 @@ export function createLoadout(game,world,notice){
     if(clear(nx,e.z))e.x=nx;if(clear(e.x,nz))e.z=nz;e.walk+=dt*6}
    if(gap<2.1&&game.canFight&&hitTimer<=0&&game.clearStreetLine(e,p)){hitTimer=1.1;game.takeMeleeHit(5);game.fx.push({type:'spark',x:p.x,z:p.z,life:.2})}}
  }
- function restock(){if(!storeRange())return false;if(game.cash<25){notice('A refill costs $25.');return false}game.cash-=25;reserve[equipped]+=stock[equipped].capacity*3;game.save();save();return true}
+ function restock(k=equipped){
+  if(!storeRange()||!staffed()||!unlocked.has(k))return false;
+  const w=stock[k];
+  if(game.cash<w.boxPrice)return false;
+  game.cash-=w.boxPrice;reserve[k]+=w.box;game.save();save();return true;
+ }
  return {start,stop,fire,punch,owner,save,get canRepeatFire(){return !reloading&&(rounds[weapon()]>0||reserve[weapon()]>0)},candidates:()=>game.aimCandidates(enemies),heavy:view=>punch(view,true),meleeLabel:view=>game.meleeLabel(view,enemies),meleeTarget:(view,heavy)=>game.aimTarget(heavy?'heavy':'melee',view,enemies),reload,tick,purchase,restock,aim:view=>game.aimTarget(weapon(),view,enemies),get reloading(){return reloading>0},get canReload(){const k=weapon();return !reloading&&rounds[k]<stock[k].capacity&&reserve[k]>0},get active(){return !!stage},get complete(){return complete},get stage(){return stage},get owned(){return [...unlocked]},get equipped(){return equipped},
- get ammo(){if(reloading)return 'Reloading…';const k=weapon();return stock[k].name+'  '+rounds[k]+' / '+reserve[k]},get people(){return enemies},get inRange(){return storeRange()},get shop(){return shop()},
- get action(){return storeRange()&&stage!=='encounter'?(counter?'Talk to Andrew':'Browse supplies'):''},get target(){return stage==='shop'?counter:stage==='encounter'?nearest():null},
+ get ammo(){if(reloading)return 'Reloading…';const k=weapon();return stock[k].name+'  '+rounds[k]+' / '+reserve[k]},get people(){return enemies},get inRange(){return storeRange()},get staffed(){return staffed()},get shop(){return shop()},
+ spares(k){return reserve[k]??0},get target(){return stage==='shop'?(shop()?.door||counter):stage==='encounter'?nearest():null},
  get objective(){return stage==='shop'?'Go to Chuck’s in Key Lento. Get out and buy a longarm from Andrew.':'On foot, face the approaching Kingfishers and tap Shoot or press F. '+enemies.filter(e=>!e.down).length+' remaining.'},
  choose(k){if(unlocked.has(k)){equipped=k;reloading=0;save()}},stock}
 }

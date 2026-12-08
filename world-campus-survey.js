@@ -38,5 +38,8 @@ export const sectionSurvey={
     ["transfer","Inter-terminal tunnel",-5.7,5.7,-5.7,5.7,[["concourse-a",0,5.52,0],["concourse-b",0,-5.52,3.14159]]],
     ["concourse-b","Concourse B",-26.7,26.7,-11.7,11.7,[["transfer",0,11.52,0],["boarding",0,-11.52,3.14159]]],
     ["boarding","Gate B8 jet bridge",-2.6,2.6,-4.7,4.7,[["concourse-b",0,4.52,0]]]
+  ],
+  gunshop:[
+    ["entry","Sales floor",-5.7,5.7,-4.2,4.2,[]]
   ]
 };

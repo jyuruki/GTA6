@@ -1,3 +1,4 @@
+import {bindMapGestures} from './map-gestures.js';
 import {displayMetres,routeMetres,walkTime} from './campus-network.js';
 import {routeToNode} from './venue-routes.js';
 import {campusDistances} from './campus-distances.js';
@@ -6,6 +7,24 @@ export function bindCampusPlan(root,api){
   const el=s=>root.querySelector(s),sheet=el('.floorSheet'),picker=el('.wingSelect'),follow=el('.wingWalk'),map=el('.floorMap'),list=el('.floorList'),walk=el('.walkTo'),caption=el('.floorCaption'),tourButton=el('.tourToggle'),stats=el('.tourStats');
   const {campus,venue}=api,multi=campus.sections.length>1;
   let preview=null,chosen=null,viewScene=null,viewId=null,dots=[],overview=false;
+  let magnification=1,offsetX=0,offsetY=0;
+  function clampView(w,h){
+    offsetX=Math.min(0,Math.max(w*(1-magnification),offsetX));
+    offsetY=Math.min(0,Math.max(h*(1-magnification),offsetY));
+  }
+  function resetView(){magnification=1;offsetX=offsetY=0}
+  function pickPosition(e){
+    const r=map.getBoundingClientRect();
+    return {x:(e.clientX-r.left-offsetX)/magnification,y:(e.clientY-r.top-offsetY)/magnification};
+  }
+  bindMapGestures(map,{
+    scale(factor,from,to){
+      const next=Math.max(1,Math.min(6,magnification*factor)),ratio=next/magnification;
+      offsetX=to.x-(from.x-offsetX)*ratio;offsetY=to.y-(from.y-offsetY)*ratio;
+      magnification=next;paint();
+    },
+    pan(dx,dy){if(magnification>1){offsetX+=dx;offsetY+=dy;paint()}}
+  });
   const levelOf=s=>venue.sectionsById?.get(s.id)?.levelName||s.level||'Ground level';
   const names=new Map(campus.sections.map(s=>[s.id,s.name]));
   const text=n=>n.to?('Passage to '+names.get(n.to)):(n.zone?n.zone+' · ':'')+n.label;
@@ -21,7 +40,7 @@ export function bindCampusPlan(root,api){
     if(sheet.hidden||!viewScene)return;
     const rect=map.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
     const dpi=Math.min(2,devicePixelRatio||1);map.width=Math.round(w*dpi);map.height=Math.round(h*dpi);
-    const c=map.getContext('2d');c.scale(dpi,dpi);
+    const c=map.getContext('2d');clampView(w,h);c.scale(dpi,dpi);c.translate(offsetX,offsetY);c.scale(magnification,magnification);
     if(overview){paintConnections(c,w,h);return}
     const [l,r,n,s]=viewScene.bounds,k=Math.min((w-22)/(r-l),(h-22)/(s-n)),px=x=>(w-(r-l)*k)/2+(x-l)*k,pz=z=>(h-(s-n)*k)/2+(z-n)*k;
     c.fillStyle='#172f36';c.fillRect(0,0,w,h);c.fillStyle='#b3c7b9';c.fillRect(px(l),pz(n),(r-l)*k,(s-n)*k);
@@ -36,7 +55,7 @@ export function bindCampusPlan(root,api){
       if(node.to)c.rect(x-sz,y-sz,2*sz,2*sz);else c.arc(x,y,sz,0,Math.PI*2);c.fill();c.stroke();
     }
     if(section.id===viewId){c.save();c.translate(px(player.x),pz(player.z));c.rotate(player.a);c.fillStyle='#244c85';c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.moveTo(0,-7);c.lineTo(4.6,4.7);c.lineTo(0,2.5);c.lineTo(-4.6,4.7);c.closePath();c.fill();c.stroke();c.restore()}
-    map.onclick=e=>{if(!dots.length)return;const box=map.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top,d=p=>Math.hypot(px(p.x)-x,pz(p.z)-y);select(dots.reduce((a,b)=>d(a)<d(b)?a:b))};
+    map.onclick=e=>{if(!dots.length)return;const {x,y}=pickPosition(e),d=p=>Math.hypot(px(p.x)-x,pz(p.z)-y);select(dots.reduce((a,b)=>d(a)<d(b)?a:b))};
   }
   function paintConnections(c,w,h){
     const here=api.current().section.id,hasFloors=campus.sections.some(s=>Number.isFinite(s.floor));
@@ -64,13 +83,13 @@ export function bindCampusPlan(root,api){
       c.beginPath();c.fillStyle=s.id===here?'#f2c783':'#c9d9c8';c.arc(spot.x,spot.y,Math.min(10,h/rows*.31),0,2*Math.PI);c.fill();
       c.fillStyle='#173640';c.fillText(i+1,spot.x,spot.y+.3);
     });
-    map.onclick=e=>{const r=map.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    map.onclick=e=>{const {x,y}=pickPosition(e);
       let best=null,d=22;for(const [id,at] of points){const delta=Math.hypot(at.x-x,at.y-y);if(delta<d){best=id;d=delta}}
       if(best)show(best);
     };
   }
   function overviewMap(){
-    overview=true;chosen=preview=null;follow.hidden=true;walk.disabled=true;
+    resetView();overview=true;chosen=preview=null;follow.hidden=true;walk.disabled=true;
     el('.connections').textContent='Local plan';sheet.querySelector('h2').textContent='Wing map';sheet.querySelector('small').textContent=venue.name;
     const here=api.current().section.id;list.replaceChildren();
     campus.sections.forEach((s,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' · '+s.name+' · '+levelOf(s)+(s.id===here?' · You are here':'');b.onclick=()=>show(s.id);list.append(b)});
@@ -78,7 +97,7 @@ export function bindCampusPlan(root,api){
   }
   el('.connections').onclick=()=>overview?show(picker.value):overviewMap();
   function show(id){
-    const {section,scene}=api.current();viewId=id;picker.value=id;overview=false;el('.connections').textContent='Wing map';sheet.querySelector('h2').textContent='Floor plan';chosen=preview=null;
+    resetView();const {section,scene}=api.current();viewId=id;picker.value=id;overview=false;el('.connections').textContent='Wing map';sheet.querySelector('h2').textContent='Floor plan';chosen=preview=null;
     viewScene=id===section.id?scene:api.preview(id);
     dots=[...viewScene.nodes,...(viewScene.gates||[])];
     const local=id===section.id;follow.hidden=local;list.replaceChildren();

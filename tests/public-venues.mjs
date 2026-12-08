@@ -36,7 +36,7 @@ test('all public venues have connected road approaches, clear customer parking, 
       g.act('interact');finishVehicleTransition(g);assert.ok(g.vehicle,v.name);
       if(v.type==='gas')assert.ok(v.pumps.length===2&&v.pumps.some(p=>dist(p,v.parking)<6));
     }
-    assert.deepEqual(counts,{zoo:1,aquarium:1,mall:1,hospital:2,police:2,grocery:2,convenience:2,gas:2,airport:1});
+    assert.deepEqual(counts,{zoo:1,aquarium:1,mall:1,hospital:2,police:2,grocery:2,convenience:2,gas:2,gunshop:2,airport:1});
   }finally{g.destroy()}
 });
 

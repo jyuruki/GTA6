@@ -55,7 +55,27 @@ export function createMaps(world, mini, big){
   }
   bc.putImageData(img,0,0);c.drawImage(base,0,0,sheet.width,sheet.height);c.scale(scale,scale);c.translate(-bounds.minX,-bounds.minZ);
   function footprint(ctx,b,x,y,k){ctx.save();ctx.translate(x,y);ctx.rotate(b.a||0);ctx.fillRect(-b.w*k/2,-b.d*k/2,b.w*k,b.d*k);ctx.restore()}
-  c.fillStyle='#59636c';for(const b of world.blocks)footprint(c,b,b.x,b.z,1);
+  const cellSize=160,blockRows=new Map();
+  let longestBlock=0;
+  c.fillStyle='#59636c';
+  for(const b of world.blocks){
+    footprint(c,b,b.x,b.z,1);
+    const x=Math.floor(b.x/cellSize),z=Math.floor(b.z/cellSize);
+    if(!blockRows.has(z))blockRows.set(z,new Map());
+    const row=blockRows.get(z);if(!row.has(x))row.set(x,[]);
+    row.get(x).push(b);longestBlock=Math.max(longestBlock,(b.w+b.d)*.5);
+  }
+  function visibleBlocks(left,right,top,bottom){
+    if(right-left>2500||bottom-top>2500)return world.blocks;
+    const result=[];
+    for(let z=Math.floor((top-longestBlock)/cellSize);z<=Math.floor((bottom+longestBlock)/cellSize);z++){
+      const row=blockRows.get(z);if(!row)continue;
+      for(let x=Math.floor((left-longestBlock)/cellSize);x<=Math.floor((right+longestBlock)/cellSize);x++){
+        const group=row.get(x);if(group)for(const b of group)result.push(b);
+      }
+    }
+    return result;
+  }
   c.lineCap='round';
   for(const [width,color] of [[2,'#394658'],[-1,'#b3aba3']]){
     c.strokeStyle=color;
@@ -64,6 +84,21 @@ export function createMaps(world, mini, big){
   function fit(canvas){const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);if(!w||!h)return null;const pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);return {ctx,w,h}}
   let atlasTransform=null,zoom=1,viewX=(bounds.minX+bounds.maxX)/2,viewZ=(bounds.minZ+bounds.maxZ)/2;
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const centerX=viewX,centerZ=viewZ;
+  let streetScale=1,radarScale=1,radarX=centerX,radarZ=centerZ,miniTransform=null;
+  try{const saved=Number(localStorage.getItem('leonida-drive.minimap-scale'));if(saved>0)streetScale=clamp(saved,.35,4)}catch{}
+  function pinch(factor,from,to,wide){
+    const t=wide?atlasTransform:miniTransform;
+    if(!t||!Number.isFinite(factor)||factor<=0)return;
+    if(!wide&&!radar){streetScale=clamp(streetScale*factor,.35,4);return}
+    const old=wide?zoom:radarScale,next=clamp(old*factor,1,wide?(state?128:16):64);
+    const k=t.k*next/old;
+    const x=clamp(t.cx+(from.x-t.w/2)/t.k-(to.x-t.w/2)/k,bounds.minX,bounds.maxX);
+    const z=clamp(t.cz+(from.y-t.h/2)/t.k-(to.y-t.h/2)/k,bounds.minZ,bounds.maxZ);
+    if(wide){zoom=next;viewX=next===1?centerX:x;viewZ=next===1?centerZ:z}
+    else{radarScale=next;radarX=next===1?centerX:x;radarZ=next===1?centerZ:z}
+  }
+  function saveMiniScale(){try{localStorage.setItem('leonida-drive.minimap-scale',String(streetScale))}catch{}}
   function zoomBy(delta,focus){
     zoom=clamp(zoom*delta,1,state?128:16);
     if(zoom===1){viewX=(bounds.minX+bounds.maxX)/2;viewZ=(bounds.minZ+bounds.maxZ)/2}
@@ -77,10 +112,10 @@ export function createMaps(world, mini, big){
   function paint(canvas,game,route,pin,wide){
     const fitData=fit(canvas);if(!fitData)return;const {ctx,w,h}=fitData;
     const overview=!wide&&radar,streetMini=!wide&&!overview;
-    const p=game.player,k=wide?zoom*Math.min((w-18)/W,(h-18)/H):overview?Math.min((w-18)/W,(h-18)/H):w/170;
-    const cx=wide?viewX:overview?(bounds.minX+bounds.maxX)/2:p.x,cz=wide?viewZ:overview?(bounds.minZ+bounds.maxZ)/2:p.z;
+    const p=game.player,k=wide?zoom*Math.min((w-18)/W,(h-18)/H):overview?radarScale*Math.min((w-18)/W,(h-18)/H):streetScale*w/170;
+    const cx=wide?viewX:overview?radarX:p.x,cz=wide?viewZ:overview?radarZ:p.z;
     const px=x=>(x-cx)*k+w/2,pz=z=>(z-cz)*k+h/2;
-    if(wide)atlasTransform={cx,cz,k,w,h};
+    if(wide)atlasTransform={cx,cz,k,w,h};else miniTransform={cx,cz,k,w,h};
     const streetDetail=state&&(streetMini||(wide&&zoom>=8));
     ctx.fillStyle=state?'#2a5d82':'#182f40';ctx.fillRect(0,0,w,h);
     ctx.drawImage(streetDetail?base:sheet,px(bounds.minX),pz(bounds.minZ),W*k,H*k);
@@ -88,7 +123,7 @@ export function createMaps(world, mini, big){
       const minX=cx-w/(2*k),maxX=cx+w/(2*k),minZ=cz-h/(2*k),maxZ=cz+h/(2*k);
       if(streetDetail){
         ctx.fillStyle='#687575';
-        for(const b of world.blocks){
+        for(const b of visibleBlocks(minX,maxX,minZ,maxZ)){
           const span=(b.w+b.d)*.5;
           if(b.x+span<minX||b.x-span>maxX||b.z+span<minZ||b.z-span>maxZ)continue;
           footprint(ctx,b,px(b.x),pz(b.z),k);
@@ -255,7 +290,7 @@ export function createMaps(world, mini, big){
     return point;
   }
   return {
-    zoomBy,pan,pick,
+    zoomBy,pan,pick,pinch,saveMiniScale,
     trailAt:(x,y)=>trailMarkers.find(t=>Math.hypot(t.x-x,t.y-y)<10)?.id,
     venueAt:(x,y)=>hitVenue(atlasMarkers,x,y,4),
     radarVenueAt:(x,y)=>radar?hitVenue(miniMarkers,x,y,4):null,

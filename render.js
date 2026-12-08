@@ -193,13 +193,13 @@ export function addStreetDetails(g,world){
 }
 function builder(tiled=false) {
   const map=new Map();
-  let material=0,nearTile=110;
+  let material=0,nearTile=110,oceanBatch=null;
   function triangle(a,b,c,col,tag=material,normal,cornerNormals) {
     const loX=Math.min(a[0],b[0],c[0]), hiX=Math.max(a[0],b[0],c[0]),loZ=Math.min(a[2],b[2],c[2]),hiZ=Math.max(a[2],b[2],c[2]);
     const span=Math.max(hiX-loX,hiZ-loZ),cell=span>1600?1600:span>180?480:nearTile;
-    const key=tiled?cell+':'+Math.floor((loX+hiX)/(2*cell))+','+Math.floor((loZ+hiZ)/(2*cell)):'model';
+    const key=oceanBatch??(tiled?cell+':'+Math.floor((loX+hiX)/(2*cell))+','+Math.floor((loZ+hiZ)/(2*cell)):'model');
     let part=map.get(key);
-    if(!part){part={v:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};map.set(key,part);}
+    if(!part){part={v:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ocean:oceanBatch!==null};map.set(key,part);}
     const n=normal||unit(cross(sub(b,a),sub(c,a))), co=rgb(col);
     if(tiled)tag=surfaceMaterial(col,tag);
     let corner=0;
@@ -225,7 +225,21 @@ function builder(tiled=false) {
   return {map,tri:triangle,terrainTri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
     // A state-sized world benefits from larger street chunks to keep GPU calls bounded.
     if(tiled&&Math.max(w,d)>8000)nearTile=320;
-    quad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],color,3);}};
+    // A single map-sized triangle crosses the near plane at a shallow angle.
+    // Keep clipped vertices local so mobile depth buffers separate the shore from the sea.
+    const cols=Math.ceil(w/480),rows=Math.ceil(d/480),left=x-w/2,top=z-d/2;
+    for(let i=0;i<cols;i++){
+      const x0=left+i*w/cols,x1=left+(i+1)*w/cols;
+      for(let j=0;j<rows;j++){
+        const z0=top+j*d/rows,z1=top+(j+1)*d/rows;
+        // Up to 64 quads per buffer, culled together in the main view.
+        oceanBatch='ocean:'+Math.floor(i/8)+','+Math.floor(j/8);
+        quad([x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0],color,3);
+      }
+    }
+    oceanBatch=null;
+  }};
+
 }
 
 const vert=`
@@ -283,13 +297,13 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 uniform vec4 uWeather;
 vec3 horizon(){
- vec3 clear=mix(mix(vec3(.074,.105,.193),vec3(.71,.865,.93),uLight),vec3(1.,.702,.626),uDusk);
- vec3 bank=mix(vec3(.098,.137,.176),vec3(.51,.585,.61),uLight);
+ vec3 clear=mix(mix(vec3(.17,.208,.30),vec3(.71,.865,.93),uLight),vec3(1.,.702,.626),uDusk);
+ vec3 bank=mix(vec3(.15,.19,.235),vec3(.51,.585,.61),uLight);
  return mix(clear,bank,uWeather.x*.98)+vec3(.29,.32,.34)*uWeather.w;
 }
 vec3 zenith(){
- vec3 clear=mix(mix(vec3(.022,.035,.09),vec3(.085,.48,.74),uLight),vec3(.29,.405,.65),uDusk);
- return mix(clear,mix(vec3(.033,.049,.075),vec3(.215,.278,.345),uLight),uWeather.x)+vec3(.24,.28,.34)*uWeather.w;
+ vec3 clear=mix(mix(vec3(.044,.070,.131),vec3(.085,.48,.74),uLight),vec3(.29,.405,.65),uDusk);
+ return mix(clear,mix(vec3(.061,.078,.108),vec3(.215,.278,.345),uLight),uWeather.x)+vec3(.24,.28,.34)*uWeather.w;
 }
 vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,uSun)),4.)*uDusk;}`;
 const mainFrag=`
@@ -323,7 +337,7 @@ void main(){
    float cap=texture2D(uSurface,w*.096-drift).b-.5;
    vec3 wn=normalize(vec3(.22*swell+.16*cap,1.,.14*swell-.21*cap));
    float fres=pow(1.-max(0.,dot(-ray,wn)),3.);
-   vec3 base=mix(vColor*.59,vec3(.035,.38,.46),.35)*(.30+.72*uLight);
+   vec3 base=mix(vColor*.59,vec3(.035,.38,.46),.35)*(.46+.56*uLight);
    vec3 refl=reflect(ray,wn);
    c=mix(base,mix(horizon(),zenith(),max(0.,refl.y)),.075+fres*.80);
    float sparkle=pow(max(0.,dot(refl,uSun)),mix(165.,28.,fres));
@@ -335,7 +349,10 @@ void main(){
    vec3 ambience=mix(vec3(.75,.82,.88),vec3(.86,.78,.85),uDusk);
    float hemi=.70+.30*max(0.,n.y);
    ambience=mix(ambience,vec3(.65,.722,.775),uWeather.x);
-   c=vColor*(ambience*hemi*(.37+.63*uLight)+sunColor*diff*vis*(.16+.54*uLight));
+   // Broad moonlight preserves road edges and silhouettes between lamps.
+   vec3 moon=vec3(.56,.66,.80)*(.74+.26*max(0.,n.y));
+   vec3 skyFill=mix(moon,ambience*hemi,uLight);
+   c=vColor*(skyFill+sunColor*diff*vis*(.12+.58*uLight))+vec3(.014,.021,.033)*(1.-uLight);
    if(vMat>.5&&vMat<2.5){
     float fres=pow(1.-max(0.,dot(n,-ray)),3.);
     float spec=pow(max(0.,dot(reflect(ray,n),uSun)),vMat>1.5?35.:50.);
@@ -413,18 +430,18 @@ void main(){
    if(uHead.w>.01&&dist<100.){
     vec2 d=vPos.xz-uHead.xy,dir=vec2(sin(uHead.z),-cos(uHead.z));
     float ahead=dot(d,dir),side=abs(dot(d,vec2(-dir.y,dir.x)));
-    float cone=(1.-smoothstep(.85+ahead*.11,1.8+ahead*.29,side))*smoothstep(1.2,2.5,ahead)*(1.-smoothstep(6.,28.,ahead));
-    c+=vColor*vec3(.52,.47,.35)*cone*uHead.w*(1.-smoothstep(1.1,3.3,vPos.y-uHeadY));
+    float cone=(1.-smoothstep(.85+ahead*.11,1.8+ahead*.29,side))*smoothstep(1.2,2.5,ahead)*(1.-smoothstep(13.,49.,ahead));
+    c+=vColor*vec3(.72,.66,.52)*cone*uHead.w*(1.-smoothstep(1.1,3.3,vPos.y-uHeadY));
    }
    if(uLight-uWeather.y*.42<.94&&dist<112.){
     float power=0.;
     for(int i=0;i<4;i++){
       vec3 d=uStreet[i].xyz-vPos;
-      float radius=clamp(d.y*1.16+2.,1.,20.);
+      float radius=clamp(d.y*1.48+2.8,1.,23.);
       float inside=max(0.,1.-dot(d.xz,d.xz)/(radius*radius));
       power+=inside*inside*smoothstep(0.,3.,d.y)*(1.-smoothstep(13.,16.,d.y))*uStreet[i].w;
     }
-    c+=(.11+vColor*.35)*vec3(1.,.85,.60)*min(1.,power)*max(1.-uLight,uWeather.y*.42);
+    c+=(.15+vColor*.42)*vec3(1.,.88,.66)*min(1.,power)*max(1.-uLight,uWeather.y*.42);
    }
    for(int i=0;i<2;i++){
      vec3 d=vPos-uSearch[i].xyz;float radius=uSearch[i].w;
@@ -1039,7 +1056,7 @@ export function createRenderer(canvas,buildWorld){
     for(const part of g.map.values()){
       const buffer=gl.createBuffer();if(own)allBuffers.push(buffer);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(part.v),gl.STATIC_DRAW);
-      result.push({buffer,count:part.v.length/10,min:part.min,max:part.max});part.v=null;
+      result.push({buffer,count:part.v.length/10,min:part.min,max:part.max,ocean:part.ocean});part.v=null;
     }
     g.map.clear();return result;
   }
@@ -1162,7 +1179,7 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform4f(u.uDoor,0,0,0,0);
     const glazing=[],riders=[];
     if(movingMesh?.count)drawMesh(shader,movingMesh);
-    for(const chunk of city)if(boxVisible(planes,chunk))drawMesh(shader,chunk);
+    for(const chunk of city)if((markers||!chunk.ocean)&&boxVisible(planes,chunk))drawMesh(shader,chunk);
     foliage?.forEach(chunks=>{for(const chunk of chunks)if(boxVisible(planes,chunk))drawMesh(shader,chunk);});
     for(const v of f.cars||[]){
       const plane=v.style==='plane'||v.style==='seaplane', boat=v.style==='boat';

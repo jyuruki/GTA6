@@ -196,6 +196,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     const n=near;takeOver();
     if(n.to){cross(n);return}
     game.city.stop(venue.id,stopKey(section.id,n));
+    if(n.action==='gun-counter'){bridge.openGunCounter();return}
     if(n.action==='arcade'){
       loadingArcade=true;root.hidden=false;bridge.openPanel('arcade');
       try{

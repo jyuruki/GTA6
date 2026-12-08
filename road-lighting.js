@@ -4,8 +4,8 @@
 export function createPavementLighting(){
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   let halo=null;
-  return function paint(dest,w,h,lens,cam,forward,right,up,zBuffer,lights,night){
-    if(night<.025||!lights?.length)return;
+  return function paint(dest,w,h,lens,cam,forward,right,up,zBuffer,lights,night,head){
+    if(night<.025||(!lights?.length&&!head))return;
     const cw=Math.max(1,Math.ceil(w/4)),ch=Math.max(1,Math.ceil(h/4));
     if(canvas.width!==cw||canvas.height!==ch||!halo){
       canvas.width=cw;canvas.height=ch;halo=ctx.createImageData(cw,ch);
@@ -24,12 +24,21 @@ export function createPavementLighting(){
         for(const light of lights){
           const dy=light.y-y;
           if(dy<=0||dy>16)continue;
-          const r=dy*1.16+2,dx=x-light.x,dz=z-light.z;
+          const r=dy*1.48+2.8,dx=x-light.x,dz=z-light.z;
           const f=1-(dx*dx+dz*dz)/(r*r);if(f>0)glow+=f*f*Math.min(1,dy*.32);
         }
-        if(glow<=0)continue;
+        let beam=0;
+        if(head&&y<head.y+3){
+          const dx=x-head.x,dz=z-head.z,ahead=dx*head.sin-dz*head.cos;
+          if(ahead>1&&ahead<49){
+            const side=Math.abs(dx*head.cos+dz*head.sin);
+            const edge=Math.max(0,Math.min(1,(1.8+.29*ahead-side)/(.95+.18*ahead)));
+            beam=edge*Math.min(1,(ahead-1)/1.5,(49-ahead)/36)*head.strength*Math.min(1,(head.y+3-y)/1.8)*night;
+          }
+        }
+        if(glow<=0&&beam<=0)continue;
         const n=Math.min(1,glow)*night;
-        pixels[i]=50*n;pixels[i+1]=43*n;pixels[i+2]=29*n;pixels[i+3]=255;
+        pixels[i]=65*n+54*beam;pixels[i+1]=55*n+50*beam;pixels[i+2]=38*n+39*beam;pixels[i+3]=255;
       }
     }
     ctx.putImageData(halo,0,0);dest.save();dest.globalCompositeOperation='lighter';

@@ -12,7 +12,8 @@ export function createCourier(world,graph,{clear,line,ground,pay,notify,changed,
   let sites=null,current=null,completed=0,lastPay=0,history=[];
   function counters(){
     if(sites)return sites;
-    const bases=world.venues?.length?world.venues.map(v=>({id:v.id,name:v.name,...v.road})):
+    const cityDepots=world.kind==='state'?(world.venues||[]).filter(v=>v.type!=='gunshop'):[];
+    const bases=cityDepots.length?cityDepots.map(v=>({id:v.id,name:v.name,...v.road})):
       world.places.filter(p=>['beach','cuba','hearts','port','bayside','garage','tackle','motel','gellhorn','airport','downtown'].includes(p.id));
     sites=[];
     function entranceClear(q){
@@ -22,7 +23,7 @@ export function createCourier(world,graph,{clear,line,ground,pay,notify,changed,
           [0,.25,.5,.75,1].some(t=>distance(q,{x:v.road.x+t*(v.parking.x-v.road.x),z:v.road.z+t*(v.parking.z-v.road.z)})<5);
       });
     }
-    const types=world.venues?.length?['receiving desk','outfitter','parcel counter']:['parcel counter'];
+    const types=cityDepots.length?['receiving desk','outfitter','parcel counter']:['parcel counter'];
     for(const base of bases){
       for(let i=0;i<types.length;i++){
         const ref=graph.nearestEdge(base);if(!ref.edge)continue;

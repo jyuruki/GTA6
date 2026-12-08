@@ -21,9 +21,12 @@ const parcels=[
   ["keypantry","convenience","The Key Pantry","Key Lento",1125.4685,6787.8073,0.2433,4.05,19,12,12,"K6"],
   ["gulfstar","gas","Gulfstar Service","Capri",-3426.3186,769.1032,3.0513,4.6,29,13,20,"G3"],
   ["keysfuel","gas","Overseas Fuel & Bait","Southwind",-2938.1601,7501.7618,-1.4711,4.6,30,14,20,"L3"],
+  ["vicearms","gunshop","Vice Sporting Arms","Ocean Beach",5571.762406,569.00566,1.8046704,4.05,12,9,10,"G8"],
+  ["harborarms","gunshop","Harbor Sporting Arms","Port Gellhorn",-3272.124262,-2731.382976,3.02468666,4.6,12,9,10,"E3"],
   ["airport","airport","Vice City International Airport","Airport District",1199.592116,1233.988179,0,4.25,38,22,15,"H6"],
 ];
 const palettes={
+  gunshop:['#c7b9a0','#8b4d3c','#344c4a'],
   airport:['#cbd8cf','#64888e','#264e5b'],
   hospital:['#e4dfcf','#578f83','#43817d'],police:['#d4c5ab','#496478','#355368'],
   grocery:['#e4cfaa','#588565','#3d6859'],convenience:['#d3bda8','#e29a68','#3e6265'],
@@ -31,6 +34,7 @@ const palettes={
   aquarium:['#a9cdc6','#64b2ae','#285d74'],mall:['#d5b498','#ae7666','#456a70']
 };
 const shortNames={
+  vicearms:'VICE SPORTING ARMS',harborarms:'HARBOR SPORTING ARMS',tackle:'TACKLE AND SHOT',
   vicemedical:'VICE CITY MEDICAL',gellhornmedical:'GELLHORN HOSPITAL',viceprecinct:'VICE BEACH POLICE',
   ambrosiaprecinct:'COUNTY POLICE',palmmarket:'PALM GROVE MARKET',gellhornmarket:'HARBOR FRESH',
   corner24:'CORNER 24',keypantry:'THE KEY PANTRY',gulfstar:'GULFSTAR',keysfuel:'FUEL AND BAIT',
@@ -48,7 +52,11 @@ function localFrame(g,site,blocks,solids,lights){
   }
   function pipe(u,y,v,r,r2,h,col,n=9,mat=0){const p=at(u,v);g.cyl(p.x,y,p.z,r,r2,h,col,n,mat)}
   const pt=([u,y,v])=>[x+c*u-s*(half+v),y,z+s*u+c*(half+v)];
-  const face=(points,col,mat=0)=>points.length===3?g.tri(...points.map(pt),col,mat):g.quad(...points.map(pt),col,mat);
+  function face(points,col,mat=0){
+    const [a,b,c,d]=points.map(pt);
+    if(!d||!g.quad){g.tri(a,b,c,col,mat);if(d)g.tri(a,c,d,col,mat)}
+    else g.quad(a,b,c,d,col,mat);
+  }
   const floor=(u,v,w,d,col,h=.092)=>face([[u-w/2,h,v-d/2],[u-w/2,h,v+d/2],[u+w/2,h,v+d/2],[u+w/2,h,v-d/2]],col);
   const block=(u,v,w,d,h)=>blocks.push({...at(u,v,a),w,d,h});
   const pole=(u,v,r,h)=>solids.push({...at(u,v),r,h});
@@ -91,7 +99,7 @@ function entry(f,site){
   for(let t=7;t<v-4.4;t+=1.3)floor(0,t,2.05,.40,'#e8dfc5',.103);
   f.lamp(w/2-.65,2.0);f.planter(-w/2+1.05,v-1.81,wide);
   if(w>22)f.bench(w/2-2.53,v-1.35);
-  const height={hospital:14.6,police:8.8,grocery:6.8,convenience:4.65,gas:4.8,zoo:5.8,aquarium:13.2,mall:14.5,airport:6.75}[type];
+  const height={gunshop:4.72,hospital:14.6,police:8.8,grocery:6.8,convenience:4.65,gas:4.8,zoo:5.8,aquarium:13.2,mall:14.5,airport:6.75}[type];
   const lobby=site.portalWidth;
   if(type!=='zoo'){
     // Only the four exterior walls are solid. The threshold cuts all the way
@@ -269,13 +277,37 @@ function mall(f,site){
   f.sign(0,4.52,v-6.47,'SOUTH ATRIUM',9.35,.89,trim,chalk);
 }
 
-const builders={airport:airportFrontage,hospital:emergency,police:precinct,grocery:market,convenience:market,gas:fuel,zoo,aquarium,mall};
+function armsFront(f,site){
+  const {w,fore:v}=site;
+  for(const side of [-1,1])windows(f,side*w*.31,1.84,v-.13,w*.29,1.88,'#6f7d74',2);
+  f.box(0,3.5,v-.58,w+.22,.16,1.30,'#7b5643');
+  f.sign(0,4.08,v-.18,shortNames[site.id],w*.96,1.04,'#364d48',chalk,true);
+  f.light(0,3.32,v-.71);
+}
+
+export function campaignGunShop(g,blocks,solids){
+  const lights=[];
+  const site={id:'tackle',type:'gunshop',name:'Chuck’s Tackle & Shot',area:'Key Lento',x:-58.5,z:331,half:4,a:0,fore:2.6,pumps:[],campus:[],parkingBays:[]};
+  prepareCampus(site);
+  const front=site.footprints[0];site.w=front.w;site.d=front.d;
+  const f=localFrame(g,site,blocks,solids,lights);
+  site.road={x:site.x,z:site.z,a:Math.PI/2};site.parking=f.at(-9,2.0,Math.PI/2);site.door=site.threshold;
+  site.reserved=(x,z,r=0)=>Math.abs(x-site.x)<site.w/2+1+r&&z>335-r&&z<site.threshold.z+site.d+1+r;
+  const h=4.72,open=[{side:'front',offset:0,width:site.portalWidth}],center=front.cv;
+  for(const [side,edge] of [['front',site.fore],['back',site.fore+site.d]])shellWall(f,side,0,edge,site.w,h,open,'#c7b9a0','#85594c');
+  for(const [side,x] of [['left',-site.w/2],['right',site.w/2]])shellWall(f,side,center,x,site.d,h,[], '#c7b9a0','#85594c');
+  f.box(0,h+.08,center,site.w+.25,.16,site.d+.22,'#6b8077');
+  f.floor(0,site.fore/2,site.w,site.fore,'#bdb7a1',.075);armsFront(f,site);
+  return {site,lights};
+}
+
+const builders={gunshop:armsFront,airport:airportFrontage,hospital:emergency,police:precinct,grocery:market,convenience:market,gas:fuel,zoo,aquarium,mall};
 
 export function buildVenueSites(g,blocks,solids,nearRoad){
   const lights=[],venues=[],frames=[];
   for(const [id,type,name,area,oldX,oldZ,oldAngle,oldHalf,oldWidth,oldDepth,fore,grid] of parcels){
     const [,x,z,a,half]=streetParcels[id];
-    const approach={airport:15,zoo:13,aquarium:14,mall:16,hospital:14,police:12,grocery:11,convenience:10,gas:15}[type];
+    const approach={gunshop:10,airport:15,zoo:13,aquarium:14,mall:16,hospital:14,police:12,grocery:11,convenience:10,gas:15}[type];
     const site={id,type,name,area,x,z,a,half,fore:approach,grid,pumps:[]};
     prepareCampus(site);
     const front=site.footprints[0];

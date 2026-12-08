@@ -323,18 +323,18 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(bin===dayBin&&paletteLength===materials.length)return;
   dayBin=bin;paletteLength=materials.length;
   const el=-Math.cos(day*TAU),light=clamp((el+.26)/.42,0,1),dusk=(1-clamp(Math.abs(el)/.70,0,1))*light;
-  let horizon=mix(mix([66,74,100],[194,217,224],light),[251,185,156],dusk);
-  horizon=mix(horizon,mix([24,35,45],[128,149,157],light),cloud*.98).map(v=>v+flash*85);
-  let zenith=mix(mix([19,26,46],[62,150,194],light),[112,126,173],dusk*.91);
-  zenith=mix(zenith,mix([8,12,19],[55,71,88],light),cloud).map(v=>v+flash*71);
-  const sea=mix(mix(mix([37,64,77],[73,150,151],light),[126,152,156],dusk*.38),horizon,.42*cloud);
+  let horizon=mix(mix([72,84,106],[194,217,224],light),[251,185,156],dusk);
+  horizon=mix(horizon,mix([45,55,68],[128,149,157],light),cloud*.98).map(v=>v+flash*85);
+  let zenith=mix(mix([25,34,55],[62,150,194],light),[112,126,173],dusk*.91);
+  zenith=mix(zenith,mix([16,21,30],[55,71,88],light),cloud).map(v=>v+flash*71);
+  const sea=mix(mix(mix([46,76,89],[73,150,151],light),[126,152,156],dusk*.38),horizon,.42*cloud);
   const sun=[-Math.sin((day-.5)*TAU)*.6,Math.max(.27,el),-.60];
   lighting={el,light,dusk,horizon,zenith,sea,sun:unit(sun)};
   shades=new Uint32Array(12*materials.length);
   for(let n=0;n<12;n++){
    const fog=n/11*.70;
    for(let i=0;i<materials.length;i++){
-    const base=materials[i].map((v,k)=>v*(.40+.64*light)*(1+([.06,.01,-.03][k])*dusk)*(1-cloud*[.36,.31,.27][k])+flash*34);
+    const base=materials[i].map((v,k)=>(v*(.67+.37*light)+(1-light)*[3,5,8][k])*(1+([.06,.01,-.03][k])*dusk)*(1-cloud*[.36,.31,.27][k])+flash*34);
     shades[n*materials.length+i]=px(mix((i===atlas.sea||i===localAtlas?.sea)?sea:base,horizon,fog));
    }
   }
@@ -462,8 +462,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const shade=(id,shadeBin,fog,mat)=>{
    const index=((id*24+shadeBin)*13+fog)*192+mat;
    let c=shadeCache.get(index);if(c)return c;
-   const source=materials[id],scatter=shadeBin/15,exposure=(.67+.39*scatter)*(.39+.63*light);
-   let base=source.map((v,i)=>v*exposure*(1+[.08,.010,-.035][i]*dusk)*(1-cloud*[.36,.32,.27][i])+flash*39);
+   const source=materials[id],scatter=shadeBin/15,exposure=(.67+.39*scatter)*(.66+.36*light);
+   let base=source.map((v,i)=>(v*exposure+(1-light)*[3,5,8][i])*(1+[.08,.010,-.035][i]*dusk)*(1-cloud*[.36,.32,.27][i])+flash*39);
    if(mat===8&&wet>.01)base=mix(base.map(v=>v*(1-.33*wet)),horizon,wet*(.14+.11*scatter));
    if(mat===1||mat===24)base=mix(base,mix(lighting.zenith,horizon,.3),.03+.055*scatter);
    if(mat===2)base=mix(base,mix(lighting.zenith,horizon,.33+.30*scatter),.19+.15*scatter);
@@ -755,7 +755,16 @@ export function createSoftwareRenderer(canvas,buildWorld){
    for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour,poly.earth,poly.alpha,poly.coverage);
   }
   objectCtx.putImageData(objectImage,0,0);ctx.drawImage(objects,0,0);
-  if(light-rain*.42<.94)pavementLighting(ctx,w,h,lens,cam,forward,right,up,zBuffer,world.roadside?.lightsNear(cam.x,cam.z),Math.max(1-light,rain*.42));
+  if(light-rain*.42<.94){
+    const car=frame.cars?.find(v=>v.occupied);
+    let head=null;
+    if(car&&!['boat','plane','seaplane'].includes(car.style)){
+      const damage=vehicleDamageProfile(car),left=Number(!lampBroken(damage,-1,-1)),rightLamp=Number(!lampBroken(damage,1,-1));
+      if(left+rightLamp){const co=Math.cos(car.a),si=Math.sin(car.a),offset=(rightLamp-left)*.72;
+        head={x:car.x+co*offset,z:car.z+si*offset,sin:si,cos:co,y:heightAt(car.x,car.z),strength:(left+rightLamp)*.5};}
+    }
+    pavementLighting(ctx,w,h,lens,cam,forward,right,up,zBuffer,world.roadside?.lightsNear(cam.x,cam.z)||[],Math.max(1-light,rain*.42),head);
+  }
   visitRadiatorSteam(frame.cars,frame.time||0,camPos,(x,y,z,radius,opacity)=>{
    const [side,height,depth]=cameraPoint([x,y,z]);
    if(depth<=near||opacity<=0)return;

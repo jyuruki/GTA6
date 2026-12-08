@@ -84,8 +84,9 @@ test('a station car physically drives both legs of the route and returns to its 
     g.cars.splice(0,g.cars.length,g.vehicle,v);
     g.act('interact');finishVehicleTransition(g);assert.equal(g.vehicle,null);
     const pose={x:35,z:-92,y:0,a:0};assert.ok(g.syncInterior(pose,{id:'test-building'}));
-    advance(g,19);assert.equal(g.heat,0);assert.ok(['regroup','return'].includes(v.policeDuty));
-    advance(g,58);assert.ok(g.cars.includes(v));assert.equal(v.policeDuty,'station',JSON.stringify([v.x,v.z,v.speed,v.a,v.responsePath,v.stationBay,v.detour]));assert.ok(distance(v,bay)<1.3);
+    advance(g,19);assert.equal(g.heat,1);assert.equal(g.wantedState,'SEARCH');
+    advance(g,14);assert.equal(g.heat,0);assert.ok(['regroup','return'].includes(v.policeDuty));
+    until(g,()=>v.policeDuty==='station',95);assert.ok(g.cars.includes(v));assert.equal(v.policeDuty,'station',JSON.stringify([v.x,v.z,v.speed,v.a,v.responsePath,v.stationBay,v.detour]));assert.ok(distance(v,bay)<1.3);
   }finally{g.destroy();}
 });
 
@@ -275,4 +276,41 @@ test('every wanted level raises the dispatch limit, using the existing real patr
       }finally{g.destroy()}
     }
   }finally{if(storage)globalThis.localStorage=storage;else delete globalThis.localStorage;}
+});
+
+test('losing sight starts a longer search at higher stars and resuming a case preserves its progress',()=>{
+  const original=globalThis.localStorage;
+  try{
+    for(const [stars,seconds] of [[1,32],[3,64],[5,110]]){
+      const values=new Map();globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+      const w=stationWorld();let g=createGame(w);g.start('free');g.act('interact');finishVehicleTransition(g);
+      g.syncInterior({x:35,z:-92,y:0,a:0},{id:'concealed-room'});g.save();g.destroy();
+      const key=[...values.keys()].find(k=>k.includes('state.1')),save=JSON.parse(values.get(key));
+      save.heat=stars;Object.assign(save.police,{lastKnown:{x:2,z:-96},hadContact:true,radio:0,elapsed:26,unseen:0});values.set(key,JSON.stringify(save));
+      g=createGame(w);g.start('free');
+      try{
+        advance(g,20);assert.equal(g.wantedState,'SEARCH');assert.ok(Math.abs(g.heatEscape-20/seconds)<.02);g.save();
+        const fraction=g.heatEscape;g.destroy();g=createGame(w);g.start('free');assert.ok(Math.abs(g.heatEscape-fraction)<.002);
+        advance(g,seconds-21);assert.equal(g.heat,stars);advance(g,2);assert.equal(g.heat,0);
+      }finally{g.destroy()}
+    }
+  }finally{if(original)globalThis.localStorage=original;else delete globalThis.localStorage}
+});
+
+test('a passing unassigned patrol can relay a sighting and restart the search without exceeding the dispatch limit',()=>{
+  const w=stationWorld();
+  w.places.push({id:'beach',name:'East beat',x:70,z:-100},{id:'downtown',name:'West beat',x:-80,z:70});
+  let observer=null,visible=false;
+  w.roomLineClear=(from,to)=>from===observer&&visible;
+  const g=createGame(w);g.start('free');
+  try{
+    g.act('fire');advance(g,7.4);assert.equal(g.policeAssigned,1);
+    observer=officers(g).find(v=>v.policeDuty==='patrol');assert(observer);
+    // Drive out of sight, then pass the second patrol's clear stretch of road.
+    g.vehicle.x+=83;g.player.x=g.vehicle.x;advance(g,4);assert.equal(g.wantedState,'SEARCH');
+    Object.assign(g.vehicle,{x:observer.x+5,z:observer.z+8,speed:0});
+    Object.assign(g.player,{x:g.vehicle.x,z:g.vehicle.z});visible=true;
+    advance(g,.35);assert.equal(g.wantedState,'PURSUIT');assert(g.heatEscape<.02);
+    assert.equal(observer.policeDuty,'patrol');assert.equal(g.policeAssigned,1);
+  }finally{g.destroy()}
 });

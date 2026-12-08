@@ -1,3 +1,4 @@
+import {startVehicleRagdoll,tickImpactFall} from './vehicle-ragdoll.js';
 // Attack contact, pedestrian condition and reactions share simulation time with the rigs.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const bearing=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
@@ -16,7 +17,7 @@ const moves={
 const lights=['jab','cross','hook','bodyshot'],heavies=['shove','uppercut','frontkick'];
 export const isGrounded=p=>!!(p.incapacitated||p.rival&&p.down||p.fallen>0||p.recovery!==undefined||p.duel?.phase==='fall');
 const reach=(p,heavy)=>isGrounded(p)?2.00:heavy?2.58:2.45;
-export function createStreetCombat({player,time,clear,walkable,available,crime,signal,damage,impact,engage,heightAt=()=>0}){
+export function createStreetCombat({player,time,clear,walkable,available,crime,signal,damage,impact,engage,heightAt=()=>0,impactBlocked}){
   let action=null,readyAt=0,guard=false,lastImpact=null,light=0,heavy=0,chainAt=-10,queued=null;
   function aim(kind,view,actors){
     const gun=firearm[kind],melee=!gun,heading=Number.isFinite(view?.heading)?view.heading:player.a;
@@ -93,7 +94,7 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     }
   }
   function wound(p,amount,pose,heading,forceFall=false){
-    const gun=!!firearm[pose],grounded=isGrounded(p),now=time(),rival=p.rival===true;
+    const gun=!!firearm[pose],grounded=isGrounded(p),now=time(),rival=p.rival===true,previousRig=p.duel?.rig;
     const old=p.health??100;
     // Gear Up tracks opponents in hits. Preserve its job progression alongside
     // the street health display and emit one impact for either kind of actor.
@@ -114,6 +115,7 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     if(fall){
       const start=grounded?now-.56:now;
       p.duel={phase:'fall',start,end:p.incapacitated?0:now+3.40};
+      if(previousRig)p.duel.rig=previousRig;
       p.pose=grounded?'down':'collapse';p.actionT=grounded?1:0;
     }else{
       p.duel={phase:'hit',pose:reaction,start:now,end:now+.43};p.pose=reaction;p.actionT=0;
@@ -210,6 +212,11 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
       p.pose='talk';p.a=bearing(p,player);return true;
     }
     if(d.phase==='fall'){
+      if(d.rig){
+        if(!tickImpactFall(p,dt,heightAt,impactBlocked))return true;
+        if(p.dutyOfficer){delete p.duel;delete p.pose;delete p.actionT;return false}
+        retreat(p);return true;
+      }
       const rising=!p.incapacitated&&now>d.end-1.22;
       p.pose=age<.56?'collapse':rising?'rise':'down';
       p.actionT=age<.56?age/.56:rising?clamp(1-(d.end-now)/1.22,0,1):1;
@@ -245,8 +252,11 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     if(!guard){playerAction('hitBody',.30,player.a);queued=null}
   }
   function reset(){action=null;guard=false;readyAt=0;lastImpact=null;queued=null;light=heavy=0;chainAt=-10}
-  function vehicleStrike(p,speed,heading,nearby){
-    wound(p,Math.min(100,Math.round(Math.abs(speed)*3.6)),'vehicle',heading,true);
+  function vehicleStrike(p,speed,heading,nearby,side=0){
+    const direction=speed<0?heading+Math.PI:heading;
+    const rig=startVehicleRagdoll(p,speed,direction,side);
+    wound(p,Math.min(100,Math.round(Math.abs(speed)*3.6)),'vehicle',direction,true);
+    if(p.duel?.phase==='fall'){p.duel.rig=rig;p.a=rig.heading}
     witnesses(nearby,p,17);
   }
   return {aim,strike,hurt,wound,vehicleStrike,playerPose,tick,tickActor,reset,

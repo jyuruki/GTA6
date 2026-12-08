@@ -13,5 +13,7 @@ export const campusDistances={
   "keypantry": 19,
   "gulfstar": 17,
   "keysfuel": 17,
+  "vicearms": 13,
+  "harborarms": 13,
   "airport": 648
 };

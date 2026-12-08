@@ -34,7 +34,7 @@ export function bindVenueMapControls(world,maps,{open,select,refresh,redraw}){
     maps.setRadar(statewide);mini.classList.toggle('venueRadar',statewide);mode.setAttribute('aria-pressed',String(statewide));
     mode.textContent=statewide?'Street view':venues.size+' places';
     mode.setAttribute('aria-label',statewide?'Return to the street minimap':'Show all '+venues.size+' venues on the minimap');
-    mini.setAttribute('aria-label',statewide?'Open the venue atlas, or tap a marker to select a venue':'Open road map');
+    mini.setAttribute('aria-label',statewide?'Pinch to zoom or tap a venue to open the atlas':'Open road map, or pinch to zoom the minimap');
     placeSwitch();refresh();
   }
   mode.onclick=()=>{statewide=!statewide;updateRadar()};

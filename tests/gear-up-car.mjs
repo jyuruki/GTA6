@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildWorld} from '../world.js';
 import {createGame} from '../sim.js';
-import {createLoadout} from '../loadout.js';
+import {createLoadout,salesCounter} from '../loadout.js';
 import {hasSeatedDriver} from '../vehicle-cabin.js';
 
 test('the SUV outside Chuck’s exists before purchase, survives completion and remains the same drivable vehicle across saves',()=>{
@@ -23,7 +23,10 @@ test('the SUV outside Chuck’s exists before purchase, survives completion and 
     };
     const truck=find();
     assert(hasSeatedDriver(truck));assert(Math.hypot(truck.x-counter.x,truck.z-counter.z)<35);
-    gear.start();const before=g.cars.slice();assert(gear.purchase('moreland'));
+    gear.start();const before=g.cars.slice();assert(!gear.purchase('moreland'));
+    const shop=gear.shop;
+    g.syncInterior(shop.footprints[0].toWorld(salesCounter),{id:shop.id,section:'entry',...salesCounter});
+    assert(gear.purchase('moreland'));g.leaveInterior(shop.exteriorDoor);
     assert.equal(gear.stage,'encounter');assert.deepEqual(g.cars,before);assert.equal(find(),truck);
     g.save();g.destroy();gear=restore();assert.equal(gear.stage,'encounter');assert.equal(gear.people.length,3);
     assert.equal(find().x,truck.x);assert.equal(find().z,truck.z);assert(hasSeatedDriver(find()));
