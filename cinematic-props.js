@@ -23,6 +23,30 @@ function geometry(kind){
     box(.050,-.149,-.058,.039,.018,.012,'#e5b960');
     box(-.016,-.112,-.055,.052,.078,.018,'#a25642');
     box(-.016,-.112,-.066,.034,.035,.003,'#efce90');
+  }else if(kind==='print'){
+    box(-.036,.048,-.066,.245,.173,.009,'#ece3c8');
+    box(-.036,.052,-.073,.225,.141,.004,'#71827d');
+    box(-.036,.012,-.077,.216,.036,.003,'#434f50');
+    for(let k=0;k<4;k++){
+      const x=-.119+.054*k,tint=k===3?'#b2433e':'#3c4850';
+      box(x,.062,-.078,.042,.052,.003,tint);
+      box(x,.062,-.080,.029,.038,.002,k===3?'#71827d':'#c8b793');
+    }
+  }else if(kind==='reel'){
+    const x=-.028,y=.054,z=-.078;
+    rim(x,y,z+.008,.124,.042,'#433c39',24);
+    rim(x,y,z,.131,.105,'#a5aaa5',24);
+    rim(x,y,z-.002,.041,.014,'#bfc0ae',16);
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/3,point=(r,w)=>[x+r*Math.cos(a)-w*Math.sin(a),y+r*Math.sin(a)+w*Math.cos(a),z-.002];
+      faces.push({points:[point(.033,.011),point(.033,-.011),point(.112,-.016),point(.112,.016)],color:'#a5aaa5'});
+    }
+    box(x+.085,y-.12,z-.003,.014,.10,.004,'#67503c');
+  }else if(kind==='letter'){
+    box(-.037,.027,-.063,.224,.132,.009,'#d4b88d');
+    faces.push({points:[[-.147,.091,-.070],[.073,.091,-.070],[-.037,.006,-.070]],color:'#eed4ae'});
+    rim(.045,.056,-.072,.018,.015,'#9a7660');
+    for(let i=0;i<3;i++)box(-.028,.015-i*.012,-.074,.062-i*.007,.003,.002,'#806a55');
   }else if(kind==='paper'){
     box(-.062,.045,-.066,.36,.253,.028,'#d0c5b3');
     box(-.062,.046,-.081,.351,.239,.004,'#f1e7d3');
@@ -56,7 +80,7 @@ function geometry(kind){
   return faces;
 }
 
-const shapes=new Map(['key','paper','tape','camera','recorder'].map(kind=>[kind,geometry(kind)]));
+const shapes=new Map(['key','paper','tape','camera','recorder','print','reel','letter'].map(kind=>[kind,geometry(kind)]));
 export function cinematicActorGeometry(actor,detail){
   const body=actorGeometry(actor,detail),kind=actor.cinemaProp;
   if(!shapes.has(kind))return body;

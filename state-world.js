@@ -1,3 +1,4 @@
+import {buildFieldSites} from './field-sites.js';
 import {installCityFrontages} from './city-frontages.js';
 import {installDistrictParking} from './municipal-parking.js';
 import {buildVenueSites} from './venue-sites.js';
@@ -549,6 +550,8 @@ export function buildStateWorld(geometry) {
     const entry={...venue.road,id:venue.id,name:venue.name,grid:venue.grid},original=places.find(p=>p.id===venue.id);
     if(original)Object.assign(original,entry);else places.push(entry);
   }
+  const fieldPlaces=buildFieldSites(g,{places,roads,blocks,solids,obstacles:[...blocks,...solids],terrain,landHeightAt,markSite,clearSite,
+    grid:(x,z)=>atlasGrid(x/scaleX+310,z/scaleZ+425)});
   const scenery=createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ,mapCoverAt});
   const drawSceneryTile=(mesh,i,j,lod)=>{
     scenery.drawSceneryTile(mesh,i,j,lod);
@@ -566,7 +569,9 @@ export function buildStateWorld(geometry) {
     const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
     places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
   }
-  const stateWorld=installRoadside(g,{kind:'state',venues:venueSites.venues,venueReserved:venueSites.reserved,venuePeopleAt:venueSites.peopleAt,hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
+  const stateWorld=installRoadside(g,{kind:'state',venues:venueSites.venues,fieldSites:fieldPlaces.sites,
+    venueReserved:(x,z,r)=>venueSites.reserved(x,z,r)||fieldPlaces.reserved(x,z,r),
+    venuePeopleAt:(t,p)=>venueSites.peopleAt(t,p).concat(fieldPlaces.peopleAt(t,p)),hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
     trails:wilderness.trails,trailAt:wilderness.at,peaks,
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
     bridgeSections,runways,landmarks,docks:harbors.docks,onPierPath:harbors.onPierPath,keyLento:harbors.keyLento,oceanHotel,siteLights:[...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});

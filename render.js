@@ -1,3 +1,4 @@
+import {ferryFilm} from './matinee-screen.js';
 import {createRoomMeshes} from './room-mesh.js';
 import {visitPoliceRound} from './police-fire.js';
 import {visitAirSupport,addSwatLivery} from './response-models.js';
@@ -8,6 +9,7 @@ import {cabinDimensions,seatedActors,glassMaterial} from './vehicle-cabin.js';
 import {drawWildlife} from './wildlife-draw.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
+import {isExposureSet,exposureMesh} from './exposure-scenery.js';
 import {cinematicActorGeometry} from './cinematic-props.js';
 import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articulatePoint} from './actor-model.js';
 import {signalShader} from './road-signals.js';
@@ -1227,11 +1229,20 @@ export function createRenderer(canvas,buildWorld){
     }
     function marker(p,isItem){
       if(!p||!Number.isFinite(p.x))return;
-      const floor=heightAt(p.x,p.z);if(!sphereVisible(planes,p.x,floor+(p.y||0)+1.4,p.z,4.1))return;
-      if(isItem&&(p.type==='hotel-case'||p.type==='dispatch-box'||p.type?.startsWith('sample-'))){
+      const floor=heightAt(p.x,p.z);
+      if(p.type==='matinee-screen'){
+        if(!sphereVisible(planes,p.x,floor+6.1,p.z,7.6))return;
+        const film=cached('matinee-screen:'+p.frame,()=>{
+          const g=builder();for(const face of ferryFilm(p.frame))g[face.points.length===4?'quad':'tri'](...face.points,face.color,4);
+          return g;
+        });
+        gl.uniform4f(u.uModel,p.x,floor,p.z,p.a);drawMesh(shader,film);return;
+      }
+      if(!sphereVisible(planes,p.x,floor+(p.y||0)+1.4,p.z,4.1))return;
+      if(isItem&&(p.type==='hotel-case'||p.type==='dispatch-box'||p.type?.startsWith('sample-')||isExposureSet(p))){
         const luggage=p.type==='hotel-case';
-        const faces=p.type==='dispatch-box'?dispatchBoxMesh(p.color):luggage?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
-        const key=p.type==='dispatch-box'?p.type+p.color:luggage?'luggage:'+p.color:'sampler:'+p.type+Math.round((p.length||0)*4);
+        const faces=isExposureSet(p)?exposureMesh(p.type,p.frame):p.type==='dispatch-box'?dispatchBoxMesh(p.color):luggage?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
+        const key=isExposureSet(p)?p.type+p.frame:p.type==='dispatch-box'?p.type+p.color:luggage?'luggage:'+p.color:'sampler:'+p.type+Math.round((p.length||0)*4);
         const mesh=cached(key,()=>{
           const g=builder();
           for(const face of faces)g[face.points.length===4?'quad':'tri'](...face.points,face.color);
@@ -1252,7 +1263,8 @@ export function createRenderer(canvas,buildWorld){
         const part=cached('fragment:'+p.kind+p.color,()=>{const g=builder();g.quad(...fragments[p.kind].points,p.color);return g});
         gl.uniform4f(u.uModel,p.x,p.y,p.z,p.yaw);drawMesh(shader,part);continue;
       }
-      const floor=heightAt(p.x,p.z);if(!sphereVisible(planes,p.x,floor+.8,p.z,1))continue;
+      const floor=heightAt(p.x,p.z);
+      if(!sphereVisible(planes,p.x,floor+.8,p.z,1))continue;
       if(p.type==='flash'){
         const flash=cached('muzzle-flash',()=>{const g=builder();
           for(let i=0;i<5;i++){

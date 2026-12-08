@@ -8,7 +8,7 @@ const leads=['Lucia','Jason'];
 const wardrobe={
   Lucia:'#b1574c',Jason:'#b5b99e',Raul:'#879252','Dre’Quan':'#773397',Boobie:'#c86c38',
   Host:'#bd9147',Dockhand:'#7e664d',Glassmaker:'#ac6860',Alma:'#bd9147',Inez:'#428e89',Rosa:'#ac6860',
-  'Captain Ellis':'#476a86'
+  'Captain Ellis':'#476a86',Nell:'#765d85',June:'#426e88'
 };
 const actions={
   'Welcome to Vice City':{outro:'key'},
@@ -16,7 +16,13 @@ const actions={
   'Last Light':{intro:'camera',outro:'camera'},
   'The Last Broadcast':{intro:'recorder',meeting:'recorder',outro:'recorder'},
   'Borrowed Time':{intro:'tape',meeting:'tape',outro:'tape'},
-  'The Morning Edition':{intro:'paper',meeting:'paper',outro:'paper'}
+  'The Morning Edition':{intro:'paper',meeting:'paper',outro:'paper'},
+  'The Bent Corner':{intro:'print',outro:'print'},
+  'House Lights':{intro:'paper',outro:'paper'},
+  'The Last Picture Show':{intro:'reel',meeting:'reel',outro:'reel'},
+  'Carbon Copy':{intro:'paper',outro:'letter'},
+  'The Floating Palace':{intro:'paper',meeting:'letter',outro:'letter'},
+  'Return Address':{intro:'letter',outro:'letter'}
 };
 const facing=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -145,7 +151,8 @@ export function createCampaignCinema(world,clip){
     // appearing through the window while the same person stands at the curb.
     if(set.car)frame.cars=frame.cars.map(c=>c===set.car?{...c,driver:null,occupied:false,
       inactiveLead:null,waitingDriver:false,boarding:null}:c);
-    frame.target=null;frame.items=[];
+    frame.target=null;
+    frame.items=(frame.items||[]).filter(item=>item.type==='gala-screen'||item.type==='palace-windows');
     const first=scene.index===1;
     const wide=first&&!set.room&&!caller&&elapsed<(beat==='intro'?1.52:1.05);
     const insert=holder&&first&&!wide&&elapsed<(set.room?1.45:2.85);

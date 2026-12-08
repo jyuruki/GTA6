@@ -10,7 +10,7 @@ export function createMaps(world, mini, big){
     x0:Math.min(...t.points.map(p=>p.x)),x1:Math.max(...t.points.map(p=>p.x)),
     z0:Math.min(...t.points.map(p=>p.z)),z1:Math.max(...t.points.map(p=>p.z))
   }]));
-  const venues=world.venues||[],venueIds=new Set(venues.map(v=>v.id));
+  const fieldSites=world.fieldSites||[],venues=world.venues||[],venueIds=new Set(venues.map(v=>v.id));
   let trailMarkers=[],atlasMarkers=[],placeMarkers=[],miniMarkers=[],radar=false,venueFilter='all';
   let atlasContacts=[],miniContacts=[],storyLabels=[];
   const exitGroups=new Map();
@@ -217,7 +217,7 @@ export function createMaps(world, mini, big){
       placeMarkers=[];
       for(const q of world.places){
         if(venueFilter!=='all'&&!(venueFilter==='north'&&q.northCounty))continue;
-        if(venueIds.has(q.id)||world.trails?.some(t=>t.id===q.id))continue;
+        if(q.fieldSite&&venueFilter!=='north'||venueIds.has(q.id)||world.trails?.some(t=>t.id===q.id))continue;
         const x=px(q.x),y=pz(q.z);
         if(x<0||x>w||y<0||y>h)continue;
         placeMarkers.push({place:q,x,y});ctx.fillStyle='#e9d9c2';ctx.strokeStyle='#24334c';ctx.lineWidth=1.3;
@@ -254,8 +254,10 @@ export function createMaps(world, mini, big){
       if(!q)continue;ctx.save();ctx.translate(px(q.x),pz(q.z));ctx.rotate(Math.PI/4);ctx.fillStyle=color;ctx.strokeStyle='#2e2630';ctx.lineWidth=1.8;const r=wide&&q===pin?6:4.5;ctx.fillRect(-r,-r,2*r,2*r);ctx.strokeRect(-r,-r,2*r,2*r);ctx.restore()
     }
     const storySymbols=!wide||venueFilter==='all'?storyMapSymbols(game):[];
-    if(venues.length||storySymbols.length){
-      const marks=layoutVenueMarkers(venues.concat(storySymbols),{cx,cz,k,w,h},{radius:wide?9.7:overview?6.6:7.0,circular:streetMini,player:p,filter:wide?venueFilter:'all'});
+    if(venues.length||fieldSites.length||storySymbols.length){
+      const showFields=!wide||venueFilter==='all'||venueFilter==='field';
+      const eligible=showFields?venues.concat(fieldSites,storySymbols):venues.concat(storySymbols);
+      const marks=layoutVenueMarkers(eligible,{cx,cz,k,w,h},{radius:wide?9.7:overview?6.6:7.0,circular:streetMini,player:p,filter:wide?venueFilter:'all'});
       const contacts=marks.filter(m=>storySymbols.includes(m.venue)),sites=marks.filter(m=>!storySymbols.includes(m.venue));
       if(wide){atlasMarkers=sites;atlasContacts=contacts}else{miniMarkers=sites;miniContacts=contacts}
       for(const m of marks){
@@ -270,7 +272,7 @@ export function createMaps(world, mini, big){
         (s.kind==='story'||'story-choice-'+s.id===selected.id));
       if(streetMini&&((tracked&&!contacts.some(m=>m.venue===tracked))||(!marks.length&&venues.length))){
         // Keep the compass pointed at the selected contact as they leave the street view.
-        const v=tracked||venues.find(v=>v.id===pin?.place?.id)||venues.reduce((best,q)=>Math.hypot(q.door.x-p.x,q.door.z-p.z)<Math.hypot(best.door.x-p.x,best.door.z-p.z)?q:best);
+        const v=tracked||fieldSites.find(v=>v.id===pin?.place?.id)||venues.find(v=>v.id===pin?.place?.id)||venues.reduce((best,q)=>Math.hypot(q.door.x-p.x,q.door.z-p.z)<Math.hypot(best.door.x-p.x,best.door.z-p.z)?q:best);
         const dx=v.door.x-p.x,dz=v.door.z-p.z,d=Math.hypot(dx,dz)||1,r=Math.min(w,h)/2;
         const x=w/2+dx/d*(r-10),y=h/2+dz/d*(r-10);ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dz,dx));
         ctx.fillStyle='#fff3d6';ctx.strokeStyle='#21343a';ctx.lineWidth=1.35;ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(4.2,-3.5);ctx.lineTo(4.2,3.5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();

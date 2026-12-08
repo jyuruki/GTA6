@@ -8,13 +8,13 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 
 | Mode | What you can do |
 | --- | --- |
-| Story mode | Play nine episodes as Lucia and Jason. Two connected opening jobs introduce the city. After the second payout, choose when to meet the next story contact. |
+| Story mode | Play fifteen episodes as Lucia and Jason. Two connected opening jobs introduce the city. After the second payout, choose when to meet the next story contact. |
 | Between story jobs | Drive, walk, switch characters, enter vehicles, collect film rolls, and take cab fares. Optional jobs include Gone Fishing, Just a Scratch and Gear Up. |
 | Explore Leonida | Drive across 124.93 km² of land, from the Keys through Vice City to the northern lake and farm towns. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. Pick up a hotel valet shift at Ocean Beach, or head down to Key Lento for two waterfront jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
 
 The pause menu has four choices. **Resume** returns to the action. **Map** lets you set a route. **Journal** holds jobs, the city directory, your bag, photos and player options where available. **Settings** holds sound, radio, camera and touch-look direction. Each world resumes its own local save.
 
-## Story mode and On the Air
+## Story mode
 
 Select **Start story** to begin outside Ocean Beach with Lucia and Jason. *Welcome to Vice City* takes you through the club and into your first apartment. *Getaway Driver* picks up from there. After the second job, the crew gets paid and you have free play. The next contact waits until you arrive on foot and choose **Meet**. Tapping their initial in the atlas or marking them in **Pause → Journal → Story** sets your GPS. **Continue story** resumes your current episode, conversation, or free play.
 
@@ -26,6 +26,19 @@ Select **Start story** to begin outside Ocean Beach with Lucia and Jason. *Welco
 | Borrowed Time | Pick up Inez’s van and work its FM dial from the driver’s seat. Send the recording from two relays before the ridge broadcast window closes. |
 | The Morning Edition | Pick up Rosa’s papers and decide where the first bundle goes. The delivery order changes the remaining stop, final conversation, and pay. |
 
+**Second Exposure** follows *The Morning Edition* in both worlds. A fourth window drawn onto Rosa’s photograph leads Lucia and Jason to two sisters, a floating cinema and a piece of film someone cut out of the official record. Meet Rosa downtown in Story mode or at Cypress Square in Explore Leonida. The first lead depends on who received the early newspaper bundle.
+
+| Episode | What the crew does |
+| --- | --- |
+| The Bent Corner | Compare an altered photograph with the original and find the projectionist who marked it. |
+| House Lights | Rehearse the hand cues with Nell and deliver her cue sheet to June. |
+| The Last Picture Show | Assemble a sound crew, collect a marked projection van, protect the missing film and cue the gala screening live. |
+| Carbon Copy | Follow a name in the previous night's program. The sound crew you hired determines who kept the record. |
+| The Floating Palace | Move the exhibit before the water rises. Choose who will keep it, transport the painted windows and call the installation cues. |
+| Return Address | Consult the exhibit’s new custodian and deliver an unsent letter to the last supper stop. |
+
+At a cue board, start the sequence and press the action button when the displayed card matches the requested card. A missed card comes around again. During a feature episode, the map shows both crew or destination choices. Take the marked truck back to the road if you park it for an on-foot objective. The two feature episodes save at each stage. [See the gala projection cues](docs/second-exposure.webp) · [Campaign continuity and future chapters](docs/campaign-continuity.md)
+
 The in-engine cutscenes have voiced dialogue, subtitles, camera cuts and close-ups of the objects the crew exchanges. **Next** advances one line. **Skip scene** returns control or continues into the next opening episode. The episode log records completed missions and the finale outcome. The opening uses the existing voice recording. Additional dialogue is synthesized with Kokoro. [View a campaign scene](docs/story-campaign.webp)
 
 To start from scratch, choose **New game** on the title screen with an existing story save, or **Pause → Settings → New game** in either world. The confirmation names the world you will restart. Check the second world only if you also want to erase its progress, then choose **Start over**. Sound and control preferences carry over.
@@ -33,6 +46,14 @@ To start from scratch, choose **New game** on the title screen with an existing 
 ## A shift on the streets
 
 [Open Neighborhood dispatch in Leonida](https://jyuruki.github.io/GTA6/?map=leonida&job=dispatch), or choose **Pause → Journal → Jobs → Neighborhood dispatch** in either world. **Market run** sends you out with groceries. **Photo lab express** pays a condition bonus of up to $50 if you drive carefully. **Neighborhood round** has two separate deliveries. Follow the route to the counter, get out and tap **Collect parcel**. At the destination, walk up to the recipient and tap **Hand over parcel**. You can resume a shift after reloading.
+
+**Local jobs** start with a conversation at a named site. Choose one from **Pause → Journal → Jobs** to mark its contact. *The Last Matinee* is available in either world. *High Water Mark* and *Even Split* are county jobs in Explore Leonida.
+
+| Job | What you do | Pay |
+| --- | --- | ---: |
+| The Last Matinee | Meet Delia at Cadence Drive-In, find the right film can at Splice House, collect the amplifier at Tin Ear Radio Repair, then thread the projector. | $290 |
+| High Water Mark | Meet Imani at the field office. Take two four-second gauge readings in either order and report back. | $235 |
+| Even Split | Meet Kit at the motor club. Bring a car to the start clock and match the posted time on each leg past the citrus stand and community kiln. | $260 plus up to $130 |
 
 Stop beside a resident and tap **Talk**. A cook heading for a shift, a photographer working and two neighbors catching up have different things to say. Some residents defend themselves and nearby witnesses can run.
 
@@ -144,7 +165,7 @@ The waterfront has local workers and customers who carry crates, handle lines an
 
 Mark a route to [Mount Kalaga](https://jyuruki.github.io/GTA6/?map=leonida&place=park), [Port Gellhorn’s shipping quay](https://jyuruki.github.io/GTA6/?map=leonida&place=gellhornquay), [Ambrosia](https://jyuruki.github.io/GTA6/?map=leonida&place=ambrosialake), [the Keys causeway](https://jyuruki.github.io/GTA6/?map=leonida&place=keybridge), or [Mile Zero Air Station](https://jyuruki.github.io/GTA6/?map=leonida&place=milezeroapron). [Open the statewide atlas](https://jyuruki.github.io/GTA6/?map=leonida&atlas=1) to see the full island chain.
 
-Tap the map or minimap to open the atlas. Tap a point to drop a waypoint on the nearest road, or tap **Places** to choose a named destination. Choose **Auto-drive** to follow the route. Steering, accelerating, braking, or using the handbrake takes over immediately. You can also tap **Stop auto-drive**. Auto-drive uses the handling of the car you are driving. A healthy sports car can reach about 96 mph on a long, clear straight, while a van tops out near 63 mph. The driver brakes ahead of corners, red lights, people and the destination. Before overtaking, it checks the passing lane for closing traffic and leaves room to merge back. Rain and damage reduce the available speed. It can find another route around a closure. If the only road is blocked, the car keeps your waypoint and resumes when a gap opens. Use the zoom buttons and drag to move around the atlas. On iPhone, holding a game control suppresses text selection and Safari's touch callout. Lost touches and focus changes release held controls. Save data lives in the browser at the address where you play.
+Tap the map or minimap to open the atlas. Tap a point to drop a waypoint on the nearest road, or tap **Places** to choose a named destination. Choose **Auto-drive** to follow the route. Steering, accelerating, braking, or using the handbrake takes over immediately. You can also tap **Stop auto-drive**. Auto-drive uses the handling of the car you are driving. A healthy sports car can reach about 96 mph on a long, clear straight, while a van tops out near 63 mph. The driver brakes ahead of corners, red lights, people and the destination. It searches the usable width of the road and shoulders for a way past slower traffic. It can use an opposing lane, pass a queue, or reach a clear third lane through a gap. It checks the projected space for the car to pull out, pass, and rejoin, including dividers and traffic approaching from either direction. Rain and damage reduce the available speed. It can find another route around a closure. If the only road is blocked, the car keeps your waypoint and resumes when a gap opens. Use the zoom buttons and drag to move around the atlas. On iPhone, holding a game control suppresses text selection and Safari's touch callout. Lost touches and focus changes release held controls. Save data lives in the browser at the address where you play.
 
 ## Highways and city streets
 
@@ -199,7 +220,7 @@ Road-car damage follows the speed lost into the obstacle. Parking taps leave the
 
 ## Map and story references
 
-State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The original northern extension brings the chart bounds to 14.44 × 24.43 km including offshore water. The atlas lists 80 destinations. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
+State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The original northern extension brings the chart bounds to 14.44 × 24.43 km including offshore water. The atlas lists 89 destinations. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
 
 The screenshot provides a plan view. Elevations, building footprints, vegetation, interiors and individual street details are reconstructions. The compact city retains the streets and staging used by the campaign. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.
 

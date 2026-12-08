@@ -1,5 +1,6 @@
 import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
+import {legacyPlacement,storyRoomMarks} from '../legacy-sites.js';
 import {buildWorld} from '../world.js';
 import {createGame} from '../sim.js';
 const world=buildWorld({box(){},tri(){},cyl(){}});
@@ -17,7 +18,10 @@ const go=()=>{
   }else if(s.missionActive&&(/on foot|[Gg]et out|[Ww]alk into|Pick up the captain/.test(st))){
     if(s.vehicle){driveTo(s.target);s.vehicle.speed=0;s.act('interact');finishVehicleTransition(s);}
     if(s.vehicle)throw Error('Failed to exit '+st);
-    footTo(s.target);s.act('interact');finishVehicleTransition(s);
+    if(s.storyRoom){
+      const kind=s.storyRoom,site=legacyPlacement(world,kind),mark={...storyRoomMarks[kind],a:0};
+      s.syncInterior(site.toWorld(mark),{...mark,id:kind,section:'entry',legacy:true});s.act('interact');s.leaveInterior(site.exteriorDoor);
+    }else{footTo(s.target);s.act('interact');finishVehicleTransition(s)}
   }else if(!s.vehicle){const options=s.cars.filter(c=>c.driver===null&&!c.waitingDriver&&!c.inactiveLead&&!c.officerOnFoot);const c=options.reduce((a,b)=>Math.hypot(a.x-s.player.x,a.z-s.player.z)<Math.hypot(b.x-s.player.x,b.z-s.player.z)?a:b);footTo(c);s.act('interact');finishVehicleTransition(s);}
   else driveTo(s.target);
 };

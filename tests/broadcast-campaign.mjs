@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {legacyPlacement,storyRoomMarks} from '../legacy-sites.js';
 import {buildWorld} from '../world.js';
 import {buildStateWorld} from '../state-world.js';
 import {createGame} from '../sim.js';
@@ -77,7 +78,7 @@ for(const regional of [false,true]){
     assert.equal(game.actionLabel===(regional?'Deliver pier copies':'Deliver farm order'),false);
     reload();walkTo(game,game.target);assert.equal(game.actionLabel,regional?'Deliver pier copies':'Deliver farm order');
     game.act('interact');assert.equal(game.lastStoryResult.reward,regional?1070:950);
-    assert.equal(game.scene.beat,'outro');game.act('skip');assert.equal(game.storyContact,null);
+    assert.equal(game.scene.beat,'outro');game.act('skip');assert.equal(game.storyContact.title,'The Bent Corner');assert.equal(game.missionActive,false);
     assert.equal(game.cash,baseline+(regional?2570:2450));
     assert.equal(game.completed,regional?3:9);game.destroy();
   })
@@ -86,7 +87,9 @@ test('the first two episodes hand off once and a legacy free-roam save stays in 
   const values=memory(t),world=buildWorld(mesh),key='leonida-drive.campaign.3';
   const base={v:3,...world.spawn,cash:700,health:100,style:null,crew:'Lucia'};
   values.set(key,JSON.stringify({...base,missionOn:true,story:0,stage:3}));
-  let g=createGame(world);g.start('story');walkTo(g,g.target);g.act('interact');
+  let g=createGame(world);g.start('story');walkTo(g,g.target);g.act('interact');assert.equal(g.status,'play');
+  const mark={...storyRoomMarks.apartment,a:0};
+  g.syncInterior(legacyPlacement(world,'apartment').toWorld(mark),{...mark,id:'apartment',section:'entry',legacy:true});g.act('interact');
   assert.equal(g.scene.beat,'outro');g.destroy();g=createGame(world);g.start('story');g.act('skip');
   assert.equal(g.scene.title,'Getaway Driver');assert.equal(g.scene.beat,'intro');g.destroy();
   values.set(key,JSON.stringify({...base,missionOn:false,story:2}));

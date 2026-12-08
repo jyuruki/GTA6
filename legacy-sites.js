@@ -1,5 +1,9 @@
 // Every local room axis is measured in metres. These thresholds are on the
 // rendered porch/facade, slightly inward of the quest's curbside GPS marker.
+export const storyRoomMarks={
+  club:{x:-1.09,z:-6.89}, apartment:{x:2.55,z:-1.61}
+};
+export const roomReach=2.04;
 const localEntrances={
   hotel:{x:-.91,z:5.72,a:0,width:2.85,height:2.75},
   marina:{x:0,z:4.27,a:0,width:1.18,height:2.40},

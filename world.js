@@ -1,3 +1,4 @@
+import {buildFieldSites} from './field-sites.js';
 import {installCityFrontages} from './city-frontages.js';
 import {installDistrictParking} from './municipal-parking.js';
 import {campaignGunShop} from './venue-sites.js';
@@ -704,7 +705,19 @@ export function buildWorld(g) {
     ['marina','Key Lento Marina',-28,326],['tackle','Chuck’s Tackle & Shot',-57,331],['garage','Coastal Auto Care',-50,308],['marsh','Grassrivers',-210,172],['gellhorn','Port Gellhorn',-373,-123],
     ['motel','Starlet Motel',-340,-170],['sugar','Ambrosia',-167,-170],['park','Mount Kalaga National Park',-98,-353]
   ].map(([id,name,x,z])=>({id,name,x,z}));
-  const world=installRoadside(g,{kind:'campaign',venues:[gunshop.site],venueReserved:gunshop.site.reserved,siteLights:gunshop.lights,policeStations:[{id:'downtown-precinct',road:{x:61,z:4},door:{x:49,z:-18},bay:{x:61,z:-4,a:-Math.PI/2}}],storyDoors:{club:{x:56,z:45.60,y:.043,a:0},apartment:{x:112,z:-57.75,y:.043,a:0}},roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
+  const obstacles=[...blocks,...solids];
+  const compact={cadencedrivein:['gellhorn',-35,50],splicelibrary:['motel',55,25],tinearradio:['sugar',45,40]};
+  const fixedSites=[];
+  function clearParcel(x,z,r){
+    if(atRoad(x,z,r+.8)||gunshop.site.reserved(x,z,r)||fixedSites.some(p=>Math.hypot(x-p.x,z-p.z)<2*r+5))return false;
+    if(places.some(p=>Math.hypot(x-p.x,z-p.z)<r+10))return false;
+    if([[0,0],[r,r],[-r,r],[r,-r],[-r,-r]].some(([u,v])=>!dry(x+u,z+v)))return false;
+    return !obstacles.some(b=>Math.hypot(x-b.x,z-b.z)<r+(b.r||Math.hypot(b.w,b.d)/2)+.7);
+  }
+  const fieldPlaces=buildFieldSites(g,{places,roads,blocks,solids,obstacles,terrain,compact,
+    landHeightAt:()=>0,markSite:(x,z)=>fixedSites.push({x,z}),clearSite:clearParcel});
+  const world=installRoadside(g,{kind:'campaign',venues:[gunshop.site],fieldSites:fieldPlaces.sites,
+    venuePeopleAt:fieldPlaces.peopleAt,venueReserved:(x,z,r)=>gunshop.site.reserved(x,z,r)||fieldPlaces.reserved(x,z,r),siteLights:gunshop.lights,policeStations:[{id:'downtown-precinct',road:{x:61,z:4},door:{x:49,z:-18},bay:{x:61,z:-4,a:-Math.PI/2}}],storyDoors:{club:{x:56,z:45.60,y:.043,a:0},apartment:{x:112,z:-57.75,y:.043,a:0}},roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
   for(const {n,r,hor,dis} of crossings){
     if(r.x1===n.x&&r.z1===n.z?r.signalAtStart:r.signalAtEnd)continue;
     for(let i=-r.w/2+1;i<r.w/2-.55;i+=1.35){

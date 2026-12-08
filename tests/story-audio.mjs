@@ -7,6 +7,8 @@ import {voicedLine} from '../dialogue-audio.js';
 test('every campaign subtitle and either finale take resolve to shipped audio',()=>{
   for(const ep of campaignForWorld(false,new Map())){
     const beats=[['intro',ep.intro],...ep.steps.filter(step=>step.talk).map(step=>['meeting',step.talk]),['outro',ep.outro]];
+    for(const step of ep.steps)if(step.when?.step.talk)beats.push(['meeting',step.when.step.talk]);
+    if(ep.alternateEnding)beats.push(['outro',ep.alternateEnding.dialogue]);
     if(ep.farmOutro)beats.push(['outro',ep.farmOutro]);
     for(const [beat,lines] of beats){
       for(const [i,[speaker,text]] of lines.entries()){

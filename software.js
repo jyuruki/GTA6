@@ -1,3 +1,4 @@
+import {ferryFilm} from './matinee-screen.js';
 import {projectRoom,textureTriangle} from './room-mesh.js';
 import {visitPoliceRound} from './police-fire.js';
 import {visitAirSupport} from './response-models.js';
@@ -10,6 +11,7 @@ import {captureRainRoofs,cloudCover,createWeatherEffects,skyFlash} from './weath
 import {createStormPanorama} from './storm-sky.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
+import {isExposureSet,exposureMesh} from './exposure-scenery.js';
 import {cinematicActorGeometry} from './cinematic-props.js';
 import {actorElevation,actorMovement,articulatePoint} from './actor-model.js';
 import {lensLit} from './road-signals.js';
@@ -671,11 +673,11 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){
    if(!p)continue;const floor=heightAt(p.x,p.z),c=cameraPoint([p.x,floor+1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
-   if(item&&(p.type==='hotel-case'||p.type==='dispatch-box'||p.type?.startsWith('sample-'))){
+   if(item&&(p.type==='matinee-screen'||p.type==='hotel-case'||p.type==='dispatch-box'||p.type?.startsWith('sample-')||isExposureSet(p))){
      const si=Math.sin(p.a||0),co=Math.cos(p.a||0);
-     const faces=p.type==='dispatch-box'?dispatchBoxMesh(p.color):p.type==='hotel-case'?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
+     const faces=isExposureSet(p)?exposureMesh(p.type,p.frame):p.type==='matinee-screen'?ferryFilm(p.frame):p.type==='dispatch-box'?dispatchBoxMesh(p.color):p.type==='hotel-case'?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
      for(const f of faces){
-       dynamic(f.points.map(([x,y,z])=>[p.x+x*co-z*si,floor+(p.y||0)+y,p.z+x*si+z*co]),f.color,0);
+       dynamic(f.points.map(([x,y,z])=>[p.x+x*co-z*si,floor+(p.y||0)+y,p.z+x*si+z*co]),f.color,p.type==='matinee-screen'?4:0);
      }
      continue;
    }

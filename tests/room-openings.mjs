@@ -7,7 +7,7 @@ import {createGame} from '../sim.js';
 import {createCollisionWorld} from '../physics.js';
 import {move} from '../interior.js';
 import {openFloor,routeToNode} from '../venue-routes.js';
-import {legacyPlacement} from '../legacy-sites.js';
+import {legacyPlacement,storyRoomMarks} from '../legacy-sites.js';
 import {attachRoomView,doorCorners,doorDepth,exteriorHalfSpace} from '../room-street.js';
 
 const mesh={box(){},tri(){},cyl(){},water(){},quad(){},material(){}};
@@ -59,7 +59,7 @@ test('the street renderer cuts only the indoor side of the facade, including cro
  assert.deepEqual(exteriorHalfSpace([[0,0,-5],[1,0,-1],[0,1,-2]],plane),[]);
 });
 
-test('both episode-one contacts advance once at their physical doorway after a street approach and room save',()=>{
+test('club meeting and apartment keys play in place, survive a mid-scene reload and advance exactly once',()=>{
  const prior=globalThis.localStorage,memory=new Map();
  globalThis.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
  try{
@@ -82,10 +82,20 @@ test('both episode-one contacts advance once at their physical doorway after a s
    const rec={id:kind,section:'entry',legacy:true,objective:true,...local};
    assert(g.syncInterior(site.toWorld(local),rec));g.save();g.destroy();g=createGame(campaign);g.resume();
    assert.equal(g.interior.id,kind);assert.equal(g.interior.objective,true);assert.equal(g.stageIndex,index);
-   const back=site.toWorld({...site.entryLocal,z:site.entryLocal.z+.12,a:Math.PI});
-   g.leaveInterior(back);assert.equal(g.actionLabel,label);g.act('interact');
-   if(g.status==='scene')g.act('skip');
-   if(kind==='club')assert.equal(g.stageIndex,2);else assert.equal(g.completed,1);
+   g.act('interact');assert.equal(g.status,'play','no handoff at the entrance');
+   const mark={...storyRoomMarks[kind],a:.71},pose=site.toWorld(mark);
+   assert(g.syncInterior(pose,{...rec,...mark}));g.act('interact');
+   assert.equal(g.status,'scene');assert.equal(g.interior.id,kind);
+   assert.equal(g.scene.beat,kind==='club'?'meeting':'outro');
+   const money=g.cash;g.destroy();g=createGame(campaign);g.resume();
+   assert.equal(g.interior.id,kind);assert.equal(g.status,'scene');assert(distance(g.player,pose)<.01);
+   g.act('skip');
+   if(kind==='club')assert.equal(g.stageIndex,2);
+   else{assert.equal(g.scene.title,'Getaway Driver');g.act('skip');assert.equal(g.completed,1)}
+   assert.equal(g.status,'play');assert.equal(g.cash,money);
+   assert.equal(g.interior.id,kind);assert(distance(g.player,pose)<.01);
+   g.leaveInterior(site.exteriorDoor);
+
   }
   // The same apartment is a free-roam home after the first episode. A saved
   // visit must keep its original intent so resting cannot advance another job.

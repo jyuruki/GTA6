@@ -1,5 +1,5 @@
 import {doorCorners,doorDepth,frontDoorWall} from './room-street.js';
-import {legacyPlacement} from './legacy-sites.js';
+import {legacyPlacement,roomReach,storyRoomMarks} from './legacy-sites.js';
 import {routeToNode,openFloor} from './venue-routes.js';
 import {roomActor} from './room-actor.js';
 import {buildHotelLobby} from './hotel-lobby.js';
@@ -144,7 +144,7 @@ function clubScene(live=false){
     for(const yy of [.89,1.69]){B(s*4.16,yy,-7.816,.79,.65,.045,'#6b5c71');B(s*4.16,yy,-7.781,.54,.48,.034,'#332e41');B(s*4.16,yy,-7.754,.22,.20,.025,'#766b7c');}
     B(s*4.14,4.78,-8.0,.52,.38,.44,'#534455');B(s*4.14,4.57,-7.91,.32,.055,.28,s<0?'#f9b4c9':'#84e8df',neon);
   }
-  node(-1.09,-6.89,2.32,'goal','Meet Dre’Quan');node(-4.93,2.44,1.62,'music','Cue a record');
+  node(storyRoomMarks.club.x,storyRoomMarks.club.z,2.32,'goal','Meet Dre’Quan');node(-4.93,2.44,1.62,'music','Cue a record');
   for(const s of [-1,1])plant(s*5.67,8.6,1.62);
   P(-7.9,2.85,6.0,1.66,1.66,recordCover(0),{side:'left'});
   P(-7.9,2.85,8.28,1.66,1.66,recordCover(2),{side:'left'});
@@ -218,7 +218,7 @@ function apartmentScene(){
     const face=g.faces[g.faces.length-1];
     blades.push(t=>{turn(t);for(const k of [0,2])face.ctr[k]=points.reduce((n,p)=>n+p[k],0)/4});
   }
-  node(2.55,-1.61,1.65,'goal','Pick up keys');node(-1.33,3.73,1.25,'music','Play a record');
+  node(storyRoomMarks.apartment.x,storyRoomMarks.apartment.z,1.65,'goal','Pick up keys');node(-1.33,3.73,1.25,'music','Play a record');
   return {...g,club:false,spawn:{x:.09,z:4.7,a:.18},bounds:[-6.57,6.57,-7.72,5.20],panorama:scenery(),animate(t){for(const spin of blades)spin(t)}};
 }
 
@@ -228,7 +228,7 @@ function move(scene,p,dx,dz){
   if(openFloor(scene,x,p.z))p.x=x;if(openFloor(scene,p.x,z))p.z=z;
 }
 function nearest(scene,p){
-  let result=null,limit=2.04;
+  let result=null,limit=roomReach;
   for(const n of scene.nodes){const d=Math.hypot(n.x-p.x,n.z-p.z);if(d<limit){result=n;limit=d;}}
   return result;
 }
@@ -388,10 +388,19 @@ export function enterInterior(kind,onClose,options={}){
   p.facing=valid&&Number.isFinite(saved.facing)?saved.facing-base:p.a;
   let closed=false,departing=null,chatting=false,reply='',song=0,tone=null,mute=false,saveIn=8;
   try{mute=localStorage.getItem('ld-muted')==='1'}catch{}
-  goal.defaultLabel??=goal.label;goal.label=goal.defaultLabel;
-  if(club&&options.objective===false)goal.label='Talk to Dre’Quan';
-  if(!hotel&&!marina&&!club&&options.objective===false)goal.label=options.canRest?'Rest at home':'Check the key tray';
-  const prefix=hotel?'Meet Inez at the front desk':marina?'Find Mara at the counter':club?(options.objective===false?'Jack of Hearts · Dance floor':'Meet Dre’Quan'):(options.objective===false?'Bayside Apartment':'Collect the keys');
+  const storyRoom=club||kind==='apartment',meeting=()=>storyRoom&&options.storyMeeting();
+  const objective=()=>hotel?'Meet Inez at the front desk':marina?'Find Mara at the counter':club?'Meet Dre’Quan':'Collect the keys';
+  const headingOut=()=>storyRoom&&!meeting()&&options.onMission();
+  function action(){
+    if(departing)return '';
+    if(reply)return reply;
+    const node=nearest(scene,p);
+    if(node?.kind==='goal'&&storyRoom&&!meeting()){
+      if(headingOut())return 'Walk to the front door';
+      return club?'Talk to Dre’Quan':options.canRest()?'Rest at home':'Check the key tray';
+    }
+    return node?.label||'';
+  }
   const announce=bridge.notice;
   function sync(persist=false){
     const record={id:kind,legacy:true,section:'entry',x:p.x,z:p.z,a:p.a,pitch:p.pitch,step:p.step,walking:p.walking,speed:p.speed||0,facing:base+p.facing};
@@ -450,10 +459,12 @@ export function enterInterior(kind,onClose,options={}){
       return;
     }
     if(n?.kind==='goal'){
-      if(club&&options.objective===false){announce('Dre’Quan · Enjoy the music.');return}
-      if(!club&&options.objective===false&&!options.canRest){announce('Your spare keys are on the kitchen counter.');return}
-      close(true);
-    }else if(n?.kind==='music')cue();else announce(prefix+' · follow the gold diamond');}
+      if(meeting()){sync();options.completeMeeting();return}
+      if(headingOut()){close(false);return}
+      if(club)announce('Dre’Quan · Enjoy the music.');
+      else if(options.canRest())options.rest();
+      else announce('Your spare keys are on the kitchen counter.');
+    }else if(n?.kind==='music')cue();else announce(headingOut()?'The front door leads back to the street.':objective()+' · follow the gold diamond');}
 
   function update(dt,input){
     if(closed)return;
@@ -483,8 +494,9 @@ export function enterInterior(kind,onClose,options={}){
   }
   save();window.addEventListener('pagehide',save);
   return {update,interact,interrupt,walkOutside:()=>close(false),detach(persist=true){if(persist)save();finishClose(false,true)},
-    get action(){return departing?'':reply||nearest(scene,p)?.label||''},
-    get description(){return departing?'Walking to the street entrance':prefix},
+    get action(){return action()},
+    get marker(){return headingOut()?entry:goal},
+    get description(){return departing?'Walking to the street entrance':headingOut()?'Return to the street when you’re ready.':storyRoom&&!meeting()?(club?'Jack of Hearts · Dance floor':'Bayside Apartment'):objective()},
     get alternate(){return marina&&options.canFish&&!departing&&!chatting&&nearest(scene,p)?.kind==='goal'?'Meet Cal · Gone Fishing':''},
     useAlternate(){close('goneFishing')}};
 }

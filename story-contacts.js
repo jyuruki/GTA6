@@ -50,10 +50,10 @@ export function locateStoryContact(world, spatial, place, spec) {
 }
 
 const cast = new WeakMap();
-const missionProps = {lastbroadcast:'recorder', borrowedtime:'key', morningedition:'paper', lastlight:'camera'};
+const missionProps = {lastbroadcast:'recorder', borrowedtime:'key', morningedition:'paper', lastlight:'camera',bentcorner:'print',houselights:'paper',pictureshow:'reel',carboncopy:'paper',floatingpalace:'paper',returnaddress:'letter'};
 const wardrobe = {
   'Dre’Quan': ['performer','phone'], Raul:['owner','watch'], Alma:['performer','readPass'],
-  Inez:['concierge','phone'], Rosa:['owner','readPass'], 'Captain Ellis':['deckhand','watch']
+  Inez:['concierge','phone'], Rosa:['owner','readPass'], 'Captain Ellis':['deckhand','watch'],Nell:['performer','readPass'],June:['deckhand','watch']
 };
 export function storyContactActor(contact, player, time = 0) {
   if (!contact) return null;

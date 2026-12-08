@@ -2,6 +2,7 @@ import {pavedTopSpeed,wheelbase} from './vehicle-handling.js';
 import {laneCenter} from './road-network.js';
 import {stopForSignal} from './traffic-approach.js';
 import {createManeuver} from './road-maneuver.js';
+import {clearReturn,findPassingCorridor,laneChange} from './passing-corridor.js';
 // Follow the road with the same steering wheel, accelerator and brakes as the player.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -59,7 +60,7 @@ export function createRoadTrip(route,roadAt) {
   let turnTime=0,turnMotion=0,turnLast=null;
   let trafficTimer=0,trafficLimit=Infinity,laneShift=0,wantedShift=0;
   const signalMemory={};
-  let trafficQueue=false,blockAhead=6,passShift=0,passing=null,stopShift=null;
+  let trafficQueue=false,yieldToTraffic=false,blockAhead=6,passShift=0,passing=null,stopShift=null,lateralChange=null;
   function sample(s){
     let i=segment;
     while(i<legs.length-1&&legs[i].end<s)i++;
@@ -79,12 +80,12 @@ export function createRoadTrip(route,roadAt) {
   }
   // Free distance before the road narrows, a signed junction, or a real bend.
   // A collinear map seam has no effect on the choice of lane.
-  function passingDistance(){
+  function passingDistance(sight){
     const here=legs[segment];
     let i=segment;
-    while(i<legs.length-1&&legs[i].end-along<210){
+    while(i<legs.length-1&&legs[i].end-along<sight){
       const next=legs[i+1];
-      if(legs[i].arm||legs[i].junction||Math.abs(turn(next.angle-here.angle))>.15||
+      if(legs[i].arm||legs[i].junction||Math.abs(turn(next.angle-legs[i].angle))>.25||Math.abs(turn(next.angle-here.angle))>.6||
         next.road?.lanes!==here.road?.lanes||next.road?.oneWay!==here.road?.oneWay)break;
       i++;
     }
@@ -93,7 +94,7 @@ export function createRoadTrip(route,roadAt) {
   function scanTraffic(v,vehicles,people,safePoint,wetness){
     const speed=Math.abs(v.speed),grip=1-.37*wetness;
     const look=Math.max(65,18+speed*.9+speed*speed/(12*grip));
-    const trafficSight=Math.max(165,look);
+    const trafficSight=Math.max(300,look);
     const current=sample(along),rx=-current.leg.dz,rz=current.leg.dx;
     const myOffset=(v.x-current.x)*rx+(v.z-current.z)*rz;
     const obstacles=[];
@@ -102,7 +103,7 @@ export function createRoadTrip(route,roadAt) {
       if(dist(o,v)>trafficSight+14)return;
       // At a bend the car's actual heading can briefly differ from the lane tangent.
       // Check crossing and oncoming traffic against our physical approach as well.
-      if(isCar&&o.speed>2&&speed>3&&Math.cos(o.a-v.a)<.55){
+      if(o.speed>.3&&speed>3&&Math.cos(o.a-v.a)<.55){
         const dx=o.x-v.x,dz=o.z-v.z,fx=Math.sin(v.a),fz=-Math.cos(v.a);
         const vx=o.speed*Math.sin(o.a)-v.speed*fx,vz=-o.speed*Math.cos(o.a)-v.speed*fz;
         const t=-(dx*vx+dz*vz)/(vx*vx+vz*vz||1);
@@ -117,78 +118,60 @@ export function createRoadTrip(route,roadAt) {
         const x=l.a.x+l.dx*s,z=l.a.z+l.dz*s,d=(o.x-x)**2+(o.z-z)**2;
         if(d<best){best=d;position=l.start+s;leg=l;}
       }
-      if(!leg||best>100)return;
+      if(!leg||best>((leg.road?.w||12)+3)**2)return;
       const ahead=position-along;
       if(ahead< -66||ahead>trafficSight)return;
       const offset=(o.x-leg.a.x)*(-leg.dz)+(o.z-leg.a.z)*leg.dx;
-      const alignment=isCar?Math.cos(o.a-leg.angle):0,skew=isCar?Math.abs(Math.sin(o.a-leg.angle)):0;
-      const across=isCar?1.07*Math.abs(alignment)+2.4*skew:.42;
-      const halfLength=isCar?2.4*Math.abs(alignment)+1.07*skew:.42;
+      const direction=(o.a||0)-leg.angle,alignment=Math.cos(direction),skew=Math.abs(Math.sin(direction));
+      const across=isCar?1.07*Math.abs(alignment)+2.5*skew:.42;
+      const halfLength=isCar?2.5*Math.abs(alignment)+1.07*skew:.42;
       const moving=isCar&&o.driver&&Math.abs(o.speed)>1.4;
-      obstacles.push({o,ahead,offset,across,halfLength,moving,alignment,isCar});
+      const travel=moving||!isCar&&!o.fallen?(o.speed||0):0;
+      obstacles.push({o,ahead,offset,across,halfLength,moving,alignment,isCar,
+        forward:travel*alignment,sideways:travel*Math.sin(direction)});
     }
     for(const o of vehicles)if(o!==v&&o.style!=='boat'&&o.style!=='seaplane')consider(o,true);
     for(const o of people)if(!o.fallen)consider(o,false);
     const currentRoad=current.leg.road;
     const multiLane=(currentRoad?.lanes||1)>1;
-    const protectedMedian=multiLane&&(currentRoad.medianWidth||currentRoad.roadClass==='freeway');
     const worldShift=current.leg.lane;
-    const sameSide=offset=>!protectedMedian||worldShift+offset>=laneCenter(currentRoad,0)-.45 || currentRoad.oneWay;
-    const stopped=obstacles.filter(b=>!b.moving&&!b.o.signalWait&&b.ahead>=-b.halfLength-2.2&&b.ahead<Math.max(28,speed*1.5));
+    const cruise=pavedTopSpeed(v)*(1-.40*wetness),run=passingDistance(trafficSight);
+    const context={road:currentRoad,home:worldShift,from:myOffset,speed,cruise,run:Math.min(run,trafficSight),
+      accel:(v.style==='van'?3.2:4.5)*grip,along,sample,safePoint,obstacles};
+    const mergeClear=(offset,seconds)=>obstacles.every(b=>{
+      if(Math.abs(b.offset-offset)>b.across+1.3)return true;
+      const end=b.ahead+(b.forward-speed)*seconds,gap=4.3+b.halfLength+speed*.20;
+      return Math.min(b.ahead,end)>gap||Math.max(b.ahead,end)<-gap;
+    });
     trafficQueue=obstacles.some(b=>b.isCar&&b.o.signalWait&&b.alignment>.7&&b.ahead>=0&&b.ahead<Math.max(26,speed*1.7)&&Math.abs(b.offset-myOffset)<2.3);
-    // Choose one clear corridor for the whole line of obstacles. On a divided
-    // road, all candidate passing lanes are on our own side of the median.
-    let best=null,bestCost=Infinity,firstBlock=Infinity;
-    const encounter=stopped.some(b=>Math.abs(b.offset)<b.across+1.45||Math.abs(b.offset-laneShift)<b.across+1.45);
-    if(encounter&&!trafficQueue){
-      for(let offset=-7.2;offset<5.2;offset+=.60){
-        if(!sameSide(offset))continue;
-        let blockedAt=Infinity,usable=true;
-        for(const b of stopped){
-          const guide=sample(along+Math.max(0,b.ahead));
-          if(Math.abs(offset-b.offset)<b.across+1.42)blockedAt=Math.min(blockedAt,b.ahead);
-          else if(!safePoint(guide.x-guide.leg.dz*offset,guide.z+guide.leg.dx*offset)){
-            usable=false;break;
-          }
-        }
-        if(!usable)continue;
-        for(const b of obstacles)if(b.moving&&b.ahead>-10&&b.ahead<Math.max(12,look*.7)&&Math.abs(offset-b.offset)<1.3+b.across){
-          if(b.alignment<.6||b.ahead<7)blockedAt=Math.min(blockedAt,b.ahead);
-        }
-        const cost=Math.abs(offset)*.26+Math.abs(offset-myOffset)*.18+Math.abs(offset-wantedShift)*.4+(Number.isFinite(blockedAt)?1000-Math.min(40,blockedAt)*8:0);
-        if(cost<bestCost){bestCost=cost;best=offset;firstBlock=blockedAt;}
+    const leads=obstacles.filter(b=>b.ahead>0&&Math.abs(b.offset)<b.across+1.25&&
+      !b.o.signalWait&&(!b.moving||b.alignment>.75&&b.forward+1<cruise)).sort((a,b)=>a.ahead-b.ahead);
+    const lead=leads[0],encounter=lead&&lead.ahead<Math.max(42,speed*2.1);
+    function steerAcross(to){
+      lateralChange={start:along,curve:laneChange(myOffset,to,speed)};
+    }
+    const hazard=passing&&obstacles.find(b=>Math.abs(b.offset-passShift)<b.across+1.3&&
+      b.ahead>0&&b.ahead<Math.max(12,(speed-b.forward)*3+8));
+    if(passing){
+      const target=obstacles.find(b=>b.o===passing);
+      if((!target||target.ahead<-(9+speed*.22)||hazard||run<speed*1.4+12)&&
+        mergeClear(0,1.1)&&clearReturn(context)){passing=null;passShift=0;steerAcross(0);}
+    }
+    const facingRoute=Math.abs(turn(current.leg.angle-v.a))<.7;
+    if(facingRoute&&!trafficQueue&&(!passing&&encounter||passing&&hazard)){
+      // A car may pull out after the pass begins. If the home lane is still
+      // occupied, search the remaining road width again from our actual position.
+      const blockers=passing&&!leads.includes(hazard)?[...leads,hazard].sort((a,b)=>a.ahead-b.ahead):leads;
+      const plan=findPassingCorridor(context,blockers);
+      if(plan){
+        if(!passing||Math.abs(passShift-plan.offset)>.15)steerAcross(plan.offset);
+        passing=plan.target;passShift=plan.offset;stopShift=null;
       }
     }
-    // Pass a slower lead in a marked lane; do not cut back until its front
-    // bumper and following distance are both clear. Check fast rear traffic too.
-    const run=passingDistance(),cruise=pavedTopSpeed(v);
-    const mergeClear=(offset,seconds)=>{
-      return obstacles.every(b=>{
-        if(Math.abs(b.offset-offset)>b.across+1.3)return true;
-        const relative=(b.o.speed||0)*b.alignment-speed,end=b.ahead+relative*seconds;
-        const gap=4.3+b.halfLength+speed*.20;
-        return Math.min(b.ahead,end)>gap||Math.max(b.ahead,end)<-gap;
-      });
-    };
-    const lead=obstacles.filter(b=>b.moving&&b.alignment>.86&&Math.abs(b.offset)<2.05&&
-      b.ahead>4&&b.ahead<Math.max(34,speed*1.5)&&b.o.speed+2<cruise).sort((a,b)=>a.ahead-b.ahead)[0];
-    if(!encounter&&!trafficQueue){
-      const abreast=passing&&obstacles.find(b=>b.o===passing);
-      const done=!abreast||abreast.ahead<-(9+speed*.28);
-      if(passing&&done&&mergeClear(0,1.65)){passing=null;passShift=0;}
-      const adjacent=multiLane?laneCenter(currentRoad,currentRoad.lanes-2)-worldShift:-worldShift*2;
-      if(!passing&&lead&&run>Math.max(35,speed*2.8)&&
-        (multiLane||(!currentRoad?.oneWay&&!protectedMedian&&run>90&&currentRoad?.w>=9.5&&
-          !obstacles.some(b=>b.ahead>0&&b.alignment<.4)))){
-        const projected=sample(along+lead.ahead);
-        if(mergeClear(adjacent,multiLane?2.2:4.0)&&safePoint(projected.x-projected.leg.dz*adjacent,projected.z+projected.leg.dx*adjacent)){
-          passing=lead.o;passShift=adjacent;
-        }
-      }
-      const opposing=passing&&!multiLane&&obstacles.some(b=>b.ahead>0&&b.alignment<-.5&&
-        Math.abs(b.offset-passShift)<b.across+1.3&&b.ahead<(speed+Math.abs(b.o.speed||0))*3+10);
-      if((opposing||run<Math.max(12,speed*.9))&&mergeClear(0,1.25)){passing=null;passShift=0;}
-    }else if(trafficQueue&&mergeClear(0,1)){passing=null;passShift=0;}
+    // Keep scanning a temporary rolling obstruction. Stationary blockades still
+    // use the local steering-arc search and the connected-road detour.
+    yieldToTraffic=facingRoute&&!passing&&encounter&&(lead.moving||obstacles.some(b=>b.moving&&b.alignment<.5&&b.ahead>0&&b.ahead<65));
+    blockAhead=clamp(lead?.ahead??6,2,24);
     // An atlas pin lies on the centreline. Move toward the nearest legal lane
     // one lane at a time if traffic permits. Never force a merge at the pin.
     if(segment===legs.length-1&&multiLane&&length-along<Math.max(58,speed*2.8)){
@@ -199,15 +182,13 @@ export function createRoadTrip(route,roadAt) {
       // Keep progressing toward the pin once that lane is reached or passed.
       if(!encounter&&!trafficQueue&&myOffset<=stopShift+.7&&mergeClear(next,2.5))stopShift=next;
     }
-    wantedShift=best??stopShift??passShift;
-    trafficLimit=best===null?Infinity:6;
-    blockAhead=clamp(firstBlock<Infinity?firstBlock:(stopped.find(b=>b.ahead>0)?.ahead??6),2,24);
-    // Encourage the car to move fully sideways before going abreast of the obstacle.
-    if(best!==null&&Math.abs(myOffset-best)>.65&&stopped.some(b=>b.ahead<9&&b.ahead>0))trafficLimit=3.5;
+    wantedShift=passing?passShift:stopShift??0;
+    trafficLimit=Infinity;
     for(const b of obstacles){
       if(b.ahead<=0)continue;
-      const gap=b.ahead-b.halfLength-2.7-wetness*Math.min(4.5,speed*.24);
-      if(!b.moving&&best!==null&&Math.abs(b.offset-best)>=b.across+1.4)continue;
+      // Keep enough run-up to turn out if a passing lane opens after a wait.
+      const runUp=b===lead&&!passing&&b.moving?Math.min(9,3+speed*.38):0;
+      const gap=b.ahead-b.halfLength-2.7-wetness*Math.min(4.5,speed*.24)-runUp;
       if(Math.abs(b.offset-wantedShift)>b.across+1.18 && Math.abs(b.offset-myOffset)>b.across+1.18)continue;
       // For crossing traffic also protect the inside of a turn before its position
       // projects onto our next lane.
@@ -217,7 +198,6 @@ export function createRoadTrip(route,roadAt) {
       trafficLimit=Math.min(trafficLimit,Math.max(0,gap)*.82+follow,braking);
     }
     trafficLimit=Math.min(trafficLimit,crossingSpeed);
-    if(firstBlock>0&&Number.isFinite(firstBlock))trafficLimit=Math.min(trafficLimit,Math.max(0,firstBlock-5)*.7);
   }
   function controls(dt,v,vehicles,people,safePoint,clearPose,clock=0,wetness=0){
     project(v);
@@ -233,7 +213,7 @@ export function createRoadTrip(route,roadAt) {
     }
     trafficTimer-=dt;
     if(trafficTimer<=0){scanTraffic(v,vehicles,people,safePoint,wetness);trafficTimer=.16;}
-    const waitingLight=signalLimit<4||trafficQueue;
+    const waitingLight=signalLimit<4||trafficQueue||yieldToTraffic;
     if(waitingLight){stalled=0;maneuver=null;turnOrigin=null;}
     if(maneuver){
       const control=maneuver(dt,v);
@@ -261,6 +241,10 @@ export function createRoadTrip(route,roadAt) {
     laneShift+=(wantedShift-laneShift)*(1-Math.exp(-dt*2.8));
     const speed=Math.abs(v.speed),look=clamp(4.2+speed*.50,4.2,23);
     const target=sample(along+look);
+    if(lateralChange){
+      laneShift=lateralChange.curve.at(along+look-lateralChange.start).offset;
+      if(along-lateralChange.start>=lateralChange.curve.length)lateralChange=null;
+    }
     target.x-=target.leg.dz*laneShift;target.z+=target.leg.dx*laneShift;
     let error=turn(angle(v,target)-v.a);
     const pathHeading=target.leg.angle;
@@ -302,7 +286,7 @@ export function createRoadTrip(route,roadAt) {
     if(Math.abs(error)>.32)limit=Math.min(limit,clamp(4.1/Math.max(.2,Math.abs(error)),2.8,13));
 
     const dv=limit-v.speed;
-    return {steer,status:signalLimit<.8?'Waiting at red light':trafficQueue?'Waiting for traffic':passing?'Passing slower traffic':'',throttle:clamp(dv*.53,0,1),brake:v.speed>.15?clamp(-dv*.28,0,1):0,handbrake:limit<.2&&speed<.7};
+    return {steer,status:signalLimit<.8?'Waiting at red light':trafficQueue||yieldToTraffic?'Waiting for traffic':passing?'Passing slower traffic':'',throttle:clamp(dv*.53,0,1),brake:v.speed>.15?clamp(-dv*.28,0,1):0,handbrake:limit<.2&&speed<.7};
   }
   function retry(){
     stalled=0;maneuver=null;maneuverTries=0;lastRecovery=null;turnOrigin=null;trafficTimer=0;

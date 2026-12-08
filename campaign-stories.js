@@ -1,11 +1,13 @@
+import {exposureStories} from './exposure-stories.js';
+
 const viceStories = [
   {title:'Welcome to Vice City', kind:'Adapted episode',reward:300,
     intro:[['Lucia','First night back and you already have us on a guest list?'],['Jason','Dre’Quan said to come around the front. Look for the club lights.']],
     steps:[
       {id:'hearts',mode:'drive',text:'Drive to the Jack of Hearts club.'},
-      {id:'hearts',mode:'foot',text:'Park, get out, and meet Dre’Quan at the club marker.',label:'Meet Dre’Quan',talk:[['Dre’Quan','There you are. Boobie held the apartment for you.'],['Boobie','Bayside, on the water. Here’s where you park.']]},
+      {id:'hearts',room:'club',mode:'foot',text:'Park, get out, and meet Dre’Quan inside the club.',label:'Meet Dre’Quan',talk:[['Dre’Quan','There you are. Boobie held the apartment for you.'],['Boobie','Bayside, on the water. Here’s where you park.']]},
       {id:'bayside',mode:'park',text:'Drive to Bayside Apartments and stop in the marker.'},
-      {id:'bayside',mode:'foot',text:'Get out and pick up the keys at the marker.',label:'Take keys'}],
+      {id:'bayside',room:'apartment',mode:'foot',text:'Get out and pick up the keys on the apartment counter.',label:'Take keys'}],
     outro:[['Lucia','You can hear the ocean through the window. I’m keeping this key.']]},
   {title:'Getaway Driver',kind:'Adapted episode',reward:700,
     intro:[['Raul','My ride left early. I’m by the beach. You still have wheels?'],['Jason','Stay where we can see you.']],
@@ -99,22 +101,39 @@ function describe(story,details,chapter){
   return {...story,key,place,name,initial,color,brief,chapter};
 }
 const compact=viceStories.map((episode,i)=>describe(episode,localContacts[i],i<2?'First nights':'City stories'));
-const editions=pressStories.map(e=>({...e,kind:'Original episode',chapter:'On the air'}));
+const editions=pressStories.map(e=>({...e,kind:'Original episode',chapter:'On the air',streetStaging:true}));
 export function campaignForWorld(regional,places){
-  if(!regional)return [...compact,...editions];
+  const chapters=[...editions,...exposureStories];
+  if(!regional)return [...compact,...chapters];
   // Small state-map fixtures and earlier worlds without North County are free-roam only.
   if(!['cypresssquare','juniperpier','packinghouse','gellhornquay'].every(id=>places.has(id)))return [];
-  return editions.map(e=>({...e,place:e.statePlace||e.place}));
+  return chapters.map(e=>({...e,place:e.statePlace||e.place}));
 }
-export function storyStep(episode,index,regional,firstEdition){
+// Derive valid branch values from the actual offers so authoring another
+// decision does not require changing the save format or the loader.
+export function restoreStoryChoices(campaigns,saved,firstEdition){
+  const choices={};
+  const edition=saved?.edition||firstEdition;
+  if(['pier','farm'].includes(edition))choices.edition=edition;
+  for(const episode of campaigns)for(const st of episode.steps){
+    if(!st.choiceKey)continue;
+    const value=saved?.[st.choiceKey];
+    if(value===st.value||value===st.alternateValue)choices[st.choiceKey]=value;
+  }
+  return choices;
+}
+export function storyStep(episode,index,regional,firstEdition,choices={}){
   let step=episode?.steps[index];
   if(!step)return null;
+  if(step.when&&choices[step.when.key]===step.when.value)step=step.when.step;
   if(step.farmFirst&&firstEdition==='farm')step=step.farmFirst;
   if(regional&&(step.stateId||step.stateAlternateId))return {...step,id:step.stateId||step.id,alternateId:step.stateAlternateId||step.alternateId};
   return step;
 }
-export function storyEnding(episode,firstEdition){
+export function storyEnding(episode,firstEdition,choices={}){
+  const alternate=episode.alternateEnding;
+  if(alternate&&choices[alternate.key]===alternate.value)return {dialogue:alternate.dialogue,reward:episode.reward+alternate.bonus,outcome:alternate.outcome};
   const finale=episode.key==='morningedition',farm=finale&&firstEdition==='farm';
   return {dialogue:farm?episode.farmOutro:episode.outro,reward:episode.reward+(farm?120:0),
-    outcome:finale?(farm?'The farm stand paid a $120 early-delivery bonus.':'The pier crew got the first copies of Ellis’s story.') : ''};
+    outcome:finale?(farm?'The farm stand paid a $120 early-delivery bonus.':'The pier crew got the first copies of Ellis’s story.') : episode.outcome||''};
 }
