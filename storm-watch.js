@@ -118,11 +118,15 @@ export function createStormWatch(world,game,ui){
   }
   const pad=$('viewfinder');
   pad.onpointerdown=e=>{if(e.target!==pad||drag)return;pad.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};};
-  pad.onpointermove=e=>{if(drag?.id!==e.pointerId)return;fresh=false;heading+=horizontalLook(e.clientX-drag.x,.0055/zoom);pitch=clamp(pitch+verticalLook(e.clientY-drag.y,.004/zoom),-.97,.97);drag.x=e.clientX;drag.y=e.clientY;updateControls();};
+  function look(dx,dy){
+    if(!subject)return;
+    fresh=false;heading+=horizontalLook(dx,.0055/zoom);pitch=clamp(pitch+verticalLook(dy,.004/zoom),-.97,.97);updateControls();
+  }
+  pad.onpointermove=e=>{if(drag?.id!==e.pointerId)return;look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;};
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
   $('photoClose').onclick=()=>journal(subject?.id);
   $('photoZoom').onclick=()=>{zoom=zoom===1?1.5:1;fresh=false;updateControls()};
   $('shutter').onclick=()=>{if(subject&&!problem()){pending=true;$('shutter').disabled=true}};
-  return {journal,camera,openCamera,capture,updateControls,get needsFrame(){return pending||!fresh},get tracked(){return trackedShot()},get nearest(){return nearest()},get canShoot(){return stopAllowed()&&!!nearest()},
+  return {journal,camera,openCamera,capture,updateControls,look,get needsFrame(){return pending||!fresh},get tracked(){return trackedShot()},get nearest(){return nearest()},get canShoot(){return stopAllowed()&&!!nearest()},
     start(){const next=trackedShot()||shots.find(p=>!album[p.id]);if(next)track(next);else journal()},cancelView(){pending=false;drag=null;subject=null},get count(){return count()}};
 }

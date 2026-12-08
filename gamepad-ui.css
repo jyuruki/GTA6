@@ -1,0 +1,26 @@
+/* Programmatic control focus also needs to read clearly on touch devices. */
+.using-gamepad #app .pad-focused {
+  outline: 3px solid #a5f8e9;
+  outline-offset: -3px;
+}
+.using-gamepad #bigmap.pad-focused { outline-width: 2px; }
+.pad-map-cursor {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #fff5d8;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #182327, inset 0 0 0 1px #182327;
+  transform: translate(-50%, -50%);
+}
+.pad-map-cursor::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: #fff5d8;
+  box-shadow: 0 0 0 1px #182327;
+}
+html:not(.using-gamepad) .pad-map-cursor, .pad-map-cursor[hidden] { display: none; }

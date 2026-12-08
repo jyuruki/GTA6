@@ -2,7 +2,7 @@
 
 [Play Leonida Drive](https://jyuruki.github.io/GTA6/)
 
-A mobile browser driving game set in a fan recreation of Leonida. Open the link in Safari on iPhone, or play in a desktop browser. The game supports touch controls, WebGL and a software 3D renderer. On iPhone, turn the phone sideways for a wider view.
+A mobile browser driving game set in a fan recreation of Leonida. Open the link in Safari on iPhone, or play in a desktop browser. Play with touch, a keyboard or a standard game controller. The game supports WebGL and a software 3D renderer. On iPhone, turn the phone sideways for a wider view.
 
 ## Where to start
 
@@ -35,7 +35,7 @@ At a cue board, start the sequence and press the action button when the displaye
 
 The in-engine cutscenes have voiced dialogue, subtitles, camera cuts and close-ups of the objects the crew exchanges. **Next** advances one line. **Skip scene** returns control or continues into the next opening episode. The episode log records completed missions and the finale outcome. The opening uses the existing voice recording. Additional dialogue is synthesized with Kokoro. [View a campaign scene](docs/story-campaign.webp)
 
-This release starts a fresh save. The first visit clears progress from the former Story and Explore modes and keeps sound and control preferences. Later, choose **New game** from the title screen or **Pause → Settings → New game**. Choose **Start over** to erase the current save and return to Ocean Beach.
+The first visit from the former separate Story and Explore modes starts a fresh save and keeps sound and control preferences. Controller support uses the same unified save as touch and keyboard. Later, choose **New game** from the title screen or **Pause → Settings → New game**. Choose **Start over** to erase the current save and return to Ocean Beach.
 
 ## A shift on the streets
 
@@ -137,6 +137,27 @@ Open **Journal → Jobs → Late Checkout · Palm Court Hotel** to mark the appr
 [Meet Cal for Gone Fishing](https://jyuruki.github.io/GTA6/?place=keyquay&job=gonefishing). Start on foot at the office or Slip 1 using **Gone Fishing · Cast off**. Follow the airdrops, go ashore at the creek camp, and fly a floatplane back to unlock the crew cottage. Both waterfront outings save their progress.
 
 The waterfront has local workers and customers who carry crates, handle lines and fish. Ocean Beach has shaded patios and hotel guests. A stronger traffic collision can draw onlookers, hazard lights and a driver inspecting the damage. The original marina and Ocean Beach radio and dialogue use locally served synthesized voice clips. Sound and radio controls are under **Settings**.
+
+## Controller
+
+Connect a controller that the browser recognizes with the standard gamepad layout. On iPhone, pair it in **Settings → Bluetooth**, then open the game and press a face button. Xbox and PlayStation controllers use the same physical positions. Touch the screen or use the keyboard to switch inputs at any time.
+
+| Action | Xbox | PlayStation |
+| --- | --- | --- |
+| Walk or steer / look around | Left stick / right stick | Left stick / right stick |
+| Accelerate / brake and reverse | RT / LT | R2 / L2 |
+| Handbrake / horn or anchor | B / click left stick | Circle / click left stick |
+| Sprint | Hold LB or click the left stick while moving | Hold L1 or click the left stick while moving |
+| Interact, enter or exit a vehicle, advance dialogue | A | Cross |
+| Talk or use an alternate interaction / skip a directed cutscene | Y | Triangle |
+| Fire on foot / fire from a road vehicle | RT / RB | R2 / R1 |
+| Guard / punch / heavy strike / reload | LT / RB / B / X | L2 / R1 / Circle / Square |
+| Pause / open atlas | Menu / View | Options / Create or Share |
+| Available nearby actions / switch character | D-pad up / down | D-pad up / down |
+| Auto-drive / cycle car radio | D-pad right / left | D-pad right / left |
+| Recenter the gameplay camera | Click right stick | Click right stick |
+
+In the atlas, move the cursor with the left stick, pan with the right stick, and use the bumpers to zoom. Press **A / Cross** to pin a location, **X / Square** to browse Places, or **Y / Triangle** to center on your character. The D-pad moves focus to map controls and through the place list. Use **B / Circle** to go back. In the field camera, aim with the right stick, shoot with the right trigger, and press **X / Square** to change zoom.
 
 ## Controls
 

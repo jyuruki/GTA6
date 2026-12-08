@@ -23,6 +23,8 @@ import {coastalRegion} from './coastal-audio.js';
 import {projectStreetView,pickStreetFocus,groundedActor,bodyHeight} from './combat-view.js';
 import {createSoftwareRenderer} from './software.js';
 import {createLoadout} from './loadout.js';
+import {createGamepadInput} from './gamepad.js';
+import {createGamepadUI} from './gamepad-ui.js';
 
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -68,6 +70,25 @@ function selectInventory(){
  }
 }
 const canvas=$('world'),nextFrame=fn=>requestAnimationFrame(fn);
+const controller=createGamepadInput();
+const controllerUI=createGamepadUI({
+ back:goBack,pickMap:selectAtlasPoint,
+ panMap(dx,dy){maps.pan(dx,dy);drawAtlas()},
+ lookPhoto(dx,dy){watch?.look(dx,dy)}
+});
+let controllerMode=false,controllerType='standard',controllerFrame=null,controllerScreen='';
+let controllerSprint=false,controllerGuard=false,inputBlurred=false;
+
+function usePointerOrKeyboard(){
+ if(!controllerMode)return;
+ controllerMode=false;controllerFrame=null;controllerSprint=false;controllerScreen='';
+ if(controllerGuard){controllerGuard=false;game?.guard(held.has('guard')||keys.has('g'))}
+ controller.reset();controllerUI.reset();
+ document.documentElement.classList.remove('using-gamepad');
+ if(overlay==='atlas')mapPaint();
+}
+window.addEventListener('pointerdown',usePointerOrKeyboard,true);
+window.addEventListener('keydown',usePointerOrKeyboard,true);
 function info(msg,seconds=3.5){localNotice=msg;localNoticeUntil=performance.now()+seconds*1000;refresh()}
 const controlPointers=new Map();
 $('app').addEventListener('pointerdown',()=>{if(active)audio.unlock()},{capture:true,passive:true});
@@ -123,6 +144,8 @@ hud.onpointerup=e=>{
 };
 hud.onpointercancel=hud.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
 function clearInput(){
+ controllerFrame=null;controllerSprint=controllerGuard=false;
+ if(controllerMode)controller.blockHeld();
  game?.guard(false);nextFireCheck=0;combatFocus=combatView=meleePartner=null;meleeFraming=0;
  for(const [el,id] of [...controlPointers,[stick,stickPointer],[hud,drag?.id]]){
    if(id!=null && el.hasPointerCapture(id))el.releasePointerCapture(id);
@@ -358,7 +381,7 @@ function mapPaint(){
  auto.disabled=!game.autoDriving&&(!roadDestination()||!game.canAutoDrive);
  auto.classList.toggle('engaged',game.autoDriving);
  setText('atlasAutoDrive',game.autoDriving?'Stop auto-drive':'Auto-drive');
- let detail='Tap to pin the nearest road, or choose a destination.';
+ let detail=controllerMode?(controllerType==='playstation'?'Left stick moves · × Pin · □ Places · L1 / R1 Zoom':'Left stick moves · A Pin · X Places · LB / RB Zoom'):'Tap to pin the nearest road, or choose a destination.';
  if(pin){
    detail=pin.name+' · '+formatDistance(routeDistance(path));
    if(!pin.place&&pin.snapDistance>15)detail+=' · Snapped '+formatDistance(pin.snapDistance)+' to road.';
@@ -390,19 +413,19 @@ $('clearPin').onclick=()=>{journalMarker=null;clearWaypoint();mapPaint()};
 const atlasCanvas=$('bigmap');
 // A phone can rotate with the atlas open. Keep the drawing and tap coordinates together.
 new ResizeObserver(()=>{if(overlay==='atlas')drawAtlas()}).observe(atlasCanvas);
-bindMapGestures(atlasCanvas,{
- scale(factor,from,to){maps.pinch(factor,from,to,true);drawAtlas()},
- pan(dx,dy){maps.pan(dx,dy);drawAtlas()},
- tap(x,y){
+function selectAtlasPoint(x,y){
  const storyPin=maps.contactAt(x,y);if(storyPin){selectStoryPin(storyPin);return}
  const venue=maps.venueAt(x,y);if(venue){pinVenue(venue);return}
  const trailId=maps.trailAt(x,y);
  if(trailId){const place=world.places.find(q=>q.id===trailId);choosePin(place,place);return}
  const place=maps.placeAt(x,y);if(place){choosePin(place,place);return}
  const q=maps.pick(x,y);
- if(q)choosePin(q);else setText('mapInstruction','Tap inside the map to place a road waypoint.');
-
- }
+ if(q)choosePin(q);else setText('mapInstruction','Choose a road inside the map.');
+}
+bindMapGestures(atlasCanvas,{
+ scale(factor,from,to){maps.pinch(factor,from,to,true);drawAtlas()},
+ pan(dx,dy){maps.pan(dx,dy);drawAtlas()},
+ tap:selectAtlasPoint
 });
 bindMapGestures($('miniBtn'),{
  scale(factor,from,to){if(maps){maps.pinch(factor,from,to,false);refresh()}},
@@ -758,9 +781,25 @@ function settings(){
  button(row,'New game',()=>confirmRestart(settings));
  button(row,'Title screen',home);finishPage(row,menu);
 }
+function quickActions(){
+ // These are the same offers and actions currently available on the HUD.
+ const choices=['pumpFuel','dockFishing','hotelOffer','marinaOffer','fieldCamera','surrender','hudAutoDrive','venueRadarMode']
+   .map($).filter(el=>el&&!el.hidden&&!el.disabled);
+ pauseAction();
+ const row=page('Quick actions','',closeAll);
+ for(const el of choices){
+   const label=el.id==='venueRadarMode'?el.getAttribute('aria-label'):el.textContent.trim()||el.getAttribute('aria-label');
+   button(row,label,()=>{closeAll();el.click()});
+ }
+ finishPage(row,closeAll);
+}
 function showHelp(){
  const r=page('Controls','',settings);
  for(const [name,text] of [
+   ['Controller · driving','Left stick steers. RT / R2 accelerates. LT / L2 brakes and reverses. B / Circle is the handbrake. Click the left stick for the horn or anchor. D-pad right toggles auto-drive. Move the right stick to look around or click it to recenter.'],
+   ['Controller · on foot','Move with the left stick. Hold LB / L1 to sprint, or click the left stick while moving. A / Cross interacts, enters or exits a vehicle. Y / Triangle talks. RT / R2 fires, LT / L2 guards, RB / R1 punches, B / Circle uses a heavy strike and X / Square reloads. In a car, RB / R1 fires.'],
+   ['Controller · navigation','Menu / Options pauses. View / Create opens the map. In the atlas, move the cursor with the left stick, pan with the right stick, pin with A / Cross, browse Places with X / Square and zoom with the bumpers. In menus, use the D-pad to select, A / Cross to confirm and B / Circle to go back.'],
+   ['Controller · shortcuts','D-pad up opens available actions, including fuel and the field camera. D-pad down switches character. D-pad left cycles the car radio. During a cutscene, A / Cross advances the dialogue and Y / Triangle skips a directed scene.'],
    ['Driving','Steer with the arrows. Hold the tall pedal to accelerate or the wide pedal to brake and reverse. The lever is the handbrake.'],
    ['On foot','Stop and use the action button to get out. Move with the stick and hold Run to sprint. Drag the scenery to look around.'],
    ['On-foot actions','Tap a person to aim, or drag the sight onto them. Hold Shoot or F while moving to keep firing. Hold the stick with one thumb and Shoot with the other. Reload with R. Up close, tap Punch (Q) in succession for a combination, or Heavy (J) for a stronger strike. Punch becomes Stomp beside a fallen opponent. Hold Guard (G) to block. Surrender (H) appears when an officer approaches on foot. Use Talk (T) beside a resident to hear what they’re doing.'],
@@ -872,6 +911,21 @@ async function enterGame(){
 $('story').onclick=enterGame;
 $('hotelOffer').onclick=trackHotel;
 $('marinaOffer').onclick=trackMarina;$('dockFishing').onclick=joinFishing;
+function goBack(){
+ if(overlay==='sub'&&backPage){backPage();return}
+ if(!active){titleScreen();return}
+ if(overlay==='floorplan'||overlay==='arcade'){indoorHUD?.closePanel();return}
+ if(overlay==='atlas'){closeMap();return}
+ if(overlay==='directory'){document.querySelector('.directoryClose').click();return}
+ if(overlay==='journal'){$('watchBack').click();return}
+ if(overlay==='photo'){$('photoClose').click();return}
+ if(overlay){
+   if(game.status==='failed')game.act('retry');
+   closeAll();if(game.interior&&!indoorHUD)void resumeBuilding();
+ }else if(game.storyRadio)useRadio('close');
+ else if(game.status==='scene')skipScene();
+ else openMenu();
+}
 window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){titleScreen();return}if(!active||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;
  if(game.storyRadio){
    if(k==='arrowleft'||k==='a')useRadio('down');
@@ -880,19 +934,82 @@ window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){tit
    if((k==='e'||k==='enter')&&e.target.tagName!=='BUTTON')useRadio('send');
    return;
  }
- if(game.status==='scene'&&k==='escape'){skipScene();return}
- if(k==='escape'){if(overlay==='floorplan'||overlay==='arcade')indoorHUD?.closePanel();else if(overlay==='atlas')closeMap();else if(overlay==='sub'&&backPage)backPage();else if(overlay==='directory')document.querySelector('.directoryClose').click();else if(overlay==='journal')$('watchBack').click();else if(overlay==='photo')$('photoClose').click();else if(overlay){if(game.status==='failed')game.act('retry');closeAll();if(game.interior)void resumeBuilding();}else openMenu();return}if(k==='m'){if(overlay==='floorplan')indoorHUD?.closePanel();else if(overlay==='atlas')closeMap();else if(!overlay||overlay==='menu')openMap();return}
+ if(k==='escape'){goBack();return}if(k==='m'){if(overlay==='floorplan')indoorHUD?.closePanel();else if(overlay==='atlas')closeMap();else if(!overlay||overlay==='menu')openMap();return}
  if(overlay)return;
  if(game.autoDriving&&['a','d','s','w','arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)){game.stopAutoDrive('Manual driving');localNoticeUntil=0;routeAt=0;refresh()}
  if(game.status==='scene'){if(k===' '||k==='enter'||k==='e')advance();return}if(game.status==='play'){if(k==='t')converse();if(k==='h')surrender();if(k==='e')interact();if(k==='f')auxiliary();if(k==='q')combatAction('punch');if(k==='j')combatAction('heavy');if(k==='g')game.guard(true);if(k==='v')switchCharacter();if(k==='x'&&game.vehicle)combatAction('fire');if(k==='r'){if(game.vehicle){audio.cycle();info(audio.station)}else combatAction('reload')}}});
 window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys.delete(k);if(k==='g')game?.guard(false)});
 document.querySelector('#scene').addEventListener('click',e=>{if(e.target.id==='scene'&&!game.scene?.direction)advance()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){audio.pauseWeather?.();audio.stopVoice();if(overlay==='photo')watch.journal(watch.nearest?.id);game.save?.();if(game.status==='play')openMenu();clearInput()}});
-window.addEventListener('pagehide',()=>{if(active)game.save?.()});window.onblur=()=>clearInput();
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return;
+ if(active){
+   audio.pauseWeather?.();audio.stopVoice();
+   if(overlay==='photo')watch.journal(watch.nearest?.id);
+   game.save?.();if(game.status==='play')openMenu();clearInput();
+ }
+ controller.reset();
+});
+window.addEventListener('pagehide',()=>{if(active)game.save?.();controller.reset()});
+window.addEventListener('blur',()=>{inputBlurred=true;clearInput();controller.reset()});
+window.addEventListener('focus',()=>{inputBlurred=false});
 hud.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 function sample(){
  const down=(id,...codes)=>held.has(id)||codes.some(k=>keys.has(k));const s=Number(down('right','d','arrowright'))-Number(down('left','a','arrowleft')),f=Number(down('gas','w','arrowup')),b=Number(down('brake','s','arrowdown')),run=down('run',' ','shift');
- return {steer:s,throttle:f,brake:b,handbrake:down('hand',' '),moveX:clamp(s+joyX,-1,1),moveY:clamp(f-b+joyY,-1,1),viewAngle:yaw+orbit,pitch:orbitPitch,sprint:run,run}
+ const pad=controllerFrame,sprint=run||!!pad&&(controllerSprint||pad.held('lb'));
+ return {steer:clamp(s+(pad?.moveX||0),-1,1),throttle:Math.max(f,pad?.throttle||0),brake:Math.max(b,pad?.brake||0),
+   handbrake:down('hand',' ')||!!pad?.held('east'),moveX:clamp(s+joyX+(pad?.moveX||0),-1,1),moveY:clamp(f-b+joyY+(pad?.moveY||0),-1,1),
+   viewAngle:yaw+orbit,pitch:orbitPitch,sprint,run:sprint};
+}
+function pollController(now,dt){
+ controllerFrame=null;
+ if(document.hidden||inputBlurred)return;
+ const screen=overlay||(game.storyRadio?'radio':!active?'home':game.status==='scene'?'scene':'');
+ if(controllerMode&&!screen&&controllerScreen)controller.blockHeld();
+ controllerScreen=screen;
+ const pad=controller.poll(now);
+ if(!pad.connected||pad.lostActive){
+   if(controllerMode){
+     usePointerOrKeyboard();
+     if(active&&!overlay&&game.status==='play'&&!game.storyRadio)openMenu();
+   }
+   return;
+ }
+ if(pad.active&&(!controllerMode||controllerType!==pad.type)){
+   controllerMode=true;controllerType=pad.type;
+   document.documentElement.classList.add('using-gamepad');
+   const ps=pad.type==='playstation';
+   for(const [id,key] of [['action',ps?'×':'A'],['talk',ps?'△':'Y'],['next',ps?'×':'A'],['skipScene',ps?'△':'Y']]){
+     $(id).dataset.padKey=key;
+   }
+   if(overlay==='atlas')mapPaint();
+   refresh();
+ }
+ if(!controllerMode)return;
+ if(controllerUI.update(pad,dt,screen)||screen||!active||game.status!=='play')return;
+ if(pad.pressed('menu')){openMenu();return}
+ if(pad.pressed('view')){openMap();return}
+ if(pad.pressed('up')){quickActions();return}
+ if(pad.pressed('down')){switchCharacter();return}
+ if(pad.pressed('south')){if(!$('action').hidden)interact();return}
+ if(pad.pressed('north')){if(!$('talk').hidden)converse();return}
+ if(pad.pressed('right')&&!$('hudAutoDrive').hidden){toggleAutoDrive();return}
+ const vehicle=!!game.vehicle;
+ if(pad.pressed('left')&&vehicle){audio.cycle();info(audio.station)}
+ if(pad.pressed('ls')&&vehicle)auxiliary();
+ if(vehicle||Math.hypot(pad.moveX,pad.moveY)<.07)controllerSprint=false;
+ else if(pad.pressed('ls'))controllerSprint=!controllerSprint;
+ if(pad.pressed('rs')){yaw=game.player.a;orbit=orbitPitch=0;orbitGrace=2.6;cam=null}
+ if(pad.lookX||pad.lookY){
+   combatFocus=meleePartner=null;
+   orbit+=horizontalLook(pad.lookX,dt*2.65);orbitPitch=clamp(orbitPitch+verticalLook(pad.lookY,dt*1.65),-.92,.94);orbitGrace=2.6;
+ }
+ const guarding=!vehicle&&pad.held('lt');
+ if(guarding!==controllerGuard){controllerGuard=guarding;game.guard(guarding||held.has('guard')||keys.has('g'))}
+ if(!vehicle&&pad.pressed('west'))combatAction('reload');
+ if(!vehicle&&pad.pressed('east'))combatAction('heavy');
+ if(pad.pressed('rb'))combatAction(vehicle?'fire':'punch');
+ if(!vehicle&&pad.pressed('rt'))combatAction('fire');
+ controllerFrame=pad;
 }
 function refresh(){
  if(!game)return;const scenic=active&&!overlay&&game.status==='scene',play=active&&!overlay&&game.status==='play';
@@ -973,7 +1090,8 @@ function refresh(){
  visible('surrender',game.canSurrender&&!game.surrendering);
  visible('driveShoot',!!game.vehicle&&game.canShoot);visible('footActions',game.canFight&&!game.surrendering);$('reload').disabled=!gear.canReload;
  hud.classList.toggle('boarding',game.boarding);
- setText('keyboard',foot?'WASD Move   E Interact   Q Punch / Stomp   J Heavy   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD Drive   E Interact   F Horn   X Shoot   V Switch   M Map');
+ setText('keyboard',controllerMode?(controllerType==='playstation'?'Create / Share  Map     Options  Pause     ↑  Quick actions':'View  Map     Menu  Pause     ↑  Quick actions'):
+   foot?'WASD Move   E Interact   Q Punch / Stomp   J Heavy   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD Drive   E Interact   F Horn   X Shoot   V Switch   M Map');
  setText('toast',performance.now()<localNoticeUntil?localNotice:game.toast||'');
  const target=custom||game.target;if(routeAt<=clock||foot&&hike&&target===hike.lookout){path=travelPath(target);routeAt=clock+.55}
  setText('navStep',cue?'':game.autoDriving&&game.autoDriveStatus?game.autoDriveStatus:target?navigation():'');
@@ -1067,14 +1185,15 @@ function updateSight(camera){
 function drawFrame(now){
  const frameSeconds=tLast?Math.max(0,(now-tLast)/1000):1/60;
  const dt=Math.min(.145,frameSeconds);tLast=now;clock+=dt;
+ if(game&&!restarting)pollController(now,dt);
  if(game&&active&&!document.hidden){
-  const input=game.storyRadio?{}:sample();if(overlay==='photo'&&game.status==='play'){game.update(dt,{handbrake:true});if(game.status!=='play')closeAll()}
+  const input=game.storyRadio?{moveX:0,moveY:0,throttle:0}:sample();if(overlay==='photo'&&game.status==='play'){game.update(dt,{handbrake:true});if(game.status!=='play')closeAll()}
   if(!overlay&&game.status==='play'){
     const before={x:game.player.x,z:game.player.z};
     if(indoorHUD){indoorHUD.update(dt,input);game.update(dt,{})}
     else if(!enteringRoom){game.update(dt,steerToDoor(input,dt));if(!game.boarding)crossedEntrance(before)}
     gear.tick(dt);
-    const firing=held.has('shoot')||held.has('driveShoot')||keys.has(game.vehicle?'x':'f');
+    const firing=held.has('shoot')||held.has('driveShoot')||keys.has(game.vehicle?'x':'f')||controllerFrame?.held(game.vehicle?'rb':'rt');
     if(firing&&!overlay&&game.canShoot&&gear.canRepeatFire&&game.time>=nextFireCheck){
       nextFireCheck=game.time+.04;combatAction('fire');
     }

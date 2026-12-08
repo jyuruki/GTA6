@@ -21,3 +21,9 @@
 #cueBoard{position:absolute;left:50%;top:23%;transform:translateX(-50%);padding:8px 17px;text-align:center;background:#28251ff5;border:1px solid #a8946b;border-radius:4px;color:#fff3d5;pointer-events:none;box-shadow:0 3px 14px #0007}
 #cueBoard small{display:block;font-size:12px}#cueBoard strong{display:block;font-size:clamp(21px,4.2vw,35px);line-height:1.2}
 #cueBoard.onCue{background:#ffe7ad;color:#29261e;border-color:#fff4d1}
+/* Keep the objective and its physical button prompt visible with a controller. */
+.using-gamepad #hud .touch,.using-gamepad #footActions,.using-gamepad #driveShoot,.using-gamepad #aux{display:none}
+.using-gamepad #hud #keyboard{display:block;position:absolute;left:0;right:0;bottom:max(6px,env(safe-area-inset-bottom));text-align:center;color:#f4efe4;font:600 11px/1.35 system-ui,sans-serif;white-space:pre-wrap;text-shadow:0 1px 4px #000;pointer-events:none}
+.using-gamepad #hud #context{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 32px)}
+.using-gamepad #miniBtn,.using-gamepad #speedo{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 17px)}
+.using-gamepad #context [data-pad-key]::before,.using-gamepad #scene [data-pad-key]::before{content:attr(data-pad-key);display:inline-grid;place-items:center;min-width:1.35em;height:1.35em;margin-right:.45em;line-height:1;border:1px solid currentColor;border-radius:50%;font-size:.92em;vertical-align:middle}
