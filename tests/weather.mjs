@@ -1,3 +1,4 @@
+import {progressSaveKey} from '../save-slots.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame} from '../sim.js';
@@ -53,7 +54,7 @@ test('automatic fronts, delayed grip, single lightning events and exact continua
   weather.setMode('auto');assert.ok(weather.state.forecast.seconds>0);
 });
 
-test('weather resumes independently in city and state, and a legacy save starts with the clear forecast',()=>{
+test('weather resumes from the shared slot, and a save without a forecast starts clear',()=>{
   const previous=globalThis.localStorage,records=new Map();
   globalThis.localStorage={setItem:(k,v)=>records.set(k,v),getItem:k=>records.get(k)??null,removeItem:k=>records.delete(k)};
   try{
@@ -68,14 +69,14 @@ test('weather resumes independently in city and state, and a legacy save starts 
       assert.ok(Math.abs(g.weather.wetness-before.wetness)<1e-10);
       g.destroy();
     }
-    assert.equal(records.size,2);
-    const old=JSON.parse(records.get('leonida-drive.state.1'));
+    assert.deepEqual([...records.keys()],[progressSaveKey]);
+    const old=JSON.parse(records.get(progressSaveKey));
     old.cash=841;delete old.weather;
-    records.set('leonida-drive.state.1',JSON.stringify(old));
+    records.set(progressSaveKey,JSON.stringify(old));
     const state=createGame(makeWorld('state'));state.resume();
     assert.equal(state.cash,841);assert.equal(state.weather.mode,'auto');assert.equal(state.weather.wetness,0);state.destroy();
     const city=createGame(makeWorld());city.resume();
-    assert.equal(city.weather.mode,'rain');city.reset();assert.equal(city.weather.mode,'auto');city.destroy();
+    assert.equal(city.weather.mode,'auto');city.setWeather('rain',true);city.reset();assert.equal(city.weather.mode,'auto');city.destroy();
   }finally{if(previous)globalThis.localStorage=previous;else delete globalThis.localStorage;}
 });
 

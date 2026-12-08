@@ -1,42 +1,65 @@
-// Progress is split between the two playable worlds. Sound, control settings and
-// unrelated saves can share this origin, so reset only the selected world’s keys.
-export const storySaveKey='leonida-drive.campaign.3';
-export const stateSaveKey='leonida-drive.state.1';
+// Both entry links use the same statewide campaign and browser save.
+export const progressSaveKey='leonida-drive.world.1';
+const part=progressSaveKey+'.progress.';
+const initializedKey=progressSaveKey+'.initialized';
 
-export function resetStampKey(statewide){
-  return (statewide?stateSaveKey:storySaveKey)+'.reset';
+export const progressKeys={
+  garageDone:part+'garage.done',
+  garageActive:part+'garage.active',
+  album:part+'photos',
+  publicRoom:part+'room',
+  tour:id=>part+'tour.'+id,
+  loadout:owner=>part+'loadout.'+owner
+};
+export function resetStampKey(){return progressSaveKey+'.reset'}
+export function readResetStamp(){
+  try{return globalThis.localStorage?.getItem(resetStampKey())||''}catch{return ''}
 }
-export function readResetStamp(statewide){
-  try{return globalThis.localStorage?.getItem(resetStampKey(statewide))||''}catch{return ''}
-}
-export function clearWorldProgress(storage, scope){
-  if(!['story','state','both'].includes(scope))throw new Error('Unknown save slot');
-  const story=scope!=='state',state=scope!=='story',keys=new Set();
-  function addLoadout(base){
-    for(const suffix of ['', '.migrated','.Jason','.Lucia'])keys.add(base+suffix);
-  }
-  if(story){
-    keys.add(storySaveKey);
-    keys.add('ld-garageDone');keys.add('ld-garageActive');
-    addLoadout('leonida-drive.loadout.1');
-  }
-  if(state){
-    keys.add(stateSaveKey);keys.add('ld-storm-watch-photos-v1');
-    addLoadout('leonida-drive.state-loadout.1');
-  }
-  // The compact city's only public campus is Chuck's Tackle & Shot.
-  for(let i=0;i<storage.length;i++){
+const stamp=()=>globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random();
+
+function removePrefix(storage,prefix){
+  for(let i=storage.length-1;i>=0;i--){
     const key=storage.key(i);
-    if(key?.startsWith('ld-campus-tour-')&&(key==='ld-campus-tour-tackle'?story:state))keys.add(key);
+    if(key?.startsWith(prefix))storage.removeItem(key);
   }
-  const room=storage.getItem('ld-public-room');
-  if(room){
-    let id;
-    try{id=JSON.parse(room)?.id}catch{}
-    if(scope==='both'||(id==='tackle'?story:state))keys.add('ld-public-room');
-  }
-  const stamp=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random();
-  if(story)storage.setItem(resetStampKey(false),stamp);
-  if(state)storage.setItem(resetStampKey(true),stamp);
-  for(const key of keys)storage.removeItem(key);
+}
+
+// Run before any subsystem opens its save. A failed cleanup can retry on the
+// next launch. Every key touched here belongs to the retired pair of worlds.
+export function initializeWorldProgress(storage){
+  try{
+    storage??=globalThis.localStorage;
+    if(!storage)return false;
+    if(storage.getItem(initializedKey)==='1')return true;
+    const retired=['leonida-drive.campaign.3','leonida-drive.state.1'];
+    for(const key of retired)storage.removeItem(key);
+    for(const key of ['ld-garageDone','ld-garageActive','ld-public-room','ld-storm-watch-photos-v1'])storage.removeItem(key);
+    for(const base of ['leonida-drive.loadout.1','leonida-drive.state-loadout.1']){
+      for(const suffix of ['', '.migrated','.Jason','.Lucia'])storage.removeItem(base+suffix);
+    }
+    removePrefix(storage,'ld-campus-tour-');
+    // Older tabs check these tokens before writing their main save. Free the
+    // retired data first so setting the tokens works on a full browser store.
+    const generation=stamp();
+    for(const key of retired)storage.setItem(key+'.reset',generation);
+    storage.setItem(initializedKey,'1');
+    return true;
+  }catch{return false}
+}
+
+// A suspended tab can receive pagehide before the reset notification. Its
+// album, room and inventory must observe the same generation as its simulation.
+export function openProgressStorage(){
+  const opened=readResetStamp();
+  return {
+    getItem(key){return globalThis.localStorage?.getItem(key)??null},
+    setItem(key,value){if(readResetStamp()===opened)globalThis.localStorage?.setItem(key,value)},
+    removeItem(key){if(readResetStamp()===opened)globalThis.localStorage?.removeItem(key)}
+  };
+}
+
+export function clearWorldProgress(storage){
+  storage.setItem(resetStampKey(),stamp());
+  storage.removeItem(progressSaveKey);
+  removePrefix(storage,part);
 }

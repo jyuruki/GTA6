@@ -1,3 +1,4 @@
+import {progressSaveKey} from '../save-slots.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {legacyPlacement,storyRoomMarks} from '../legacy-sites.js';
@@ -40,12 +41,12 @@ function dial(g,direction){
 for(const regional of [false,true]){
   test((regional?'expanded state':'compact city')+' plays the three radio episodes, preserves a checkpoint and delivers the chosen edition',t=>{
     const saves=memory(t),world=regional?buildStateWorld(mesh):buildWorld(mesh);
-    const key=regional?'leonida-drive.state.1':'leonida-drive.campaign.3';
-    if(!regional)saves.set(key,JSON.stringify({v:3,...world.spawn,crew:'Lucia',cash:600,health:100,style:'sport',story:6,missionOn:false}));
+    const key=progressSaveKey;
+    saves.set(key,JSON.stringify({v:3,...world.spawn,crew:'Lucia',cash:600,health:100,style:'sport',story:6,missionOn:false}));
     const heard=[];
     let game=createGame(world,{event:e=>heard.push(e)});
-    function reload(){game.save();game.destroy();game=createGame(world,{event:e=>heard.push(e)});game.start(regional?'free':'story')}
-    game.start(regional?'free':'story');assert.equal(game.nextMission,'The Last Broadcast');
+    function reload(){game.save();game.destroy();game=createGame(world,{event:e=>heard.push(e)});game.start('story')}
+    game.start('story');assert.equal(game.nextMission,'The Last Broadcast');
     assert.equal(game.missionActive,false);game.act('mission');assert.equal(game.missionActive,false);
     const baseline=game.cash;
     // Selecting Continue and walking or parking on the offer cannot accept the episode.
@@ -80,11 +81,11 @@ for(const regional of [false,true]){
     game.act('interact');assert.equal(game.lastStoryResult.reward,regional?1070:950);
     assert.equal(game.scene.beat,'outro');game.act('skip');assert.equal(game.storyContact.title,'The Bent Corner');assert.equal(game.missionActive,false);
     assert.equal(game.cash,baseline+(regional?2570:2450));
-    assert.equal(game.completed,regional?3:9);game.destroy();
+    assert.equal(game.completed,9);game.destroy();
   })
 }
 test('the first two episodes hand off once and a legacy free-roam save stays in free play',t=>{
-  const values=memory(t),world=buildWorld(mesh),key='leonida-drive.campaign.3';
+  const values=memory(t),world=buildWorld(mesh),key=progressSaveKey;
   const base={v:3,...world.spawn,cash:700,health:100,style:null,crew:'Lucia'};
   values.set(key,JSON.stringify({...base,missionOn:true,story:0,stage:3}));
   let g=createGame(world);g.start('story');walkTo(g,g.target);g.act('interact');assert.equal(g.status,'play');

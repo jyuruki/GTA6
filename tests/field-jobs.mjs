@@ -5,7 +5,7 @@ import {buildStateWorld} from '../state-world.js';
 import {createCollisionWorld} from '../physics.js';
 import {createGame} from '../sim.js';
 import {createFieldJobs} from '../field-jobs.js';
-import {storySaveKey,stateSaveKey} from '../save-slots.js';
+import {progressSaveKey} from '../save-slots.js';
 import {ferryFilm} from '../matinee-screen.js';
 const mesh={box(){},cyl(){},quad(){},tri(){},water(){},material(){}};
 const compact=buildWorld(mesh),state=buildStateWorld(mesh);
@@ -16,8 +16,7 @@ function storage(){
 }
 function visit(g,p){Object.assign(g.player,{x:p.x,z:p.z,speed:0});g.update(1/60)}
 function openOnFoot(w,store,at){
-  const key=w===state?stateSaveKey:storySaveKey;
-  store.set(key,JSON.stringify({v:3,...at,a:0,style:null,health:100,cash:180,crew:'Lucia',day:.35,story:2,stage:0,missionOn:false}));
+  store.set(progressSaveKey,JSON.stringify({v:3,...at,a:0,style:null,health:100,cash:180,crew:'Lucia',day:.35,story:2,stage:0,missionOn:false}));
   const g=createGame(w);g.resume();return g;
 }
 for(const w of [compact,state]){
@@ -63,7 +62,7 @@ test('Matinee requires an in-person start, distinguishes cans and keeps the rest
     assert.equal(g.cash,470);assert.equal(g.fieldJobs.offers[0].completions,1);
     assert.ok(g.items.some(p=>p.type==='matinee-screen'));g.destroy();
   }
-  assert.ok(store.has(stateSaveKey)&&store.has(storySaveKey));
+  assert.ok(store.has(progressSaveKey));
   assert.notDeepEqual(ferryFilm(0),ferryFilm(10));
 });
 test('field gauging accepts either station first, interrupts a moving reading, and persists each finished observation',()=>{

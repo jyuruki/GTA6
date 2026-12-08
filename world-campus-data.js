@@ -1,5 +1,6 @@
 // Geographic land survey. Each row gives layout, road centre, frontage angle and curb distance.
 export const streetParcels={
+  tackle:[0,1075.237527,6817.472687,2.266446479,4.05],
   vicearms:[0,5571.762406,569.00566,1.8046704,4.05],
   harborarms:[0,-3272.124262,-2731.382976,3.02468666,4.6],
   airport:[0,1199.592116,1233.988179,0,4.25],

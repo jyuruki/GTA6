@@ -1,3 +1,4 @@
+import {progressKeys,openProgressStorage} from './save-slots.js';
 // The shop, ammunition and optional encounter all use the same loadout.
 
 export const salesCounter={x:0,z:-.98},clerkPosition={x:0,z:-3.46};
@@ -8,17 +9,9 @@ const stock={
 };
 const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createLoadout(game,world,notice){
- const owner=game.protagonist,oldKey=world.kind==='state'?'leonida-drive.state-loadout.1':'leonida-drive.loadout.1';
- const inventoryKey=oldKey+'.'+owner;
+ const owner=game.protagonist,storage=openProgressStorage(),inventoryKey=progressKeys.loadout(owner);
  const counter=world.places.find(p=>p.id==='tackle');let loaded={};
- try{
-  let data=localStorage.getItem(inventoryKey);
-  const previous=localStorage.getItem(oldKey);
-  if(!data&&previous&&!localStorage.getItem(oldKey+'.migrated')){
-    data=previous;localStorage.setItem(inventoryKey,data);localStorage.setItem(oldKey+'.migrated',owner);
-  }
-  loaded=JSON.parse(data||'{}')||{};
- }catch{}
+ try{loaded=JSON.parse(storage.getItem(inventoryKey)||'{}')||{}}catch{}
  const unlocked=new Set(['sidearm',...(Array.isArray(loaded.owned)?loaded.owned.filter(k=>stock[k]):[])]);
  let equipped=unlocked.has(loaded.equipped)?loaded.equipped:'sidearm',rounds={},reserve={},reloading=0;
  for(const [k,w] of Object.entries(stock)){rounds[k]=Math.min(w.capacity,Math.max(0,Number.isInteger(loaded.rounds?.[k])?loaded.rounds[k]:w.capacity));reserve[k]=Math.max(0,Number.isInteger(loaded.reserve?.[k])?loaded.reserve[k]:w.capacity*3)}
@@ -27,7 +20,7 @@ export function createLoadout(game,world,notice){
   return enemies.map(e=>({id:e.id,x:e.x,z:e.z,a:e.a,hp:e.hp,health:e.health,
    color:e.color,blood:e.blood,down:e.down,downAge:e.down?Math.max(0,game.time-e.fellAt)||0:0}));
  }
- function save(){try{localStorage.setItem(inventoryKey,JSON.stringify({owned:[...unlocked],equipped,rounds,reserve,stage,complete,remaining:enemies.filter(e=>!e.down).length,rivals:roster()}))}catch{}}
+ function save(){try{storage.setItem(inventoryKey,JSON.stringify({owned:[...unlocked],equipped,rounds,reserve,stage,complete,remaining:enemies.filter(e=>!e.down).length,rivals:roster()}))}catch{}}
  function spawn(n=3){
   if(!counter)return;
   enemies=Array.from({length:n},(_,i)=>({id:'kingfisher-'+i,rival:true,x:counter.x+7+i*1.4,z:counter.z+(i%2?2:-2),

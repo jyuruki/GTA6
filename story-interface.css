@@ -14,9 +14,8 @@
 #radioCarrier.locked{background:#a8d6a4;box-shadow:0 0 6px #8fc28d}
 .radioSet p{font-size:14px;margin:10px 0}.radioKeys button{min-width:50px;min-height:44px;background:#4c4547;color:#fff5e8;border:1px solid #83756d;border-radius:5px;font-size:19px}
 .radioKeys #radioSend{flex:1;font-size:14px;font-weight:750;background:#e4c090;color:#2a2526}.radioSet #radioFeedback{font-size:12px;min-height:15px;color:#dccdbd}
-#menuItems .episodeEntry,#menuItems .episodeChapter,#menuItems .resetChoice{grid-column:1/-1}
+#menuItems .episodeEntry,#menuItems .episodeChapter{grid-column:1/-1}
 .episodeChapter{margin:13px 0 0;font-size:13px;color:#e8b28a;letter-spacing:.04em}.episodeEntry{margin:0;padding:7px 0;border-bottom:1px solid #ffffff1c;font-size:14px}.episodeEntry small{display:block;margin-top:4px;color:#cec2b8}
-.resetChoice{display:flex;align-items:center;gap:9px;min-height:44px;font-size:14px;color:#eee4d9}.resetChoice input{width:18px;height:18px;accent-color:#eab685}
 @media(max-height:420px){#episodeResult{top:12%}.radioSet{padding:11px 16px 5px}.radioDisplay{margin-top:8px}}
 
 #cueBoard{position:absolute;left:50%;top:23%;transform:translateX(-50%);padding:8px 17px;text-align:center;background:#28251ff5;border:1px solid #a8946b;border-radius:4px;color:#fff3d5;pointer-events:none;box-shadow:0 3px 14px #0007}

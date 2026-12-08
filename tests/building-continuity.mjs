@@ -1,3 +1,4 @@
+import {progressSaveKey} from '../save-slots.js';
 import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,9 +22,9 @@ test('an indoor player and the parked car share one world save and resume at the
   const p=v.sectionsById.get('entry').toWorld({x:2,z:4,a:.86}),rec={id:v.id,section:'entry',x:2,z:4,a:.86,pitch:.13};
   assert(g.syncInterior(p,rec));const t=g.time;g.update(.12,{moveY:1});assert(g.time>t);
   assert.equal(g.player.x,p.x);assert.equal(g.player.z,p.z);g.save();
-  const before=JSON.parse(memory.get('leonida-drive.state.1'));assert.equal(before.parkedCar.x,car.x);assert.deepEqual(before.interior,{...rec,worldY:p.y});
+  const before=JSON.parse(memory.get(progressSaveKey));assert.equal(before.parkedCar.x,car.x);assert.deepEqual(before.interior,{...rec,worldY:p.y});
   const next=createGame(world);next.start('free');assert.equal(next.interior.id,v.id);assert.equal(next.player.z,p.z);assert.equal(next.player.worldY,p.y);
   next.leaveInterior(v.exteriorDoor);assert.equal(next.interior,null);assert.equal(next.player.x,v.threshold.x);
-  const after=JSON.parse(memory.get('leonida-drive.state.1'));assert.equal(after.interior,null);assert.equal(after.parkedCar.z,before.parkedCar.z);
+  const after=JSON.parse(memory.get(progressSaveKey));assert.equal(after.interior,null);assert.equal(after.parkedCar.z,before.parkedCar.z);
  }finally{globalThis.localStorage=old}
 });

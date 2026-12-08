@@ -7,7 +7,7 @@ import {buildWorld} from '../world.js';
 import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 
 const mesh={box(){},quad(){},tri(){},cyl(){},water(){},material(){}};
-for(const [name,build,count] of [['campaign',buildWorld,1],['state',buildStateWorld,2]]){
+for(const [name,build,count] of [['campaign',buildWorld,1],['state',buildStateWorld,3]]){
   test(name+' sells ammunition only inside a staffed shop and preserves the buyer’s balance and inventory',t=>{
     const old=globalThis.localStorage,data=new Map();
     globalThis.localStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};

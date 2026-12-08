@@ -23,6 +23,7 @@ const parcels=[
   ["keysfuel","gas","Overseas Fuel & Bait","Southwind",-2938.1601,7501.7618,-1.4711,4.6,30,14,20,"L3"],
   ["vicearms","gunshop","Vice Sporting Arms","Ocean Beach",5571.762406,569.00566,1.8046704,4.05,12,9,10,"G8"],
   ["harborarms","gunshop","Harbor Sporting Arms","Port Gellhorn",-3272.124262,-2731.382976,3.02468666,4.6,12,9,10,"E3"],
+  ["tackle","gunshop","Chuck’s Tackle & Shot","Key Lento",1075.237527,6817.472687,2.266446479,4.05,12,9,10,"K6"],
   ["airport","airport","Vice City International Airport","Airport District",1199.592116,1233.988179,0,4.25,38,22,15,"H6"],
 ];
 const palettes={
@@ -355,6 +356,15 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
       });
     };
     entry(f,site);builders[type](f,site);
+    if(id==='tackle'){
+      // Keep the shop SUV in its own striped bay and the visitor driveway clear.
+      const u=-8.75;site.serviceBay=f.at(u,4.25,a+Math.PI);
+      f.floor(u,4.20,3.9,7.9,'#898981',.085);
+      for(const edge of [-1.75,1.75])f.floor(u+edge,4.30,.11,6.3,'#e6d7ab',.105);
+      const publicSpace=site.reserved;
+      site.reserved=(px,pz,r=0)=>publicSpace(px,pz,r)||
+        Math.abs((px-x)*c+(pz-z)*sn-u)<2.4+r&&Math.abs(-(px-x)*sn+(pz-z)*c-half-4.25)<4.4+r;
+    }
     if(type!=='airport')markForecourtParking(f,site);
     for(const lot of lots){
       if(type==='airport')drawTerminalWing(f,lot);

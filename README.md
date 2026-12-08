@@ -1,24 +1,18 @@
 # GTA6 · Leonida Drive
 
-[Play Story mode](https://jyuruki.github.io/GTA6/?play=story) · [Explore Leonida](https://jyuruki.github.io/GTA6/?map=leonida)
+[Play Leonida Drive](https://jyuruki.github.io/GTA6/)
 
-A mobile browser driving game set in a fan recreation of Leonida. It runs directly on GitHub Pages with touch controls, WebGL graphics and a software 3D renderer for devices without WebGL. Open the play link in Safari on iPhone. Rotate to landscape for a wider road view.
+A mobile browser driving game set in a fan recreation of Leonida. Open the link in Safari on iPhone, or play in a desktop browser. The game supports touch controls, WebGL and a software 3D renderer. On iPhone, turn the phone sideways for a wider view.
 
 ## Where to start
 
-| Mode | What you can do |
-| --- | --- |
-| Story mode | Play fifteen episodes as Lucia and Jason. Two connected opening jobs introduce the city. After the second payout, choose when to meet the next story contact. |
-| Between story jobs | Drive, walk, switch characters, enter vehicles, collect film rolls, and take cab fares. Optional jobs include Gone Fishing, Just a Scratch and Gear Up. |
-| Explore Leonida | Drive across 124.93 km² of land, from the Keys through Vice City to the northern lake and farm towns. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. Pick up a hotel valet shift at Ocean Beach, or head down to Key Lento for two waterfront jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
+Choose **Start game** to join Lucia and Jason at Ocean Beach. All fifteen story episodes take place on the same 124.93 km² map. In *Welcome to Vice City*, drive to Jack of Hearts, walk inside to meet Dre’Quan, then pick up your apartment keys at Bayside. *Getaway Driver* starts with Raul’s call. After its payout, you can keep driving, return to the apartment, take a side job or meet the next story contact. Both opening missions, free play and later chapters use one browser save.
 
-The pause menu has four choices. **Resume** returns to the action. **Map** lets you set a route. **Journal** holds jobs, the city directory, your bag, photos and player options where available. **Settings** holds sound, radio, camera and touch-look direction. Each world resumes its own local save.
+Use **Map** to set a waypoint, **Journal → Story** to find your next contact, and **Journal → Jobs** to mark optional work. New story contacts wait for you to arrive on foot and choose **Meet**. **Continue** restores your place, including an unfinished conversation. The **Settings** menu holds sound, camera and touch-look preferences.
 
-## Story mode
+## Story chapters
 
-Select **Start story** to begin outside Ocean Beach with Lucia and Jason. *Welcome to Vice City* takes you through the club and into your first apartment. *Getaway Driver* picks up from there. After the second job, the crew gets paid and you have free play. The next contact waits until you arrive on foot and choose **Meet**. Tapping their initial in the atlas or marking them in **Pause → Journal → Story** sets your GPS. **Continue story** resumes your current episode, conversation, or free play.
-
-**On the Air** is an original three-episode story about a waterfront radio station and the people who want one last record of its harbor. It follows the first six Story mode episodes. The same arc is available independently in Explore Leonida, where the drives run through Port Gellhorn and North County. Start by meeting Alma in Little Cuba. [Mark the next On the Air contact in Explore Leonida](https://jyuruki.github.io/GTA6/?map=leonida&job=onair)
+**On the Air** is an original three-episode story about a waterfront radio station and the people who want one last record of its harbor. It follows the first six episodes and takes you through Port Gellhorn and North County. Start by meeting Alma in Little Cuba. [Mark the next available story contact](https://jyuruki.github.io/GTA6/?job=onair)
 
 | Episode | What you do |
 | --- | --- |
@@ -26,7 +20,7 @@ Select **Start story** to begin outside Ocean Beach with Lucia and Jason. *Welco
 | Borrowed Time | Pick up Inez’s van and work its FM dial from the driver’s seat. Send the recording from two relays before the ridge broadcast window closes. |
 | The Morning Edition | Pick up Rosa’s papers and decide where the first bundle goes. The delivery order changes the remaining stop, final conversation, and pay. |
 
-**Second Exposure** follows *The Morning Edition* in both worlds. A fourth window drawn onto Rosa’s photograph leads Lucia and Jason to two sisters, a floating cinema and a piece of film someone cut out of the official record. Meet Rosa downtown in Story mode or at Cypress Square in Explore Leonida. The first lead depends on who received the early newspaper bundle.
+**Second Exposure** follows *The Morning Edition* on the same map. A fourth window drawn onto Rosa’s photograph leads Lucia and Jason to two sisters, a floating cinema and a piece of film someone cut out of the official record. Meet Rosa at Cypress Square. The first lead depends on who received the early newspaper bundle.
 
 | Episode | What the crew does |
 | --- | --- |
@@ -41,13 +35,13 @@ At a cue board, start the sequence and press the action button when the displaye
 
 The in-engine cutscenes have voiced dialogue, subtitles, camera cuts and close-ups of the objects the crew exchanges. **Next** advances one line. **Skip scene** returns control or continues into the next opening episode. The episode log records completed missions and the finale outcome. The opening uses the existing voice recording. Additional dialogue is synthesized with Kokoro. [View a campaign scene](docs/story-campaign.webp)
 
-To start from scratch, choose **New game** on the title screen with an existing story save, or **Pause → Settings → New game** in either world. The confirmation names the world you will restart. Check the second world only if you also want to erase its progress, then choose **Start over**. Sound and control preferences carry over.
+This release starts a fresh save. The first visit clears progress from the former Story and Explore modes and keeps sound and control preferences. Later, choose **New game** from the title screen or **Pause → Settings → New game**. Choose **Start over** to erase the current save and return to Ocean Beach.
 
 ## A shift on the streets
 
-[Open Neighborhood dispatch in Leonida](https://jyuruki.github.io/GTA6/?map=leonida&job=dispatch), or choose **Pause → Journal → Jobs → Neighborhood dispatch** in either world. **Market run** sends you out with groceries. **Photo lab express** pays a condition bonus of up to $50 if you drive carefully. **Neighborhood round** has two separate deliveries. Follow the route to the counter, get out and tap **Collect parcel**. At the destination, walk up to the recipient and tap **Hand over parcel**. You can resume a shift after reloading.
+[Open Neighborhood dispatch in Leonida](https://jyuruki.github.io/GTA6/?job=dispatch), or choose **Pause → Journal → Jobs → Neighborhood dispatch**. **Market run** sends you out with groceries. **Photo lab express** pays a condition bonus of up to $50 if you drive carefully. **Neighborhood round** has two separate deliveries. Follow the route to the counter, get out and tap **Collect parcel**. At the destination, walk up to the recipient and tap **Hand over parcel**. You can resume a shift after reloading.
 
-**Local jobs** start with a conversation at a named site. Choose one from **Pause → Journal → Jobs** to mark its contact. *The Last Matinee* is available in either world. *High Water Mark* and *Even Split* are county jobs in Explore Leonida.
+**Local jobs** start with a conversation at a named site. Choose one from **Pause → Journal → Jobs** to mark its contact.
 
 | Job | What you do | Pay |
 | --- | --- | ---: |
@@ -69,34 +63,34 @@ Open **Map → Places → Trailheads**, select a hike and follow the road waypoi
 
 | Hike | One-way distance | On the ground |
 | --- | ---: | --- |
-| [Mount Kalaga Summit Trail](https://jyuruki.github.io/GTA6/?map=leonida&trail=kalaga-summit) | 3.7 km | Follow switchbacks through pine forest and exposed rock to the lookout at about 808 m elevation. |
-| [Sawtooth Ridge Trail](https://jyuruki.github.io/GTA6/?map=leonida&trail=sawtooth-ridge) | 2.4 km | Climb past pine and scrub to the ridge crest. |
-| [Cedar Crown Trail](https://jyuruki.github.io/GTA6/?map=leonida&trail=cedar-falls) | 1.3 km | Walk a shorter summit route through woodland. |
-| [Grassrivers Slough Boardwalk](https://jyuruki.github.io/GTA6/?map=leonida&trail=grassriver-walk) | 880 m | Cross a wetland on a raised plank walkway with rails and a viewing deck. |
-| [Abismo Key Hammock Walk](https://jyuruki.github.io/GTA6/?map=leonida&trail=keys-hammock) | 570 m | Follow the low coastal trail through the Keys. |
+| [Mount Kalaga Summit Trail](https://jyuruki.github.io/GTA6/?trail=kalaga-summit) | 3.7 km | Follow switchbacks through pine forest and exposed rock to the lookout at about 808 m elevation. |
+| [Sawtooth Ridge Trail](https://jyuruki.github.io/GTA6/?trail=sawtooth-ridge) | 2.4 km | Climb past pine and scrub to the ridge crest. |
+| [Cedar Crown Trail](https://jyuruki.github.io/GTA6/?trail=cedar-falls) | 1.3 km | Walk a shorter summit route through woodland. |
+| [Grassrivers Slough Boardwalk](https://jyuruki.github.io/GTA6/?trail=grassriver-walk) | 880 m | Cross a wetland on a raised plank walkway with rails and a viewing deck. |
+| [Abismo Key Hammock Walk](https://jyuruki.github.io/GTA6/?trail=keys-hammock) | 570 m | Follow the low coastal trail through the Keys. |
 
 There are 48 original free-ranging animal species across woodland, marsh, prairie, coast and open water. Look for grazing deer in the park, wading spoonbills in Grassrivers and dolphins off the Keys. Animals browse, rest, flee, fly or surface according to species. Move slowly to watch them up close. Nearby animals use detailed articulated geometry in both the WebGL and software renderers. The mountains, elevations and walking trails are original to this recreation. [See the 48 models](docs/wildlife-models.jpg) · [See deer at the Kalaga trailhead](docs/kalaga-trailhead.webp)
 
 ## Minimap, public campuses and walking tours
 
-[Open the city directory](https://jyuruki.github.io/GTA6/?map=leonida&directory=1) to set a waypoint for the approach road. Drive there, park, and walk up to the entrance. All 16 venues have category icons on the street minimap and road atlas. Tap **16 places** beside the street minimap for a statewide view. Tap a venue symbol to select its named route, or open **Map → Places** to filter destinations by category. Both Keys locations have their own pins. Pinch the street minimap to change its range while you play. It remembers your preferred scale. The statewide venue minimap, full road atlas and indoor floor plans also support two-finger zoom. On a desktop, scroll over the map to zoom.
+[Open the city directory](https://jyuruki.github.io/GTA6/?directory=1) to set a waypoint for the approach road. Drive there, park, and walk up to the entrance. All 17 venues have category icons on the street minimap and road atlas. Tap **26 places** beside the street minimap for a statewide view. Tap a venue symbol to select its named route, or open **Map → Places** to filter destinations by category. Both Keys locations have their own pins. Pinch the street minimap to change its range while you play. It remembers your preferred scale. The statewide venue minimap, full road atlas and indoor floor plans also support two-finger zoom. On a desktop, scroll over the map to zoom.
 
 | Place | What you can do on foot | Full walking tour |
 | --- | --- | ---: |
-| [Vice City International Airport](https://jyuruki.github.io/GTA6/?map=leonida&place=airport) | Check in, tag a bag, present a boarding pass at TSA and follow the transfer tunnel to gate B8. Both concourses and all 16 gate lounges are open to explore. | 648 m |
-| [Sundown Wildlife Park](https://jyuruki.github.io/GTA6/?map=leonida&place=sundownzoo) | Meet giraffes and flamingos at the gate. Follow open-air paths through Grasslands & Forest and Wetlands & Flight Gardens. The elephant waterhole, otter creek and macaw perches sit beside the viewing rails. | 146 m |
-| [Blue Current Aquarium](https://jyuruki.github.io/GTA6/?map=leonida&place=bluecurrent) | Walk beneath the whale skeleton, around the sardine column and through the acrylic predator tunnel. The adjoining galleries pair a living reef and estuary with kelp, moon jellies and hammerheads. | 147 m |
-| [Palmetto Galleria](https://jyuruki.github.io/GTA6/?map=leonida&place=palmettomall) | Shop the atrium, play Tide Runner at Pulse Arcade, watch Night Ferry at the cinema and browse the stalls in Market Crossing. | 172 m |
+| [Vice City International Airport](https://jyuruki.github.io/GTA6/?place=airport) | Check in, tag a bag, present a boarding pass at TSA and follow the transfer tunnel to gate B8. Both concourses and all 16 gate lounges are open to explore. | 648 m |
+| [Sundown Wildlife Park](https://jyuruki.github.io/GTA6/?place=sundownzoo) | Meet giraffes and flamingos at the gate. Follow open-air paths through Grasslands & Forest and Wetlands & Flight Gardens. The elephant waterhole, otter creek and macaw perches sit beside the viewing rails. | 146 m |
+| [Blue Current Aquarium](https://jyuruki.github.io/GTA6/?place=bluecurrent) | Walk beneath the whale skeleton, around the sardine column and through the acrylic predator tunnel. The adjoining galleries pair a living reef and estuary with kelp, moon jellies and hammerheads. | 147 m |
+| [Palmetto Galleria](https://jyuruki.github.io/GTA6/?place=palmettomall) | Shop the atrium, play Tide Runner at Pulse Arcade, watch Night Ferry at the cinema and browse the stalls in Market Crossing. | 172 m |
 | Vice City Medical Center and Gellhorn Community Hospital | Visit reception, the nurse and the adjoining imaging department. The nurse offers a free health check or $18 treatment when injured. | 73 m each |
 | Vice Beach Police Station and Ambrosia County Station | File a numbered report at the public counter and walk through to the records exchange. | 75 m each |
 | Palm Grove Market and Harbor Fresh Grocery | Browse fresh produce, the bakehouse and the chiller on the way to checkout. A $12 grocery basket holds three servings. | 40 m each |
 | Corner 24 and The Key Pantry | Pick up snacks, coffee, cold drinks and a counter meal in the neighborhood shop. | 19 m each |
-| [Vice Sporting Arms](https://jyuruki.github.io/GTA6/?map=leonida&place=vicearms) and [Harbor Sporting Arms](https://jyuruki.github.io/GTA6/?map=leonida&place=harborarms) | Walk from the marked frontage into the gun store to purchase ammunition. The campaign uses the same counter at Chuck’s Tackle & Shot in Key Lento. | 13 m each |
+| [Vice Sporting Arms](https://jyuruki.github.io/GTA6/?place=vicearms) and [Harbor Sporting Arms](https://jyuruki.github.io/GTA6/?place=harborarms) | Walk from the marked frontage into the gun store to purchase ammunition. The campaign uses the same counter at Chuck’s Tackle & Shot in Key Lento. | 13 m each |
 | Gulfstar Service and Overseas Fuel & Bait | Visit the station shop from the pump forecourt. The cashier quotes the refill price before purchase. | 17 m each |
 
 The zoo and aquarium each have 14 modeled species. Keeper stops, viewing rails and visitor groups share the paths. At Sundown the whole walk is outdoors, with small shelters along the way. At Blue Current the 10-metre tunnel passes between the shark and reef bays. [Zoo waterhole](docs/zoo-waterhole.webp) · [Aquarium welcome hall](docs/aquarium-atrium.webp) · [Reef viewing window](docs/aquarium-reef.webp)
 
-All 16 public venues occupy ground-level plots on their own streets. Keep walking through the front door, the connecting hall and into the next gallery or garden. The street camera stays behind your character. You can turn around in a passage and look back the way you came. The hotel, marina office, club and apartment use the same street view. Open **Map** to see your position, or choose **Floor plan** to find a counter, exhibit or connecting passage. [Watch the walk from the street to the reef gallery](docs/aquarium-walk.mp4) · [Mall, hospital and precinct floor plans](docs/civic-floor-plans.webp)
+All 17 public venues occupy ground-level plots on their own streets. Keep walking through the front door, the connecting hall and into the next gallery or garden. The street camera stays behind your character. You can turn around in a passage and look back the way you came. The hotel, marina office, club and apartment use the same street view. Open **Map** to see your position, or choose **Floor plan** to find a counter, exhibit or connecting passage. [Watch the walk from the street to the reef gallery](docs/aquarium-walk.mp4) · [Mall, hospital and precinct floor plans](docs/civic-floor-plans.webp)
 
 Keep using the street controls as you cross a doorway. The stick, **Run**, **Shoot**, **Punch**, **Guard**, minimap and camera stay in place. On a keyboard, hold W to walk forward, F to fire while moving, Q to punch and E to use the nearby counter or exhibit. Use V to switch between Jason and Lucia. Either can return to the room where you left them.
 
@@ -106,7 +100,7 @@ Keep using the street controls as you cross a doorway. The stick, **Run**, **Sho
 
 The original fictional layouts draw on real visitor planning conventions. Mall of America uses multi-level retail circuits and anchor courts, Zoo Miami groups habitats by region, Georgia Aquarium organizes galleries by environment, and Mayo Clinic’s Jacksonville campus connects public buildings with enclosed walkways. [Mall of America visitor map](https://www.mallofamerica.com/sites/default/files/2026-03/MOA_SensoryGuide2026.pdf) · [Zoo Miami map](https://www.zoomiami.org/zoo-map) · [Georgia Aquarium visitor map](https://www.georgiaaquarium.org/wp-content/uploads/2022/04/GAQ_Map_v20_2022Update_MainMap_FINAL_8.5x11.pdf) · [Mayo Clinic campus guide](https://www.mayoclinic.org/patient-visitor-guide/florida/campus-buildings-maps)
 
-Road cars use fuel while moving in State Drive. The dashboard shows the tank percentage. A full tank stops further charges, and an empty tank unlocks **Call roadside assistance** under **Journal → Player** for a 12% reserve. **Journal → Bag & visits** lets you use provisions, check purchases and review your visit totals.
+Road cars use fuel while moving. The dashboard shows the tank percentage. A full tank stops further charges, and an empty tank unlocks **Call roadside assistance** under **Journal → Player** for a 12% reserve. **Journal → Bag & visits** lets you use provisions, check purchases and review your visit totals.
 
 ## Vice City International Airport
 
@@ -116,7 +110,7 @@ Arrivals has a working baggage carousel and a lost-property desk. Match the red 
 
 ## Storm Watch and tropical weather
 
-[Track Storm Watch](https://jyuruki.github.io/GTA6/?map=leonida&activity=stormwatch) to mark the next coastal photograph from your saved position. Drive to the marked area, stop and tap the camera beside the map. Drag to frame the subject, tap **1×** to zoom and press the shutter when the weather matches the photograph. The album saves your actual pictures in this browser.
+[Track Storm Watch](https://jyuruki.github.io/GTA6/?activity=stormwatch) to mark the next coastal photograph from your saved position. Drive to the marked area, stop and tap the camera beside the map. Drag to frame the subject, tap **1×** to zoom and press the shutter when the weather matches the photograph. The album saves your actual pictures in this browser.
 
 | Photograph | Where and when |
 | --- | --- |
@@ -126,21 +120,21 @@ Arrivals has a working baggage carousel and a lost-property desk. Match the red 
 
 The live forecast moves from clear skies through cloud, rain and occasional thunderstorms as time passes in the world. Water accumulates on the road and takes longer to drain when the sky clears. Cars lose braking and cornering grip on wet roads, and traffic and auto-drive slow down. Street lights and signals reflect off wet asphalt. Rain is muffled in the cabin, and thunder follows the flash. Weather pauses with the game and resumes from the saved state.
 
-**Journal → Photo album** lets you revisit and retake pictures. Photos are stored in this browser. Opening the activity link respects an active State Drive job and resumes an album already underway.
+**Journal → Photo album** lets you revisit and retake pictures. Photos are stored in this browser. Opening the activity link respects an active job and resumes an album already underway.
 
 ## Late Checkout at Ocean Beach
 
-[Mark Late Checkout at Palm Court Hotel](https://jyuruki.github.io/GTA6/?map=leonida&place=oceanhotel&job=latecheckout). Drive to the marked hotel, exit your car and follow the gold marker into the lobby, and use the walking pad to reach Inez at the front desk. Take the valet ticket. One partner tags the luggage while the other retrieves the guest’s pearl coupe from the north motor court. Bring it to the marked loading bay and carry both cases to the trunk.
+[Mark Late Checkout at Palm Court Hotel](https://jyuruki.github.io/GTA6/?place=oceanhotel&job=latecheckout). Drive to the marked hotel, exit your car and follow the gold marker into the lobby, and use the walking pad to reach Inez at the front desk. Take the valet ticket. One partner tags the luggage while the other retrieves the guest’s pearl coupe from the north motor court. Bring it to the marked loading bay and carry both cases to the trunk.
 
-Drive the guest along Ocean Beach Boulevard to [Pelican Pier Ferry](https://jyuruki.github.io/GTA6/?map=leonida&place=pelicanpier). Auto-drive can follow the road to the approach. Pull into the signed drop-off, stop, and tap **Let guest out**. The fare pays $220 plus a condition tip of up to $80. Both roles work with either starting character. The outing saves the guest’s car and your original parked vehicle.
+Drive the guest along Ocean Beach Boulevard to [Pelican Pier Ferry](https://jyuruki.github.io/GTA6/?place=pelicanpier). Auto-drive can follow the road to the approach. Pull into the signed drop-off, stop, and tap **Let guest out**. The fare pays $220 plus a condition tip of up to $80. Both roles work with either starting character. The outing saves the guest’s car and your original parked vehicle.
 
-Open **Journal → Jobs → Late Checkout · Palm Court Hotel** to mark the approach. You can also enter the lobby and meet Inez on foot. To switch jobs, open **Journal → Jobs → Leave current job**. An outing link preserves any active State Drive job.
+Open **Journal → Jobs → Late Checkout · Palm Court Hotel** to mark the approach. You can also enter the lobby and meet Inez on foot. To switch jobs, open **Journal → Jobs → Leave current job**. An outing link preserves any active job.
 
 ## A working afternoon in the Keys
 
-[Mark Low Tide in Key Lento](https://jyuruki.github.io/GTA6/?map=leonida&job=lowtide) or select **Journal → Jobs → Low Tide · Boat Yard**. The route starts where you are. On arrival, park and tap **Exit**. Follow the gold marker to the signed marina office. Walk to the counter, speak to Mara, then take the launch at Slip 1. The crew trades jobs at the buoy. Tie up at the pier and bring the sample back to Mara for $260. The launch and floatplane are also available for free roam.
+[Mark Low Tide in Key Lento](https://jyuruki.github.io/GTA6/?job=lowtide) or select **Journal → Jobs → Low Tide · Boat Yard**. The route starts where you are. On arrival, park and tap **Exit**. Follow the gold marker to the signed marina office. Walk to the counter, speak to Mara, then take the launch at Slip 1. The crew trades jobs at the buoy. Tie up at the pier and bring the sample back to Mara for $260. The launch and floatplane are also available for free roam.
 
-[Meet Cal for Gone Fishing](https://jyuruki.github.io/GTA6/?map=leonida&place=keyquay&job=gonefishing). Start on foot at the office or Slip 1 using **Gone Fishing · Cast off**. Follow the airdrops, go ashore at the creek camp, and fly a floatplane back to unlock the crew cottage. Both waterfront outings save their progress. For the compact-city version, mark **Gone Fishing** in **Journal → Jobs** and meet Cal on foot at the fishing pier.
+[Meet Cal for Gone Fishing](https://jyuruki.github.io/GTA6/?place=keyquay&job=gonefishing). Start on foot at the office or Slip 1 using **Gone Fishing · Cast off**. Follow the airdrops, go ashore at the creek camp, and fly a floatplane back to unlock the crew cottage. Both waterfront outings save their progress.
 
 The waterfront has local workers and customers who carry crates, handle lines and fish. Ocean Beach has shaded patios and hotel guests. A stronger traffic collision can draw onlookers, hazard lights and a driver inspecting the damage. The original marina and Ocean Beach radio and dialogue use locally served synthesized voice clips. Sound and radio controls are under **Settings**.
 
@@ -163,30 +157,30 @@ The waterfront has local workers and customers who carry crates, handle lines an
 | Look around | Drag up to look up and down to look down. **Settings → Horizontal look** reverses left and right. | Drag with the mouse |
 | Open the atlas or pause | Tap the map or pause icon | M or Escape |
 
-Mark a route to [Mount Kalaga](https://jyuruki.github.io/GTA6/?map=leonida&place=park), [Port Gellhorn’s shipping quay](https://jyuruki.github.io/GTA6/?map=leonida&place=gellhornquay), [Ambrosia](https://jyuruki.github.io/GTA6/?map=leonida&place=ambrosialake), [the Keys causeway](https://jyuruki.github.io/GTA6/?map=leonida&place=keybridge), or [Mile Zero Air Station](https://jyuruki.github.io/GTA6/?map=leonida&place=milezeroapron). [Open the statewide atlas](https://jyuruki.github.io/GTA6/?map=leonida&atlas=1) to see the full island chain.
+Mark a route to [Mount Kalaga](https://jyuruki.github.io/GTA6/?place=park), [Port Gellhorn’s shipping quay](https://jyuruki.github.io/GTA6/?place=gellhornquay), [Ambrosia](https://jyuruki.github.io/GTA6/?place=ambrosialake), [the Keys causeway](https://jyuruki.github.io/GTA6/?place=keybridge), or [Mile Zero Air Station](https://jyuruki.github.io/GTA6/?place=milezeroapron). [Open the statewide atlas](https://jyuruki.github.io/GTA6/?atlas=1) to see the full island chain.
 
 Tap the map or minimap to open the atlas. Tap a point to drop a waypoint on the nearest road, or tap **Places** to choose a named destination. Choose **Auto-drive** to follow the route. Steering, accelerating, braking, or using the handbrake takes over immediately. You can also tap **Stop auto-drive**. Auto-drive uses the handling of the car you are driving. A healthy sports car can reach about 96 mph on a long, clear straight, while a van tops out near 63 mph. The driver brakes ahead of corners, red lights, people and the destination. It searches the usable width of the road and shoulders for a way past slower traffic. It can use an opposing lane, pass a queue, or reach a clear third lane through a gap. It checks the projected space for the car to pull out, pass, and rejoin, including dividers and traffic approaching from either direction. Rain and damage reduce the available speed. It can find another route around a closure. If the only road is blocked, the car keeps your waypoint and resumes when a gap opens. Use the zoom buttons and drag to move around the atlas. On iPhone, holding a game control suppresses text selection and Safari's touch callout. Lost touches and focus changes release held controls. Save data lives in the browser at the address where you play.
 
 ## Highways and city streets
 
-Explore Leonida has **124.93 km² of dry land** and **340.27 km of road centerlines**, up from 84.25 km² and 274.53 km. The largest contiguous landmass covers 108.58 km². Counting bridged islands, roads reachable from Ocean Beach serve landmasses totaling 120.43 km². The terrain survey counts dry cells at the game's native resolution. Open sea, inland water and bridge decks over water are excluded from the land totals. [Compare the two maps at the same scale](docs/state-map-expansion.webp) · [Run the survey](scripts/survey-state.mjs)
+Leonida has **124.93 km² of dry land** and **340.27 km of road centerlines**, up from 84.25 km² and 274.53 km. The largest contiguous landmass covers 108.58 km². Counting bridged islands, roads reachable from Ocean Beach serve landmasses totaling 120.43 km². The terrain survey counts dry cells at the game's native resolution. Open sea, inland water and bridge decks over water are excluded from the land totals. [Compare the two maps at the same scale](docs/state-map-expansion.webp) · [Run the survey](scripts/survey-state.mjs)
 
 The northbound approaches from Bonanza, Grayson and the Millport side join the same network. **Bayfront Row** adds numbered streets between downtown Vice City and the inlet. **Redland Exchange** has longer packing-house blocks beside the farm road. At **Cypress Square**, Palmetto Pike and Hammock Highway divide street addresses into four quadrants. Regional roads follow canal banks, serve farms and approach the lakeshore. Green intersection signs, street names on the minimap and named GPS turns help you find your way. **Map → Places → North County** shows the northern towns and roadside stops.
 
 | Drive | GPS distance |
 | --- | ---: |
-| Ocean Beach to [Cypress Square](https://jyuruki.github.io/GTA6/?map=leonida&place=cypresssquare) | 15.4 km |
-| Ocean Beach to [Lake Juniper Fishing Pier](https://jyuruki.github.io/GTA6/?map=leonida&place=juniperpier) | 18.7 km |
-| Key Lento to [Redland Packinghouse](https://jyuruki.github.io/GTA6/?map=leonida&place=packinghouse) | 22.8 km |
-| Mile Zero Air Station to [Cypress Reserve Overlook](https://jyuruki.github.io/GTA6/?map=leonida&place=cypressreserve) | 28.4 km |
+| Ocean Beach to [Cypress Square](https://jyuruki.github.io/GTA6/?place=cypresssquare) | 15.4 km |
+| Ocean Beach to [Lake Juniper Fishing Pier](https://jyuruki.github.io/GTA6/?place=juniperpier) | 18.7 km |
+| Key Lento to [Redland Packinghouse](https://jyuruki.github.io/GTA6/?place=packinghouse) | 22.8 km |
+| Mile Zero Air Station to [Cypress Reserve Overlook](https://jyuruki.github.io/GTA6/?place=cypressreserve) | 28.4 km |
 
 The street plans draw on Miami's numbered avenues and streets, Homestead's historic agricultural grid around Krome Avenue, and the Tamiami Trail's canal-side alignment. [City of Miami street ordinance](https://library.municode.com/fl/miami/codes/code_of_ordinances?nodeId=PTIITHCO_CH54STSI_ARTIVNASTNUBU_SS54-141--54-185RE) · [City of Homestead Parks Master Plan, p. 20](https://homesteadfl.gov/DocumentCenter/View/4795/2023-10-03-Homestead-Parks-Master-Plan-FULL-BOOK-reduced#page=20) · [National Park Service history of the Tamiami Trail](https://www.nps.gov/articles/tamiami-trail-next-steps.htm)
 
 About 127 km of the state network have four or six lanes in total. Follow the painted lane arrows and overhead signs to take a one-way ramp at any of eight signed interchanges. The atlas shows the ramps and exit numbers when you zoom in. GPS names the exit as you approach. Traffic lights control major surface intersections, and a stop line marks where to wait.
 
-[Drive toward Exit 41 in Port Gellhorn](https://jyuruki.github.io/GTA6/?map=leonida&place=gellhornexit) or [approach Exit 12 in Vice City](https://jyuruki.github.io/GTA6/?map=leonida&place=viceexit). Daylight changes as the world clock advances.
+[Drive toward Exit 41 in Port Gellhorn](https://jyuruki.github.io/GTA6/?place=gellhornexit) or [approach Exit 12 in Vice City](https://jyuruki.github.io/GTA6/?place=viceexit). Daylight changes as the world clock advances.
 
-Explore Leonida has more than 3,900 collision-enabled street-front buildings, including street-facing shops, apartments, offices and port buildings. The campaign has 42 additional buildings. The new sidewalks have delivery workers and neighbors going about their routines. Distant buildings use simplified silhouettes, and close storefront details load as you approach. The public directory identifies buildings with playable interiors. [Downtown before and after](docs/city-frontages.webp)
+Leonida has more than 3,900 collision-enabled street-front buildings, including street-facing shops, apartments, offices and port buildings. The campaign has 42 additional buildings. The new sidewalks have delivery workers and neighbors going about their routines. Distant buildings use simplified silhouettes, and close storefront details load as you approach. The public directory identifies buildings with playable interiors. [Downtown before and after](docs/city-frontages.webp)
 
 Pedestrians, venue visitors and vehicle occupants share an articulated human model. Up close, the models have shaped jaws and noses, layered hair, cuffs, hands and clothing folds. Their appearance follows their identity across a change of pose. [View the character models](docs/human-models.webp). Watch the different arm and knee movements as someone walks, sprints, swims or rises from the ground. Through a road car’s windows you can see the driver at the wheel and your companion in the passenger seat when they ride with you.
 
@@ -200,7 +194,7 @@ At one or two stars, officers can arrest you. **Surrender** raises your hands wh
 
 At four stars a helicopter lifts off from a permanent pad and a SWAT van brings two officers. A sustained five-star case can bring a second helicopter and van. The helicopters fly to the reported position, sweep the search area with spotlights and return to their pads after recall. Buildings interrupt aerial sightings. The vans drive in and both officers can leave through their own doors.
 
-Explore Leonida has 78 marked spaces, including 23 accessible spaces, four police bays, two ambulance bays, loading spaces and taxi stands. Hospitals have staffed ambulances. A serious pedestrian injury can dispatch an available ambulance, with lights and siren, from its bay. The medic carries a kit on foot, kneels beside a reachable patient and returns to the vehicle. For an indoor call, the medic responds to the public entrance.
+Leonida has 78 marked spaces, including 23 accessible spaces, four police bays, two ambulance bays, loading spaces and taxi stands. Hospitals have staffed ambulances. A serious pedestrian injury can dispatch an available ambulance, with lights and siren, from its bay. The medic carries a kit on foot, kneels beside a reachable patient and returns to the vehicle. For an indoor call, the medic responds to the public entrance.
 
 Nearby pedestrians react when they witness a fight, gunfire or a car striking someone. Some cover their heads and some run. Their reactions can alert people farther away before the crowd settles. Visitors inside shops and galleries use the same health and witness system. Walls and display cases block shots and sightlines.
 
@@ -220,9 +214,9 @@ Road-car damage follows the speed lost into the obstacle. Parking taps leave the
 
 ## Map and story references
 
-State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The original northern extension brings the chart bounds to 14.44 × 24.43 km including offshore water. The atlas lists 89 destinations. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
+Leonida uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The original northern extension brings the chart bounds to 14.44 × 24.43 km including offshore water. The atlas includes the club, apartment, transfer lot and other story addresses alongside the county destinations. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
 
-The screenshot provides a plan view. Elevations, building footprints, vegetation, interiors and individual street details are reconstructions. The compact city retains the streets and staging used by the campaign. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.
+The screenshot provides a plan view. Elevations, building footprints, vegetation, interiors and individual street details are reconstructions. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.
 
 - [Rockstar Games · Leonida map and cover art](https://www.rockstargames.com/VI/media)
 - [GTA Wiki · Grand Theft Auto VI](https://gta.wiki/w/Grand_Theft_Auto_VI)

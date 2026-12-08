@@ -20,7 +20,7 @@ const viceStories = [
   {title:'Dead Air',kind:'Original episode',reward:520,
     intro:[['Lucia','A station in Little Cuba lost its signal right before tonight’s set.'],['Jason','I know where they keep their spare radio.']],
     steps:[
-      {id:'cuba',mode:'foot',text:'Meet the radio host on foot in Little Cuba.',label:'Meet host',talk:[['Host','Bring me the portable receiver from the terminal. I’ll save you a dedication.']]},
+      {id:'cuba',mode:'foot',name:'Alma',text:'Meet the radio host on foot in Little Cuba.',label:'Meet host',talk:[['Host','Bring me the portable receiver from the terminal. I’ll save you a dedication.']]},
       {id:'airport',mode:'foot',text:'Drive to the airport, get out, and collect the receiver.',label:'Take receiver'},
       {id:'cuba',mode:'park',text:'Return the receiver to Little Cuba.'}],
     outro:[['Host','Leonida, we’re back on air. This next one goes out to two strangers with a fast car.']]},
@@ -30,7 +30,7 @@ const viceStories = [
       {id:'marina',mode:'park',text:'Stop at Key Lento Marina for the supply crate.'},
       {id:'keys',mode:'timed',text:'Pass the Leonida Keys checkpoint before the tide turns.'},
       {id:'marsh',mode:'timed',text:'Take the supplies to the Grassrivers checkpoint.'},
-      {id:'marsh',mode:'foot',text:'Get out and hand the crate to the dockhand.',label:'Unload crate'}],
+      {id:'marsh',mode:'foot',name:'Dockhand',text:'Get out and hand the crate to the dockhand.',label:'Unload crate'}],
     outro:[['Dockhand','Fresh water, dry batteries. You’ve bought us another night out here.']]},
   {title:'Sugar Glass',kind:'Original episode',reward:950,
     intro:[['Lucia','A glassmaker in Port Gellhorn has a whole storefront riding on one delivery.'],['Jason','No dents, no shortcuts. I can do that.']],
@@ -39,13 +39,13 @@ const viceStories = [
       {id:'motel',mode:'fragile',text:'Drive carefully to the Starlet Motel. Protect the glass.'},
       {id:'sugar',mode:'fragile',text:'Deliver the surviving glass to Ambrosia.'}],
     outro:[['Glassmaker','You got the big pane here in one piece. Watch that window catch the morning sun.']]},
-  {title:'Last Light',kind:'Original episode',reward:1250,
+  {title:'Last Light',statePlace:'pelicanpier',kind:'Original episode',reward:1250,
     intro:[['Jason','The last ferry captain keeps a photo of this coast from before the towers went up.'],['Lucia','Let’s get him a new one. Same mountain, last light.']],
     steps:[
-      {id:'port',mode:'foot',text:'Pick up the captain’s camera at VC Port.',label:'Borrow camera'},
+      {id:'port',stateId:'pelicanpier',stateText:'Meet Captain Ellis beside the ferry at Pelican Pier and borrow his camera.',mode:'foot',name:'Captain Ellis',text:'Pick up the captain’s camera at VC Port.',label:'Borrow camera'},
       {id:'gellhorn',mode:'timed',text:'Cross Port Gellhorn while the light holds.'},
-      {id:'park',mode:'timed',text:'Reach Mount Kalaga National Park before the last light.'},
-      {id:'park',mode:'foot',text:'Walk into the overlook marker to take the photograph.',label:'Take photo'}],
+      {id:'park',stateId:'kalaga-summit',mode:'timed',text:'Reach Mount Kalaga National Park before the last light.'},
+      {id:'park',stateId:'kalaga-summit',stateTrail:'kalaga-summit',mode:'foot',text:'Walk into the overlook marker to take the photograph.',label:'Take photo'}],
     outro:[['Lucia','Hold still. The whole coast fits from here.'],['Jason','One for the captain. Take another one for us.']]}
 ];
 
@@ -100,14 +100,14 @@ function describe(story,details,chapter){
   const [key,place,name,initial,color,brief]=details;
   return {...story,key,place,name,initial,color,brief,chapter};
 }
-const compact=viceStories.map((episode,i)=>describe(episode,localContacts[i],i<2?'First nights':'City stories'));
+const opening=viceStories.map((episode,i)=>describe(episode,localContacts[i],i<2?'First nights':'City stories'));
 const editions=pressStories.map(e=>({...e,kind:'Original episode',chapter:'On the air',streetStaging:true}));
 export function campaignForWorld(regional,places){
-  const chapters=[...editions,...exposureStories];
-  if(!regional)return [...compact,...chapters];
-  // Small state-map fixtures and earlier worlds without North County are free-roam only.
-  if(!['cypresssquare','juniperpier','packinghouse','gellhornquay'].every(id=>places.has(id)))return [];
-  return chapters.map(e=>({...e,place:e.statePlace||e.place}));
+  const episodes=[...opening,...editions,...exposureStories];
+  if(!regional)return episodes;
+  // Reduced physics-test maps lack the physical stops needed to play the story.
+  if(!['hearts','bayside','rialto','motel','cypresssquare','juniperpier','packinghouse','gellhornquay'].every(id=>places.has(id)))return [];
+  return episodes.map((ep,index)=>({...ep,place:ep.statePlace||ep.place,streetStaging:ep.streetStaging||index>=2&&index<6}));
 }
 // Derive valid branch values from the actual offers so authoring another
 // decision does not require changing the save format or the loader.
@@ -127,7 +127,7 @@ export function storyStep(episode,index,regional,firstEdition,choices={}){
   if(!step)return null;
   if(step.when&&choices[step.when.key]===step.when.value)step=step.when.step;
   if(step.farmFirst&&firstEdition==='farm')step=step.farmFirst;
-  if(regional&&(step.stateId||step.stateAlternateId))return {...step,id:step.stateId||step.id,alternateId:step.stateAlternateId||step.alternateId};
+  if(regional&&(step.stateId||step.stateAlternateId))return {...step,id:step.stateId||step.id,alternateId:step.stateAlternateId||step.alternateId,trail:step.stateTrail,text:step.stateText||step.text};
   return step;
 }
 export function storyEnding(episode,firstEdition,choices={}){

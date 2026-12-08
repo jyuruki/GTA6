@@ -18,6 +18,7 @@ const close=(a,b,eps=.00001)=>assert.ok(Math.abs(a-b)<eps,`${a} is outside toler
 test('each story entrance shares an unobstructed threshold and one rigid transform with its room',()=>{
  for(const [kind,world,approach] of [
   ['club',campaign,campaign.places.find(p=>p.id==='hearts')],['apartment',campaign,campaign.places.find(p=>p.id==='bayside')],
+  ['club',state,state.places.find(p=>p.id==='hearts')],['apartment',state,state.places.find(p=>p.id==='bayside')],
   ['marina',state,state.keyLento.door],['hotel',state,state.oceanHotel.door]
  ]){
   const phys=createCollisionWorld(world),site=legacyPlacement(world,kind),door=site.threshold,mapped=site.toWorld(site.entryLocal);
@@ -40,12 +41,30 @@ test('exterior walls and furniture leave the real lobby and office walkways clea
  const checks=[
   [campaign,'club',[[-6,8.1],[6,8.1]]],
   [campaign,'apartment',[[-3.6,3.4],[3.6,3.4]]],
+  [state,'club',[[-6,8.1],[6,8.1],[storyRoomMarks.club.x,storyRoomMarks.club.z]]],
+  [state,'apartment',[[-3.6,3.4],[3.6,3.4],[storyRoomMarks.apartment.x,storyRoomMarks.apartment.z]]],
   [state,'hotel',[[-6.4,2.8],[6.2,.2]]],
   [state,'marina',[[3.4,-3.4],[-2.9,-3.4],[2.9,-.3]]]
  ];
  for(const [world,kind,points] of checks){
    const placement=legacyPlacement(world,kind),collision=createCollisionWorld(world);
    for(const [x,z] of points)assert(!collision.hit(placement.toWorld({x,z}),.24),kind+' wall intrudes on room at '+x+','+z);
+ }
+});
+
+test('state transfer and tackle vehicles have drivable paths from their streets to their marked bays',()=>{
+ const physics=createCollisionWorld(state);
+ for(const [id,bay,style] of [['rialto',state.transferBay,'van'],['tackle',state.tackleBay,'suv']]){
+  const curb=state.places.find(p=>p.id===id);
+  assert.ok(distance(bay,curb)<22,id+' has a forecourt bay');
+  for(let i=0;i<=30;i++){
+   const t=i/30,body={style,a:bay.a,x:curb.x+(bay.x-curb.x)*t,z:curb.z+(bay.z-curb.z)*t};
+   assert.ok(physics.canPlace(body,[],'land'),id+' driveway blocked at '+t);
+  }
+ }
+ for(const id of ['motel','garage','hearts','bayside']){
+  const place=state.places.find(p=>p.id===id);
+  assert.ok(place.grid&&physics.canPlace({...place,style:'sedan'},[],'land'),'missing arrival at '+id);
  }
 });
 

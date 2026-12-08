@@ -1,3 +1,4 @@
+import {progressSaveKey,progressKeys} from '../save-slots.js';
 import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ test('the SUV outside Chuck’s exists before purchase, survives completion and 
   let g;
   try{
     const world=buildWorld({box(){},quad(){},tri(){},cyl(){},material(){},water(){}});
-    const counter=world.places.find(p=>p.id==='tackle'),key='leonida-drive.campaign.3';
+    const counter=world.places.find(p=>p.id==='tackle'),key=progressSaveKey;
     // Migrate a pre-renovation save in the shop. No mission SUV record exists yet.
     items.set(key,JSON.stringify({v:3,x:counter.x,z:counter.z,a:0,style:null,cash:600,crew:'Jason',health:100}));
     const restore=()=>{g=createGame(world);g.start('free');return createLoadout(g,world,()=>{})};
@@ -50,8 +51,8 @@ test('the final rival falls on melee contact, completes the job and stays down a
   const place={id:'tackle',name:'Chuck’s',x:-110,z:45};
   const fixture={spawn:{x:0,z:0,a:0},bounds:{minX:-160,maxX:160,minZ:-160,maxZ:160},
     roads:[{x1:0,z1:-120,x2:0,z2:120,w:12}],blocks:[],ground:()=>'land',places:[place]};
-  saved.set('leonida-drive.campaign.3',JSON.stringify({v:3,x:54,z:67,a:0,style:null,crew:'Jason',health:100}));
-  saved.set('leonida-drive.loadout.1',JSON.stringify({stage:'encounter',rivals:[{x:54,z:65.55,a:Math.PI,hp:1,color:'#706f51'}]}));
+  saved.set(progressSaveKey,JSON.stringify({v:3,x:54,z:67,a:0,style:null,crew:'Jason',health:100}));
+  saved.set(progressKeys.loadout('Jason'),JSON.stringify({stage:'encounter',rivals:[{x:54,z:65.55,a:Math.PI,hp:1,color:'#706f51'}]}));
   let g;
   try{
     g=createGame(fixture);g.start('free');

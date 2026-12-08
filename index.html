@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
-<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-3.1">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=bf6b124d8cbb">
-<link rel="stylesheet" href="./story-interface.css?v=71bcc7de9f6e">
+<meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-4.0">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=965d72f3cfa4">
+<link rel="stylesheet" href="./story-interface.css?v=abc79dacbd63">
 </head>
 <body><main id="app">
 <canvas id="world" aria-label="Game world"></canvas>
@@ -15,7 +15,7 @@
 <div class="art"></div><div class="coverwash"></div>
 <header class="coverhead"><span class="brandmark" aria-hidden="true">LD</span><span>GTA VI FAN GAME</span></header>
 <section class="coverbody"><p class="kicker"><i></i>VICE CITY, LEONIDA</p><h1><span>Leonida</span><strong>Drive</strong></h1>
-<div class="launch"><button id="story" class="primary"><span class="playicon"></span><span id="storyText">Start story</span></button><button id="state" class="glass">Explore Leonida · 125 km²</button><button id="newGame" class="glass" hidden>New game</button></div><p id="loadstatus" role="status">Loading the city…</p></section>
+<div class="launch"><button id="story" class="primary" disabled><span class="playicon"></span><span id="storyText">Start game</span></button><button id="newGame" class="glass" hidden>New game</button></div><p id="loadstatus" role="status">Loading Leonida…</p></section>
 </div>
 <section id="hud" hidden aria-label="Game controls">
 <div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div><button id="pumpFuel" class="driveButton" hidden>Fill tank</button><button id="hotelOffer" class="driveButton" hidden>Track hotel job</button><button id="marinaOffer" class="driveButton" hidden>Track marina job</button><button id="dockFishing" class="driveButton" hidden>Gone Fishing · Cast off</button><button id="hudAutoDrive" class="driveButton" hidden>Auto-drive</button></div></div>
@@ -40,7 +40,7 @@
 </section>
 <section id="menu" class="screen overlay" hidden><div class="sheet"><div class="sheetTop"><span class="kicker">LEONIDA DRIVE</span><button id="closeMenu" class="iconbtn" aria-label="Resume game"></button></div><h2 id="menuTitle">Paused</h2><div id="menuStatus" class="menuStatus"></div><div class="menuitems" id="menuItems"></div></div></section>
 <section id="cityDirectory" class="screen overlay" hidden aria-label="City directory">
- <div class="directorySheet"><header><div><small>STATE DRIVE</small><h2>City directory</h2></div><button class="glass directoryClose">Back</button></header>
+ <div class="directorySheet"><header><div><h2>City directory</h2></div><button class="glass directoryClose">Back</button></header>
  <label class="directoryFilter">Show <select aria-label="Venue category"></select></label><div class="directoryList"></div>
  <div class="directoryActions" hidden><strong class="directoryName"></strong><p class="directoryDetail"></p><button class="primary directoryPin">Set waypoint</button></div></div></section>
 <section id="watchJournal" class="screen overlay" hidden aria-label="Storm Watch photo album">
@@ -79,7 +79,7 @@
     "./bodywork.js": "./bodywork.js?v=21ebdb872f3f",
     "./camera.js": "./camera.js?v=f50b4300e89f",
     "./campaign-cinema.js": "./campaign-cinema.js?v=757c5324326a",
-    "./campaign-stories.js": "./campaign-stories.js?v=c913c07c8fbf",
+    "./campaign-stories.js": "./campaign-stories.js?v=8e38b464eabe",
     "./campus-distances.js": "./campus-distances.js?v=b9bf4a92dfcf",
     "./campus-floor.js": "./campus-floor.js?v=df3bc98c3a3b",
     "./campus-network.js": "./campus-network.js?v=0683574e07db",
@@ -119,9 +119,9 @@
     "./key-lento-waterfront.js": "./key-lento-waterfront.js?v=bc0d1550c982",
     "./lane-arrow.js": "./lane-arrow.js?v=020ef2be805b",
     "./legacy-sites.js": "./legacy-sites.js?v=3d150cf7fa48",
-    "./loadout.js": "./loadout.js?v=bd441baf1433",
+    "./loadout.js": "./loadout.js?v=7a98965a7c3d",
     "./look-controls.js": "./look-controls.js?v=aff1dbba55c5",
-    "./main.js": "./main.js?v=93fbf798db35",
+    "./main.js": "./main.js?v=e4b17a5f3e21",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=bc3b47b166de",
@@ -153,10 +153,10 @@
     "./room-mesh.js": "./room-mesh.js?v=02ef8b5fcf88",
     "./room-sight.js": "./room-sight.js?v=708acf0cefc2",
     "./room-street.js": "./room-street.js?v=dc5aedf4464b",
-    "./save-slots.js": "./save-slots.js?v=9811c763193d",
+    "./save-slots.js": "./save-slots.js?v=01c6cd2b361e",
     "./service-livery.js": "./service-livery.js?v=c2c01e6a30ad",
     "./show-cues.js": "./show-cues.js?v=1043770d7988",
-    "./sim.js": "./sim.js?v=20c84597760c",
+    "./sim.js": "./sim.js?v=3cadf4dfc674",
     "./software.js": "./software.js?v=1ab5fbdf4683",
     "./sound.js": "./sound.js?v=c4c1bd499b2f",
     "./state-architecture.js": "./state-architecture.js?v=6127d31c7ce3",
@@ -168,12 +168,13 @@
     "./state-relief.js": "./state-relief.js?v=6dea534cc84e",
     "./state-roadbed.js": "./state-roadbed.js?v=c4c71f926b4c",
     "./state-scenery.js": "./state-scenery.js?v=35492b1f3476",
+    "./state-story-sites.js": "./state-story-sites.js?v=1d0e9ca330ae",
     "./state-town-streets.js": "./state-town-streets.js?v=dd92340353f6",
     "./state-trails.js": "./state-trails.js?v=9d78ccaeb207",
-    "./state-world.js": "./state-world.js?v=eb2b4357354c",
+    "./state-world.js": "./state-world.js?v=ab3f22a20a4f",
     "./steam.js": "./steam.js?v=92f9daafa560",
     "./storm-sky.js": "./storm-sky.js?v=518afb28434b",
-    "./storm-watch.js": "./storm-watch.js?v=58d5953919eb",
+    "./storm-watch.js": "./storm-watch.js?v=d7092e377ecd",
     "./story-contacts.js": "./story-contacts.js?v=8f268c583c69",
     "./story-map.js": "./story-map.js?v=4f47ef9634cf",
     "./story-voices.js": "./story-voices.js?v=80b5885563eb",
@@ -198,9 +199,9 @@
     "./venue-fittings.js": "./venue-fittings.js?v=ba1d499b3854",
     "./venue-map-controls.js": "./venue-map-controls.js?v=51c4fb0e7f29",
     "./venue-routes.js": "./venue-routes.js?v=99254f56ac6c",
-    "./venue-sites.js": "./venue-sites.js?v=6d5704ef1a39",
+    "./venue-sites.js": "./venue-sites.js?v=7bf036741051",
     "./venue-symbols.js": "./venue-symbols.js?v=acc0567485d1",
-    "./venue-visit.js": "./venue-visit.js?v=638c04c52f87",
+    "./venue-visit.js": "./venue-visit.js?v=bad2307e912f",
     "./walkable-world.js": "./walkable-world.js?v=27f7f917a2a6",
     "./weather-audio.js": "./weather-audio.js?v=561607bbb5e7",
     "./weather-effects.js": "./weather-effects.js?v=e831bb8f4863",
@@ -221,7 +222,7 @@
     "./wildlife-species.js": "./wildlife-species.js?v=9b0e48e083ad",
     "./wildlife-trails.js": "./wildlife-trails.js?v=489c11edf7c1",
     "./wildlife-venues.js": "./wildlife-venues.js?v=c8b75e2a6919",
-    "./world-campus-data.js": "./world-campus-data.js?v=b6040cba750c",
+    "./world-campus-data.js": "./world-campus-data.js?v=cabb65fbf1a4",
     "./world-campus-exterior.js": "./world-campus-exterior.js?v=6f95900ecf47",
     "./world-campus-survey.js": "./world-campus-survey.js?v=c8aa5167db65",
     "./world-campus.js": "./world-campus.js?v=ce54835c439f",
@@ -229,4 +230,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=93fbf798db35"></script></body></html>
+<script type="module" src="./main.js?v=e4b17a5f3e21"></script></body></html>

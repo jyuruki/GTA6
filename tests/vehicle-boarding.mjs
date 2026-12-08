@@ -1,3 +1,4 @@
+import {progressSaveKey} from '../save-slots.js';
 import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,7 +64,7 @@ test('a mid-takeover save resumes the door and both actors without charging the 
     for(let i=0;i<65;i++)first.update(1/60);
     const angle=v.boarding.doorAngle,t=v.boarding.elapsed;
     assert(angle>.95&&!v.boarding.inSeat);first.save();
-    const before=JSON.parse(memory.get('leonida-drive.state.1'));first.destroy();first=null;
+    const before=JSON.parse(memory.get(progressSaveKey));first.destroy();first=null;
     second=createGame(state);second.start('free');
     const restored=second.cars.find(c=>c.boarding);
     assert(restored);assert(Math.abs(restored.boarding.elapsed-t)<1e-6);

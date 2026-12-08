@@ -1,3 +1,4 @@
+import {progressSaveKey} from '../save-slots.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildStateWorld} from '../state-world.js';
@@ -15,13 +16,13 @@ function drive(g,p){Object.assign(g.vehicle,{x:p.x,z:p.z,speed:0,lateral:0});wal
 function out(g){if(g.vehicle){g.vehicle.speed=0;g.act('interact');finishVehicleTransition(g);assert.equal(g.vehicle,null)}}
 function board(g,p){walk(g,p);g.act('interact');finishVehicleTransition(g);assert.ok(g.vehicle,'vehicle boarded at '+JSON.stringify([p.x,p.z]))}
 function lengths(route){return route.reduce((n,p,i)=>n+(i?Math.hypot(p.x-route[i-1].x,p.z-route[i-1].z):0),0)}
-for(const regional of [false,true])test((regional?'state':'city')+' plays every chapter route, cue and consequence from a completed older save',t=>{
+for(const regional of [false,true])test((regional?'state':'city')+' plays every chapter route, cue and consequence from a completed radio chapter',t=>{
   const w=(regional?buildStateWorld:buildWorld)(mesh),places=new Map(w.places.map(p=>[p.id,p]));
-  const spatial=createCollisionWorld(w),key=regional?'leonida-drive.state.1':'leonida-drive.campaign.3';
+  const spatial=createCollisionWorld(w),key=progressSaveKey;
   const prev=globalThis.localStorage,store=new Map();
   globalThis.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   t.after(()=>{if(prev)globalThis.localStorage=prev;else delete globalThis.localStorage});
-  const base=regional?3:9,all=campaignForWorld(regional,places);
+  const base=9,all=campaignForWorld(regional,places);
   for(const alternate of [false,true]){
     const choices={edition:alternate?'farm':'pier',galaCrew:alternate?'juniors':'dock',collection:alternate?'pier':'ridge'};
     store.set(key,JSON.stringify({v:3,...w.spawn,crew:'Lucia',style:'sport',health:100,cash:100,story:base,firstEdition:choices.edition}));

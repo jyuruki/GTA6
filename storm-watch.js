@@ -1,8 +1,9 @@
+import {progressKeys,openProgressStorage} from './save-slots.js';
 import {verticalLook,horizontalLook} from './look-controls.js';
 // The camera measures the same world-space subjects that the renderer draws.
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-const storageKey='ld-storm-watch-photos-v1';
+
 export function coastPhotos(world){
   const h=world.oceanHotel,k=world.keyLento;
   if(!h||!k)return [];
@@ -16,10 +17,11 @@ export function coastPhotos(world){
 }
 
 export function createStormWatch(world,game,ui){
+  const storage=openProgressStorage();
   const shots=coastPhotos(world),$=id=>document.getElementById(id);
   let album={},tracked='',selected=null,subject=null,heading=0,pitch=0,zoom=1,drag=null,pending=false,fresh=false;
   try{
-    const parsed=JSON.parse(localStorage.getItem(storageKey)||'{}');
+    const parsed=JSON.parse(storage.getItem(progressKeys.album)||'{}');
     for(const shot of shots){
       const entry=parsed?.photos?.[shot.id];
       if(entry&&typeof entry.image==='string'&&entry.image.startsWith('data:image/jpeg;base64,'))album[shot.id]=entry;
@@ -27,7 +29,7 @@ export function createStormWatch(world,game,ui){
     if(shots.some(p=>p.id===parsed?.tracked))tracked=parsed.tracked;
   }catch{}
   function persist(){
-    try{localStorage.setItem(storageKey,JSON.stringify({photos:album,tracked}));return true}catch{return false}
+    try{storage.setItem(progressKeys.album,JSON.stringify({photos:album,tracked}));return true}catch{return false}
   }
   const trackedShot=()=>shots.find(p=>p.id===tracked);
   const stopAllowed=()=>!game.sideActive&&(!game.vehicle||Math.abs(game.vehicle.speed)<.7);

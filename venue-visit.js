@@ -1,3 +1,4 @@
+import {progressKeys,openProgressStorage} from './save-slots.js';
 import {campusPlacement,campusPassage} from './world-campus.js';
 import {campusWalk} from './walkable-world.js';
 import {measurePassage} from './campus-passage.js';
@@ -11,8 +12,6 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 // Floor-plan previews use the same walls, stops and passages without allocating a second wing of textures.
 const planAtlas=(width,height)=>({width,height,getContext:()=>null});
-function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
-function write(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 
 // Passage starts were stored in absolute world coordinates. Only replay them
 // against the survey that created them; older layouts can still restore a
@@ -51,8 +50,11 @@ export function restoreVenuePosition(venue,place,scene,walk,saved){
 }
 
 export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null){
+  const storage=openProgressStorage();
+  function read(key){try{return JSON.parse(storage.getItem(key))}catch{return null}}
+  function write(key,value){try{storage.setItem(key,JSON.stringify(value))}catch{}}
   const campus=bridge?.building.campus||await loadCampus(venue),byId=new Map(campus.sections.map(s=>[s.id,s]));
-  const root=document.createElement('section'),tourKey='ld-campus-tour-'+venue.id;
+  const root=document.createElement('section'),tourKey=progressKeys.tour(venue.id);
   const savedTour=read(tourKey),validTour=savedTour?.layoutVersion===layoutVersion&&Number.isInteger(savedTour.i)&&savedTour.i>=0&&savedTour.i<=campus.sections.length;
   let tour=validTour?{i:savedTour.i,j:Number.isFinite(savedTour.j)?Math.max(0,Math.floor(savedTour.j)):0,metres:Number.isFinite(savedTour.metres)?Math.max(0,savedTour.metres):0,started:true,done:!!savedTour.done,active:false}:{i:0,j:0,metres:0,started:false,active:false,done:false};
   root.className='ld-room publicVenue world-visit';root.dataset.venue=venue.id;root.hidden=true;
@@ -70,7 +72,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     record.step=p.step;record.walking=p.walking;record.speed=p.speed||0;record.facing=placement.a+(p.facing??p.a);
     if(connector)record.connector={to:connector.a===section.id?connector.b:connector.a};
     if(bridge){if(persist)bridge.enter(pose,record);else bridge.sync(pose,record)}
-    if(persist)write('ld-public-room',record);
+    if(persist)write(progressKeys.publicRoom,record);
   }
   function save(){
     if(!alive||!p)return;
@@ -185,7 +187,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     if(!alive)return;if(persist)save();alive=false;arcade?.();plan.destroy();
     window.removeEventListener('resize',plan.paint);
     window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',onHide);
-    try{localStorage.removeItem('ld-public-room')}catch{}
+    try{storage.removeItem(progressKeys.publicRoom)}catch{}
     // Retain the lateral position and heading at the exit. The exterior and
     // interior share the threshold; no trip back to the parked car is implied.
     const at=placement.toWorld(p);scene.marker=null;

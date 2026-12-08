@@ -1,3 +1,4 @@
+import {progressSaveKey} from '../save-slots.js';
 import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import {createGame} from '../sim.js';
@@ -64,19 +65,10 @@ assert.equal(state.vehicle,null);
 assert(Math.hypot(state.player.x,state.player.z)<40);
 state.destroy();
 
-const district = createGame({...world, kind:'district'});
-district.start('free');
-assert(!district.travelTo('park'));
-district.save();
-assert(store.has('leonida-drive.campaign.3'));
-assert(store.has('leonida-drive.state.1'));
-district.reset();
-assert(!store.has('leonida-drive.campaign.3'));
-assert(store.has('leonida-drive.state.1'));
 const savedOnFoot = createGame(world);
 savedOnFoot.start();
 assert.equal(savedOnFoot.vehicle,null);
 assert(savedOnFoot.cars.every(car => !collision.touchesVehicle(savedOnFoot.player,.4,car)));
 savedOnFoot.reset();
-assert(!store.has('leonida-drive.state.1'));
-console.log('Regional travel, routing, traffic streaming and independent saves passed.');
+assert(!store.has(progressSaveKey));
+console.log('Regional travel, routing, traffic streaming and unified save restore passed.');

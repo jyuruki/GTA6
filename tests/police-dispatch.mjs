@@ -1,3 +1,4 @@
+import {progressSaveKey} from '../save-slots.js';
 import {finishVehicleTransition} from './helpers/vehicle-transition.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -261,7 +262,7 @@ test('every wanted level raises the dispatch limit, using the existing real patr
       const wanted=index+1,values=new Map();
       globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
       let g=createGame(w);g.start('free');g.save();g.destroy();
-      const [key,raw]=Array.from(values).find(([k])=>k.includes('campaign'));
+      const key=progressSaveKey,raw=values.get(key);
       const save=JSON.parse(raw);save.heat=wanted;save.police.lastKnown=pointOf(save);
       save.police.radio=7;save.police.elapsed=0;values.set(key,JSON.stringify(save));
       g=createGame(w);g.start('free');
@@ -285,7 +286,7 @@ test('losing sight starts a longer search at higher stars and resuming a case pr
       const values=new Map();globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
       const w=stationWorld();let g=createGame(w);g.start('free');g.act('interact');finishVehicleTransition(g);
       g.syncInterior({x:35,z:-92,y:0,a:0},{id:'concealed-room'});g.save();g.destroy();
-      const key=[...values.keys()].find(k=>k.includes('state.1')),save=JSON.parse(values.get(key));
+      const key=progressSaveKey,save=JSON.parse(values.get(key));
       save.heat=stars;Object.assign(save.police,{lastKnown:{x:2,z:-96},hadContact:true,radio:0,elapsed:26,unseen:0});values.set(key,JSON.stringify(save));
       g=createGame(w);g.start('free');
       try{

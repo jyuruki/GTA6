@@ -1,3 +1,4 @@
+import {progressSaveKey,progressKeys} from '../save-slots.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame} from '../sim.js';
@@ -94,10 +95,10 @@ test('shared story scenes reunite the leads and free roam leaves the former pass
   g.destroy();
 });
 
-test('a shared legacy weapon inventory migrates once to the saved active lead, then both ammunition counts survive switches and reload',t=>{
-  const saved=storage(t),world=buildWorld(mesh),previous='leonida-drive.loadout.1';
-  saved.set('leonida-drive.campaign.3',JSON.stringify({v:3,crew:'Jason',...world.spawn,style:null,cash:510,health:90}));
-  saved.set(previous,JSON.stringify({owned:['moreland'],equipped:'moreland',rounds:{moreland:3,sidearm:4},reserve:{moreland:15,sidearm:9}}));
+test('each lead’s ammunition survives switches and reloading the unified save',t=>{
+  const saved=storage(t),world=buildWorld(mesh);
+  saved.set(progressSaveKey,JSON.stringify({v:3,crew:'Jason',...world.spawn,style:null,cash:510,health:90}));
+  saved.set(progressKeys.loadout('Jason'),JSON.stringify({owned:['moreland'],equipped:'moreland',rounds:{moreland:3,sidearm:4},reserve:{moreland:15,sidearm:9}}));
   let g,gear;
   const reopen=()=>{
     g=createGame(world,{event(name){
@@ -110,7 +111,6 @@ test('a shared legacy weapon inventory migrates once to the saved active lead, t
   assert.equal(gear.ammo,'Moreland 850  3 / 15');assert(gear.fire());assert.equal(gear.ammo,'Moreland 850  2 / 15');
   g.act('switch');assert.equal(gear.owner,'Lucia');assert.deepEqual(gear.owned,['sidearm']);
   assert.equal(gear.ammo,'Sidearm  12 / 36');assert(gear.fire());assert.equal(gear.ammo,'Sidearm  11 / 36');
-  assert.equal(saved.get(previous+'.migrated'),'Jason');
   g.destroy();reopen();
   assert.equal(g.protagonist,'Lucia');assert.equal(gear.ammo,'Sidearm  11 / 36');
   g.act('switch');assert.equal(gear.equipped,'moreland');assert.equal(gear.ammo,'Moreland 850  2 / 15');

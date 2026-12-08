@@ -10,7 +10,6 @@
 #hud button,.control svg,#stick{touch-action:none}
 .objective{pointer-events:none}
 .launch{flex-wrap:wrap}.launch button{white-space:nowrap}
-.loadingState .launch{visibility:hidden}
 @media (orientation:portrait) and (max-width:490px){.launch{max-width:390px;gap:7px}.launch button{font-size:14px;padding:0 13px}.mapFoot{gap:7px}}
 @media (orientation:landscape) and (max-height:530px){.status{top:calc(max(var(--pad),env(safe-area-inset-top)) + 47px)}#miniBtn{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 74px)}#speedo{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 70px)}}
 .mapTools{display:flex;gap:6px}.mapTools button{font-size:1.3rem}.mapFoot>span{flex:1}

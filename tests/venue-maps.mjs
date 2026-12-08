@@ -10,7 +10,7 @@ function fullMap(w,h){return {w,h,k:Math.min((w-18)/W,(h-18)/H),cx:(bounds.minX+
 test('every entrance has a separate selectable marker on the phone radar and atlas',()=>{
   for(const [w,h,r] of [[135,145,6.6],[142,132,6.6],[167,185,6.6],[330,315,9.7],[390,160,9.7],[208,130,9.7]]){
     const v=fullMap(w,h),markers=layoutVenueMarkers(venues,v,{radius:r,player:venues[2].parking});
-    assert.equal(markers.length,16);
+    assert.equal(markers.length,17);
     for(const m of markers){
       assert.equal(hitVenue(markers,m.x,m.y),m.venue,m.venue.name);
       assert.ok(Math.abs((m.ax-w/2)/v.k+v.cx-m.venue.door.x)<1e-7);
@@ -30,8 +30,9 @@ test('each street radar leads to the surveyed door and clears the player arrow',
   for(const v of venues){
     const {x:cx,z:cz}=v.parking,w=74,h=74;
     const at=layoutVenueMarkers(venues,{cx,cz,w,h,k:w/170},{radius:7,circular:true,player:v.parking});
-    assert.equal(at.length,1);assert.equal(at[0].venue,v);
-    assert.ok(Math.hypot(at[0].x-w/2,at[0].y-h/2)>=13.5,v.name);
+    const marker=at.find(m=>m.venue===v);assert.ok(marker,v.name);
+    assert.equal(hitVenue(at,marker.x,marker.y),v);
+    assert.ok(Math.hypot(marker.x-w/2,marker.y-h/2)>=13.5,v.name);
   }
 });
 

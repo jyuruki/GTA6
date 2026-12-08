@@ -14,11 +14,11 @@ Jason’s reason to stay is the people who show up to do the work. Lucia keeps n
 
 | Decision already in the game | Where it is felt |
 | --- | --- |
-| The newspaper went first to the farm stand or the pier crew. | The first source of the marked photograph in *The Bent Corner*. A save from the previous release can recover the farm choice from its recorded result. |
+| The newspaper went first to the farm stand or the pier crew. | The first source of the marked photograph in *The Bent Corner*. |
 | The junior orchestra or the dock chorus played the gala. | The equipment and pickup for the performance, its closing conversation and the holder of the wage record in *Carbon Copy*. |
 | The hill archive or the waterfront co-op received the painted windows. | The delivery and installation, the custodian at the end of *The Floating Palace*, and the guest book the crew consults in *Return Address*. |
 
-A separate save belongs to each world. The compact city starts with the guided opening pair. The county version starts in free play. Both versions of the radio and film chapters share the same characters and choices. Future writers can change venues and driving distances to fit the map while preserving the decision.
+The statewide campaign starts with the club meeting at Jack of Hearts and the key handoff inside Bayside Apartments. The opening pair, the move into free play, the radio and film chapters, and all optional work now happen on the same road network. Use these physical addresses and the player's saved choices when returning to a location in later acts.
 
 ## Future act outline
 
