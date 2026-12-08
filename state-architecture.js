@@ -117,6 +117,19 @@ export function drawRegionalLandmark(g,site,type){
       cyl(x,5,-1.4,3.78,3.78,.2,'#95a098');cyl(x,10,-1.4,3.78,3.78,.2,'#95a098');
     }
     m.box(.4,6.5,3.3,3.8,13,3.1,'#ac997d');m.box(.4,14.1,.4,10.4,1,2.2,'#919a8e');
+  }else if(type==='packing'){
+    // Three loading doors share a raised apron below the corrugated shed roof.
+    m.box(0,.54,.02,17.5,1.08,14.8,'#a89f8c');
+    m.box(0,3.12,-.66,17.2,4.15,13.15,'#c7c4ad');
+    for(const x of [-5.48,0,5.48]){
+      m.box(x,2.45,5.95,3.85,2.74,.13,'#71877c');
+      for(let i=0;i<5;i++)m.box(x,1.43+i*.47,6.026,3.81,.08,.03,'#a4aea0');
+      for(const side of [-1,1])m.box(x+side*1.9,.82,7.47,.35,.49,.19,'#555a56');
+    }
+    for(const side of [-1,1]){
+      m.quad([-9,5.20,side*7.75],[9,5.20,side*7.75],[9,6.6,-.55],[-9,6.6,-.55],'#84988b');
+      m.tri([side*8.6,5.15,-7.22],[side*8.6,5.15,5.91],[side*8.6,6.53,-.55],'#c4c6b2');
+    }
   }else if(type==='lighthouse'){
     cyl(0,5,0,2.2,1.65,10,'#e3dbbc');cyl(0,11.0,0,1.65,1.43,2,'#aa6a52');
     cyl(0,12.6,0,2.05,2.05,.52,'#526766');cyl(0,13.65,0,1.39,1.39,1.7,'#b4d3c8');

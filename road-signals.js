@@ -31,7 +31,7 @@ export function planSignals(world){
     const wide=Math.max(...j.arms.map(a=>a.road.w));
     const crossed=j.arms.some(a=>j.arms.some(b=>Math.abs(a.dx*b.dx+a.dz*b.dz)<.68));
     if(!crossed)continue;
-    const major=j.arms.filter(a=>a.road.roadClass==='arterial'||a.road.roadClass==='highway').length;
+    const major=j.arms.filter(a=>['collector','arterial','highway'].includes(a.road.roadClass)).length;
     if(state&&!major&&j.arms.length===3)continue;
     candidates.push({j,score:10*major+j.arms.length*4+wide});
   }

@@ -114,6 +114,7 @@ function buildNetwork(world) {
     if (!length) continue;
     const e = {...r,a,b,length,index:edges.length};
     if(r.roadClass==='ramp')e.exitInfo={roadClass:'ramp',exitName:r.exitName,exitNumber:r.exitNumber,direction:r.direction};
+    if (r.streetName) e.streetInfo={streetName:r.streetName};
     edges.push(e);a.roadCount++;b.roadCount++;
     if(e.roadClass==='ramp'){a.rampCount++;b.rampCount++;}
     a.neighbors.push({node:b,edge:e}); if(!e.oneWay)b.neighbors.push({node:a,edge:e});
@@ -176,7 +177,10 @@ function buildNetwork(world) {
     if (!first.edge||!last.edge) return connectedOnly?[]:[point(from),point(to)];
     const driving=Number.isFinite(departureHeading);
     const sameEdge=first.edge===last.edge;
-    const withRoad=(p,e)=>e?.exitInfo?{...point(p),viaRoad:e.exitInfo}:point(p);
+    const withRoad=(p,e)=>{
+      const road=e?.exitInfo||e?.streetInfo;
+      return road?{...point(p),viaRoad:road}:point(p);
+    };
     const direct=[point(from),first.point,withRoad(last.point,last.edge),point(to)];
     // The driver will take a reasonable block loop in preference to turning
     // back into traffic. On a dead end, the ordinary three-point turn remains.
@@ -428,6 +432,10 @@ export function createGame(world, callbacks={}) {
     },
     get medicalCalls(){return municipal.calls},get vehicle(){return activeCar;},get recoveringFromImpact(){return !!footPerson?.duel?.rig},get boarding(){return !!boardingCar;},get protagonist(){return crew;},get otherProtagonist(){return otherLead()},get switchDestination(){return switchDestination()},get canSwitchCharacter(){return canSwitchCharacter()},get role(){return crew==='Lucia'?'Driver':'Partner';},
     get speedKmh(){return Math.round(Math.abs(player.speed)*3.6);},get district(){return building?.name||district||'Vice City';},
+    get streetName(){
+      const {edge,d}=nearestRoad;
+      return !building&&edge&&d<=edge.w/2+5?edge.streetName||'':'';
+    },
     get heat(){return Math.ceil(heatMeter);},get heatEscape(){return police.escape;},
     get policeAir(){return police.aircraft},get specialResponse(){return police.special},get policeAssigned(){return police.assigned;},get wantedState(){return police.phase;},get custodyProgress(){return police.custody},
     get canSurrender(){return canFight()&&police.canSurrender(player)},

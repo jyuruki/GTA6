@@ -10,7 +10,7 @@ A mobile browser driving game set in a fan recreation of Leonida. It runs direct
 | --- | --- |
 | Story mode | Follow six playable episodes through a compact city as Lucia and Jason. Two episodes adapt documented missions and four are original. The episode log identifies each. |
 | Between story jobs | Drive, walk, switch characters, enter vehicles, collect film rolls, and take cab fares. Optional jobs include Gone Fishing, Just a Scratch and Gear Up. |
-| Explore Leonida | Explore a poster-scale reconstruction of Leonida's coastline, islands, settlements and main roads. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. Pick up a hotel valet shift at Ocean Beach, or head down to Key Lento for two waterfront jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
+| Explore Leonida | Drive across 124.93 km² of land, from the Keys through Vice City to the northern lake and farm towns. Open the atlas and tap a road or a named destination. **Auto-drive** follows the road to your waypoint in your current car. Pick up a hotel valet shift at Ocean Beach, or head down to Key Lento for two waterfront jobs, a marina launch and a floatplane. State drive and the compact city campaign have separate local saves. |
 
 The pause menu has four choices. **Resume** returns to the action. **Map** lets you set a route. **Journal** holds jobs, the city directory, your bag, photos and player options where available. **Settings** holds sound, radio, camera and touch-look direction. Each world resumes its own local save.
 
@@ -132,11 +132,24 @@ Tap the map or minimap to open the atlas. Tap a point to drop a waypoint on the 
 
 ## Highways and city streets
 
-About 116 km of the state network have four or six lanes in total. Follow the painted lane arrows and overhead signs to take a one-way ramp at any of eight signed interchanges. The atlas shows the ramps and exit numbers when you zoom in. GPS names the exit as you approach. Traffic lights control major surface intersections, and a stop line marks where to wait.
+Explore Leonida has **124.93 km² of dry land** and **340.27 km of road centerlines**, up from 84.25 km² and 274.53 km. The largest contiguous landmass covers 108.58 km². Counting bridged islands, roads reachable from Ocean Beach serve landmasses totaling 120.43 km². The terrain survey counts dry cells at the game's native resolution. Open sea, inland water and bridge decks over water are excluded from the land totals. [Compare the two maps at the same scale](docs/state-map-expansion.webp) · [Run the survey](scripts/survey-state.mjs)
+
+The northbound approaches from Bonanza, Grayson and the Millport side join the same network. **Bayfront Row** adds numbered streets between downtown Vice City and the inlet. **Redland Exchange** has longer packing-house blocks beside the farm road. At **Cypress Square**, Palmetto Pike and Hammock Highway divide street addresses into four quadrants. Regional roads follow canal banks, serve farms and approach the lakeshore. Green intersection signs, street names on the minimap and named GPS turns help you find your way. **Map → Places → North County** shows the northern towns and roadside stops.
+
+| Drive | GPS distance |
+| --- | ---: |
+| Ocean Beach to [Cypress Square](https://jyuruki.github.io/GTA6/?map=leonida&place=cypresssquare) | 15.4 km |
+| Ocean Beach to [Lake Juniper Fishing Pier](https://jyuruki.github.io/GTA6/?map=leonida&place=juniperpier) | 18.7 km |
+| Key Lento to [Redland Packinghouse](https://jyuruki.github.io/GTA6/?map=leonida&place=packinghouse) | 22.8 km |
+| Mile Zero Air Station to [Cypress Reserve Overlook](https://jyuruki.github.io/GTA6/?map=leonida&place=cypressreserve) | 28.4 km |
+
+The street plans draw on Miami's numbered avenues and streets, Homestead's historic agricultural grid around Krome Avenue, and the Tamiami Trail's canal-side alignment. [City of Miami street ordinance](https://library.municode.com/fl/miami/codes/code_of_ordinances?nodeId=PTIITHCO_CH54STSI_ARTIVNASTNUBU_SS54-141--54-185RE) · [City of Homestead Parks Master Plan, p. 20](https://homesteadfl.gov/DocumentCenter/View/4795/2023-10-03-Homestead-Parks-Master-Plan-FULL-BOOK-reduced#page=20) · [National Park Service history of the Tamiami Trail](https://www.nps.gov/articles/tamiami-trail-next-steps.htm)
+
+About 127 km of the state network have four or six lanes in total. Follow the painted lane arrows and overhead signs to take a one-way ramp at any of eight signed interchanges. The atlas shows the ramps and exit numbers when you zoom in. GPS names the exit as you approach. Traffic lights control major surface intersections, and a stop line marks where to wait.
 
 [Drive toward Exit 41 in Port Gellhorn](https://jyuruki.github.io/GTA6/?map=leonida&place=gellhornexit) or [approach Exit 12 in Vice City](https://jyuruki.github.io/GTA6/?map=leonida&place=viceexit). Daylight changes as the world clock advances.
 
-Explore Leonida has 2,817 additional collision-enabled buildings, including street-facing shops, apartments, offices and port buildings. The campaign has 42 additional buildings. A 200-metre radius around Downtown Vice City contains 61 substantial building footprints, up from 12. Little Cuba has 67, up from 11. The new sidewalks have delivery workers and neighbors going about their routines. Distant buildings use simplified silhouettes, and close storefront details load as you approach. The public directory identifies buildings with playable interiors. [Downtown before and after](docs/city-frontages.webp)
+Explore Leonida has more than 3,900 collision-enabled street-front buildings, including street-facing shops, apartments, offices and port buildings. The campaign has 42 additional buildings. The new sidewalks have delivery workers and neighbors going about their routines. Distant buildings use simplified silhouettes, and close storefront details load as you approach. The public directory identifies buildings with playable interiors. [Downtown before and after](docs/city-frontages.webp)
 
 Pedestrians, venue visitors and vehicle occupants share an articulated human model. Up close, the models have shaped jaws and noses, layered hair, cuffs, hands and clothing folds. Their appearance follows their identity across a change of pose. [View the character models](docs/human-models.webp). Watch the different arm and knee movements as someone walks, sprints, swims or rises from the ground. Through a road car’s windows you can see the driver at the wheel and your companion in the passenger seat when they ride with you.
 
@@ -170,7 +183,7 @@ Road-car damage follows the speed lost into the obstacle. Parking taps leave the
 
 ## Map and story references
 
-State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The chart covers 14.44 × 20.14 km including offshore water. It has 71 named destinations and about 275 km of road centerlines, including ramps. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
+State drive uses the scale printed on Rockstar’s Leonida map and follows the coastline, water channels, regional land cover and settlement layout on the supplied map reference. The original northern extension brings the chart bounds to 14.44 × 24.43 km including offshore water. The atlas lists 80 destinations. Mount Kalaga has graded roads and forested ridges. Grassrivers has cypress and mangroves. The western port, inland industrial towns and the southern Keys have distinct buildings and waterfronts. The route from Key Lento to Mile Zero crosses several open channels on raised bridges. The first 910 metres of the Ocean Beach promenade have original Art Deco hotels, palms, pavement and beach furniture.
 
 The screenshot provides a plan view. Elevations, building footprints, vegetation, interiors and individual street details are reconstructions. The compact city retains the streets and staging used by the campaign. This project contains a selection of adapted and original missions and dialogue. It is an unofficial fan project.
 

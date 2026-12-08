@@ -4,6 +4,7 @@ import {lettering} from './guide-lettering.js';
 
 const districts=[
   ['downtown',1020,'office'],['bayside',740,'office'],['cuba',710,'market'],['vicemedical',440,'market'],
+  ['redlandexchange',395,'market'],['cypresssquare',445,'market'],['bayfrontrow',430,'office'],
   ['rockridge',430,'market'],['sundownzoo',370,'market'],['viceprecinct',410,'market'],['tisha',480,'market'],
   ['beach',690,'deco'],['vice',660,'deco'],['washington',630,'deco'],['bluecurrent',450,'deco'],
   ['port',630,'port'],['portline',390,'port'],['waxman',390,'deco'],['gellhorn',750,'port'],

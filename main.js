@@ -314,7 +314,8 @@ function navigation(){if(path.length<2)return '';const p=game.player;const total
    const ang1=Math.atan2(b.x-a.x,a.z-b.z),ang2=Math.atan2(c.x-b.x,b.z-c.z),turn=dir(ang1,ang2);
    if(Math.abs(turn)>.60&&run>5&&!(c.viaRoad?.roadClass==='ramp'&&run<400)){
      const way=Math.abs(turn)>2.55?'Turn around':turn>0?'Turn right':'Turn left';
-     return way+' in '+formatDistance(run)+'  ·  '+range;
+     const street=c.viaRoad?.streetName;
+     return way+' in '+formatDistance(run)+(street&&street!==r?.streetName?' onto '+street:'')+'  ·  '+range;
    }
  }
  if(total<16)return 'Destination  ·  '+range;
@@ -372,6 +373,7 @@ bindMapGestures(atlasCanvas,{
  const venue=maps.venueAt(x,y);if(venue){pinVenue(venue);return}
  const trailId=maps.trailAt(x,y);
  if(trailId){const place=world.places.find(q=>q.id===trailId);choosePin(place,place);return}
+ const place=maps.placeAt(x,y);if(place){choosePin(place,place);return}
  const q=maps.pick(x,y);
  if(q)choosePin(q);else setText('mapInstruction','Tap inside the map to place a road waypoint.');
 
@@ -810,7 +812,7 @@ function refresh(){
    message=nearJournalMarker()?journalMarker.label:game.vehicle?'Follow the route to '+journalMarker.road.name+'.':'Meet the contact at the marker.';
  }
  if(game.interior&&indoorHUD){setText('missionTitle',game.interior.name);message=indoorHUD.description}
- setText('objective',message);setText('region',game.district);setText('cash','$'+Math.round(game.cash).toLocaleString());setText('leadName',game.protagonist);$('protag').disabled=!game.canSwitchCharacter;$('protag').setAttribute('aria-label','Switch to '+game.otherProtagonist);
+ setText('objective',message);setText('region',game.streetName||game.district);setText('cash','$'+Math.round(game.cash).toLocaleString());setText('leadName',game.protagonist);$('protag').disabled=!game.canSwitchCharacter;$('protag').setAttribute('aria-label','Switch to '+game.otherProtagonist);
  const air=game.policeAir.filter(u=>['launch','enroute','orbit'].includes(u.phase)).length;
  const support=game.heat>=4?[game.specialResponse?'SWAT':'',air?'AIR '+air:''].filter(Boolean).join(' · '):'';
  setText('heat',game.heat?'★'.repeat(game.heat)+(game.custodyProgress>0?' · Arrest '+Math.round(game.custodyProgress*100)+'%':game.wantedState==='PURSUIT'?'':' · '+game.wantedState)+(support?' · '+support:''):'');$('health').style.width=clamp(game.health,0,100)+'%';

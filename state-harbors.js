@@ -2,13 +2,21 @@ import {buildKeyLentoWaterfront} from './key-lento-waterfront.js';
 // Shore infrastructure is aligned to a real water edge instead of the nearest
 // street centre. Boats use simple welded hulls with wheelhouses or outboards.
 export function buildHarbors(g,{places,terrain,nearbyRoad,landHeightAt,blocks,solids}){
-  const docks=[],areas=new Map(),cell=128;
+  const docks=[],pierPaths=[],areas=new Map(),cell=128;
   let keyLento=null;
   function index(d) {
     for(let ix=Math.floor((Math.min(d.x,d.x+d.fx*d.len)-d.w)/cell);ix<=Math.floor((Math.max(d.x,d.x+d.fx*d.len)+d.w)/cell);ix++)
       for(let iz=Math.floor((Math.min(d.z,d.z+d.fz*d.len)-d.w)/cell);iz<=Math.floor((Math.max(d.z,d.z+d.fz*d.len)+d.w)/cell);iz++){
         const key=ix+','+iz;if(!areas.has(key))areas.set(key,[]);areas.get(key).push(d);
       }
+  }
+  function onPierPath(x,z,radius=0){
+    for(const path of pierPaths){
+      const dx=x-path.x,dz=z-path.z;
+      const along=Math.max(0,Math.min(path.length,dx*path.ux+dz*path.uz));
+      if((dx-path.ux*along)**2+(dz-path.uz*along)**2<(radius+1.45)**2)return true;
+    }
+    return false;
   }
   function support(x,z){
     for(const d of areas.get(Math.floor(x/cell)+','+Math.floor(z/cell))||[]){
@@ -35,7 +43,7 @@ export function buildHarbors(g,{places,terrain,nearbyRoad,landHeightAt,blocks,so
     }else box(0,.37,length*.50,.59,.84,.36,'#4d595b');
     blocks.push({x,z,a,w:width*.9,d:length*.85,h:cargo?4:2,baseY:-.62});
   }
-  for(const [id,industrial] of [['gellhornquay',true],['draper',true],['keyquay',false],['marina',false],['waningwater',false],['marshlanding',false],['gellhorn',true]]){
+  for(const [id,industrial] of [['gellhornquay',true],['draper',true],['keyquay',false],['marina',false],['waningwater',false],['marshlanding',false],['gellhorn',true],['eastbasin',false],['juniperpier',false]]){
     const p=places.find(v=>v.id===id);if(!p)continue;
     let best=null;
     for(let i=0;i<48;i++){
@@ -53,6 +61,15 @@ export function buildHarbors(g,{places,terrain,nearbyRoad,landHeightAt,blocks,so
     const {x,z,fx,fz}=best,rx=-fz,rz=fx,len=industrial?44:27,w=industrial?8:3.7,y=industrial?.81:.60;
     const d={x,z,fx,fz,rx,rz,len,w,y,id};docks.push(d);
     index(d);
+    if(id==='eastbasin'||id==='juniperpier'){
+      const dx=x-p.x,dz=z-p.z,length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length;
+      pierPaths.push({x:p.x,z:p.z,length,ux,uz});
+      const shoulder=(end,side)=>{
+        const xx=(end?x:p.x)-uz*side*1.45,zz=(end?z:p.z)+ux*side*1.45;
+        return [xx,landHeightAt(xx,zz)+.006,zz];
+      };
+      g.quad(shoulder(false,-1),shoulder(false,1),shoulder(true,1),shoulder(true,-1),'#b6aa85');
+    }
     const point=(u,h,v)=>[x+rx*u+fx*v,h,z+rz*u+fz*v],q=(u,v)=>point(u,y*Math.min(1,v/6),v);
     for(let v=0;v<len;v+=2.6){
       const t=Math.min(len,v+2.6),col=industrial?'#a5aba2':Math.floor(v/2.6)%2?'#a68f71':'#b59c78';
@@ -106,5 +123,5 @@ export function buildHarbors(g,{places,terrain,nearbyRoad,landHeightAt,blocks,so
       if([-.44,0,.44].every(k=>terrain(at[0]+fx*k*length,at[2]+fz*k*length)==='water'))boat(at[0],at[2],a,length,beam,industrial);
     }
   }
-  return {docks,support,keyLento};
+  return {docks,support,keyLento,onPierPath};
 }

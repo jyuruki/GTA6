@@ -17,7 +17,8 @@ function profile(r){
   }else if(r.rank===1||shoreBoulevard){
     Object.assign(r,{roadClass:metro||shoreBoulevard?'arterial':'highway',lanes:2,laneWidth:3.5,medianWidth:.8,shoulder:1.05});
   }else{
-    Object.assign(r,{roadClass:r.rank===0?'highway':'local',lanes:1,laneWidth:r.rank===0?3.5:3.2,medianWidth:0,shoulder:r.rank===0?1.1:.85});
+    const roadClass=r.rank===0?(r.streetDistrict?'collector':'highway'):'local';
+    Object.assign(r,{roadClass,lanes:1,laneWidth:r.rank===0?3.5:3.2,medianWidth:0,shoulder:r.rank===0?1.1:.85});
   }
   r.w=2*(r.lanes*r.laneWidth+r.shoulder)+r.medianWidth;
 }

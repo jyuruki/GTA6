@@ -23,7 +23,8 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
   const stations=[...(world.policeStations||[]),...(world.venues||[]).filter(v=>v.type==='police')];
   const posts=[
     ...stations.map(s=>({id:s.id+'-reserve',at:s.road,door:s.door,bay:s.bays?.[0]||s.bay,station:true})),
-    ...anchors.filter(id=>places.has(id)).map(id=>({id,at:places.get(id)}))
+    ...anchors.filter(id=>places.has(id)).map(id=>({id,at:places.get(id)})),
+    ...['redlandexchange','cypresssquare'].filter(id=>places.has(id)).map(id=>({id,at:places.get(id),since:3}))
   ];
   // Garage and district-watch shifts exist before a call. In the large map,
   // urban beats also have a second street patrol so backup has a shorter drive.
@@ -100,7 +101,11 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
       v.driver='police';v.postId=post.id;v.officerCondition=saved?.officerCondition;v.policeDuty=saved?.duty||(post.station?'station':'patrol');
       if(post.station)v.stationBay=saved?.home||{...point(pose),a:pose.a};
       v.cruise=8.5+i%5;v.speed=saved?clamp(saved.speed||0,0,32):post.station?0:v.cruise;
-      const e=saved&&graph.edges[saved.edge]||graph.nearestEdge(v).edge;
+      // Splitting a street at a new junction changes old numeric edge IDs.
+      const old=saved&&graph.edges[saved.edge];
+      const coords=saved?.road;
+      const sameStreet=old&&coords&&coords[0]===old.x1&&coords[1]===old.z1&&coords[2]===old.x2&&coords[3]===old.z2;
+      const e=sameStreet?old:graph.nearestEdge(v).edge;
       v.nav=laneNav(e,v);fleet.push(v);return v;
     }
   }
@@ -111,7 +116,8 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     const list=Array.isArray(saved?.units)?saved.units:null;
     posts.forEach((post,i)=>{
       const entry=list?.find(u=>u.id===post.id);
-      if(!list||valid(entry)&&Number.isFinite(entry.a)||post.extra&&!saved?.rosterVersion)place(post,i,entry);
+      const newPost=post.since&&(saved?.rosterVersion||0)<post.since;
+      if(!list||valid(entry)&&Number.isFinite(entry.a)||newPost||post.extra&&!saved?.rosterVersion)place(post,i,entry);
     });
     air.restore(saved?.aircraft);foot.restore(saved?.foot,officers());
   }
@@ -144,8 +150,8 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
         ...Array.from(foot.roster.values()).filter(f=>f.engaged).map(f=>f.id)])]};
   }
   function snapshot(){
-    return {...caseSnapshot(),rosterVersion:2,aircraft:air.snapshot(),
-      units:officers().map(v=>({id:v.postId,...point(v),a:v.a,speed:v.speed,duty:v.policeDuty,officerCondition:v.officerCondition,passengerCondition:v.passengerCondition,home:v.stationBay,edge:v.nav?.edge.index})),
+    return {...caseSnapshot(),rosterVersion:3,aircraft:air.snapshot(),
+      units:officers().map(v=>({id:v.postId,...point(v),a:v.a,speed:v.speed,duty:v.policeDuty,officerCondition:v.officerCondition,passengerCondition:v.passengerCondition,home:v.stationBay,edge:v.nav?.edge.index,road:v.nav&&[v.nav.edge.x1,v.nav.edge.z1,v.nav.edge.x2,v.nav.edge.z2]})),
       foot:foot.snap()};
   }
   function resumeCase(saved,heat,player){

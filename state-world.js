@@ -4,6 +4,8 @@ import {buildVenueSites} from './venue-sites.js';
 import {buildOceanHotel} from './ocean-hotel.js';
 import {dressHotel} from './beach-frontage.js';
 import {installRoadside} from './roadside.js';
+import {addRegionalRoads,regionalPlaces} from './regional-highways.js';
+import {addTownStreets,townStops} from './state-town-streets.js';
 import {prepareStateRoads} from './road-network.js';
 import {paintRoadMarkings,paintExitApproach} from './road-markings.js';
 import {buildRoadbeds,roadbedHeight,paintRoadShoulders} from './state-roadbed.js';
@@ -15,14 +17,24 @@ import {summits} from './state-mountains.js';
 import {buildHarbors} from './state-harbors.js';
 import {townStyle,drawTownBuilding,drawRegionalLandmark} from './state-architecture.js';
 import {buildBridgeProfiles,deckLift,paintBridge} from './state-bridges.js';
-import {landContours, cityContours, sandContours, roadChains, supplementalPlaces, mapCoverAt} from './state-geography.js';
+import {northLandContours,northCityContours,northFieldAt} from './state-north-county.js';
+import {landContours, cityContours, sandContours, roadChains, supplementalPlaces, mapCoverAt as chartCoverAt} from './state-geography.js';
 
 const metresPerPixel=1609.344/600;
 const scaleX=5775/621*metresPerPixel,scaleZ=7900/850*metresPerPixel;
 const wx=u=>(u-310)*scaleX,wz=v=>(v-425)*scaleZ;
-const bounds={minX:wx(21),maxX:wx(600),minZ:wz(21),maxZ:wz(829)};
-const mapWidth=1158,mapHeight=1616,pixelStep=.5;
+const chartBounds={minX:wx(21),maxX:wx(600),minZ:wz(21),maxZ:wz(829)};
+const mapNorth=-151,mapSouth=829,pixelStep=.5;
+const bounds={...chartBounds,minZ:wz(mapNorth)};
+const mapWidth=1158,mapHeight=(mapSouth-mapNorth)/pixelStep;
+export const stateTerrainCell={width:scaleX*pixelStep,depth:scaleZ*pixelStep};
+const mapCoverAt=(u,v)=>northFieldAt(u,v)?'farmland':chartCoverAt(u,v);
 const mapColor=['water','grass','city','sand'];
+function atlasGrid(u,v){
+  // Retain printed A–M references south of the original chart's top row.
+  const row=Math.min(12,Math.floor((v-69.4)/64.46)+1),col=1+Math.floor((u-21)/64.46);
+  return row<0?'N'+(-row)+'-'+col:String.fromCharCode(65+row)+col;
+}
 const towns=[
   ['beach','Ocean Beach',534.9,441],['vice','Vice Beach',522,407],['downtown','Downtown Vice City',426,451],
   ['cuba','Little Cuba',405,451],['bayside','Bayside',436,397],['port','Port Vice City',479,477],
@@ -81,11 +93,11 @@ export function buildStateWorld(geometry) {
     quad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],color);
   }
   if(g.water)g.water(0,-.62,0,26000,32000,'#439da1');else sheet(0,-.62,0,26000,32000,'#439da1');
-  for(const [contours,id,height,color] of [[landContours,1,-.045,'#718865'],[cityContours,2,-.034,'#9ba784'],[sandContours,3,-.024,'#efcda1']]){
+  for(const [contours,id,height,color] of [[landContours,1,-.045,'#718865'],[northLandContours,1,-.046,'#718865'],[cityContours,2,-.034,'#9ba784'],[northCityContours,2,-.034,'#9ba784'],[sandContours,3,-.024,'#efcda1']]){
     ribbons(contours,(a,b,l0,l1,r0,r1)=>{
       quad([wx(l0),height,wz(a)],[wx(l1),height,wz(b)],[wx(r1),height,wz(b)],[wx(r0),height,wz(a)],color);
-      for(let row=Math.max(0,Math.ceil((a-21)/pixelStep-.5));row<Math.min(mapHeight,Math.ceil((b-21)/pixelStep-.5));row++){
-        const f=(21+(row+.5)*pixelStep-a)/(b-a);
+      for(let row=Math.max(0,Math.ceil((a-mapNorth)/pixelStep-.5));row<Math.min(mapHeight,Math.ceil((b-mapNorth)/pixelStep-.5));row++){
+        const f=(mapNorth+(row+.5)*pixelStep-a)/(b-a);
         const x0=Math.max(0,Math.ceil(((l0+(l1-l0)*f)-21)/pixelStep-.5));
         const x1=Math.min(mapWidth,Math.ceil(((r0+(r1-r0)*f)-21)/pixelStep-.5));
         if(x1>x0)groundRaster.fill(id,row*mapWidth+x0,row*mapWidth+x1);
@@ -96,8 +108,17 @@ export function buildStateWorld(geometry) {
     const u=Math.floor((x-bounds.minX)/(scaleX*pixelStep)),v=Math.floor((z-bounds.minZ)/(scaleZ*pixelStep));
     return u>=0&&u<mapWidth&&v>=0&&v<mapHeight?mapColor[groundRaster[u+v*mapWidth]]:'water';
   }
-  const relief=createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains);
+  const relief=createStateRelief(chartBounds,scaleX,scaleZ,terrain,g,roadChains);
   const landHeightAt=relief.heightAt;
+  // Rectangular farm parcels follow the section-line roads. Leave green
+  // headlands and drainage easements visible between neighbouring fields.
+  for(let v=-12;v<109;v+=6)for(let u=153;u<378;u+=8){
+    const corners=[[u+.3,v+.25],[u+.3,v+5.75],[u+7.7,v+5.75],[u+7.7,v+.25]];
+    if(!corners.every(([a,b])=>northFieldAt(a,b)&&terrain(wx(a),wz(b))==='grass'))continue;
+    const section=(u-153)/8+(v+12)/6;
+    const tint=['#aab17a','#bab279','#aab582','#c3b786'][section%4];
+    quad(...corners.map(([a,b])=>[wx(a),-.021,wz(b)]),tint);
+  }
   // Lay coloured forest floor, peat and fields only inside the registered
   // grass footprint, preserving the thin channel and shore boundaries.
   for(let v=125;v<640;v+=4){
@@ -136,7 +157,7 @@ export function buildStateWorld(geometry) {
   const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)||wilderness?.support(x,z)>-Infinity||harbors.support(x,z)>0||oceanHotel?.pierHeight(x,z)>0?'land':'water';
   function surface(x,z){
     if(nearbyRoad(x,z)||airstripAt(x,z,0)||oceanHotel?.pavement(x,z)||venueSites?.reserved(x,z))return 'paved';
-    if(wilderness?.near(x,z))return 'dirt';
+    if(wilderness?.near(x,z)||harbors.onPierPath(x,z))return 'dirt';
     const cover=terrain(x,z);
     if(z>=beachZ0&&z<=beachZ1&&x>spawn.x-100&&x<spawn.x+350){
       const p=beachPoint(z),east=p?(x-p.x)*Math.cos(p.a):Infinity;
@@ -167,6 +188,8 @@ export function buildStateWorld(geometry) {
       roads.push({x1,z1,x2,z2,type,rank});
     }
   }
+  addRegionalRoads(roads,wx,wz);
+  addTownStreets(roads,wx,wz);
   const {joints,interchanges}=prepareStateRoads(roads);
   for(const r of roads){
     const pad=r.w/2+49;
@@ -191,18 +214,18 @@ export function buildStateWorld(geometry) {
   }
   for(const r of roads)paintRoadMarkings(g,r,heightAt);
   for(const j of interchanges)paintExitApproach(g,j,heightAt);
-  const places=towns.map(([id,name,u,v])=>{
+  // Established destinations retain their surveyed approaches on the original network.
+  const chartRoads=roads.filter(r=>!r.streetDistrict&&!r.regionalId);
+  const places=[...towns,...regionalPlaces,...townStops].map(([id,name,u,v],i)=>{
     const target={x:wx(u),z:wz(v)};
     let best=null,edge;
-    for(const r of roads){const q=project(target,r);if(!best||q.dist<best.dist){best=q;edge=r;}}
-    const row=Math.max(0,Math.min(12,Math.floor((v-69.4)/64.46)+1));
-    return {id,name,x:best.x,z:best.z,a:Math.atan2(edge.x2-edge.x1,edge.z1-edge.z2),grid:String.fromCharCode(65+row)+(1+Math.floor((u-21)/64.46))};
+    for(const r of i<towns.length?chartRoads:roads){const q=project(target,r);if(!best||q.dist<best.dist){best=q;edge=r;}}
+    return {id,name,northCounty:i>=towns.length&&v<100,x:best.x,z:best.z,a:Math.atan2(edge.x2-edge.x1,edge.z1-edge.z2),grid:atlasGrid(u,v)};
   });
   wilderness=buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight:heightAt,nearbyRoad,solids});
   for(const trail of wilderness.trails){
     const {road}=trail,u=road.x/scaleX+310,v=road.z/scaleZ+425;
-    const grid=String.fromCharCode(65+Math.max(0,Math.min(12,Math.floor((v-69.4)/64.46)+1)))+(1+Math.floor((u-21)/64.46));
-    places.push({...road,id:trail.id,name:trail.name,grid});
+    places.push({...road,id:trail.id,name:trail.name,grid:atlasGrid(u,v)});
   }
   const peaks=summits.map(({id,name,u,v})=>{const x=wx(u),z=wz(v);return {id,name,x,z,y:landHeightAt(x,z)};});
   const harbors=buildHarbors(g,{places,terrain,nearbyRoad,landHeightAt,blocks,solids});
@@ -239,7 +262,7 @@ export function buildStateWorld(geometry) {
   // Reserve campuses before placing town buildings and trees.
   venueSites=buildVenueSites(g,blocks,solids,nearbyRoad);
   function clearSite(x,z,radius){
-    if(wilderness.near(x,z,radius+2)||venueSites?.reserved(x,z,radius)||oceanHotel?.reserved(x,z,radius)||harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
+    if(wilderness.near(x,z,radius+2)||venueSites?.reserved(x,z,radius)||oceanHotel?.reserved(x,z,radius)||harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||harbors.onPierPath(x,z,radius)||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
     const corners=[[1,0],[-1,0],[0,1],[0,-1]];
     if(corners.some(([dx,dz])=>terrain(x+dx*radius,z+dz*radius)==='water'))return false;
     return !(buildingCells.get(bin(x,z))||[]).some(b=>(x-b.x)**2+(z-b.z)**2<(b.r+radius+3)**2);
@@ -295,6 +318,7 @@ export function buildStateWorld(geometry) {
   const beachZ0=spawn.z-520,beachZ1=spawn.z+390;
   const boulevard=roads.filter(r=>r.type==='regional'&&Math.min(r.x1,r.x2)>spawn.x-20
     &&Math.max(r.x1,r.x2)<spawn.x+80&&Math.min(r.z1,r.z2)<beachZ1&&Math.max(r.z1,r.z2)>beachZ0);
+  for(const r of boulevard)r.streetName='Ocean Beach Boulevard';
   function beachPoint(z,east=0){
     const r=boulevard.find(e=>z>=Math.min(e.z1,e.z2)-.001&&z<=Math.max(e.z1,e.z2)+.001);
     if(!r)return null;
@@ -441,12 +465,25 @@ export function buildStateWorld(geometry) {
       for(let k=0;k<8;k++){const a=k*Math.PI/4,b=(k+1)*Math.PI/4;g.tri(top,[x+1.92*Math.cos(b),2.1,sz+1.92*Math.sin(b)],[x+1.92*Math.cos(a),2.1,sz+1.92*Math.sin(a)],k%2?shade:'#f4dcc2');}
     }
   }
+  const scales=places.find(p=>p.id==='canescales');
+  if(scales){
+    const {x,z}=scales,y=heightAt(x,z);
+    // An embedded weighbridge leaves the Scale House Lane through passage open.
+    sheet(x,y+.097,z,3.65,21,'#929a94');
+    for(const t of [-9,-3,3,9])sheet(x,y+.106,z+t,3.6,.13,'#666f70');
+    for(const u of [-1.87,1.87])sheet(x+u,y+.102,z,.14,21.2,'#d8bb62');
+    const booth={x:x+10,z,w:4.2,d:6.0,h:3.05,a:0,baseY:y};
+    markSite(booth.x,booth.z,4);blocks.push(booth);
+    g.box(booth.x,y+1.45,z,4.2,2.9,6,'#c7bf9c');
+    g.box(booth.x-2.12,y+1.75,z,.08,1.05,3.62,'#597b7d',0,2);
+    g.box(booth.x,y+2.99,z,4.6,.2,6.4,'#7c9185');
+  }
   const landmarks=[];
   for(const [id,type,radius,h] of [
     ['gellhornquay','gantry',12,17.5],['sugar','mill',10,15],['park','lookout',6,14.5],
     ['northlook','lookout',6,14.5],['marina','lighthouse',6,15.6],['milezeroapron','air',5.5,15.7],
     ['airportservice','air',5.5,15.7],['marsh','market',8.5,10],['capri','market',8.5,10],
-    ['draper','gantry',12,17.5]
+    ['draper','gantry',12,17.5],['cypressreserve','lookout',6,14.5],['packinghouse','packing',13,6.5]
   ]){
     const p=places.find(place=>place.id===id);if(!p)continue;
     let site;
@@ -532,11 +569,11 @@ export function buildStateWorld(geometry) {
   const stateWorld=installRoadside(g,{kind:'state',venues:venueSites.venues,venueReserved:venueSites.reserved,venuePeopleAt:venueSites.peopleAt,hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
     trails:wilderness.trails,trailAt:wilderness.at,peaks,
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
-    bridgeSections,runways,landmarks,docks:harbors.docks,keyLento:harbors.keyLento,oceanHotel,siteLights:[...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
+    bridgeSections,runways,landmarks,docks:harbors.docks,onPierPath:harbors.onPierPath,keyLento:harbors.keyLento,oceanHotel,siteLights:[...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
 
   installDistrictParking(g,stateWorld);
   return installCityFrontages(stateWorld,(x,z,r)=>{
-    if(wilderness.near(x,z,r)||airstripAt(x,z,r)||harbors.support(x,z)>0)return true;
+    if(wilderness.near(x,z,r)||airstripAt(x,z,r)||harbors.support(x,z)>0||harbors.onPierPath(x,z,r))return true;
     const beach=z>=beachZ0-r&&z<=beachZ1+r&&beachPoint(z);
     return beach&&x+r>beach.x-beach.half&&x-r<beach.x+185;
   },markSite);

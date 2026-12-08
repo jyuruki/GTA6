@@ -1,8 +1,8 @@
 // Compact gathering places beside marked destinations. All positions are in street coordinates.
 const settings={
-  cargo:new Set(['port','gellhorn','gellhornquay','draper','sugar','millport','portline','garage','wildhogapron','milezeroapron']),
-  market:new Set(['cuba','tisha','capri','hamlet','bellvillecenter','tackle','waningwater','marshlanding','raceway']),
-  view:new Set(['beach','vice','washington','waxman','penmarch','marsh','park','backcountry','lakeview','northlook','ambrosialake','watson','keys','bigpine','abisso']),
+  cargo:new Set(['packinghouse','canescales','port','gellhorn','gellhornquay','draper','sugar','millport','portline','garage','wildhogapron','milezeroapron']),
+  market:new Set(['canalmarket','cuba','tisha','capri','hamlet','bellvillecenter','tackle','waningwater','marshlanding','raceway']),
+  view:new Set(['juniperpier','cypressreserve','eastbasin','beach','vice','washington','waxman','penmarch','marsh','park','backcountry','lakeview','northlook','ambrosialake','watson','keys','bigpine','abisso']),
   travel:new Set(['airport','airportservice','wildhog','milezero','rialto','motel'])
 };
 const colors=['#708b89','#ac775c','#819a73','#b78a65','#8a7992'];

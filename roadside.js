@@ -21,8 +21,27 @@ function beam(g,a,b,width,depth,col){
   const ring=p=>[[-1,-1],[-1,1],[1,1],[1,-1]].map(([u,v])=>p.map((n,i)=>n+u*width/2*right[i]+v*depth/2*up[i]));
   const q=ring(a),r=ring(b);for(let i=0;i<4;i++)g.quad(q[i],r[i],r[(i+1)%4],q[(i+1)%4],col);
 }
+// Two perpendicular, double-sided street-name blades share a signal pole. Text
+// is drawn only on the near tile; the green silhouettes survive the distant LOD.
+function streetBlades(g,o,lod){
+  for(const [i,blade] of o.blades.entries()){
+    const {dx,dz,road}=blade;
+    const name=road.streetName.toUpperCase().replace(/STREET$/,'ST').replace(/AVENUE$/,'AVE')
+      .replace(/BOULEVARD$/,'BLVD').replace(/DRIVE$/,'DR').replace(/ROAD$/,'RD');
+    const pixel=.028,units=[...name].reduce((n,c)=>n+(c===' '?3.4:6),-1);
+    const y=o.y+2.92+i*.37,w=units*pixel+.19;
+    g.box(o.x,y,o.z,w,.34,.075,'#21624e',Math.atan2(dz,dx),30);
+    if(lod)continue;
+    for(const side of [-1,1]){
+      const point=(u,v)=>[o.x+side*(dx*u-dz*.043),y+v,o.z+side*(dz*u+dx*.043)];
+      const rect=(l,b,r,t,col)=>g.quad(point(l,b),point(r,b),point(r,t),point(l,t),col,30);
+      lettering(rect,name,-units*pixel/2,3.5*pixel,pixel,'#f4f4de');
+    }
+  }
+}
 function housing(g,o,lod){
   const {x,y,z,dx,dz,arm}=o,rx=-dz,rz=dx,a=Math.atan2(dx,-dz);
+  if(o.blades)streetBlades(g,o,lod);
   const head=o.head,stem=[x,y+5.84,z],attach=[head.x,y+5.73,head.z];
   g.cyl(x,y+2.96,z,.155,.093,5.92,'#666f75',6);
   if(!lod){g.box(x,y+.16,z,.49,.32,.49,'#b9b2a1',a);g.box(x+.15*rx,y+1.05,z+.15*rz,.32,.52,.38,'#657370',a);}
@@ -164,7 +183,7 @@ export function installRoadside(mesh,world){
     occupy(o,o.r||Math.hypot(o.w||0,o.d||0)/2);
   }
   function fits(x,z,r=0.26,allowWater=false){
-    if(world.venueReserved?.(x,z,r)||world.oceanHotel?.reserved(x,z,r))return false;
+    if(world.venueReserved?.(x,z,r)||world.oceanHotel?.reserved(x,z,r)||world.onPierPath?.(x,z,r))return false;
     if((roadIndex.get(key(x,z))||[]).some(e=>roadDistance(x,z,e)<e.w/2+r+.12))return false;
     if(!allowWater&&(world.terrain?.(x,z)||world.ground?.(x,z))==='water')return false;
     return !(occupied.get(key(x,z))||[]).some(({o,r:bound})=>{
@@ -174,7 +193,7 @@ export function installRoadside(mesh,world){
       return Math.abs(dx*cs+dz*sn)<o.w/2+r+.18&&Math.abs(dz*cs-dx*sn)<o.d/2+r+.18;
     });
   }
-  const counts={lamp:0,signal:0,shelter:0,bend:0,guide:0,tree:0,sidewalk:0,destination:0};
+  const counts={lamp:0,signal:0,streetSign:0,shelter:0,bend:0,guide:0,tree:0,sidewalk:0,destination:0};
   const lights=[...(world.siteLights||[])];
   for(const source of lights)add(lightIndex,key(source.x,source.z),source);
   function place(item,r,h,baseY){
@@ -188,7 +207,7 @@ export function installRoadside(mesh,world){
       lights.push(source);add(lightIndex,key(source.x,source.z),source);
     }
   }
-  const signals=planSignals(world);
+  const signals=planSignals(world),signedJunctions=new Set();
   for(const j of signals)for(const arm of j.arms){
     const {dx,dz,x,z,road,width}=arm,rx=-dz,rz=dx;
     // Mark the painted line at the same coordinate consumed by the traffic controller.
@@ -214,7 +233,16 @@ export function installRoadside(mesh,world){
     if(!mount)mount={x:x+rx*curb+dx*1.5,z:z+rz*curb+dz*1.5,v:1.5,wire:true};
     const y=height(x+dx*mount.v,z+dz*mount.v),head={x:x+dx*mount.v,y:y+4.76,z:z+dz*mount.v};
     arm.head=head;
-    place({...mount,dx,dz,head,arm,kind:'signal'},mount.wire?0:.14,5.9,y);
+    let blades;
+    if(!signedJunctions.has(j)&&!mount.wire&&road.streetName&&j.arms.some(a=>a.road.streetDistrict)){
+      // At an address axis, names can change across the intersection. Choose
+      // the two stretches meeting this corner so their quadrant prefixes agree.
+      const corner=j.arms.filter(b=>b.road.streetName&&(mount.x-j.x)*b.dx+(mount.z-j.z)*b.dz<0);
+      const along=corner.find(b=>Math.abs(b.dx*dx+b.dz*dz)>.8)||arm;
+      const cross=corner.find(b=>Math.abs(b.dx*dx+b.dz*dz)<.5);
+      if(cross){blades=[along,cross];signedJunctions.add(j);counts.streetSign++}
+    }
+    place({...mount,dx,dz,head,arm,blades,kind:'signal'},mount.wire?0:.14,5.9,y);
   }
   // Signs go in first so a newly generated light column cannot take their foundations.
   for(const junction of world.interchanges||[]){
@@ -234,7 +262,7 @@ export function installRoadside(mesh,world){
     if(length<30||r.roadClass==='ramp')continue;
     const dx=vx/length,dz=vz/length,rx=-dz,rz=dx,mx=(r.x1+r.x2)/2,mz=(r.z1+r.z2)/2;
     const cover=world.terrain?.(mx,mz),town=state?cover==='city':r.type==='urban'||r.type==='beach'||r.type==='port';
-    const bridge=!!r.deck||r.type==='causeway',major=['arterial','freeway','highway'].includes(r.roadClass);
+    const bridge=!!r.deck||r.type==='causeway',major=['collector','arterial','freeway','highway'].includes(r.roadClass);
     const forest=cover==='forest'||cover==='marsh';
     // Light built-up streets and bridges at street scale. Unlit rural bends
     // use reflective roadside chevrons and keep their wooded character.
