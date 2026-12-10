@@ -218,7 +218,15 @@ function apartmentScene(){
     const face=g.faces[g.faces.length-1];
     blades.push(t=>{turn(t);for(const k of [0,2])face.ctr[k]=points.reduce((n,p)=>n+p[k],0)/4});
   }
+  // A proper sleeping corner and a day-out board make the apartment a usable home.
+  B(4.05,.25,3.54,2.28,.40,2.90,'#95745f');B(4.05,.53,3.54,2.20,.21,2.82,'#eee1c6');
+  B(4.05,.68,3.90,2.22,.14,2.08,'#708e8c');B(4.05,.80,4.95,2.34,1.20,.14,'#a3836c');
+  for(const x of [3.53,4.57])B(x,.72,4.54,.86,.20,.52,'#ecd7b9');C(4.05,3.54,2.30,2.93);
+  B(1.83,1.65,5.37,1.22,.80,.06,'#806b55');B(1.83,1.65,5.32,1.08,.66,.025,'#d5bd90');
+  for(let j=0;j<3;j++)B(1.52+j*.31,1.65,5.29,.23,.44,.016,['#9cbcb0','#d8a275','#bcaac2'][j]);
   node(storyRoomMarks.apartment.x,storyRoomMarks.apartment.z,1.65,'goal','Pick up keys');node(-1.33,3.73,1.25,'music','Play a record');
+  node(2.55,3.22,1.20,'sleep','Sleep six hours');node(4.88,.80,1.30,'meal','Cook a meal · $8');
+  node(1.83,4.55,1.65,'outing','Plan a day out');
   return {...g,club:false,spawn:{x:.09,z:4.7,a:.18},bounds:[-6.57,6.57,-7.72,5.20],panorama:scenery(),animate(t){for(const spin of blades)spin(t)}};
 }
 
@@ -457,6 +465,10 @@ export function enterInterior(kind,onClose,options={}){
       reply=returning?'Collect $260':onJob?'Back to the dock':'Take the job';
       if(!onJob)options.speak?.(returning?'office-return':'office-outbound');
       return;
+    }
+    if(kind==='apartment'&&['sleep','meal','outing'].includes(n?.kind)){
+      if(!options.canRest()){announce('Finish your current job before settling in at home.');return}
+      if(n.kind==='outing')options.activities?.();else options.homeAction?.(n.kind);return;
     }
     if(n?.kind==='goal'){
       if(meeting()){sync();options.completeMeeting();return}

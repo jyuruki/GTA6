@@ -68,7 +68,7 @@ export function actorGeometry(p,detail=true){
   const chest=(slim?.204:cop||host?.247:.227)*[1,.96,1.08,.915][profile];
   const hips=(slim?.182:.177)*[.99,1.01,1.08,.99][profile];
   const outfit=cop||worker||concierge||keeper||gateAgent||medic?'uniform':lucia?'tank':jason?'overshirt':['tee','overshirt','jacket','tank'][seed%4];
-  const pivots={0:[0,hipY,0],33:[0,hipY+.08,0]};
+  const pivots={0:[0,hipY,0],33:[0,hipY+.08,0]},hands={};
   for(const s of [-1,1]){
     const hip=s<0?10:11,shin=s<0?14:15,foot=s<0?34:35;
     const X=s*.105,kz=seated?-.35:-.020,az=seated?-.36:.015,ky=seated?.45:.49;
@@ -174,7 +174,7 @@ export function actorGeometry(p,detail=true){
   }
   const headStart=1.52+base,headZ=depth-.024;
   pivots[32]=[0,headStart,headZ+.012];
-  loft([section(0,1.455+base,depth+.012,.071,.064),section(0,headStart+.067,headZ+.012,.065,.066)],skin,33);
+  loft([section(0,1.455+base,depth+.012,.061,.058),section(0,headStart+.067,headZ+.012,.058,.060)],skin,33);
   const style=lucia||concierge?'tie':host?'fade':['crop','waves','bob','part','tie'][(skinId+profile)%5];
   const cap=p.swat?null:cop?'#233948':keeper?'#847951':worker?'#52767c':jason?'#696e55':null;
   if(!p.headDestroyed)sculptHead({face,loft,tube,detail,start:headStart,z:headZ,skin,hair,slim,profile,style,cap,
@@ -232,7 +232,7 @@ export function actorGeometry(p,detail=true){
     }else if(pose==='handlebags'||pose==='carry'||pose==='helm'||pose==='line'||pose==='fish'){
       elbow=[s*.279,shoulderY-.232,depth-.058];hand=[s*(pose==='fish'?.091:.177),shoulderY-.231,depth-.344];
     }else if(seated){elbow=[s*.246,shoulderY-.259,depth+.016];hand=[s*.161,shoulderY-.365,depth-.245]}
-    pivots[bone]=shoulder;pivots[fore]=elbow;
+    pivots[bone]=shoulder;pivots[fore]=elbow;hands[s<0?'left':'right']=hand;
     const tank=outfit==='tank',sleeveEnd=mix(shoulder,elbow,.58);
     // Separate the deltoid, biceps, forearm taper and palm across the elbow joint.
     const direction=unit(elbow.map((v,i)=>v-shoulder[i])),sideAxis=unit(cross(direction,[0,0,1])),frontAxis=cross(sideAxis,direction);
@@ -259,26 +259,31 @@ export function actorGeometry(p,detail=true){
     else tube(elbow,hand,.060,.035,skin,fore);
     buildHand({hand,elbow,sign:s,closed:pose==='fists'||pose==='armed',skin,bone:fore,detail,loft,tube});
     if(s>0&&pose==='armed'){
-      const [x,y,z]=hand,weapon=p.weapon||'sidearm';
-      // Props attach to the animated palm in the mesh's resting coordinates.
+      const [x,y,z]=hand,weapon=p.weapon||'sidearm',gun=36;
+      // Weapon geometry uses its own frame; both palms follow its grip sockets.
       if(weapon==='launcher'){
-        tube([x,y+.31,z-.09],[x,y-.52,z-.09],.091,.089,'#59654f',fore,8);
-        tube([x,y-.50,z-.09],[x,y-.65,z-.09],.105,.045,'#434948',fore,8);
-        tube([x,y-.15,z-.09],[x,y-.24,z-.09],.104,.104,'#bdad77',fore,8);
+        // The tube rests above the trigger hand and extends behind the shoulder.
+        tube([x,y+.43,z-.19],[x,y-.48,z-.19],.071,.071,'#59654f',gun,8);
+        tube([x,y-.46,z-.19],[x,y-.65,z-.19],.104,.038,'#434948',gun,8);
+        tube([x,y-.04,z-.19],[x,y-.14,z-.19],.079,.079,'#bdad77',gun,8);
+        tube([x,y+.37,z-.19],[x,y+.46,z-.19],.086,.096,'#343c38',gun,8);
+        box(x,y+.005,z-.061,.048,.10,.17,'#343c38',gun);
+        box(x-.065,y-.09,z-.25,.026,.055,.065,'#3d4741',gun);
+        if(detail)box(x,y+.20,z-.116,.11,.18,.038,'#706b4e',gun);
       }else if(['moreland','carbine','marksman','compact'].includes(weapon)){
         const length={moreland:.53,carbine:.59,marksman:.73,compact:.29}[weapon];
         const accent=weapon==='moreland'?'#975d3b':weapon==='marksman'?'#a08d6a':'#4c605d';
-        box(x,y-.11,z-.057,.061,.28,.10,'#3a4144',fore);
-        tube([x,y-.19,z-.077],[x,y-length,z-.077],.033,.027,'#4b5353',fore);
-        box(x,y+.13,z-.04,.067,.19,.10,accent,fore);
-        box(x,y-.18,z+.012,.046,.075,.084,'#343b3d',fore);
-        if(weapon==='marksman')tube([x,y-.03,z-.15],[x,y-.22,z-.15],.026,.031,'#455051',fore);
+        box(x,y-.11,z-.057,.061,.28,.10,'#3a4144',gun);
+        tube([x,y-.19,z-.077],[x,y-length,z-.077],.033,.027,'#4b5353',gun);
+        box(x,y+.13,z-.04,.067,.19,.10,accent,gun);
+        box(x,y-.18,z+.012,.046,.075,.084,'#343b3d',gun);
+        if(weapon==='marksman')tube([x,y-.03,z-.15],[x,y-.22,z-.15],.026,.031,'#455051',gun);
       }else{
         const revolver=weapon==='revolver',long=weapon==='mediator';
-        box(x,y-(long?.12:.091),z-.037,.047,long?.23:.166,.052,revolver?'#85817a':'#303b40',fore);
-        box(x,y-.050,z-.006,.042,.046,.089,revolver?'#794e36':'#383a38',fore);
-        if(revolver)tube([x,y-.055,z-.036],[x,y-.11,z-.036],.048,.048,'#737777',fore);
-        if(detail)box(x,y-.139,z-.064,.023,.036,.011,'#748084',fore);
+        box(x,y-(long?.12:.091),z-.037,.047,long?.23:.166,.052,revolver?'#85817a':'#303b40',gun);
+        box(x,y-.050,z-.006,.042,.046,.089,revolver?'#794e36':'#383a38',gun);
+        if(revolver)tube([x,y-.055,z-.036],[x,y-.11,z-.036],.048,.048,'#737777',gun);
+        if(detail)box(x,y-.139,z-.064,.023,.036,.011,'#748084',gun);
       }
     }
     if(s>0&&pose==='phone'){box(hand[0]-.016,hand[1]+.021,hand[2]-.017,.02,.138,.076,'#242d37',fore)}
@@ -307,17 +312,29 @@ export function actorGeometry(p,detail=true){
     const points=Array.from({length:9},(_,i)=>[.143+.074*Math.cos(TAU*i/9),shoulderY-.245-.098*(1+Math.sin(TAU*i/9)),depth-.358-j*.012]);
     points.forEach((v,i)=>tube(v,points[(i+1)%points.length],.009,.009,'#d5bb86',0,3));
   }
+  // Adult proportions: a compact cranium and anatomical shoe last replace the
+  // oversized head and broad flat feet without increasing mesh density.
+  for(const v of vertices){
+    if(v[3]===32){v[0]*=.88;v[1]=headStart+(v[1]-headStart)*.88;v[2]=headZ+(v[2]-headZ)*.91;}
+    if(v[3]===34||v[3]===35){const pivot=pivots[v[3]];v[0]=pivot[0]+(v[0]-pivot[0])*.87;v[2]=pivot[2]+(v[2]-pivot[2])*.88;}
+  }
   const soles=vertices.filter(v=>(v[3]===34||v[3]===35)&&v[1]<.032);
   if(p.scale&&p.scale!==1){
     for(const point of [...vertices,...Object.values(pivots)])for(let j=0;j<3;j++)point[j]*=p.scale;
   }
-  const result={vertices,faces,headZ,pivots,soles,key};geometry.set(key,result);return result;
+  // Grip sockets are part of the mesh so scaled actors retain their reach.
+  const weapon=p.weapon||'sidearm',right=hands.right;pivots[36]=right.slice();
+  if(p.scale&&p.scale!==1)for(let i=0;i<3;i++)pivots[36][i]*=p.scale;
+  const socket=weapon==='launcher'?[-.025,-.025,-.112]:['moreland','carbine','marksman'].includes(weapon)?[-.015,-.10,-.025]:weapon==='compact'?[-.018,-.055,-.015]:[-.035,.025,.015];
+  const support=right.map((v,i)=>v+socket[i]);
+  if(p.scale&&p.scale!==1)for(const pt of [...Object.values(hands),support])for(let i=0;i<3;i++)pt[i]*=p.scale;
+  const result={vertices,faces,headZ,pivots,soles,key,hands,support};geometry.set(key,result);return result;
 }
 // The software renderer, indoor scenes and WebGL use the same small palette of
 // rigid joint transforms. A child receives its parent's movement before the
 // complete actor is placed on the street or in a seat.
-const order=[0,33,32,10,11,14,15,34,35,12,13,16,17];
-const parents=[null,0,33,0,0,10,11,14,15,33,33,12,13];
+const order=[0,33,32,10,11,14,15,34,35,12,13,16,17,36];
+const parents=[null,0,33,0,0,10,11,14,15,33,33,12,13,33];
 const jointIndex=Object.fromEntries(order.map((bone,i)=>[bone,i]));
 export const actorMaterial=bone=>-1-jointIndex[bone];
 const motions=new WeakMap();
@@ -358,12 +375,13 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const authored=combatPoseNames.has(pose)&&pose!=='collapse';
   const clip=authored?combatRotations(pose,t,state.clip||(state.clip=new Float32Array(combatChannelCount))):null;
   if(clip){
-    for(let i=0;i<order.length;i++){
+    for(let i=0;i<13;i++){
       const bone=order[i],base=i*3;
       // Parent indices follow the pelvis, spine, head, legs, arms hierarchy.
       joint(m,bone,parents[i],j[bone],clip[base],clip[base+1],clip[base+2],
         i===0?clip[39]:0,i===0?clip[40]:0,i===0?clip[41]:0);
     }
+    joint(m,36,33,j[36],0,0,0);
     plantFeet(mesh,m,.014);
     state.lastFallen=Math.max(0,p.fallen||0);
     return finishImpactPose(p,mesh,state);
@@ -388,14 +406,17 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const exitStep=exit?Math.sin(Math.PI*t):0,doorSide=p.doorSide||-1;
   const walking=!!p.walk&&(!actionPoses.has(pose)||aiming||carrying||melee||guard||reload)&&pose!=='sit'&&pose!=='helm';
   const swim=p.swimming?1:0,crawl=swim&&p.walk?1:0;
+  const braced=armedPoses.has(pose)&&pose!=='driveFire';
+  const launcher=p.weapon==='launcher',longGun=launcher||['moreland','carbine','marksman','compact'].includes(p.weapon);
   const run=walking&&!swim?clamp(((Math.abs(p.speed)||2)-(p.lead?5.6:1.8))/(p.lead?2.4:1.2)):0;
   const gait=walking&&!swim?(p.gaitBlend??1)*Math.min(1.38,Math.max(.72,Math.abs(p.speed||2)*.42))*(pose==='carry'?.64:aiming||guard?.55:1):0;
   const dance=pose==='dance'?1:0,breath=Math.sin(time*1.83+((p.x||0)%5));
-  const sway=gait*.035*beat+dance*.105*beat;
+  const sway=gait*(braced?.014:.026)*beat+dance*.105*beat;
+  const torsoGait=gait*(braced?.18:1);
   const rootPitch=fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
-  joint(m,0,null,j[0],rootPitch,.041*gait*beat+.13*windup-.27*jab,fall*.105+sway+.15*flinch-.13*exitStep*doorSide,
+  joint(m,0,null,j[0],rootPitch,.032*torsoGait*beat+.13*windup-.27*jab,fall*.105+sway+.15*flinch-.13*exitStep*doorSide,
     .011*gait*beat,-.371*seated-.68*fall-.22*crouch-.045*reach-weight-.017*gait*(1+Math.cos(phase*2))+impact,0);
-  joint(m,33,0,j[33],.008*breath+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn-.115*gait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55+.09*flinch);
+  joint(m,33,0,j[33],.008*breath+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn-.075*torsoGait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55+.09*flinch);
   const gaze=(pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
   joint(m,32,33,j[32],.021*breath+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
     .25*seatTurn+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall);
@@ -440,10 +461,18 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
       else{elbow+=.24*jab;upper-=.16*jab}
       if(pose==='restrain'){upper+=.48;elbow-=.9;inward=sign*.22}
     }
-    if(carrying){upper+=side?.57:.83;elbow+=side?.8:.64;inward=side?-.31:.48}
+    if(carrying){
+      // Carrying locks the upper body around the weapon; the legs still stride.
+      upper=side?(launcher?.30:longGun?.44:.52):.74;
+      elbow=side?(launcher?1.26:longGun?.94:.89):.68;
+      inward=side?(launcher?-.10:-.28):.42;spread=sign*.025;
+    }
     if(aiming||reload){
-      upper-=.8*(-stride*(.46+.24*run));
-      upper+=(side?1.31:1.08)+.77*aimPitch;elbow+=side?.29:.58;inward=side?-.31:.48;
+      // Separate lower-body locomotion from the stable aim layer. Launchers
+      // stay against the shoulder; rifles use a tucked firing elbow.
+      upper=(side?(launcher?.43:longGun?.73:1.31):1.08)+.77*aimPitch;
+      elbow=side?(launcher?1.13:longGun?.85:.325):.615;
+      inward=side?(launcher?-.10:longGun?-.20:-.31):.48;spread=sign*.025;
       upper+=recoil*.15-load*(side?.23:.68);elbow+=recoil*.09+load*(side?.72:1.12);
       spread+=sign*(.024+.13*load);
     }
@@ -465,12 +494,63 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
     joint(m,12+side,33,j[12+side],upper,inward,spread);
     joint(m,16+side,12+side,j[16+side],elbow,sign*.16*seated,0);
   }
+  joint(m,36,33,j[36],0,0,0);
+  if((braced||carShot)&&!p.swimming)constrainWeaponRig(mesh,m,p,{load,recoil,aimPitch,carShot,seatTurn,carrying,longGun,launcher});
   // Plant the supporting shoe as the opposite knee lifts, including during
   // a kneel or recovery. The vehicle sets the seated footwell height itself.
   if((walking&&!swim)||reach>1e-5||fall>1e-5||crouch>1e-5||weight||flinch){
     plantFeet(mesh,m,walking?.024:.014);
   }
   return finishImpactPose(p,mesh,state);
+}
+// Solve the support arm against the actual moving weapon socket. Both renderers
+// receive these same matrices. No per-frame geometry or extra draw call is needed.
+function constrainWeaponRig(mesh,m,p,{load,recoil,aimPitch,carShot,seatTurn,carrying,longGun,launcher}){
+  const scale=p.scale||1,rest=mesh.hands.right;
+  // One independently aimed weapon frame drives both grip sockets. This keeps
+  // the barrel stable and allows each elbow to bend naturally around the grip.
+  const x=(launcher?.17:longGun?.10:.075)*scale;
+  const y=((launcher?1.225:longGun?1.27:carrying?1.18:1.35)+(longGun?.10:.25)*Math.sin(aimPitch)-load*.055)*scale;
+  const z=((launcher?-.18:longGun?-.255:carrying?-.285:-.39)*Math.cos(aimPitch*.8)+recoil*.043)*scale;
+  const pitch=(carrying?(launcher?1.57:1.20):Math.PI/2)+aimPitch*.75+recoil*.045-load*.28;
+  joint(m,36,33,rest,pitch,carShot?seatTurn*.48:0,launcher?0:-.025,x-rest[0],y-rest[1],z-rest[2]);
+  const transform=(point,bone)=>{
+    const off=jointIndex[bone]*16;
+    return point.map((_,i)=>m[off+i]*point[0]+m[off+4+i]*point[1]+m[off+8+i]*point[2]+m[off+12+i]);
+  };
+  for(const side of carShot?[1]:[0,1]){
+    const sign=side?1:-1,bone=12+side,fore=16+side;
+    const shoulder=transform(mesh.pivots[bone],33);
+    const socket=transform(side?rest:mesh.support,36);
+    const magazine=load&&!side?load:0;
+    const goal=socket.map((v,i)=>v+magazine*scale*(i===1?-.12:i===2?.06:-.025));
+    const bindShoulder=mesh.pivots[bone],bindElbow=mesh.pivots[fore],bindHand=mesh.hands[side?'right':'left'];
+    const length=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+    const upper=length(bindShoulder,bindElbow),lower=length(bindElbow,bindHand);
+    const delta=goal.map((v,i)=>v-shoulder[i]),actual=Math.hypot(...delta),axis=unit(delta);
+    const distance=Math.min(upper+lower-.001,Math.max(Math.abs(upper-lower)+.001,actual));
+    const hand=shoulder.map((v,i)=>v+axis[i]*distance);
+    const along=(upper*upper-lower*lower+distance*distance)/(2*distance),height=Math.sqrt(Math.max(0,upper*upper-along*along));
+    const elbowHint=transform([bindShoulder[0]+sign*.20*scale,bindShoulder[1]-.35*scale,bindShoulder[2]+.04*scale],33);
+    const hint=elbowHint.map((v,i)=>v-shoulder[i]),projection=hint.reduce((n,v,i)=>n+v*axis[i],0);
+    let bend=unit(hint.map((v,i)=>v-axis[i]*projection));
+    if(Math.hypot(...bend)<.01)bend=unit(cross(axis,[0,0,1]));
+    const elbow=shoulder.map((v,i)=>v+axis[i]*along+bend[i]*height);
+    segmentMatrix(m,bone,bindShoulder,bindElbow,shoulder,elbow);
+    segmentMatrix(m,fore,bindElbow,bindHand,elbow,hand);
+  }
+}
+function segmentMatrix(m,bone,a,b,targetA,targetB){
+  const from=unit(b.map((v,i)=>v-a[i])),to=unit(targetB.map((v,i)=>v-targetA[i]));
+  const v=cross(from,to),c=Math.max(-1,Math.min(1,from.reduce((n,x,i)=>n+x*to[i],0)));
+  // These arm directions never oppose exactly, but retain a safe 180° case.
+  const k=c>-.99999?1/(1+c):0,off=jointIndex[bone]*16;
+  const fallback=c<=-.99999?unit(cross(from,Math.abs(from[0])<.9?[1,0,0]:[0,1,0])):null;
+  const rotate=p=>{const q=cross(v,p),r=cross(v,q);return p.map((x,i)=>fallback?-x+2*fallback[i]*p.reduce((n,y,j)=>n+y*fallback[j],0):x+q[i]+r[i]*k);};
+  const columns=[[1,0,0],[0,1,0],[0,0,1]].map(rotate),rotated=rotate(a);
+  m.fill(0,off,off+16);
+  for(let i=0;i<3;i++){for(let j=0;j<3;j++)m[off+j*4+i]=columns[j][i];m[off+12+i]=targetA[i]-rotated[i];}
+  m[off+15]=1;
 }
 function finishImpactPose(p,mesh,state){
   const r=p.duel?.rig;

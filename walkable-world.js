@@ -109,13 +109,20 @@ export function createWalkableWorld(world){
       const result=[];
       for(const site of sites){
         const p=game.player;
-        const anchor=site.kind.threshold||site.places[0].threshold;
-        if(Math.hypot(p.x-anchor.x,p.z-anchor.z)>185){
+        // A campus can extend hundreds of metres beyond its front door. Stream
+        // against its real floorplates so the far zoo wing never vanishes inside.
+        const distances=site.places.map(place=>distanceToSection(place,p));
+        if(Math.min(...distances)>220){
           site.loaded=site.job=null;continue;
         }
-        for(const place of site.places){
-          const d=distanceToSection(place,p);
-          if(d>(site.kind.type==='zoo'?42:31))continue;
+        for(const [index,place] of site.places.entries()){
+          const d=distances[index],id=place.id||'entry';
+          const cached=site.loaded?.sections.get(id);
+          const radius=site.kind.type==='zoo'?95:site.kind.type==='aquarium'?65:31;
+          // Retain art beyond the activation boundary; repeated movement around
+          // a doorway cannot churn its meshes and texture atlases every frame.
+          if(d>170){site.loaded?.sections.delete(id);continue;}
+          if(d>radius+(cached?28:0))continue;
           if(!site.loaded){if(!(performance.now()<site.retryAt))load(site,game);continue}
           if(time<place.artRetryAt)continue;
           try{

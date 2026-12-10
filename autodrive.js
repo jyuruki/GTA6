@@ -250,6 +250,16 @@ export function createRoadTrip(route,roadAt) {
     const pathHeading=target.leg.angle;
     // On a narrow road, turn back toward a target behind us in three points.
     if(!waitingLight&&!turnOrigin&&Math.abs(turn(pathHeading-v.a))>2.0&&speed<3){
+      // Plan a collision-checked reversing arc before a fixed three-point turn.
+      // Nearby signals and parked cars often occupy the default swing radius.
+      if(maneuverTries<2){
+        const q=sample(along+Math.min(11,remaining));
+        if(clearPose(q.x,q.z,q.leg.angle)){
+          maneuverTries++;lastRecovery={x:v.x,z:v.z};
+          maneuver=createManeuver(v,{x:q.x,z:q.z,a:q.leg.angle},clearPose);
+          return {handbrake:true,status:'Planning a turn'};
+        }
+      }
       turnOrigin={x:v.x,z:v.z};reverseTurn=true;turnTime=0;turnMotion=0;turnLast={x:v.x,z:v.z};
     }
     if(turnOrigin){

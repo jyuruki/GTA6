@@ -1,4 +1,10 @@
 import {storyTakes} from './story-voices.js';
+// Individually rendered Eleven v4 stock voices replace the two opening lines.
+// Exact subtitle/speaker matching prevents an edited scene playing stale speech.
+const openingTakes={
+  'First night back and you already have us on a guest list?': {speaker:'Lucia',clip:'welcome-lucia-v4',duration:3.892245},
+  'Dre’Quan said to come around the front. Look for the club lights.': {speaker:'Jason',clip:'welcome-jason-v4',duration:3.343673}
+};
 // Offsets and durations in seconds for the original dock and opening dialogue.
 const takes={
   "At the channel buoy": [
@@ -129,6 +135,9 @@ const hotelTakes={
   ]
 };
 export function voicedLine(scene){
+  const opening=openingTakes[scene.text];
+  if(scene.title==='Welcome to Vice City'&&opening?.speaker===scene.speaker&&(!scene.direction||scene.direction.beat==='intro'))
+    return {clip:opening.clip,take:[0,opening.duration]};
   if(scene.direction){
     const take=storyTakes[scene.text];
     if(take)return {clip:take[0],take:[take[1],take[2]]};

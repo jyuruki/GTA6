@@ -5,7 +5,7 @@ import {placeAnimal,keeperApproach} from './wildlife-models.js';
 
 const tau=Math.PI*2,halfPi=Math.PI/2;
 const zooStops=[
- ['Savanna Lookout','giraffe','Watch the giraffes','The keeper shakes the browse basket. The giraffes turn and step toward the acacia rail.','#a1804e'],
+ ['Tortoise Welcome Garden','tortoise','Watch the tortoises','The keeper sets fresh greens beside the shaded shelter. The tortoises slowly approach the low viewing rail.','#a1804e'],
  ['Flamingo Lagoon','flamingo','Join the lagoon watch','Look along the waterline. The flock gathers on the sandy edge of the lagoon.','#ad796a'],
 ];
 const seaStops=[
@@ -116,7 +116,7 @@ function zooGarden(g,side,wet){
   }
 }
 function assemble(g,atlas,sea,venue){
-  const name=venue?.name||(sea?'Blue Current Aquarium':'Sundown Wildlife Park');
+  const name=venue?.name||(sea?'Vice City Oceanarium':'Sundown Wildlife Park');
   const anim=[],presentations=new Map(),stops=sea?seaStops:zooStops;
   if(sea)oceanAtrium(g,atlas,anim);
   else{
@@ -140,8 +140,8 @@ function assemble(g,atlas,sea,venue){
     if(sea)curvedTank(g,atlas,i,side,z,6.4);else zooGarden(g,side,i===1);
     const show={start:-Infinity},nodeX=side*(sea?2.45:2.2),nodeZ=z+(i?-1.20:1.25);
     g.node(nodeX,nodeZ,1.31,'exhibit',label);const node=g.nodes.at(-1);
-    Object.assign(node,{zone,message,focus:{x:side*6.45,z,y:sea?2.12:(i?1.38:3.04)}});presentations.set(node,show);
-    directory(g,atlas,side*5.45,(sea?4.95:6.45),zone,sea?'BLUE CURRENT AQUARIUM':'SUNDOWN WILDLIFE PARK',sea,accent);
+    Object.assign(node,{zone,message,focus:{x:side*6.45,z,y:sea?2.12:(i?1.38:.70)}});presentations.set(node,show);
+    directory(g,atlas,side*5.45,(sea?4.95:6.45),zone,sea?'VICE CITY OCEANARIUM':'SUNDOWN WILDLIFE PARK',sea,accent);
     const count=sea?(i?7:2):(i?6:2);
     for(let j=0;j<count;j++){
       const school=sea&&i===1;

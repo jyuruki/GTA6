@@ -3,7 +3,7 @@ import {galleryHabitat} from './aquarium-galleries.js';
 import {placeAnimal,keeperApproach} from './wildlife-models.js';
 import {regionList,speciesGuide} from './wildlife-regions.js';
 import {planTrail,reserveTrails} from './wildlife-trails.js';
-import {arch,basis,attractionDetails,habitat,panorama,paths,pavilion,publicSign,settings} from './wildlife-campus-art.js';
+import {arch,basis,attractionDetails,habitat,panorama,paths,pavilion,publicSign,settings,campusServices} from './wildlife-campus-art.js';
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const angle=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
@@ -21,9 +21,10 @@ function placeGroup(g,kind,f,side,sectionIndex,id){
   const count=groupSize[kind]||2,update=[],y=showHeight[kind]??.10;
   const perch=kind==='macaw',water=y>.40,lightMotion=['flamingo','macaw','jelly','nautilus','seahorse','horseshoe','octopus','gator','tortoise'].includes(kind);
   for(let i=0;i<count;i++){
-    const along=i===0?0:(i%2?1:-1)*(1.35+Math.floor((i-1)/2)*.65);
+    const large=['elephant','rhino','giraffe'].includes(kind);
+    const along=i===0?0:(i%2?1:-1)*((large?3.8:1.35)+Math.floor((i-1)/2)*.65);
     const small=['horseshoe','seahorse','nautilus','octopus'].includes(kind);
-    const school=kind==='sardine',base=f.at(side*((small?6.05:7.75)+(i%3)*(school?.25:small?.49:.90)),school?along*.34:along),height=y+(water?(i%3)*.34:0)+(perch?.63:0);
+    const school=kind==='sardine',base=f.at(side*((small?6.05:7.75)+(i%3)*(school?.25:small?.49:large?2.4:.90)),school?along*.34:along),height=y+(water?(i%3)*.34:0)+(perch?.63:0);
     if(perch)g.tube(base.x,0,base.z,.17,height+.04,'#887453',6);
     const site={x:base.x,z:base.z,y:height,scale:(scaling[kind]||1.07)*(1-(i%3)*.065),rx:lightMotion?0:.83,rz:lightMotion?0:1.12,
       yaw:angle(f.o,{x:base.x+f.fx*2,z:base.z+f.fz*2})+1.28,phase:id*.47+i*1.42+sectionIndex*.21,
@@ -42,9 +43,9 @@ function placeGroup(g,kind,f,side,sectionIndex,id){
 const facts={
   'Browse Basket':'Look into the woven feeder. Keepers hang leafy branches at different heights so the herd can reach up and strip the stems.',
   'Track Casting Bench':'Compare the wide, round rhino print with the two halves of the okapi hoof beside it.',
-  'Keeper Lookout':'The keeper watches the rhino and okapi from this shared rail. Both animals can be seen from the turn in the path.',
+  'Keeper Lookout':'Separate keeper gates lead to the rhino boma and shaded okapi habitat. The public viewing loop stays outside the animal holding areas.',
   'Granite Footbridge':'Look over the low rail where the gravel stream bed runs beneath the bridge.',
-  'Tortoise Nursery':'The low rail puts the rounded shells at eye level for smaller visitors. Watch for a foreleg sliding out from beneath the shell.',
+  'Savanna Conservation Station':'Separate shaded holding pens and a rear keeper lane support the broad giraffe meadow. Browse is placed at several heights and the public path stays outside the habitat.',
   'Water Gauge Landing':'The marker shows the depth at the reed edge. Look across the shallows for the family moving along the bank.',
   'Floating Fern Hide':'Pause beneath the little shade screen. The open sides give a view along the reeds without disturbing the birds.',
   'Canopy Listening Deck':'Look for butterflies drifting between the railing and the macaw perches.',
@@ -66,22 +67,24 @@ function nodeAt(g,p,name,label,message,focus){
   Object.assign(n,{zone:name,message,focus});p.name=name;return n;
 }
 function district(g,atlas,venue,region,sections,index){
-  const sea=venue.type==='aquarium',plan=planTrail(index),pal=settings(region.biome);
+  const sea=venue.type==='aquarium',plan=planTrail(index,sea),pal=settings(region.biome);
   const first=plan.tour[0],last=plan.tour.at(-1),gates=[],people=[],groups=[],presentations=new Map();
   const width=3.55;
-  paths(g,{...plan,paths:[plan.promenade]},region.biome,sea,width);
-  reserveTrails(g,{...plan,paths:[plan.promenade]},width+.28,[]);
+  paths(g,plan,region.biome,sea,width);
+  campusServices(g,atlas,plan,sea,region.biome,index);
+  reserveTrails(g,{...plan,paths:[...plan.paths,plan.tour]},width+.8,[]);
   for(const [k,{p,center,side}] of plan.stations.entries()){
     const f=basis(center,{x:center.x,z:center.z-1});
     if(k%2===0){
       const [name,kind,biome]=region.animals[k/2],[plural,y,observation]=speciesGuide[kind];
-      habitat(g,atlas,f,kind,side,biome,sea,k+index);
+      const smallTank={horseshoe:{wide:8,depth:7},seahorse:{wide:6,depth:5},eel:{wide:8,depth:7},octopus:{wide:8,depth:7},jelly:{wide:10,depth:8},nautilus:{wide:6,depth:5}};
+      habitat(g,atlas,f,kind,side,biome,sea,k+index,sea?(smallTank[kind]||plan.habitatSize):plan.habitatSize);
       publicSign(g,atlas,f,name,sea?'ANIMAL VIEWING':'HABITAT LOOKOUT',sea,settings(biome)[3],side*4.54,-4.40,1.13,2.12);
       const small=['horseshoe','seahorse','nautilus','octopus'].includes(kind),target=f.at(side*(small?6.05:7.75),.32);
       const n=nodeAt(g,p,name,'Watch the '+plural+' · '+name,observation,{...target,y:kind==='horseshoe'?.99:y});
       const cue={since:-Infinity,move:placeGroup(g,kind,f,side,index,k),p};
       groups.push(cue);presentations.set(n,cue);
-      if(sea)galleryHabitat(g,f,side,biome);
+      if(sea&&!smallTank[kind])galleryHabitat(g,f,side,biome);
       const spectator=f.at(side*2.72,3.01);
       people.push(guest(g,spectator.x,spectator.z,['#bd8c67','#709395','#93738a'][(k/2+index)%3],k+index,{side:-side,child:k===8,keeper:k===4}));
     }else{
@@ -104,12 +107,12 @@ function district(g,atlas,venue,region,sections,index){
     g.box(0,1.03,last.z-.25,6.35,.12,.20,pal[2]);g.block(0,last.z-.5,6.4,.1);
   }
   const landmarks=g.nodes.map(n=>({x:n.x,z:n.z,name:n.zone}));
-  const scene={...g,sky:sea?'aquarium':'zoo',viewDistance:39,panorama:panorama(atlas,region.biome,sea),
-    bounds:plan.bounds,walkPaths:plan.paths,tour:plan.tour,gates,landmarks,spawn:{...first,a:0},
+  const scene={...g,sky:sea?'aquarium':'zoo',viewDistance:sea?62:95,panorama:panorama(atlas,region.biome,sea),
+    bounds:plan.bounds,walkPaths:[...plan.paths,plan.tour],publicLoop:plan.publicLoop,serviceZones:plan.serviceZones,tour:plan.tour,gates,landmarks,spawn:{...first,a:0},
     present(n,t){const cue=presentations.get(n);if(cue&&Number.isFinite(t))cue.since=t;return n.message;},
     animate(t,p){
       for(const cue of groups){
-        if(p&&dist(cue.p,p)>35)continue;
+        if(p&&dist(cue.p,p)>(sea?65:95))continue;
         cue.move(t,p,t-cue.since);
       }
       for(const update of people)update(t,p);

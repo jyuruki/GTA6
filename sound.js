@@ -1,10 +1,14 @@
+import {createAudioClipCache} from './audio-clip-cache.js';
 import {createDoorFoley} from './vehicle-foley.js';
 import {venueAmbience} from './venue-ambience.js';
 import {createWeatherAudio} from './weather-audio.js';
 import {playCoast} from './coastal-audio.js';
 const stations=['Radio off','Keys FM','Vice Pulse','Gulf Nights'];
 export function createSound(){
- const voices=new Map();
+ const voices=createAudioClipCache(name=>{
+   const src=new URL('audio/'+name+'.mp3',import.meta.url);
+   return fetch(src).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b));
+ });
  let voice=null,voiceId=0,voiceLoading=false,nextAmbient=0,nextWild=0;
  function stopVoice(){
    voiceId++;voiceLoading=false;
@@ -14,22 +18,21 @@ export function createSound(){
    if(!ac||ac.state!=='running'||mute)return false;
    stopVoice();const id=voiceId;voiceLoading=true;
    try{
-     if(!voices.has(name)){
-       const src=new URL('audio/'+name+'.mp3',import.meta.url);
-       voices.set(name,fetch(src).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).catch(e=>{voices.delete(name);throw e}));
-     }
      const buffer=await voices.get(name);
      if(id!==voiceId||mute||document.hidden)return false;
-     const source=ac.createBufferSource();source.buffer=buffer;source.connect(master);voice=source;
+     const source=ac.createBufferSource();source.buffer=buffer;source.connect(dialogueBus);voice=source;
      source.onended=()=>{if(voice===source)voice=null;source.disconnect()};
      if(take)source.start(0,take[0],take[1]);else source.start();return true;
    }catch{return false}finally{if(id===voiceId)voiceLoading=false}
  }
- let doorFoley,ac,master,engine,bass,siren,sirenVolume,rotorRate,rotorGain,noiseBuffer,weatherAudio,radio=0,mute=false,next=0,step=0,nextFoot=0;
+ let doorFoley,ac,master,dialogueBus,blastBus,lastBlast=-10,blastCount=0,engine,bass,siren,sirenVolume,rotorRate,rotorGain,noiseBuffer,weatherAudio,radio=0,mute=false,next=0,step=0,nextFoot=0;
  try{mute=localStorage.getItem('ld-muted')==='1';radio=Number(localStorage.getItem('ld-radio'))||0}catch{}
  function unlock(){
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
-  if(!ac){ac=new Audio();master=ac.createGain();master.gain.value=mute?0:.42;master.connect(ac.destination);weatherAudio=createWeatherAudio(ac,master);doorFoley=createDoorFoley(ac,master);
+  if(!ac){ac=new Audio();master=ac.createGain();master.gain.value=mute?0:.42;master.connect(ac.destination);
+   dialogueBus=ac.createDynamicsCompressor();dialogueBus.threshold.value=-20;dialogueBus.knee.value=14;dialogueBus.ratio.value=2.4;dialogueBus.attack.value=.008;dialogueBus.release.value=.18;dialogueBus.connect(master);
+   blastBus=ac.createDynamicsCompressor();blastBus.threshold.value=-12;blastBus.knee.value=8;blastBus.ratio.value=6;blastBus.attack.value=.003;blastBus.release.value=.25;blastBus.connect(master);
+   weatherAudio=createWeatherAudio(ac,master);doorFoley=createDoorFoley(ac,master);
    engine=ac.createOscillator();engine.type='sawtooth';const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=192;bass=ac.createGain();bass.gain.value=.0001;engine.connect(filter);filter.connect(bass);bass.connect(master);engine.start();
    siren=ac.createOscillator();siren.type='triangle';sirenVolume=ac.createGain();sirenVolume.gain.value=.0001;siren.connect(sirenVolume);sirenVolume.connect(master);siren.start();
    const turbine=ac.createOscillator(),chop=ac.createGain(),pulse=ac.createGain();
@@ -43,6 +46,20 @@ export function createSound(){
  function tone(f,t,d,vol,type='sine'){if(!ac||!f)return;const osc=ac.createOscillator(),gain=ac.createGain();osc.type=type;osc.frequency.value=f;gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(vol,t+.015);gain.gain.exponentialRampToValueAtTime(.0001,t+d);osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+d+.02)}
  function noise(t,d,vol,frequency,type='lowpass'){
   if(!ac||!noiseBuffer)return;const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),g=ac.createGain();src.buffer=noiseBuffer;filter.type=type;filter.frequency.value=frequency;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);src.connect(filter);filter.connect(g);g.connect(master);src.start(t);src.stop(t+d)}
+ function explosion(t){
+  // Bound chain-reaction audio voices as well as visual particles.
+  if(t-lastBlast>.18){lastBlast=t;blastCount=0}if(blastCount++>=3)return;
+  const gain=1/Math.sqrt(blastCount);
+  const osc=ac.createOscillator(),body=ac.createGain();osc.type='sine';
+  osc.frequency.setValueAtTime(108,t);osc.frequency.exponentialRampToValueAtTime(34,t+.65);
+  body.gain.setValueAtTime(.0001,t);body.gain.linearRampToValueAtTime(.95*gain,t+.012);body.gain.exponentialRampToValueAtTime(.0001,t+1.15);
+  osc.connect(body);body.connect(blastBus);osc.start(t);osc.stop(t+1.2);osc.onended=()=>{osc.disconnect();body.disconnect()};
+  for(const [delay,duration,level,hz,kind] of [[0,.12,.85,2600,'highpass'],[.025,1.7,.82,650,'lowpass'],[.12,2.3,.38,180,'lowpass'],[.21,.95,.17,1600,'bandpass']]){
+    const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),volume=ac.createGain();src.buffer=noiseBuffer;src.loop=true;filter.type=kind;filter.frequency.setValueAtTime(hz,t+delay);filter.frequency.exponentialRampToValueAtTime(Math.max(60,hz*.3),t+delay+duration);
+    volume.gain.setValueAtTime(level*gain,t+delay);volume.gain.exponentialRampToValueAtTime(.0001,t+delay+duration);
+    src.connect(filter);filter.connect(volume);volume.connect(blastBus);src.start(t+delay);src.stop(t+delay+duration);src.onended=()=>{src.disconnect();filter.disconnect();volume.disconnect()};
+  }
+ }
  function effect(name){
   if(!ac||ac.state!=='running')return;const t=ac.currentTime;
   if(name==='fire'){noise(t,.14,.42,1650);tone(91,t,.13,.23,'triangle')}
@@ -50,7 +67,7 @@ export function createSound(){
   else if(name==='door-open'){if(!doorFoley?.()){noise(t,.065,.13,1300);tone(260,t+.04,.055,.065,'triangle')}}
   else if(name==='enter'||name==='exit'){noise(t,.08,.15,720);tone(72,t,.14,.13,'triangle')}
   else if(name==='swing'){noise(t,.10,.065,1350,'bandpass')}
-  else if(name==='rocket-impact'){noise(t,.32,.45,740);tone(64,t,.34,.26,'triangle')}
+  else if(name==='rocket-impact')explosion(t)
   else if(name==='stomp-impact'){
    noise(t,.10,.23,930);tone(68,t,.16,.18,'triangle');
    noise(t+.065,.11,.075,2140,'bandpass');

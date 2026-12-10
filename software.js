@@ -1,3 +1,5 @@
+import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
+import {visitRecreationProp} from './recreation-art.js';
 import {cameraRight} from './look-controls.js';
 import {ferryFilm} from './matinee-screen.js';
 import {projectRoom,textureTriangle} from './room-mesh.js';
@@ -387,6 +389,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  }
  function draw(frame){
   if(disposed||!frame.cam)return false;
+  frame={...frame,cam:explosionCamera(frame.cam,frame.sky,frame.reducedMotion)};
   const now=timeNow();if(!frame.forceRender&&lastTime>=0&&now-lastTime<29)return false;lastTime=now;
   const {cam}=frame,camPos=[cam.x,cam.y,cam.z],forward=unit([cam.tx-cam.x,cam.ty-cam.y,cam.tz-cam.z]);
   const right=cameraRight(forward,cam.viewHeading),up=cross(right,forward);
@@ -404,7 +407,18 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const tile=materialTile.data,waterClock=Math.floor((frame.time||0)*5);
   const localReach=98/Math.sqrt(1+xlim*xlim);
   const spotlights=(frame.airUnits||[]).map(u=>u.beam).filter(b=>b&&Math.hypot(b.x-cam.x,b.z-cam.z)<160);
+  const blastLight=explosionLights(frame.sky,camPos);
+  function warmBlast(color,x,y,z){
+    let power=0;
+    for(let i=0;i<8;i+=4){const strength=blastLight[i+3];if(!strength)continue;
+      const reach=strength*7,rr=(x-blastLight[i])**2+(y-blastLight[i+1])**2+(z-blastLight[i+2])**2;
+      if(rr<reach*reach)power+=Math.min(1.4,strength)*(1-rr/(reach*reach))**2;
+    }
+    if(!power)return color;
+    return px([Math.min(255,(color&255)+power*95),Math.min(255,((color>>8)&255)+power*42),Math.min(255,((color>>16)&255)+power*10)]);
+  }
   function litPixel(color,x,z){
+    if(blastLight[3]||blastLight[7])color=warmBlast(color,x,0,z);
     let amount=0;
     for(const b of spotlights){const d=((x-b.x)**2+(z-b.z)**2)/(b.r*b.r);if(d<1)amount=Math.max(amount,(1-d)**2*.59)}
     if(!amount)return color;
@@ -507,7 +521,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if(Math.abs(area2)<(mat>=40?.065:cut) || solid&&area2>0)return;
    const nd=solid?dot(n,sun):Math.abs(dot(n,sun));
    const fog=clamp(Math.floor(Math.max(0,cz-30)/(17-rain*7)),0,12);
-   const color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat);
+   let color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat),middle=points[0];
+   if(blastLight[3]||blastLight[7])color=warmBlast(color,middle[0],middle[1],middle[2]);
    const alpha=glassMaterial(mat)?.22:1;
    (alpha<1?glazing:queue).push({xy,iz,depth:depth/points3.length+depthBias,color,alpha,coverage:carCoverage,earth:(mat===36||mat===37)&&cz<110});
   }
@@ -676,7 +691,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){
-   if(!p)continue;const floor=heightAt(p.x,p.z),c=cameraPoint([p.x,floor+1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
+   if(!p)continue;
+   if(item&&['recreation-ball','fishing-float'].includes(p.type)){visitRecreationProp(p,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));continue;}
+   const floor=heightAt(p.x,p.z),c=cameraPoint([p.x,floor+1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
    if(item&&(p.type==='matinee-screen'||p.type==='hotel-case'||p.type==='dispatch-box'||p.type?.startsWith('sample-')||isExposureSet(p))){
      const si=Math.sin(p.a||0),co=Math.cos(p.a||0);
      const faces=isExposureSet(p)?exposureMesh(p.type,p.frame):p.type==='matinee-screen'?ferryFilm(p.frame):p.type==='dispatch-box'?dispatchBoxMesh(p.color):p.type==='hotel-case'?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
@@ -808,7 +825,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    ctx.restore();
   },heightAt);
   ctx.save();
-  visitWeather(frame,forward,right,up,light,(x,y,z,ux,uy,uz,vx,vy,vz,color,alpha,kind)=>{
+  const paintEffect=(x,y,z,ux,uy,uz,vx,vy,vz,color,alpha,kind)=>{
     if(alpha<.012)return;
     const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z,depth=dx*forward[0]+dy*forward[1]+dz*forward[2];
     if(depth<near)return;
@@ -826,17 +843,21 @@ export function createSoftwareRenderer(canvas,buildWorld){
       ctx.lineWidth=clamp(Math.abs(du)*1.35,.55,1.65);
       ctx.moveTo(sx-lu,sy-lv);ctx.lineTo(sx+lu,sy+lv);ctx.stroke();
     }else if(Math.abs(du*lv-dv*lu)>.001){
-      let stamp=softStamps.get(color);
+      const stampKey=kind>2.5?'fire:'+color.join(','):color;
+      let stamp=softStamps.get(stampKey);
       if(!stamp){
         stamp=docCanvas(40,40);
         const paint=stamp.getContext('2d'),fade=paint.createRadialGradient(20,20,0,20,20,20);
         const rgb=color.map(v=>Math.round(v*255)).join(',');
-        fade.addColorStop(0,'rgba('+rgb+',.91)');fade.addColorStop(.52,'rgba('+rgb+',.55)');fade.addColorStop(1,'rgba('+rgb+',0)');
-        paint.fillStyle=fade;paint.fillRect(0,0,40,40);softStamps.set(color,stamp);
+        if(kind>2.5){fade.addColorStop(0,'rgba('+rgb+',1)');fade.addColorStop(.43,'rgba('+rgb+',.95)');fade.addColorStop(.77,'rgba(226,54,5,.72)');fade.addColorStop(1,'rgba(198,26,1,0)')}
+        else{fade.addColorStop(0,'rgba('+rgb+',.91)');fade.addColorStop(.52,'rgba('+rgb+',.55)');fade.addColorStop(1,'rgba('+rgb+',0)')}
+        paint.fillStyle=fade;paint.fillRect(0,0,40,40);softStamps.set(stampKey,stamp);
       }
       ctx.setTransform(du,dv,lu,lv,sx,sy);ctx.drawImage(stamp,-1,-1,2,2);ctx.setTransform(1,0,0,1,0,0);
     }
-  });
+  };
+  visitExplosionParticles(frame.sky,camPos,right,up,paintEffect);
+  visitWeather(frame,forward,right,up,light,paintEffect);
   ctx.restore();
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;
   if(++frames%35===0){if(average>33)performanceScale=Math.max(.65,performanceScale-.10);else if(average<18)performanceScale=Math.min(1,performanceScale+.045)}

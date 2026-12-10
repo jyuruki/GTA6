@@ -13,7 +13,7 @@ export function restoreFire(saved){
   return {phase:saved.phase==='aim'&&!mark?'move':saved.phase,age:Math.min(10,Math.max(0,saved.age||0)),shots:Math.max(0,saved.shots|0),
     mark,spot:location(saved.spot)};
 }
-export function tickPoliceFire(f,dt,{stars,player,vehicle,fireLine,shoot},walk,clear){
+export function tickPoliceFire(f,dt,{stars,player,vehicle,fireLine,coverLine=fireLine,shoot},walk,clear){
   const p=f.actor,key=seed(f.id),side=key%2?1:-1;
   const fire=f.fire||={phase:'move',age:0,shots:0,mark:null,spot:null};
   const change=(phase,spot=null)=>{
@@ -30,10 +30,19 @@ export function tickPoliceFire(f,dt,{stars,player,vehicle,fireLine,shoot},walk,c
       const midway=offset(v,away,behind?3.9:1.35);
       for(const direction of [side,-side]){
         const q=offset(midway,away+direction*Math.PI/2,behind?1.0:4.4);
-        if((behind?clear(q)&&!fireLine(q,player,vehicle):open(q))&&gap(q,p)>.65)return q;
+        if((behind?clear(q)&&!coverLine(q,player,vehicle):open(q))&&gap(q,p)>.65)return q;
       }
     }
-    if(behind)return null;
+    if(behind){
+      // Probe nearby corners, pillars and walls as well as the assigned cruiser.
+      // Only sample when choosing cover, not on every animation frame.
+      const away=heading(player,p);
+      for(const radius of [2.5,4.5,6])for(const angle of [side*.8,-side*.8,side*1.5,-side*1.5,0]){
+        const q=offset(p,away+angle,radius);
+        if(clear(q)&&!coverLine(q,player,vehicle))return q;
+      }
+      return null;
+    }
     const a=heading(player,p),range=Math.min(20,Math.max(7,gap(player,p)));
     for(const angle of [side*.32,-side*.43,side*.68,0]){
       const q=offset(player,a+angle,range);
@@ -82,12 +91,15 @@ export function tickPoliceFire(f,dt,{stars,player,vehicle,fireLine,shoot},walk,c
   const tell=(fire.shots===0?1.3:.78)+(key%6)*.10;
   if(fire.age<tell)return;
   if(!fireLine(p,player,vehicle)){change('move',newMark(false));return}
+  const nextShot=fire.shots+1;
+  const opening=nextShot===1?[side,-side].map(direction=>offset(fire.mark,heading(p,player)+direction*Math.PI/2,1.2)):[];
+  const end=[...opening,fire.mark].find(mark=>fireLine(p,mark,vehicle));
+  if(!end){change('move',newMark(false));return}
   fire.shots++;
   // The opening shot misses; later shots hit only inside the committed mark.
   const hit=fire.shots>1&&gap(player,fire.mark)<(vehicle?1.65:.82);
   const damage=hit?(vehicle?3:4)+Math.max(0,stars-2):0;
   p.pose='fire';p.actionT=0;
-  const end=fire.shots===1?offset(fire.mark,heading(p,player)+side*Math.PI/2,1.2):fire.mark;
   shoot?.(p,damage,end);change('fire');
 }
 

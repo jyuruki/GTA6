@@ -17,14 +17,14 @@ function walkLine(scene,line,name){
   }
 }
 for(const type of ['zoo','aquarium']){
-  test(type+' fits all species along a compact, connected walk',()=>{
+  test(type+' provides large, connected habitats with a public loop and separate service lanes',()=>{
     const campus=wildlifeCampus({type}),entrances=new Map(),species=new Set();
     let length=0,stops=0,depth=0;
     assert.equal(campus.sections.length,3);
     for(const [i,section] of campus.sections.entries()){
       const scene=section.build(geometry(false),image),[l,r,n,s]=scene.bounds;
       const localWalk=trailDistances(scene.tour);
-      assert.ok(r-l<=38&&s-n<=44);depth+=s-n;
+      if(i)assert.ok((r-l)*(s-n) >= (type==='zoo'?24000:9000),section.id+' has room for real habitats');depth+=s-n;
       assert.equal(scene.tour.length,new Set(scene.tour.map(p=>p.x+'|'+p.z)).size);
       entrances.set(section.id,scene.gates.map(g=>g.to));
       for(const gate of scene.gates){
@@ -39,13 +39,19 @@ for(const type of ['zoo','aquarium']){
         assert.ok(stop.message.length>32&&Number.isFinite(stop.focus.y));
       }
       for(const line of scene.walkPaths)walkLine(scene,line,section.id);
-      for(const [j,p] of scene.tour.slice(1).entries())assert.ok(dist(p,scene.tour[j])<12,section.id+' unoccupied walk');
+      for(const [j,p] of scene.tour.slice(1).entries())assert.ok(dist(p,scene.tour[j])<70,section.id+' disconnected walk');
       if(i){
         const back=scene.gates.find(g=>g.to===campus.sections[i-1].id);
         assert.ok(dist(scene.tour[0],back)<.001);
         const next=campus.sections[i+1];
         if(next)assert.ok(dist(scene.tour.at(-1),scene.gates.find(g=>g.to===next.id))<.001);
-        assert.equal(scene.nodes.length,11);assert.ok(localWalk<64);
+        assert.equal(scene.nodes.length,11);assert.ok(localWalk>(type==='zoo'?230:150));
+        assert.ok(scene.publicLoop.length>10);walkLine(scene,scene.publicLoop,section.id+' complete loop');
+        assert.ok(dist(scene.publicLoop[0],scene.publicLoop.at(-1))<.001);
+        for(const zone of scene.serviceZones){
+          assert.equal(zone.access,'staff');
+          assert.equal(openFloor(scene,zone.x,zone.z),false,'guests cannot enter life support or keeper lanes');
+        }
         for(const [,kind] of section.animals)species.add(kind);
         for(const stop of scene.nodes.filter((_,j)=>j%2===0)){
           scene.animate(4,stop);const before=scene.faces.map(f=>f.ctr.slice());
@@ -66,7 +72,7 @@ for(const type of ['zoo','aquarium']){
     }
     for(const link of campus.links){assert.ok(entrances.get(link.a).includes(link.b));assert.ok(entrances.get(link.b).includes(link.a));}
     assert.equal(species.size,12,'distinct species beyond the entry exhibits');
-    assert.ok(depth<=112&&length<160);assert.equal(stops,type==='zoo'?24:27);
+    assert.ok(depth>(type==='zoo'?400:260)&&length>(type==='zoo'?500:350));assert.equal(stops,type==='zoo'?24:27);
   });
 }
 

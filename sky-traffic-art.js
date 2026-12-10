@@ -1,3 +1,4 @@
+import {visitExplosionDebris} from './explosion-effects.js';
 // One triangle stream for WebGL and Canvas. Local aircraft nose is -Z.
 function displayPlane(p,tri){
   const c=Math.cos(p.a),s=Math.sin(p.a),cr=Math.cos(p.roll),sr=Math.sin(p.roll),ct=Math.cos(p.tilt),st=Math.sin(p.tilt);
@@ -36,25 +37,10 @@ function projectile(r,tri){
     tri(rb,ra,at(-2.20,0,0),'#ffae53',4);
   }
 }
-function flare(p,tri){
-  const t=Math.min(1,p.age/(p.duration||.62)),scale=p.scale||1;
-  const at=(ang,r,y)=>[p.x+Math.cos(ang)*r*scale,p.y+y*scale,p.z+Math.sin(ang)*r*scale];
-  for(let i=0;i<9;i++){
-    const a=i*2.399+.23,ring=(.28+t*2.2)*(1+i%3*.25),lift=t*(1.5+i%4*.41),size=(1-t)*(.72+i%4*.18);
-    const top=at(a,ring,lift+size),bottom=at(a,ring,lift-size*.7);
-    const color=t<.32?i%2?'#ff9a3d':'#fff2bd':i%2?'#777779':'#575b64';
-    const mid=at(a,ring,lift);
-    for(let j=0;j<4;j++){
-      const left=j*Math.PI/2,right=(j+1)*Math.PI/2;
-      const b=[mid[0]+Math.cos(left)*size*scale,mid[1],mid[2]+Math.sin(left)*size*scale],c=[mid[0]+Math.cos(right)*size*scale,mid[1],mid[2]+Math.sin(right)*size*scale];
-      tri(top,c,b,color,t<.32?4:0);tri(bottom,b,c,color,t<.32?4:0);
-    }
-  }
-}
 export function visitSkyTraffic(scene,eye,tri){
   if(!scene)return;
   const near=p=>(p.x-eye[0])**2+(p.y-eye[1])**2+(p.z-eye[2])**2<440**2;
   for(const p of scene.planes)if(p.state!=='away'&&near(p))displayPlane(p,tri);
   for(const r of scene.rockets)if(near(r))projectile(r,tri);
-  for(const p of scene.bursts)if(near(p))flare(p,tri);
+  for(const p of scene.bursts)if(near(p))visitExplosionDebris(p,tri);
 }

@@ -78,18 +78,18 @@ export function publicSign(g,atlas,f,name,sub,sea,accent,u=0,v=0,y=2.54,w=5.3){
   for(const side of [-1,1]){
     const z=v+side*.096;
     for(let i=0;i<3;i++){const a=i/3,b=(i+1)/3,A=u+side*(a-.5)*w,B=u+side*(b-.5)*w;
-      face(g,f,[[A,y+h/2,z],[B,y+h/2,z],[B,y-h/2,z],[A,y-h/2,z]],'#ffffff',{tex:img,uv:[[a,0],[b,0],[b,1],[a,1]],emit:true,order:-.16});}
+      face(g,f,[[A,y+h/2,z],[A,y-h/2,z],[B,y-h/2,z],[B,y+h/2,z]],'#ffffff',{tex:img,uv:[[a,0],[a,1],[b,1],[b,0]],emit:true,back:true,order:-.16});}
   }
 }
 export function arch(g,atlas,f,name,sea,biome,small=false){
   const p=settings(biome),w=small?3.65:4.15,h=small?3.9:5.85;
   if(sea){
     for(const s of [-1,1]){box(g,f,s*(w+.3),h+1.72,0,.085,3.4,.085,'#707f83');box(g,f,s*(w+.3),h-.14,0,.13,.76,.37,p[3]);}
-    box(g,f,0,h+.035,0,w*2+1.08,.21,.44,p[2]);publicSign(g,atlas,f,name,'BLUE CURRENT AQUARIUM',true,p[3],0,0,h-.48,w*1.64);
+    box(g,f,0,h+.035,0,w*2+1.08,.21,.44,p[2]);publicSign(g,atlas,f,name,'VICE CITY OCEANARIUM',true,p[3],0,0,h-.48,w*1.64);
     return;
   }
   for(const s of [-1,1]){const pos=f.at(s*(w+.7),0);g.block(pos.x,pos.z,.71,.71);box(g,f,s*(w+.7),h/2,0,.60,h,.71,p[2]);box(g,f,s*(w+.7),.51,0,1.03,1.02,1.06,p[0]);}
-  box(g,f,0,h+.035,0,w*2+2.17,.31,.98,p[3]);publicSign(g,atlas,f,name,sea?'BLUE CURRENT AQUARIUM':'SUNDOWN WILDLIFE PARK',sea,p[3],0,0,h-.49,w*1.60);
+  box(g,f,0,h+.035,0,w*2+2.17,.31,.98,p[3]);publicSign(g,atlas,f,name,sea?'VICE CITY OCEANARIUM':'SUNDOWN WILDLIFE PARK',sea,p[3],0,0,h-.49,w*1.60);
 }
 function sculptureTree(g,x,z,size,biome){
   if(biome==='alpine'){
@@ -156,11 +156,15 @@ export function pavilion(g,atlas,f,name,biome,sea,index){
   }
   publicSign(g,atlas,f,name,sea?'PUBLIC GALLERY':'KEEPER STOP',sea,pal[3],u+side*.14,.84,1.20,1.78);
 }
-export function habitat(g,atlas,f,sign,side,biome,sea,index){
-  const pal=settings(biome),wide=5.40+(index%3)*.26,depth=sea?10.6:12.0,edge=4.25;
+export function habitat(g,atlas,f,sign,side,biome,sea,index,size={}){
+  const pal=settings(biome),wide=size.wide??5.40+(index%3)*.26,depth=size.depth??(sea?10.6:12.0),edge=4.25;
   const polygon=[[edge+.7,-wide],[edge,-wide*.64],[edge,wide*.63],[edge+1.3,wide],[edge+depth*.72,wide+1.25],[edge+depth,wide*.62],[edge+depth,-wide*.67],[edge+depth*.73,-wide-1.25]];
   const q=polygon.map(([u,v])=>[side*u,.075,v]);
-  face(g,f,q,sea?pal[1]:['swamp','amazon','monsoon','island','aviary'].includes(biome)?pal[3]:pal[0],shell(5));
+  face(g,f,q,sea?pal[1]:pal[0],shell(5));
+  if(!sea&&(['swamp','amazon','monsoon','aviary'].includes(biome)||sign==='elephant'||sign==='rhino')){
+    const pool=[[edge+3,-wide*.55],[edge+depth*.72,-wide*.72],[edge+depth*.86,wide*.22],[edge+depth*.47,wide*.65],[edge+3,wide*.30]];
+    face(g,f,pool.map(([u,v])=>[side*u,.09,v]),sign==='rhino'?'#887d65':'#7fa69b',shell(3));
+  }
   const glass=sea&&sign!=='penguin'&&sign!=='otter',height=glass?(biome==='ocean'||biome==='kelp'?5.8:4.7):1.12;
   if(glass){
     const img=tankLandscape(atlas,({deep:3,jelly:3,reef:1,kelp:4,estuary:4,polar:2})[biome]??0),u=side*(edge+depth-.06);
@@ -201,12 +205,20 @@ export function habitat(g,atlas,f,sign,side,biome,sea,index){
     }
   }
   for(let j=0;j<8;j++){
-    const p=f.at(side*(edge+3.4+(j%3)*1.81),Math.sin(j*1.55+index)*wide*.78);
+    const p=f.at(side*(edge+Math.min(3.4,depth*.2)+(j%3)*depth*.29),Math.sin(j*1.55+index)*wide*.78);
     if(glass){if(biome==='reef'||biome==='rescue')coral(g,p.x,p.z,.83+j%3*.38,['#cf9179','#cfa56c','#ac7c83'][j%3]);
       else if(biome==='kelp')sprig(g,p.x,p.z,2.7+(j%3)*1.02,true);
       else if(j%2===0)rock(g,p.x,p.z,1.24,.72+j%3*.25,1.09,pal[2]);else sprig(g,p.x,p.z,1.1,true);}
     else if(j%3===0&&sign!=='penguin')sculptureTree(g,p.x,p.z,1.8+.22*(j%3),biome);
     else if(j%3===1)rock(g,p.x,p.z,1.44,.80+(j%2)*.47,1.28,sign==='penguin'?'#c2d3d2':pal[2]);else sprig(g,p.x,p.z,.83);
+  }
+  if(!sea){
+    const back=side*(edge+depth*.78),v=wide*.40;
+    box(g,f,back,2.95,v,Math.min(9,depth*.3),.24,7,pal[2]);
+    for(const u of [-3,3])for(const dz of [-2.8,2.8])box(g,f,back+u,1.48,v+dz,.24,2.95,.24,pal[2]);
+    // Keeper lock and rear holding pen sit behind the guest sightline.
+    box(g,f,side*(edge+depth-.9),1.25,0,.18,2.5,5.4,pal[2]);
+    for(let z=-2.3;z<2.5;z+=.55)box(g,f,side*(edge+depth-1),1.25,z,.10,2.4,.08,'#677a6a');
   }
   if(sea&&['jelly','seahorse','nautilus'].includes(sign)){const p=f.at(side*(edge+4),wide*.61);
     ring(g,basis({x:p.x,z:p.z},{x:p.x,z:p.z+1}),0,.18,0,1.35,2.9,'rgba(136,188,200,.10)');}
@@ -268,5 +280,39 @@ export function attractionDetails(g,f,name,biome,sea,animate){
     const p=f.at(6.80,1.00);g.tube(p.x,.23,p.z,1.24,2.6,'#a38e64',9);
     g.tube(p.x,2.82,p.z,.84,.48,'#647776',9);g.tube(p.x,3.28,p.z,.24,.74,'#657777',7);
     box(g,f,5.61,1.65,1,.10,.73,1.13,'#405b66');box(g,f,5.51,1.65,1,.06,.55,.91,'#8cbdc2');
+  }
+}
+
+// Restricted service lanes run behind the exhibits, never through visitor paths.
+// Aquarium life support remains outside the wet habitat; zoo holdings have a vehicle lane.
+export function campusServices(g,atlas,plan,sea,biome,index){
+  const [left,right,north,south]=plan.bounds,pal=settings(biome),x=plan.serviceX;
+  plan.serviceZones=[];
+  for(const side of [-1,1]){
+    g.floor(side*x,0,7,south-north-8,.012,sea?'#506068':'#9a9480',{shell:true,order:14});
+    plan.serviceZones.push({x:side*x,z:0,w:7,d:south-north-8,access:'staff'});
+    for(const z of [north+18,0,south-18]){
+      const y=sea?2.3:1.8;
+      g.box(side*x,y,z,6,2*y,11,sea?'#354c58':'#7b8068');
+      g.box(side*x,2*y+.12,z,6.6,.24,11.6,pal[2]);
+      if(sea){
+        for(const offset of [-1.8,1.8])g.tube(side*x+offset,.15,z,1.1,2.8,'#849b9b',8);
+        g.box(side*x,3.1,z,4.9,.2,.25,'#bdc9b8');
+      }
+    }
+    publicSign(g,atlas,basis({x:side*x,z:south-18},{x:side*x,z:south-19}),sea?'Life support & animal care':'Keeper access',sea?'FILTRATION / QUARANTINE / STAFF ONLY':'HOLDING / FEED STORE / STAFF ONLY',sea,pal[3],0,0,3.0,5);
+    // A continuous wall separates all service doors from animal/viewing space.
+    g.wall(side*(x-3.8),sea?2.4:1.25,0,.25,sea?4.8:2.5,south-north-6,pal[2]);
+  }
+  const title=sea?(index===1?'Living Reef & Estuary':'Kelp Forest & Midnight Canyons'):(index===1?'Grasslands & Forest':'Wetlands & Flight Gardens');
+  const sub='VIEWING LOOP / REST AREA / NEXT WING';
+  publicSign(g,atlas,basis({x:0,z:south-14},{x:0,z:south-15}),title,sub,sea,pal[3],0,0,3.4,6.5);
+  // Places to rest, refill water and orient yourself at both ends of the loop.
+  for(const z of [south*.75,north*.75])for(const side of [-1,1]){
+    const u=side*5.3;
+    g.box(u,.46,z,2.5,.16,.6,sea?'#7b9b97':'#9c805b');
+    g.box(u,.84,z+.27,2.5,.5,.09,pal[2]);g.block(u,z,2.5,.66);
+    g.tube(u,.03,z+2.1,.3,1.15,'#73928b',7);
+    g.box(u,1.15,z+2.1,.55,.1,.42,'#c1c5b0');
   }
 }

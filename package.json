@@ -2,5 +2,8 @@
   "name": "leonida-drive",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/*.mjs" }
+  "scripts": {
+    "test": "node --test tests/*.mjs",
+    "release:assets": "node scripts/version-assets.mjs"
+  }
 }

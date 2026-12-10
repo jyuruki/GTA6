@@ -1,0 +1,11 @@
+import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const root=new URL('../',import.meta.url);
+const digest=name=>createHash('sha256').update(readFileSync(new URL(name,root))).digest('hex').slice(0,12);
+const imports=Object.fromEntries(readdirSync(root).filter(n=>n.endsWith('.js')).sort().map(n=>['./'+n,'./'+n+'?v='+digest(n)]));
+let html=readFileSync(new URL('index.html',root),'utf8');
+html=html.replace(/<script type="importmap">[\s\S]*?<\/script>/,'<script type="importmap">\n'+JSON.stringify({imports},null,2)+'\n</script>');
+html=html.replace(/(\.\/(?:[\w-]+)\.css)\?v=[^"\s]+/g,(_,path)=>path+'?v='+digest(path));
+html=html.replace(/src="\.\/main\.js\?v=[^"]+"/,'src="./main.js?v='+digest('main.js')+'"');
+writeFileSync(new URL('index.html',root),html);
+console.log('Versioned '+Object.keys(imports).length+' modules and stylesheet assets.');

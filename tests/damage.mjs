@@ -38,7 +38,7 @@ test('impact normals select the struck end and side at different headings',()=>{
     assert.ok(v.crush[3]>.45);
   }
 });
-test('driving into a wall crushes the front once; another run-up deepens it',()=>{
+test('a wall strike dents only the front, sustained contact does not grind it, and a second hard crash destroys the car',()=>{
   const game=roadGame({x:0,z:27,a:0},[wall]);
   const car=game.vehicle;
   drive(game,200,{throttle:1});
@@ -48,9 +48,19 @@ test('driving into a wall crushes the front once; another run-up deepens it',()=
   drive(game,90,{throttle:1});
   assert.deepEqual(car.crush,first,'holding the throttle against the wall must not grind through the body');
   drive(game,440,{brake:1});
-  drive(game,500,{throttle:1});
+  for(let i=0;i<500&&!car.destroyed;i++)game.update(dt,{throttle:1});
+  // Fatal wear invokes the explosion system, which deliberately deforms every
+  // panel into a wreck. Check that transition instead of treating it as a hit
+  // to an unrelated panel. The first crash above still verifies collision sides.
+  assert.equal(car.destroyed,true);
   assert.ok(car.crush[0]>first[0]+.10);
-  assert.deepEqual(car.crush.slice(1),[0,0,0]);
+  assert.equal(car.damaged,1);
+  assert.deepEqual(car.crush,[1,1,1,1]);
+  assert.equal(car.speed,0);
+  assert.equal(game.sky.bursts.filter(b=>b.kind==='vehicle').length,1);
+  drive(game,30,{throttle:1});
+  assert.equal(game.sky.bursts.filter(b=>b.kind==='vehicle').length,1,'a wreck cannot explode again while the accelerator is held');
+  game.destroy();
 });
 test('reversing into a wall bends the rear at attainable reverse speed',()=>{
   const game=roadGame({x:0,z:-11,a:0},[wall]);

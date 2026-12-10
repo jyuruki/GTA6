@@ -52,7 +52,7 @@ test('all public halls share short, level door-to-door connections in both direc
     const campus=await loadCampus(venue);
     assert.equal(venue.links.length,campus.links.length,venue.id);
     const farthest=Math.max(...venue.footprints.flatMap(room=>room.outline.map(p=>gap(venue.threshold,p))));
-    assert(farthest<=132,venue.id+' farthest corner '+farthest);
+    assert(farthest<=({zoo:425,aquarium:280}[venue.type]||132),venue.id+' farthest corner '+farthest);
     assert(venue.footprints.every(p=>p.floor===0));
     for(const {a:from,b:to} of campus.links){
       const a=venue.sectionsById.get(from),b=venue.sectionsById.get(to);

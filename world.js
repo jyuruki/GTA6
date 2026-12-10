@@ -1,3 +1,4 @@
+import {buildRecreationSites} from './recreation-sites.js';
 import {buildFieldSites} from './field-sites.js';
 import {installCityFrontages} from './city-frontages.js';
 import {installDistrictParking} from './municipal-parking.js';
@@ -716,8 +717,9 @@ export function buildWorld(g) {
   }
   const fieldPlaces=buildFieldSites(g,{places,roads,blocks,solids,obstacles,terrain,compact,
     landHeightAt:()=>0,markSite:(x,z)=>fixedSites.push({x,z}),clearSite:clearParcel});
-  const world=installRoadside(g,{kind:'campaign',venues:[gunshop.site],fieldSites:fieldPlaces.sites,
-    venuePeopleAt:fieldPlaces.peopleAt,venueReserved:(x,z,r)=>gunshop.site.reserved(x,z,r)||fieldPlaces.reserved(x,z,r),siteLights:gunshop.lights,policeStations:[{id:'downtown-precinct',road:{x:61,z:4},door:{x:49,z:-18},bay:{x:61,z:-4,a:-Math.PI/2}}],storyDoors:{club:{x:56,z:45.60,y:.043,a:0},apartment:{x:112,z:-57.75,y:.043,a:0}},roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
+  const recreation=buildRecreationSites(g,{places,roads,solids,obstacles:[...blocks,...solids],terrain,landHeightAt:()=>0,markSite:(x,z)=>fixedSites.push({x,z}),clearSite:clearParcel});
+  const world=installRoadside(g,{kind:'campaign',venues:[gunshop.site],fieldSites:fieldPlaces.sites,recreationSites:recreation.sites,
+    venuePeopleAt:fieldPlaces.peopleAt,venueReserved:(x,z,r)=>gunshop.site.reserved(x,z,r)||fieldPlaces.reserved(x,z,r)||recreation.reserved(x,z,r),siteLights:gunshop.lights,policeStations:[{id:'downtown-precinct',road:{x:61,z:4},door:{x:49,z:-18},bay:{x:61,z:-4,a:-Math.PI/2}}],storyDoors:{club:{x:56,z:45.60,y:.043,a:0},apartment:{x:112,z:-57.75,y:.043,a:0}},roads,blocks,solids,places,spawn:{x:285,z:90,a:0},bounds,ground,terrain,surface});
   for(const {n,r,hor,dis} of crossings){
     if(r.x1===n.x&&r.z1===n.z?r.signalAtStart:r.signalAtEnd)continue;
     for(let i=-r.w/2+1;i<r.w/2-.55;i+=1.35){

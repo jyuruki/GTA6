@@ -62,7 +62,7 @@ test('road vehicles and dispatched helicopters are hit in world order; disabled 
   assert.equal(air.disable(u),false);
 });
 
-test('Free play inventory launches through the normal simulation, consumes ammunition and damages the struck car',()=>{
+test('Free play inventory launches through the normal simulation with infinite ammunition and damages the struck car',()=>{
   const w=fixture(),g=createGame(w,{freePlay:true});
   try{
     g.start('free');g.act('interact');finishVehicleTransition(g);
@@ -71,7 +71,7 @@ test('Free play inventory launches through the normal simulation, consumes ammun
     Object.assign(car,{x:12,z:15,a:0,speed:0});Object.assign(g.player,{x:12,z:22,a:0,speed:0});
     assert(gear.fire({heading:0,pitch:0}));assert.equal(g.sky.rockets.length,1);
     for(let i=0;i<30;i++){g.update(1/60);gear.tick(1/60)}
-    assert.equal(g.sky.rockets.length,0);assert(car.damaged>.2);assert.match(gear.ammo,/0 \/ /);
+    assert.equal(g.sky.rockets.length,0);assert(car.damaged>.2);assert.match(gear.ammo,/∞/);
     assert.equal(g.sky.planes.length,2);
   }finally{g.destroy()}
 });

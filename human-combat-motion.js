@@ -66,6 +66,20 @@ install('hitBody',relaxed,[[0,{}],[.28,{pelvis:[-.25,.12,-.11],spine:[-.51,.20,-
 install('stagger',relaxed,[[0,{}],[.23,{pelvis:[.23,-.25,.19],spine:[.17,-.15,.24],head:[.30,-.42,.28],lArm:[.30,.06,-1.08],rArm:[.51,-.18,.91],lElbow:[.70,0,0],rElbow:[.47,0,0],lThigh:[.50,0,-.16],lShin:[-.91,0,0],offset:[.06,0,.07]}],
   [.61,{pelvis:[-.19,.07,-.13],spine:[-.16,.06,-.20],head:[-.11,.17,-.10],lArm:[.51,.13,-.60],rArm:[.29,-.14,.86],rThigh:[.58,0,.21],rShin:[-1.01,0,0],lThigh:[-.22,0,-.07],offset:[-.055,0,.11]}],[1,guard]]);
 
+// Recreation clips share the articulated rig, so equipped weapons are stowed
+// while the player shoots a basket or works through a bodyweight squat.
+const basketballReady={
+  lArm:[.69,.29,-.03],rArm:[.69,-.29,.03],lElbow:[1.03,0,0],rElbow:[1.03,0,0],
+  lThigh:[.08,0,-.035],rThigh:[.08,0,.035],lShin:[-.12,0,0],rShin:[-.12,0,0]
+};
+install('basketball',basketballReady,[[0,{}],
+  [.25,{pelvis:[-.08,0,0],spine:[-.05,0,0],lThigh:[.38,0,-.05],rThigh:[.38,0,.05],lShin:[-.64,0,0],rShin:[-.64,0,0],lArm:[.95,.19,-.06],rArm:[.95,-.19,.06],lElbow:[1.20,0,0],rElbow:[1.20,0,0]}],
+  [.43,{lArm:[1.50,.12,-.10],rArm:[1.50,-.12,.10],lElbow:[1.17,0,0],rElbow:[1.17,0,0],head:[.14,0,0]}],
+  [.61,{lArm:[2.47,.08,-.08],rArm:[2.54,-.08,.08],lElbow:[.15,0,0],rElbow:[.10,0,0],head:[.18,0,0],spine:[.035,0,0],lThigh:[.02,0,-.03],rThigh:[.02,0,.03],lShin:[-.03,0,0],rShin:[-.03,0,0]}],
+  [.78,{lArm:[1.92,.16,-.14],rArm:[2.35,-.08,.06],lElbow:[.38,0,0],rElbow:[.16,0,0],head:[.14,0,0]}],[1,{}]]);
+install('exercise',relaxed,[[0,{}],
+  [.5,{pelvis:[-.10,0,0],spine:[-.12,0,0],head:[.20,0,0],lThigh:[1.10,0,-.10],rThigh:[1.10,0,.10],lShin:[-1.58,0,0],rShin:[-1.58,0,0],lFoot:[.46,0,0],rFoot:[.46,0,0],lArm:[1.40,.12,-.04],rArm:[1.40,-.12,.04],lElbow:[.16,0,0],rElbow:[.16,0,0]}],[1,{}]]);
+
 // Offsets are laid out in the same order as actor-model's joint palette.
 export const combatPoseNames=new Set([...clips.keys(),'collapse']);
 export function combatRotations(name,time,out){

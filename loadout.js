@@ -62,7 +62,8 @@ export function createLoadout(game,world,notice){
   game.save();save();return true
  }
  const weapon=()=>game.vehicle?'sidearm':equipped;
- const unlimited=()=>!!game.freePlaySlot||(!game.missionActive&&game.completed>=2);
+ // Unlocking the campaign kit does not turn its saved ammunition infinite.
+ const unlimited=()=>!!game.freePlaySlot;
  let reloadWeapon=null,reloadTravel=null;
  function grantFreePlayKit(){
   if((!game.freePlaySlot&&!(game.completed>=2))||unlocked.size===weaponIds.length)return;

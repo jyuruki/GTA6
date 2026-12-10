@@ -4,7 +4,7 @@ import {displayMetres,walkTime} from './campus-network.js';
 const details={
   gunshop:'Walk inside to the staffed counter to buy ammunition or a weapon for your loadout.',
   airport:'Check in, visit the checkpoint, follow the transfer tunnel and board at B8. Both concourses offer shops, lounges and flight boards.',
-  zoo:'Watch giraffes and flamingos at the gate, then follow the outdoor paths through grasslands and wetlands.',
+  zoo:'Meet tortoises and flamingos at the gate, then explore the large grassland and wetland loops, giraffe meadow and elephant waterhole.',
   aquarium:'Walk beneath the whale mount and through the predator tunnel to the living reef and midnight canyons.',
   mall:'Browse the atrium shops, play the arcade and visit the adjoining Market Crossing.',
   hospital:'Check in with the nurse at reception and visit the adjoining imaging department.',
