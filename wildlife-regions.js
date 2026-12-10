@@ -1,8 +1,8 @@
-// Opposite banks of each short walk share one keeper stop and one viewing aisle.
+// Habitat families share connected public loops, with independent rear keeper access.
 const zoo=[
   {id:'savanna',name:'Grasslands & Forest',level:'Open-air reserve',biome:'plain',
-    animals:[['Acacia Waterhole','elephant','plain'],['Striped Plains','zebra','plain'],['Black Rhino Boma','rhino','kopje'],['Okapi Glade','okapi','forest'],['Alpine Horns','ibex','alpine'],['Giant Tortoise Range','tortoise','island']],
-    features:['Browse Basket','Track Casting Bench','Keeper Lookout','Granite Footbridge','Tortoise Nursery']},
+    animals:[['Acacia Waterhole','elephant','plain'],['Striped Plains','zebra','plain'],['Black Rhino Boma','rhino','kopje'],['Okapi Glade','okapi','forest'],['Alpine Horns','ibex','alpine'],['Giraffe Browse Meadow','giraffe','plain']],
+    features:['Browse Basket','Track Casting Bench','Keeper Lookout','Granite Footbridge','Savanna Conservation Station']},
   {id:'cypress',name:'Wetlands & Flight Gardens',level:'Open-air reserve',biome:'swamp',
     animals:[['Malayan Tapir Pool','tapir','monsoon'],['Capybara Pool','capybara','amazon'],['Otter Creek','otter','swamp'],['Scarlet Palm Roost','macaw','aviary'],['Buttonwood Rookery','pelican','aviary'],['Gator Bend','gator','swamp']],
     features:['Water Gauge Landing','Floating Fern Hide','Canopy Listening Deck','Cypress Knee Bridge','Nest Camera Hide']}

@@ -4,6 +4,12 @@
 
 A mobile browser driving game set in a fan recreation of Leonida. Open the link in Safari on iPhone, Chrome on Android or a desktop browser. Play with touch, a keyboard or a standard game controller. The game supports WebGL and a software 3D renderer. On iPhone, turn the phone sideways for a wider view.
 
+## World and gameplay overhaul
+
+The new overhaul adds steadier two-handed weapon animations, larger zoo and Oceanarium campuses, walk-in street shops, coordinated police searches, layered explosions, and off-camera cleanup. Open **Pause → Journal → Home & recreation** for basketball, fishing, workouts and the Bayside safehouse.
+
+[Changes and validation limits](docs/overhaul-validation.md) · [Map reference audit](docs/map-reference-audit.md) · [Character preview](docs/overhaul-characters.png) · [Oceanarium preview](docs/overhaul-oceanarium.png) · [Explosion preview](docs/overhaul-explosion.png)
+
 ## Where to start
 
 Choose **Start campaign** to join Lucia and Jason at Ocean Beach. All fifteen story episodes take place on the same 124.93 km² map. In *Welcome to Vice City*, drive to Jack of Hearts, walk inside to meet Dre’Quan, then pick up your apartment keys at Bayside. *Getaway Driver* starts with Raul’s call. After its payout, you can keep driving, return to the apartment, take a side job or meet the next story contact. All campaign chapters and the time spent exploring between episodes use your campaign save.
@@ -35,7 +41,7 @@ Use **Map** to set a waypoint, **Journal → Story** to find your next contact, 
 
 At a cue board, start the sequence and press the action button when the displayed card matches the requested card. A missed card comes around again. During a feature episode, the map shows both crew or destination choices. Take the marked truck back to the road if you park it for an on-foot objective. The two feature episodes save at each stage. [See the gala projection cues](docs/second-exposure.webp) · [Campaign continuity and future chapters](docs/campaign-continuity.md)
 
-The in-engine cutscenes have voiced dialogue, subtitles, camera cuts and close-ups of the objects the crew exchanges. **Next** advances one line. **Skip scene** returns control or continues into the next opening episode. The episode log records completed missions and the finale outcome. The opening uses the existing voice recording. Additional dialogue is synthesized with Kokoro. [View a campaign scene](docs/story-campaign.webp)
+The in-engine cutscenes have voiced dialogue, subtitles, camera cuts and close-ups of the objects the crew exchanges. **Next** advances one line. **Skip scene** returns control or continues into the next opening episode. The episode log records completed missions and the finale outcome. The two opening lines use newly rendered Eleven v4 stock voices, shipped as local audio. The remaining dialogue keeps its existing recordings, including Kokoro speech. [View a campaign scene](docs/story-campaign.webp)
 
 Choose **New game** from the campaign title screen or under **Pause → Settings** to restart the active save. Resetting Free play leaves campaign checkpoints intact. Sound and control preferences apply across both saves.
 
@@ -82,8 +88,8 @@ There are 48 original free-ranging animal species across woodland, marsh, prairi
 | Place | What you can do on foot | Full walking tour |
 | --- | --- | ---: |
 | [Vice City International Airport](https://jyuruki.github.io/GTA6/?place=airport) | Check in, tag a bag, present a boarding pass at TSA and follow the transfer tunnel to gate B8. Both concourses and all 16 gate lounges are open to explore. | 648 m |
-| [Sundown Wildlife Park](https://jyuruki.github.io/GTA6/?place=sundownzoo) | Meet giraffes and flamingos at the gate. Follow open-air paths through Grasslands & Forest and Wetlands & Flight Gardens. The elephant waterhole, otter creek and macaw perches sit beside the viewing rails. | 146 m |
-| [Blue Current Aquarium](https://jyuruki.github.io/GTA6/?place=bluecurrent) | Walk beneath the whale skeleton, around the sardine column and through the acrylic predator tunnel. The adjoining galleries pair a living reef and estuary with kelp, moon jellies and hammerheads. | 147 m |
+| [Sundown Wildlife Park](https://jyuruki.github.io/GTA6/?place=sundownzoo) | Meet tortoises and flamingos at the gate. Follow the large visitor loops through Grasslands & Forest and Wetlands & Flight Gardens, with the elephant waterhole, giraffe meadow and otter creek. | 580 m |
+| [Vice City Oceanarium](https://jyuruki.github.io/GTA6/?place=bluecurrent) | Walk beneath the whale skeleton, around the sardine column and through the acrylic predator tunnel. The adjoining galleries on Catalan Key pair a living reef and estuary with kelp, moon jellies and hammerheads, with loop paths and a direct central route. | 416 m |
 | [Palmetto Galleria](https://jyuruki.github.io/GTA6/?place=palmettomall) | Shop the atrium, play Tide Runner at Pulse Arcade, watch Night Ferry at the cinema and browse the stalls in Market Crossing. | 172 m |
 | Vice City Medical Center and Gellhorn Community Hospital | Visit reception, the nurse and the adjoining imaging department. The nurse offers a free health check or $18 treatment when injured. | 73 m each |
 | Vice Beach Police Station and Ambrosia County Station | File a numbered report at the public counter and walk through to the records exchange. | 75 m each |
@@ -92,7 +98,7 @@ There are 48 original free-ranging animal species across woodland, marsh, prairi
 | [Vice Sporting Arms](https://jyuruki.github.io/GTA6/?place=vicearms) and [Harbor Sporting Arms](https://jyuruki.github.io/GTA6/?place=harborarms) | Walk from the marked frontage into the gun store to purchase ammunition. The campaign uses the same counter at Chuck’s Tackle & Shot in Key Lento. | 13 m each |
 | Gulfstar Service and Overseas Fuel & Bait | Visit the station shop from the pump forecourt. The cashier quotes the refill price before purchase. | 17 m each |
 
-The zoo and aquarium each have 14 modeled species. Keeper stops, viewing rails and visitor groups share the paths. At Sundown the whole walk is outdoors, with small shelters along the way. At Blue Current the 10-metre tunnel passes between the shark and reef bays. [Zoo waterhole](docs/zoo-waterhole.webp) · [Aquarium welcome hall](docs/aquarium-atrium.webp) · [Reef viewing window](docs/aquarium-reef.webp)
+The zoo and aquarium each have 14 modeled species. The two zoo habitat wings cover about 4.9 hectares; the aquarium wings cover about 18,240 m². Visitor loops, cross paths, benches and drinking fountains serve both sites. Keeper roads, animal holding shelters and aquarium filtration, quarantine and feed facilities sit behind the exhibits, separated from public paths. Large mammals now occupy the main zoo grounds; the welcome court holds smaller animals. The Oceanarium retains its 10-metre predator tunnel and migration atrium. Its Catalan Key placement follows Rockstar’s map; the detailed habitats and interiors are original designs informed by real institutions. [Design and references](docs/venue-overhaul.md). [Zoo waterhole](docs/zoo-waterhole.webp) · [Aquarium welcome hall](docs/aquarium-atrium.webp) · [Reef viewing window](docs/aquarium-reef.webp)
 
 All 17 public venues occupy ground-level plots on their own streets. Keep walking through the front door, the connecting hall and into the next gallery or garden. The street camera stays behind your character. You can turn around in a passage and look back the way you came. The hotel, marina office, club and apartment use the same street view. Open **Map** to see your position, or choose **Floor plan** to find a counter, exhibit or connecting passage. [Watch the walk from the street to the reef gallery](docs/aquarium-walk.mp4) · [Mall, hospital and precinct floor plans](docs/civic-floor-plans.webp)
 

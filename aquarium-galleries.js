@@ -1,4 +1,4 @@
-// Public spaces in Blue Current. The acrylic, suspended specimens and habitat
+// Public spaces in Vice City Oceanarium. The acrylic, suspended specimens and habitat
 // furniture are meshes, so an exhibit keeps its shape as the visitor circles it.
 import {placeAnimal} from './wildlife-models.js';
 import {tankLandscape,waterLight,signage,coral} from './aquarium-art.js';

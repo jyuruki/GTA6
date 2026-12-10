@@ -246,6 +246,10 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
       delete p.pose;delete p.actionT;stepActor(p,bearing(player,p),dt,4.4);return true;
     }
     p.speed=0;p.walk=0;
+    if(d.phase==='jostle'){
+      if(now>=d.end){delete p.pose;delete p.duel;delete p.actionT;return false}
+      p.pose='stagger';p.actionT=clamp(age/.65,0,1);return true;
+    }
     if(d.phase==='care'){
       if(now>=d.end){delete p.pose;delete p.duel;delete p.actionT;return false}
       p.pose=d.pose;p.actionT=1;return true;
@@ -302,7 +306,25 @@ export function createStreetCombat({player,time,clear,walkable,available,crime,s
     if(p.duel?.phase==='fall'){p.duel.rig=rig;p.a=rig.heading}
     witnesses(nearby,p,17);
   }
-  return {aim,strike,hurt,wound,vehicleStrike,playerPose,tick,tickActor,reset,
+  const bumped=new WeakMap();
+  function bump(p,heading,speed){
+    const now=time();
+    if(speed<4||p.lead||p.protected||p.vehicleRef||isGrounded(p)||p.duel||now-(bumped.get(p)??-10)<1.8)return false;
+    const floor=actor=>actor.worldY??(heightAt(actor.x,actor.z)+(actor.y||0));
+    if(Math.abs(floor(player)-floor(p))>.9||!clear(player,p))return false;
+    bumped.set(p,now);engage(p);
+    const push=clamp((speed-3)*.14,.18,.68),dx=Math.sin(heading),dz=-Math.cos(heading);
+    for(let moved=0;moved<push;){
+      const step=Math.min(.08,push-moved),q={x:p.x+dx*step,z:p.z+dz*step};
+      if(!walkable(q,p))break;
+      p.x=q.x;p.z=q.z;moved+=step;
+    }
+    p.a=heading+Math.PI;p.walk=p.speed=0;p.pose='stagger';p.actionT=0;
+    p.duel={phase:'jostle',start:now,end:now+.65};
+    // Incidental contact is a non-damaging reaction, not a melee attack.
+    playerAction('shove',.32,heading);signal('bump');return true;
+  }
+  return {aim,strike,hurt,wound,vehicleStrike,bump,playerPose,tick,tickActor,reset,
     get lastImpact(){return lastImpact&&time()-lastImpact.time<1.6?lastImpact:null},
     get hit(){return lastImpact!=null&&time()-lastImpact.time<.30},get guarding(){return guard},
     guard(value){guard=!!value;if(guard){action=null;queued=null}},

@@ -1,5 +1,7 @@
 // Digitized from Rockstar Games' Leonida Map Poster Printable (November 2026).
-// https://www.rockstargames.com/VI/media
+// https://www.rockstargames.com/VI/downloads
+// Rechecked against the official downloadable poster on 2026-12-10.
+// Sources, coordinate registration and remaining differences: docs/map-reference-audit.md.
 // Original CMYK poster: 5775 × 7900 pixels at 300 dpi, scale bar 2 inches per mile.
 // Coast, inland water and settlement outlines were refined against the supplied map image.
 // The screenshot is registered to the original chart and obscured areas use the poster. Local
@@ -883,13 +885,24 @@ export const supplementalPlaces = [
   ["gellhornquay","Port Gellhorn · waterfront",191.25,281.9],
   ["wildhogapron","Wild Hog · hangars",173,370],
   ["ambrosialake","Ambrosia · lakeside",338,284],
-  ["bellvillecenter","Bellville · town center",400,344],
+  ["bellvillecenter","Belville · town center",400,344],
   ["waningwater","Waning Sands · waterfront",453,309],
   ["airportservice","Vice City International · terminal approach",358,477],
   ["marshlanding","Grassrivers · marsh landing",357,626],
   ["keyquay","Key Lento · waterfront",345,708],
   ["keybridge","Leonida Keys · western causeway",227,740],
-  ["milezeroapron","Mile Zero · airfield apron",163,709]
+  ["milezeroapron","Mile Zero · airfield apron",163,709],
+  // Named on the official chart. Markers resolve to the existing surveyed road
+  // network in buildStateWorld; these are districts/access points, not new venues.
+  ["catalankey","Catalan Key",450,539],
+  ["glorianakey","Gloriana Key",482,531],
+  ["courtlandpark","Courtland Park",443,531],
+  ["peacockbay","Peacock Bay",412,543],
+  ["southside","Southside",389,550],
+  ["bluegrass","Bluegrass",351,540],
+  ["moreau","Moreau",321,141],
+  ["barebonepark","Richard Barebone State Park",438,226],
+  ["emeraldsprings","Emerald Springs",281,356]
 ];
 // Four overview pixels per sample (about 100 m). Runs encode colour bands in the
 // supplied reference: darker woodland, cyan-green wetlands, and inland ochre fields.

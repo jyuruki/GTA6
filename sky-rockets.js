@@ -1,3 +1,4 @@
+import {addBlast,blastLifetime} from './explosion-effects.js';
 // Moving sky traffic and the game's launcher share absolute world coordinates.
 const tau=Math.PI*2;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -101,12 +102,12 @@ export function createSkyTraffic(world,spatial,{cars,air,disableAir,hitCar,onImp
     rockets.push({...from,d,range,ignore,track});return true;
   }
   function burst(p,kind){
-    bursts.push({x:p.x,y:p.y,z:p.z,age:0,kind});
+    addBlast(bursts,{...p,kind:kind||p.kind});
     onImpact?.(kind,p);
   }
   function tick(dt,free,observer){
     enabled=free;scene.planes=enabled?planes:empty;
-    for(let i=bursts.length-1;i>=0;i--)if((bursts[i].age+=dt)>(bursts[i].duration||.62))bursts.splice(i,1);
+    for(let i=bursts.length-1;i>=0;i--)if((bursts[i].age+=dt)>blastLifetime(bursts[i]))bursts.splice(i,1);
     if(enabled)for(const p of planes){
       if(p.state==='flying'){p.angle=(p.angle+dt*.102)%tau;fly(p)}
       if(p.state==='falling'){
@@ -149,5 +150,5 @@ export function createSkyTraffic(world,spatial,{cars,air,disableAir,hitCar,onImp
         Object.assign(p,{state:r.state,x:r.x,y:r.y,z:r.z,roll:r.roll,tilt:r.tilt,clock:clamp(r.clock,0,3600)});
     }
   }
-  return {scene,launch,tick,restore,snapshot:()=>planes.map(({id,state,angle,x,y,z,roll,tilt,clock})=>({id,state,angle,x,y,z,roll,tilt,clock}))};
+  return {scene,launch,tick,restore,burst:p=>addBlast(bursts,p),snapshot:()=>planes.map(({id,state,angle,x,y,z,roll,tilt,clock})=>({id,state,angle,x,y,z,roll,tilt,clock}))};
 }

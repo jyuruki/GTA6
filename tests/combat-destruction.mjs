@@ -33,6 +33,8 @@ test('free-play infinite ammo does not affect campaign ammunition',()=>{
  const kit=createLoadout(game,fakeWorld,()=>{});
  for(let i=0;i<80;i++)assert.equal(kit.fire({heading:0}),true);
  assert.match(kit.ammo,/∞/);
- game.freePlaySlot=false;game.completed=0;
+ game.freePlaySlot=false;game.completed=2;
  assert.doesNotMatch(kit.ammo,/∞/);
+ assert.equal(kit.fire({heading:0}),true);assert.match(kit.ammo,/11 \/ 36/);
+ game.missionActive=true;assert.doesNotMatch(kit.ammo,/∞/);
 });

@@ -556,7 +556,18 @@ async function goInside(kind,objective,resume=null){
      if(done&&kind==='marina'&&available){fishingTracked=false;clearWaypoint();game.marinaOfficeVisit();routeAt=0;refresh()}
    },{world,bridge,resume,objective,storyMeeting:()=>storyMeeting(kind),onMission:()=>game.missionActive,
      completeMeeting(){game.act('interact');routeAt=0;refresh()},
-     rest(){game.health=100;game.save();info('Rested at Bayside · progress saved')},entryWorld:{...game.player,...(arrival&&{a:arrival.a,pitch:arrival.pitch})},day:game.day,phase:kind==='hotel'?game.valetPhase:game.marinaPhase,completed:game.valetCompletions,available,canRest,canFish:!!game.canStartFishing&&!game.marinaActive,speak:clip=>audio.speak(clip)});
+     rest(){game.health=100;game.save();info('Rested at Bayside · progress saved')},
+     activities(){pauseAction();recreationMenu()},
+     homeAction(action){
+       if(!canRest())return;
+       if(action==='sleep'){game.health=100;game.day=(game.day+.25)%1;info('Six hours of sleep · health restored · progress saved')}
+       if(action==='meal'){
+         if(game.cash<8){info('You need $8 for groceries.');return}
+         if(game.health>=100){info('You are already well fed.');return}
+         game.cash-=8;game.health=Math.min(100,game.health+30);info('Home-cooked meal · +30 health · $8 groceries');
+       }
+       game.save();refresh();
+     },entryWorld:{...game.player,...(arrival&&{a:arrival.a,pitch:arrival.pitch})},day:game.day,phase:kind==='hotel'?game.valetPhase:game.marinaPhase,completed:game.valetCompletions,available,canRest,canFish:!!game.canStartFishing&&!game.marinaActive,speak:clip=>audio.speak(clip)});
    if(resume)bridge.look(legacyPlacement(world,kind).toWorld(game.interior).a,game.interior.pitch||0);
  }
  catch(err){console.error(err);if(game.interior){const d=typeof kind==='object'?kind.exteriorDoor:legacyPlacement(world,kind)?.exteriorDoor;if(d){if(bridge)bridge.leave(d);else game.leaveInterior(d)}}closeAll();if(typeof kind==='object')info('The entrance could not open. Tap again to retry.');else if(kind==='hotel')info('The lobby could not open. Tap the entrance to try again.');else if(kind==='marina')info('The office could not open. Tap the door to try again.');else info('The entrance could not open. Tap again to retry.');refresh()}
@@ -712,6 +723,24 @@ function markFieldJob(offer){
  journalMarker={...offer.point,kind:'field',name:offer.title,label:'Meet '+offer.contact,road:{...offer.road,name:offer.name}};
  closeAll();info('Meet '+offer.contact+' at '+offer.name+'.');routeAt=0;refresh();
 }
+function recreationMenu(){
+ const r=page('Home & recreation','Walk up to an activity and use the action button. No equipment purchase needed.',journal);
+ const home=legacyDoor(world,'apartment');
+ if(home)button(r,'Bayside safehouse · sleep, cook, records',()=>{
+   choosePin(game.snapToRoad(home),{...home,id:'home-bayside',name:'Bayside safehouse'});journalMarker=null;closeAll();
+   info(apartmentLocked()?'Collect your apartment keys in Welcome to Vice City.':'Bayside safehouse · walk through the front door.');
+ });
+ for(const site of game.recreation?.sites||[]){
+   const kind={basketball:'Basketball',fishing:'Catch & release fishing',workout:'Outdoor workout'}[site.kind];
+   button(r,kind+' · '+site.name,()=>{
+     choosePin(site.road,{...site.point,id:site.id,name:site.name});journalMarker=null;cityFocus=null;fishingTracked=false;closeAll();
+     info(site.name+' · park and walk to the '+(site.kind==='basketball'?'painted court':site.kind==='fishing'?'end of the pier':'exercise bars')+'.');
+   });
+ }
+ const record=game.recreation?.record;
+ if(record){const p=document.createElement('p');p.className='helpText';p.textContent='Best basketball round '+record.bestRound+'/5 · Baskets '+record.baskets+' · Fish '+record.fish+' · Largest '+record.biggest+' kg · Workouts '+record.workouts;r.append(p)}
+ finishPage(r,journal);
+}
 function showActivities(){
  const row=page('Jobs',game.missionActive||game.sideActive?game.missionTitle+' · '+game.objective:'Mark a job and meet the contact in person.',journal);
  if(game.missionActive||game.sideActive||gear.active||garage){
@@ -730,6 +759,7 @@ function showActivities(){
      button(row,offer.title+' · '+offer.name+' · $'+offer.payout,()=>markFieldJob(offer));
    }
    button(row,'Neighborhood dispatch',dispatchMenu);
+   button(row,'Home & recreation',recreationMenu);
  }
  finishPage(row,journal);
 }
@@ -780,7 +810,7 @@ function menu(){
 function journal(){
  const activeJob=game.missionActive||game.sideActive?game.missionTitle:garage?'Just a Scratch':gear.active?'Gear Up':'';
  const row=page('Journal',activeJob?'Current job · '+activeJob:'',menu);
- button(row,'Jobs',showActivities);
+ button(row,'Jobs',showActivities);button(row,'Home & recreation',recreationMenu);
  if(openDirectory){button(row,'City directory',()=>{directoryFromPause=true;openDirectory()});button(row,'Bag & visits',cityBag)}
  if(watch&&!fallback)button(row,'Photo album',()=>{albumFromPause=true;watch.journal()});
  if(game.availableEpisodes.length)button(row,'Story',showLog);

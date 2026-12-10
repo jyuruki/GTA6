@@ -1,22 +1,27 @@
 const length=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
 export function trailDistances(path){return path.reduce((d,p,i)=>d+(i?length(path[i-1],p):0),0);}
 
-// A single through-path serves both banks. Visitors can look across to the
-// next habitat, or skip a viewing stop by staying on the central promenade.
-export function planTrail(index){
-  const bend=index%2?1:-1;
-  const promenade=[{x:0,z:21.65},{x:1.95*bend,z:14},{x:1.36*bend,z:7},{x:-2.27*bend,z:0},
-    {x:-1.42*bend,z:-7},{x:1.14*bend,z:-14},{x:0,z:-21.65}];
-  const stations=[];
-  for(let row=0;row<3;row++){
-    const p=promenade[1+row*2],side=row%2?1:-1;
-    for(const [x,z] of [[side*2.25,.95],[0,0],[-side*2.25,-.95]]){
-      stations.push({p:{x:p.x+x,z:p.z+z},center:p,side:-Math.sign(x)});
-    }
-    if(row<2){const p=promenade[2+row*2];stations.push({p,center:p,side:0});}
+// Two generous viewing walks form a complete visitor loop. Cross paths at every
+// habitat pair offer a short route to the next gallery without entering service land.
+// Coordinates are metres; animals keep their real size as their habitats grow.
+export function planTrail(index,sea=false){
+  const end=sea?60:96,row=sea?40:64,lane=sea?8:10,half=sea?38:64;
+  const entry={x:0,z:end-.35},exit={x:0,z:-end+.35};
+  const rows=[row,0,-row],stations=[];
+  for(const [i,z] of rows.entries()){
+    stations.push({p:{x:-lane-2.25,z:z+.95},center:{x:-lane,z},side:1});
+    stations.push({p:{x:0,z},center:{x:0,z},side:0});
+    stations.push({p:{x:lane+2.25,z:z-.95},center:{x:lane,z},side:-1});
+    if(i<2){const p={x:0,z:z-row/2};stations.push({p,center:p,side:0});}
   }
-  const tour=[promenade[0],...stations.map(s=>s.p),promenade.at(-1)];
-  return {bounds:[-19,19,-22,22],stations,tour,promenade,paths:[promenade,tour]};
+  const left=[entry,{x:-lane,z:end-10},...rows.map(z=>({x:-lane,z})),{x:-lane,z:-end+10},exit];
+  const right=[entry,{x:lane,z:end-10},...rows.map(z=>({x:lane,z})),{x:lane,z:-end+10},exit];
+  const promenade=[entry,...[row,row/2,0,-row/2,-row].map(z=>({x:0,z})),exit];
+  const cross=rows.map(z=>[{x:-lane-2.25,z:z+.95},{x:-lane,z},{x:0,z},{x:lane,z},{x:lane+2.25,z:z-.95}]);
+  const tour=[entry,...stations.map(s=>s.p),exit];
+  return {bounds:[-half,half,-end,end],stations,tour,promenade,paths:[left,right,promenade,...cross],
+    publicLoop:[...left,...right.slice(0,-1).reverse()],
+    habitatSize:{wide:sea?15:26,depth:sea?16:40},serviceX:half-5};
 }
 export function segmentDistance(x,z,a,b){
   const dx=b.x-a.x,dz=b.z-a.z;

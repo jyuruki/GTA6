@@ -57,8 +57,9 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged,clock=()=>0){
   function walk(f,goal,dt,speed,stop){
     const p=f.actor;
     if(distance(p,goal)<=stop){p.walk=0;p.speed=0;return true}
-    f.navTime-=dt;
-    if(!f.goal||distance(f.goal,goal)>1.4||f.navTime<=0||(!f.path?.length&&f.navTime<.5)){
+    f.navTime-=dt;f.repathCooldown=Math.max(0,(f.repathCooldown||0)-dt);
+    if(!f.goal||distance(f.goal,goal)>1.4&&f.repathCooldown<=0||f.navTime<=0||(!f.path?.length&&f.navTime<.5)){
+      f.repathCooldown=.35;
       f.path=route(p,goal);f.navTime=f.path.length?1.9:.95;f.goal=point(goal);
     }
     const next=f.path?.[0];
@@ -151,7 +152,7 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged,clock=()=>0){
   }
   function tick(f,dt,context,seated){
     const {stars,player,vehicle,seen,goal,armed}=context;
-    if(!armed||!seen||f.actor.duel||f.actor.fallen){f.fire=null;delete f.actor.aimPitch}
+    if(!armed||!seen&&f.fire?.phase!=='cover'||f.actor.duel||f.actor.fallen){f.fire=null;delete f.actor.aimPitch}
     const p=f.actor,v=f.car;
     p.responding=stars>0;if(p.duel||p.incapacitated)return false;f.elapsed+=dt;
     if(f.phase==='exit'||f.phase==='enter'){
@@ -177,7 +178,9 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged,clock=()=>0){
       return false;
     }
     if(!goal)return false;
-    if(armed&&seen){tickPoliceFire(f,dt,context,walk,clear);return false}
+    if(armed&&(seen||f.fire?.phase==='cover')){
+      tickPoliceFire(f,dt,seen?context:{...context,player:goal},walk,clear);return false;
+    }
     const target=seen&&vehicle?localToStreet(vehicle,-1.66,cabinDimensions(vehicle.style).seatZ):goal;
     const pace=seen?(distance(p,target)>5?4.6:2.1):1.75;
     const reach=seen?(vehicle ? .38 : 1.20):.8;

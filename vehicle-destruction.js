@@ -2,7 +2,7 @@
 export const EXPLOSION_WEAR=.94;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function isWreck(v){return !!v?.destroyed}
-export function createVehicleDestruction({fleet,burst,onExplode}){
+export function createVehicleDestruction({fleet,burst,onExplode,blastWear}){
  function ignite(v,source='impact'){
   if(!v||v.destroyed)return false;
   v.destroyed=true;v.damaged=1;v.crush=[1,1,1,1];
@@ -16,7 +16,7 @@ export function createVehicleDestruction({fleet,burst,onExplode}){
   }
   v.driver=null;v.waitingDriver=false;
   v.color='#292a2d';
-  burst?.({x:v.x,y:v.y||0,z:v.z,kind:'vehicle',scale:source==='rpg'?5.6:4.8,duration:1.35});
+  burst?.({x:v.x,y:v.y||0,z:v.z,kind:'vehicle',scale:source==='rpg'?6.2:5.4,duration:7.2});
   onExplode?.(v,source);
   return true;
  }
@@ -30,8 +30,10 @@ export function createVehicleDestruction({fleet,burst,onExplode}){
     if(!other||seen.has(other)||other.destroyed)continue;
     const d=distance(centre,other);
     if(d>16)continue;
+    const wear=blastWear?blastWear(centre,other):(d<5.5?1:d<10?.52:.18);
+    if(wear<=0)continue;
     seen.add(other);
-    other.damaged=Math.min(1,(other.damaged||0)+(d<5.5?1:d<10?.52:.18));
+    other.damaged=Math.min(1,(other.damaged||0)+wear);
     if(other.damaged>=EXPLOSION_WEAR&&ignite(other,'chain'))queue.push(other);
    }
   }

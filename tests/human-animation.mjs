@@ -105,7 +105,7 @@ test('aim and fire lower the muzzle towards a prone target and elevate it for a 
   for(const pose of ['aim','fire']){
     function muzzle(aimPitch){
       const p={...actor,pose,aimPitch,actionT:.14},mesh=actorGeometry(p),motion=actorMovement(p,0,mesh);
-      const slide=mesh.faces.filter(f=>f.bone===17&&f.color==='#303b40').flatMap(f=>f.ids).map(id=>mesh.vertices[id]);
+      const slide=mesh.faces.filter(f=>f.bone===36&&f.color==='#303b40').flatMap(f=>f.ids).map(id=>mesh.vertices[id]);
       assert(slide.length>0);
       const near=Math.max(...slide.map(v=>v[1])),far=Math.min(...slide.map(v=>v[1]));
       const average=height=>{
@@ -123,4 +123,75 @@ test('aim and fire lower the muzzle towards a prone target and elevate it for a 
     assert.deepEqual(muzzle(-2),nadir);assert.deepEqual(muzzle(2),zenith);
     assert.deepEqual(muzzle(undefined),level);
   }
+});
+
+test('both hands stay on the weapon through walking, sprinting and steep aim angles',()=>{
+  const error=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+  for(const lead of ['Jason','Lucia'])for(const weapon of ['sidearm','revolver','moreland','compact','carbine','marksman','launcher']){
+    for(const pose of ['carryArms','aim','fire'])for(const aimPitch of [-Math.PI/2,-.8,0,.8,Math.PI/2]){
+      const p={lead,weapon,pose,aimPitch,speed:7.5,actionT:.2};
+      const mesh=actorGeometry(p);
+      for(let phase=.1;phase<6.3;phase+=.65){
+        p.walk=phase;
+        const motion=actorMovement(p,2,mesh);
+        const left=articulatePoint([...mesh.hands.left,16],motion);
+        const right=articulatePoint([...mesh.hands.right,17],motion);
+        assert(error(left,articulatePoint([...mesh.support,36],motion))<.003,`${lead} ${weapon} ${pose} support grip at ${aimPitch}`);
+        assert(error(right,articulatePoint([...mesh.hands.right,36],motion))<.003,`${lead} ${weapon} trigger grip`);
+        assert([...motion.matrices].every(Number.isFinite));
+      }
+    }
+  }
+});
+
+test('launcher stays forward while running and retains its reload release and return',()=>{
+  const p={lead:'Jason',weapon:'launcher',pose:'carryArms',speed:7.8};
+  const mesh=actorGeometry(p),rest=mesh.hands.right;
+  const direction=motion=>{
+    const a=articulatePoint([...rest,36],motion),b=articulatePoint([rest[0],rest[1]-.5,rest[2],36],motion);
+    return b.map((v,i)=>(v-a[i])/.5);
+  };
+  const axes=[];
+  for(let phase=.1;phase<6.3;phase+=.25){p.walk=phase;axes.push(direction(actorMovement(p,1,mesh)));}
+  assert(axes.every(d=>d[2]<-.94),'barrel stays pointed forward');
+  for(let i=0;i<3;i++)assert(Math.max(...axes.map(d=>d[i]))-Math.min(...axes.map(d=>d[i]))<.025,'gait does not swing the launcher');
+  p.pose='reload';p.walk=0;
+  const gap=t=>{
+    p.actionT=t;const m=actorMovement(p,1,mesh);
+    const a=articulatePoint([...mesh.hands.left,16],m),b=articulatePoint([...mesh.support,36],m);
+    return Math.hypot(...a.map((v,i)=>v-b[i]));
+  };
+  assert(gap(.5)>.1);assert(gap(0)<.003);assert(gap(1)<.003);
+});
+
+test('scaled actors use the same grip constraints and retain limb lengths',()=>{
+  for(const scale of [.75,1,1.25]){
+    const p={lead:'Lucia',weapon:'carbine',pose:'aim',aimPitch:.5,scale};
+    const mesh=actorGeometry(p),motion=actorMovement(p,0,mesh);
+    const length=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+    for(const [arm,fore,key] of [[12,16,'left'],[13,17,'right']]){
+      const shoulder=articulatePoint([...mesh.pivots[arm],arm],motion),elbow=articulatePoint([...mesh.pivots[fore],fore],motion);
+      const wrist=articulatePoint([...mesh.hands[key],fore],motion);
+      assert(Math.abs(length(shoulder,elbow)-length(mesh.pivots[arm],mesh.pivots[fore]))<.00001);
+      assert(Math.abs(length(elbow,wrist)-length(mesh.pivots[fore],mesh.hands[key]))<.00001);
+    }
+  }
+});
+
+test('basketball and workouts stow weapons and articulate a release and a planted squat',()=>{
+  const player={lead:'Lucia',weapon:'launcher'};
+  const frames={};
+  for(const pose of ['basketball','exercise']){
+    const p={...player,pose},mesh=actorGeometry(p);
+    assert(!mesh.faces.some(f=>f.bone===36),'recreation stows the weapon');
+    for(const t of [0,.5,.61,1]){
+      p.actionT=t;const m=actorMovement(p,1,mesh);
+      frames[pose+t]={hand:articulatePoint([...mesh.hands.right,17],m),hip:articulatePoint([...mesh.pivots[0],0],m)};
+      assert([...m.matrices].every(Number.isFinite));
+      assert(Math.abs(Math.min(...mesh.soles.map(v=>articulatePoint(v,m)[1]))-.014)<.001);
+    }
+  }
+  assert(frames['basketball0.61'].hand[1]>frames['basketball0'].hand[1]+.35);
+  assert(frames['exercise0.5'].hip[1]<frames['exercise0'].hip[1]-.18);
+  assert(Math.abs(frames['exercise1'].hip[1]-frames['exercise0'].hip[1])<.001);
 });

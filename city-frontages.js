@@ -1,6 +1,7 @@
-// Street-facing infill for developed districts. Footprints stay in the collision world;
-// nearby scenery tiles supply windows, shopfronts, balconies and pavement furniture.
+// Street-facing infill for developed districts. Ground-floor shops have physical
+// doorways; nearby scenery tiles supply their rooms, facades and furniture.
 import {lettering} from './guide-lettering.js';
+import {frontageInterior,frontageObstacles,drawFrontageRoom} from './frontage-interior.js';
 
 const districts=[
   ['downtown',1020,'office'],['bayside',740,'office'],['cuba',710,'market'],['vicemedical',440,'market'],
@@ -71,7 +72,8 @@ function drawFrontage(g,b,lod){
   const quad=(a,c,e,f,color,mat=0)=>g.quad(a,c,e,f,color,mat);
   const face=(l,y,r,top,z,color,mat=0)=>quad(p(l,y,z),p(r,y,z),p(r,top,z),p(l,top,z),color,mat);
   const floor=(l,v,r,end,y,color)=>quad(p(l,y,v),p(l,y,end),p(r,y,end),p(r,y,v),color);
-  box(0,(h-.30)/2,0,w,h+.30,d,paint);
+  if(b.interior)drawFrontageRoom(g,b,b.interior,paint,stone,lod);
+  else box(0,(h-.30)/2,0,w,h+.30,d,paint);
   box(0,h+.13,0,w+.30,.26,d+.30,stone);
   if(b.tower)box(-w*.06,h+1.10,0,w*.68,2.2,d*.66,paint);
   if(b.tower&&variant%3===0)box(w*.16,h+2.61,-d*.12,2.2,.82,2.6,'#7e8989');
@@ -107,18 +109,38 @@ function drawFrontage(g,b,lod){
     if(!lod)face(-half+.55,2.8,half-.55,3.49,-front-.035,'#73868a',14);
   }
   if(lod){
-    if(!b.back)face(-half+.35,.56,half-.35,2.78,front+.07,'#63858b',14);
+    if(!b.back){
+      const door=b.interior?.doorWidth/2||0;
+      if(door){
+        face(-half+.35,.56,-door-.12,2.78,front+.07,'#63858b',14);
+        face(door+.12,.56,half-.35,2.78,front+.07,'#63858b',14);
+      }else face(-half+.35,.56,half-.35,2.78,front+.07,'#63858b',14);
+    }
     return;
   }
   floor(-half-.24,front-.1,half+.24,front+3.71,.105,'#c5beb0');
   if(!b.back){
-    face(-half+.30,.50,half-.30,2.97,front+.10,glass,14);
-    // Front bay frames, a recessed glazed entry, and a bold fabric or metal canopy.
-    const entry=variant%2===0?w*.26:-w*.25;
-    for(let x=-half+.52;x<half-.18;x+=3.1)face(x,.49,x+.115,2.98,front+.14,stone);
-    face(entry-.68,.12,entry+.68,2.68,front+.16,'#40575d',2);
-    face(entry-.52,.54,entry+.52,2.42,front+.18,'#6c9295',14);
-    face(entry+.31,.96,entry+.36,1.39,front+.20,'#dbc8a1');
+    const doorway=b.interior?.doorWidth/2||0;
+    // Display windows stop at a real, open doorway. Nothing transparent or opaque
+    // spans the walking aperture, including the lower-detail facade.
+    if(doorway){
+      face(-half+.30,.50,-doorway-.12,2.97,front+.10,glass,14);
+      face(doorway+.12,.50,half-.30,2.97,front+.10,glass,14);
+      for(const side of [-1,1])box(side*(doorway+.055),1.39,front+.08,.11,2.78,.18,stone);
+      box(0,2.81,front+.08,doorway*2+.22,.14,.18,stone);
+      // A small OPEN plaque belongs on the jamb, out of the entrance path.
+      face(doorway+.17,1.55,doorway+.66,1.86,front+.15,'#71947d',15);
+    }else{
+      face(-half+.30,.50,half-.30,2.97,front+.10,glass,14);
+      const entry=variant%2===0?w*.26:-w*.25;
+      face(entry-.68,.12,entry+.68,2.68,front+.16,'#40575d',2);
+      face(entry-.52,.54,entry+.52,2.42,front+.18,'#6c9295',14);
+      face(entry+.31,.96,entry+.36,1.39,front+.20,'#dbc8a1');
+    }
+    for(let x=-half+.52;x<half-.18;x+=3.1){
+      if(doorway&&x<doorway+.15&&x+.115>-doorway-.15)continue;
+      face(x,.49,x+.115,2.98,front+.14,stone);
+    }
     const reach=style==='port'?1.15:1.61;
     quad(p(-half+.20,3.58,front+.13),p(-half+.20,3.10,front+reach),p(half-.20,3.10,front+reach),p(half-.20,3.58,front+.13),cloth);
     face(-half+.20,2.86,half-.20,3.10,front+reach,cloth);
@@ -179,7 +201,7 @@ export function installCityFrontages(world,protectedSite=()=>false,onPlace=()=>{
   const centers=sources.flatMap(([id,radius,style])=>{
     const p=world.places.find(p=>p.id===id);return p?[{...p,radius,style}]:[];
   });
-  const index=obstacleIndex(),tiles=new Map(),height=world.landHeightAt||world.heightAt||(()=>0);
+  const index=obstacleIndex(),tiles=new Map(),rooms=[],floorTiles=new Map(),height=world.landHeightAt||world.heightAt||(()=>0);
   const size=world.sceneryTileSize||192;
   for(const item of [...world.blocks,...world.solids])index.add(item);
   for(const bay of world.parkingBays||[])index.add({...bay,w:3.8,d:8.8});
@@ -202,7 +224,20 @@ export function installCityFrontages(world,protectedSite=()=>false,onPlace=()=>{
     }
     index.add(foot);
     const key=tile(b.x,b.z,size);if(!tiles.has(key))tiles.set(key,[]);tiles.get(key).push(b);
-    world.blocks.push({x:b.x,z:b.z,w:b.w,d:b.d,h:b.h+.26,a:b.a,baseY:b.baseY,frontage:true});
+    if(!b.back){
+      b.interior=frontageInterior(b);
+      const obstacles=frontageObstacles(b,b.interior);
+      world.blocks.push(...obstacles.filter(part=>part.frontage));
+      world.solids.push(...obstacles.filter(part=>part.frontageFurniture));
+      rooms.push(b);
+      const hw=(Math.abs(b.w*b.c)+Math.abs(b.d*b.s))/2;
+      const hd=(Math.abs(b.w*b.s)+Math.abs(b.d*b.c))/2;
+      for(let i=Math.floor((b.x-hw)/size);i<=Math.floor((b.x+hw)/size);i++){
+        for(let j=Math.floor((b.z-hd)/size);j<=Math.floor((b.z+hd)/size);j++){
+          const key=i+','+j;if(!floorTiles.has(key))floorTiles.set(key,[]);floorTiles.get(key).push(b);
+        }
+      }
+    }else world.blocks.push({x:b.x,z:b.z,w:b.w,d:b.d,h:b.h+.26,a:b.a,baseY:b.baseY,frontage:true});
     if(!b.back&&b.variant%5===0){
       const p=local(b,(b.variant%2?-1:1)*b.w*.33,b.d*.5+.83);
       world.solids.push({...p,a:b.a,w:1.15,d:.72,h:1.16,baseY:b.baseY});
@@ -265,5 +300,19 @@ export function installCityFrontages(world,protectedSite=()=>false,onPlace=()=>{
     }
     return actors;
   };
+  const previousHeight=world.heightAt||(()=>0),previousSurface=world.surface;
+  function roomAt(x,z){
+    return (floorTiles.get(tile(x,z,size))||[]).find(b=>{
+      const dx=x-b.x,dz=z-b.z;
+      return Math.abs(dx*b.c+dz*b.s)<b.w/2&&Math.abs(dz*b.c-dx*b.s)<b.d/2;
+    });
+  }
+  world.frontageInteriors=rooms;
+  world.frontageInteriorAt=roomAt;
+  world.heightAt=(x,z)=>{
+    const room=roomAt(x,z);
+    return room?room.baseY+.105:previousHeight(x,z);
+  };
+  world.surface=(x,z)=>roomAt(x,z)?'paved':previousSurface?.(x,z)||world.terrain(x,z);
   return world;
 }

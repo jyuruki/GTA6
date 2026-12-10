@@ -176,7 +176,7 @@ export function tickResident(p,dt,day,time,clear,neighbors){
 
 // Simulation time restarts on reload. Preserve each phase's age and remaining
 // time, including whether the current swing has already made contact.
-const reactionPhases=new Set(['conversation','flee','hit','square','swing','fall','care']);
+const reactionPhases=new Set(['conversation','flee','hit','square','swing','fall','care','jostle']);
 const bounded=(n,max)=>Number.isFinite(n)?Math.max(0,Math.min(n,max)):0;
 function alarmRecord(d){
   return d.alarm&&[d.threatX,d.threatZ].every(Number.isFinite)?{alarm:true,threatX:d.threatX,threatZ:d.threatZ,

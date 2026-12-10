@@ -50,7 +50,7 @@ function skyline(world){
 }
 export function createAirSupport(world,spatial){
   const pads=airfields(world),ground=world.heightAt||(()=>0);
-  let highest,airAge=0,secondAge=0;
+  let highest,airAge=0,secondAge=0,time=0,contact=null;
   const units=pads.map((base,i)=>({...base,base,index:i,phase:'parked',speed:0,clock:0,rotor:0,rpm:0,seen:false}));
   const assigned=u=>['launch','enroute','orbit'].includes(u.phase);
   function disable(u){
@@ -122,22 +122,27 @@ export function createAirSupport(world,spatial){
     if(u.phase!=='orbit'){u.beam=null;u.seen=false;return false}
     u.scan=(u.scan||0)-dt;
     if(u.scan<=0){
-      u.scan=.23;u.seen=!hidden&&gap(u,player)<94;
+      u.scan=.23;u.seen=!hidden&&gap(u,player)<94;u.observation=null;
       if(u.seen){
-        const targetY=ground(player.x,player.z)+1.28;
+        const targetY=(player.worldY??(ground(player.x,player.z)+(player.y||0)))+1.28;
+        if(world.roomLineClear?.(u,player,u.y,targetY)===false)u.seen=false;
         const n=Math.max(2,Math.ceil(Math.hypot(gap(u,player),u.y-targetY)/2.4));
-        for(let i=1;i<n;i++){
+        for(let i=1;u.seen&&i<n;i++){
           const t=i/n,p={x:u.x+(player.x-u.x)*t,z:u.z+(player.z-u.z)*t},y=u.y+(targetY-u.y)*t;
           if(y<ground(p.x,p.z)+.12||spatial.hitAtHeight(p,.06,y)){u.seen=false;break}
         }
       }
     }
+    if(hidden){u.seen=false;u.observation=null}
+    if(u.seen&&!u.observation)u.observation={position:{x:player.x,z:player.z},time};
+    if(u.seen&&u.observation&&(!contact||u.observation.time>contact.time))contact=u.observation;
     // A search that has lost sight sweeps the last reported street.
-    const mark=u.seen&&!hidden?player:{x:goal.x+13*Math.sin(angle*.84),z:goal.z+10*Math.cos(angle*1.26)};
+    const mark=u.seen&&!hidden?u.observation.position:{x:goal.x+13*Math.sin(angle*.84),z:goal.z+10*Math.cos(angle*1.26)};
     u.beam={x:mark.x,z:mark.z,y:ground(mark.x,mark.z)+.12,r:6.5+u.index*.8};
     return u.seen&&!hidden;
   }
   function tick(dt,stars,report,player,hidden){
+    time+=dt;contact=null;
     airAge=report&&stars>=4?Math.min(60,airAge+dt):0;
     secondAge=report&&stars>=5?Math.min(60,secondAge+dt):0;
     const wanted=Number(airAge>=8)+Number(secondAge>=18&&airAge>=8);
@@ -166,6 +171,6 @@ export function createAirSupport(world,spatial){
         rpm:clamp(Number(r.rpm)||0,0,1),roll:clamp(Number(r.roll)||0,0,.9),clock:Math.max(0,Number(r.clock)||0)});
     }
   }
-  return {units,tick,disable,resetCase,restore,caseData:()=>({airAge,secondAge}),
+  return {units,tick,disable,resetCase,restore,get contact(){return contact},caseData:()=>({airAge,secondAge}),
     snapshot:()=>units.filter(u=>u.phase!=='parked').map(({id,phase,x,y,z,a,speed,rpm,rotor,clock,roll})=>({id,phase,x,y,z,a,speed,rpm,rotor,clock,roll}))};
 }

@@ -9,7 +9,7 @@ import {lettering} from './guide-lettering.js';
 // The reserved forecourts start beyond the driving lanes on existing, level parcels.
 const parcels=[
   ["sundownzoo","zoo","Sundown Wildlife Park","Rockridge",2095.5329,-156.58,3.081,4.05,106,78,26,"G6"],
-  ["bluecurrent","aquarium","Blue Current Aquarium","Washington Beach",5581.5322,-1188.5609,-1.7977,4.6,69,46,23,"F8"],
+  ["bluecurrent","aquarium","Vice City Oceanarium","Catalan Key",5581.5322,-1188.5609,-1.7977,4.6,69,46,23,"I7"],
   ["palmettomall","mall","Palmetto Galleria","Downtown Vice City",2768.7325,643.7872,-1.5708,8.45,95,59,29,"G7"],
   ["vicemedical","hospital","Vice City Medical Center","Bayside",3118.643,-715.7762,-2.2146,4.05,40,22,16,"G7"],
   ["gellhornmedical","hospital","Gellhorn Community Hospital","Port Gellhorn",-2941.6597,-2371.6134,2.0347,4.05,34,19,16,"E3"],
@@ -39,7 +39,7 @@ const shortNames={
   vicemedical:'VICE CITY MEDICAL',gellhornmedical:'GELLHORN HOSPITAL',viceprecinct:'VICE BEACH POLICE',
   ambrosiaprecinct:'COUNTY POLICE',palmmarket:'PALM GROVE MARKET',gellhornmarket:'HARBOR FRESH',
   corner24:'CORNER 24',keypantry:'THE KEY PANTRY',gulfstar:'GULFSTAR',keysfuel:'FUEL AND BAIT',
-  sundownzoo:'SUNDOWN WILDLIFE PARK',bluecurrent:'BLUE CURRENT',palmettomall:'PALMETTO GALLERIA'
+  sundownzoo:'SUNDOWN WILDLIFE PARK',bluecurrent:'VICE CITY OCEANARIUM',palmettomall:'PALMETTO GALLERIA'
 };
 const chalk='#f6eacd',brass='#b39662',paver='#b8ad9a',glass='#638d99',shadow='#34484b';
 const tau=Math.PI*2;

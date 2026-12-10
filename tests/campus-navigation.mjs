@@ -17,10 +17,10 @@ test('interior directions follow open public corridors across large floor plans 
   assert.equal(viaSection(campus,'roof','entry'),'lift');assert.equal(viaSection(campus,'entry','missing'),null);
 });
 test('guided tours include every public venue at a walkable neighborhood scale',()=>{
-  const maximum={sundownzoo:550,bluecurrent:550,palmettomall:300,vicemedical:180,gellhornmedical:180,viceprecinct:180,ambrosiaprecinct:180,palmmarket:110,gellhornmarket:110,corner24:75,keypantry:75,gulfstar:75,keysfuel:75,airport:750,vicearms:50,harborarms:50};
+  const maximum={sundownzoo:650,bluecurrent:550,palmettomall:300,vicemedical:180,gellhornmedical:180,viceprecinct:180,ambrosiaprecinct:180,palmmarket:110,gellhornmarket:110,corner24:75,keypantry:75,gulfstar:75,keysfuel:75,airport:750,vicearms:50,harborarms:50,tackle:50};
   assert.deepEqual(Object.keys(campusDistances).sort(),Object.keys(maximum).sort());
   for(const [id,metres] of Object.entries(campusDistances)){
     assert(metres>5&&metres<=maximum[id],id+' '+metres+' metres');
-    assert(metres/walkingPace<(id==='airport'?9:7)*60,id);
+    assert(metres/walkingPace<(id==='airport'||id==='sundownzoo'?9:7)*60,id);
   }
 });

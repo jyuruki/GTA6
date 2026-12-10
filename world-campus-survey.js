@@ -2,13 +2,13 @@
 export const sectionSurvey={
   zoo:[
     ["entry","Reserve Welcome Court",-15,15,-12,12,[["savanna",0,-11.65,3.14159]]],
-    ["savanna","Grasslands & Forest",-19,19,-22,22,[["entry",0,21.65,0],["cypress",0,-21.65,3.14159]]],
-    ["cypress","Wetlands & Flight Gardens",-19,19,-22,22,[["savanna",0,21.65,0]]]
+    ["savanna","Grasslands & Forest",-64,64,-96,96,[["entry",0,95.65,0],["cypress",0,-95.65,3.14159]]],
+    ["cypress","Wetlands & Flight Gardens",-64,64,-96,96,[["savanna",0,95.65,0]]]
   ],
   aquarium:[
     ["entry","Ocean Welcome Hall",-15,15,-12,12,[["reef",0,-11.65,3.14159]]],
-    ["reef","Living Reef & Estuary",-19,19,-22,22,[["entry",0,21.65,0],["bluewater",0,-21.65,3.14159]]],
-    ["bluewater","Kelp Forest & Midnight Canyons",-19,19,-22,22,[["reef",0,21.65,0]]]
+    ["reef","Living Reef & Estuary",-38,38,-60,60,[["entry",0,59.65,0],["bluewater",0,-59.65,3.14159]]],
+    ["bluewater","Kelp Forest & Midnight Canyons",-38,38,-60,60,[["reef",0,59.65,0]]]
   ],
   mall:[
     ["entry","Grand Atrium",-21.7,21.7,-14.7,14.7,[["market-crossing",0,-14.52,3.14159]]],

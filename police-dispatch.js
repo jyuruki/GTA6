@@ -5,6 +5,7 @@ import {createManeuver} from './road-maneuver.js';
 import {createFootPatrol} from './foot-patrol.js';
 import {createAirSupport} from './police-air.js';
 import {searchSeconds,searchStreets} from './police-search.js';
+import {createPolicePerception,interceptStreet,allyBlocksShot} from './police-tactics.js';
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const heading=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
@@ -50,26 +51,41 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
   const air=createAirSupport(world,spatial);
   const foot=createFootPatrol(world,spatial,fleet,rosterChanged,clock);
   let lastKnown=null,radio=0,elapsed=0,unseen=0,custody=0,spotted=false,hadContact=false,surrenderTime=-1,level=0,recentGunfire=0;
-  let searchOrigin=null,streets=[],scanIn=0;
+  let searchOrigin=null,streets=[],scanIn=0,perceptionTime=0,contactTime=-1;
+  let observedVelocity={x:0,z:0};
+  const observe=createPolicePerception(clearSight);
+  const searchSectors=new Map();
   function searchGoal(unit,position){
     if(unseen<2.5||!hadContact&&elapsed<radioDelay+4)return lastKnown;
     if(!searchOrigin||gap(searchOrigin,lastKnown)>10||searchOrigin.level!==level){
-      searchOrigin={...lastKnown,level};streets=searchStreets(graph,lastKnown,level);
+      searchOrigin={...lastKnown,level};streets=searchStreets(graph,lastKnown,level);searchSectors.clear();
     }
     if(!streets.length)return lastKnown;
     // First visit the original report. When there is more than one responder,
     // subsequent beats fan out from that street to different blocks.
     if(unit.searchOrigin!==searchOrigin){
-      unit.searchOrigin=searchOrigin;unit.searchIndex=-1;
+      unit.searchOrigin=searchOrigin;unit.searchIndex=-1;unit.searchPause=0;
       const key=String(unit.postId||unit.id);
-      unit.searchOffset=Array.from(key).reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0)%streets.length;
+      if(!searchSectors.has(key))searchSectors.set(key,searchSectors.size%streets.length);
+      unit.searchOffset=searchSectors.get(key);
     }
     const destination=()=>unit.searchIndex<0?lastKnown:streets[(unit.searchOffset+unit.searchIndex)%streets.length];
-    if(gap(position,unit.searchIndex<0?graph.nearestEdge(lastKnown).point:destination())<14)unit.searchIndex++;
+    if(gap(position,unit.searchIndex<0?graph.nearestEdge(lastKnown).point:destination())<14){
+      if(!unit.searchPause)unit.searchPause=perceptionTime+1.6;
+      if(perceptionTime>=unit.searchPause){unit.searchIndex++;unit.searchPause=0;}
+    }else unit.searchPause=0;
     return destination();
   }
-  function sighting(p){
-    lastKnown=point(p);spotted=hadContact=true;searchOrigin=null;
+  function sighting(p,time=perceptionTime){
+    // An older cached cruiser observation must not overwrite a newer report.
+    spotted=hadContact=true;
+    if(time<contactTime)return;
+    const dt=time-contactTime;
+    if(lastKnown&&contactTime>=0&&dt>.04){
+      const x=(p.x-lastKnown.x)/dt,z=(p.z-lastKnown.z)/dt;
+      observedVelocity=Math.hypot(x,z)<55?{x:observedVelocity.x*.3+x*.7,z:observedVelocity.z*.3+z*.7}:{x:0,z:0};
+    }
+    lastKnown=point(p);contactTime=time;searchOrigin=null;
   }
   const officers=()=>fleet.filter(v=>v.driver==='police');
   function laneNav(edge,pose){
@@ -133,7 +149,7 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     for(const v of officers())if(v.policeDuty==='response'){
       if(v.officerOnFoot)v.policeDuty='regroup';else patrol(v);
     }
-    lastKnown=searchOrigin=null;scanIn=0;radio=elapsed=unseen=custody=level=recentGunfire=0;surrenderTime=-1;spotted=hadContact=false;
+    lastKnown=searchOrigin=null;scanIn=0;contactTime=-1;observedVelocity={x:0,z:0};radio=elapsed=unseen=custody=level=recentGunfire=0;surrenderTime=-1;spotted=hadContact=false;
   }
   function report(p,stars=level||1){
     const next=clamp(Math.ceil(stars),1,5);
@@ -141,7 +157,7 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     level=next;
     if(level>2){custody=0;surrenderTime=-1}
     if(!lastKnown){radio=radioDelay;elapsed=0;hadContact=spotted=false;}
-    lastKnown=point(p);searchOrigin=null;unseen=0;
+    lastKnown=point(p);searchOrigin=null;unseen=0;contactTime=-1;observedVelocity={x:0,z:0};
   }
   function caseSnapshot(){
     if(!lastKnown)return null;
@@ -158,7 +174,7 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     level=clamp(heat,0,5);recentGunfire=clamp(saved?.recentGunfire||0,0,9);custody=level<=2?clamp(saved?.custody||0,0,.99):0;
     surrenderTime=level<=2&&Number.isFinite(saved?.surrenderTime)?clamp(saved.surrenderTime,-1,12):-1;
     air.resetCase(saved);
-    lastKnown=searchOrigin=null;scanIn=0;radio=elapsed=unseen=0;spotted=hadContact=false;
+    lastKnown=searchOrigin=null;scanIn=0;contactTime=-1;observedVelocity={x:0,z:0};radio=elapsed=unseen=0;spotted=hadContact=false;
     if(!heat){end();return}
     if(!valid(saved?.lastKnown)){report(player,heat);return}
     lastKnown=point(saved.lastKnown);radio=clamp(saved.radio||0,0,radioDelay+2);
@@ -217,13 +233,15 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     const steps=Math.ceil(gap(v,p)/1.4);
     for(let i=1;i<steps;i++){
       const t=i/steps;
-      if(spatial.hitAtHeight({x:v.x+t*(p.x-v.x),z:v.z+t*(p.z-v.z)},.12,eye+t*(head-eye)))return false;
+      const sample={x:v.x+t*(p.x-v.x),z:v.z+t*(p.z-v.z)},height=eye+t*(head-eye);
+      if(height<(world.heightAt?.(sample.x,sample.z)||0)+.12||spatial.hitAtHeight(sample,.12,height))return false;
     }
     return true;
   }
   // A street officer can see a person beyond a car, but the shot itself must
   // clear its body and any solid wall. An occupied target vehicle is the endpoint.
-  function fireLine(from,to,targetCar){
+  function fireLine(from,to,targetCar,shooter,checkAllies=true){
+    if(checkAllies&&allyBlocksShot(from,to,foot.actors(),shooter))return false;
     const d=gap(from,to),n=Math.max(1,Math.ceil(d/.7)),height=world.heightAt||(()=>0);
     const gunY=(from.worldY??(height(from.x,from.z)+(from.y||0)))+1.36,targetY=(to.worldY??(height(to.x,to.z)+(to.y||0)))+(targetCar?1.04:1.22);
     if(world.roomLineClear?.(from,to,gunY,targetY)===false)return false;
@@ -231,7 +249,8 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
       v.x>=Math.min(from.x,to.x)-6&&v.x<=Math.max(from.x,to.x)+6&&v.z>=Math.min(from.z,to.z)-6&&v.z<=Math.max(from.z,to.z)+6);
     for(let i=1;i<n;i++){
       const t=i/n,p={x:from.x+t*(to.x-from.x),z:from.z+t*(to.z-from.z)};
-      if(spatial.hitAtHeight(p,.08,gunY+t*(targetY-gunY))||near.some(v=>Math.abs(v.x-p.x)<4&&Math.abs(v.z-p.z)<4&&spatial.touchesVehicle(p,.10,v)))return false;
+      const shotHeight=gunY+t*(targetY-gunY);
+      if(shotHeight<height(p.x,p.z)+.12||spatial.hitAtHeight(p,.08,shotHeight)||near.some(v=>Math.abs(v.x-p.x)<4&&Math.abs(v.z-p.z)<4&&spatial.touchesVehicle(p,.10,v)))return false;
     }
     return true;
   }
@@ -362,8 +381,8 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     return null;
   }
   function respond(v,dt,stars,player,inside,vehicle,impact){
-    const seen=!inside&&clearSight(v,player,vehicle?82+stars*5:59+stars*2);
-    if(seen)sighting(player);
+    const observation=observe(v,player,perceptionTime,!inside,vehicle?82+stars*5:59+stars*2),seen=!!observation;
+    if(seen)sighting(observation.position,observation.time);
     if(!seen&&!spotted&&unseen>2.5){
       const goal=searchGoal(v,v);
       if(goal!==lastKnown){
@@ -378,14 +397,16 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
       v.curb={at:bay||point(v),goal:point(lastKnown)};
     }
     const bay=v.curb?.at;
-    drive(v,dt,bay||lastKnown,stars,!!bay||seen,impact,bay ? .3 : 3.8,seen&&vehicle?Math.abs(vehicle.speed):0);
+    const pursuit=seen&&vehicle&&gap(v,lastKnown)>25?interceptStreet(graph,lastKnown,observedVelocity,v.responseRank):lastKnown;
+    v.policeTactic=bay?'dismount':pursuit!==lastKnown?'intercept':seen?'follow':'search';
+    drive(v,dt,bay||pursuit,stars,!!bay||seen,impact,bay ? .3 : 3.8,seen&&vehicle?Math.abs(vehicle.speed):0);
     if(bay&&gap(v,bay)<2.7&&Math.abs(v.speed)<3&&foot.begin(v))return;
     if(stars>=3&&slowTarget&&seen&&Math.abs(v.speed)<3&&gap(v,lastKnown)<38&&
       (v.blocked>.4||fleet.some(other=>other!==v&&other.officerOnFoot&&gap(v,other)<15))){foot.begin(v);return}
     if(bay&&v.blocked>.65&&Math.abs(v.speed)<1&&gap(v,lastKnown)<20)foot.begin(v);
   }
   function tick(dt,stars,player,inside,vehicle,impact,arrest,shoot){
-    level=stars;recentGunfire=Math.max(0,recentGunfire-dt);
+    perceptionTime+=dt;level=stars;recentGunfire=Math.max(0,recentGunfire-dt);
     if(level>2){custody=0;surrenderTime=-1}
     const active=stars>0&&!!lastKnown;
     const room=inside&&typeof inside==='object'?world.streamedRoom?.(inside):null;
@@ -393,14 +414,15 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
     const airborneContact=air.tick(dt,stars,lastKnown,player,airHidden);
     if(!active&&!foot.roster.size)return false;
     spotted=airborneContact;
-    if(airborneContact)sighting(player)
+    if(airborneContact&&air.contact)sighting(air.contact.position,air.contact.time)
     if(active){
       elapsed+=dt;radio-=dt;
       const units=officers(),responding=units.filter(v=>v.policeDuty==='response'&&!v.officerOnFoot?.actor.incapacitated);
+      responding.sort((a,b)=>gap(a,lastKnown)-gap(b,lastKnown)).forEach((v,i)=>v.responseRank=i);
       scanIn-=dt;
       if(elapsed>=radioDelay&&!groundHidden&&scanIn<=0){
         scanIn=.3;
-        if(units.some(v=>v.policeDuty==='patrol'&&!v.officerOnFoot&&clearSight(v,player,vehicle?82:58)))sighting(player);
+        if(units.some(v=>v.policeDuty==='patrol'&&!v.officerOnFoot&&(gap(v,player)<12||Math.cos(turn(heading(v,player)-v.a))>-.2)&&clearSight(v,player,vehicle?82:58)))sighting(player);
       }
       const deployed=Array.from(foot.roster.values());
       const stranded=deployed.filter(f=>!f.passenger&&!f.car&&f.engaged&&!f.actor.incapacitated&&gap(f.actor,lastKnown)<50).length;
@@ -428,7 +450,7 @@ export function createPoliceDispatch(world,graph,fleet,makeCar,spatial,canStream
       const seen=responding&&!groundHidden&&!f.actor.duel&&!f.actor.fallen&&clearSight(f.actor,player);
       if(seen)sighting(player);
       const armed=responding&&surrenderTime<0&&(stars>=3||recentGunfire>0);
-      const caught=foot.tick(f,dt,{stars:responding?stars:0,player,vehicle,seen,goal:responding&&!spotted&&unseen>2.5?searchGoal(f,f.actor):lastKnown,armed,fireLine,shoot},v=>{
+      const caught=foot.tick(f,dt,{stars:responding?stars:0,player,vehicle,seen,goal:responding&&!spotted&&unseen>2.5?searchGoal(f,f.actor):lastKnown,armed,fireLine:(from,to,target)=>fireLine(from,to,target,f.actor),coverLine:(from,to,target)=>fireLine(from,to,target,f.actor,false),shoot},v=>{
         if(v.officerOnFoot||v.passengerOnFoot)return;
         if(!responding){patrol(v);return}
         v.policeDuty='response';delete v.responsePath;delete v.curb;

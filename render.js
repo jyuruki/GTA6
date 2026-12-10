@@ -1,3 +1,5 @@
+import {visitRecreationProp} from './recreation-art.js';
+import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
 import {visitSkyTraffic} from './sky-traffic-art.js';
 import {cameraRight} from './look-controls.js';
 import {ferryFilm} from './matinee-screen.js';
@@ -251,7 +253,7 @@ const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;
 uniform mat4 uView,uSunMat;uniform vec4 uModel;
-uniform float uBodyPivot;uniform mat4 uJoint[13];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;
+uniform float uBodyPivot;uniform mat4 uJoint[14];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
 void main(){
  vec3 p=aPos,n=aNorm;
@@ -314,7 +316,7 @@ vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,u
 const mainFrag=`
 precision highp float;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
-uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
+uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
 `+lightCode+`
 float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
 float shadow(vec3 n){
@@ -468,6 +470,11 @@ void main(){
    if(vMat>6.5&&vMat<7.5){c=mix(vColor*.22,vColor*1.65,uDispatch*step(fract(uTime*2.85),.52));}
  }
  float fog=(1.-exp(-dist*uFogDensity*(1.+.42*uDusk)))*.91;
+ for(int i=0;i<2;i++){
+   vec3 delta=uBlast[i].xyz-vPos;float reach=max(.001,uBlast[i].w*7.);
+   float fall=max(0.,1.-length(delta)/reach);
+   c+=vec3(1.,.43,.10)*fall*fall*min(1.8,uBlast[i].w)*(.25+.75*max(0.,dot(n,normalize(delta))))*(.4+vColor*.6);
+ }
  c+=uWeather.w*vec3(.17,.195,.22)*(.42+.58*max(0.,n.y));
  c=mix(c,fogCol(ray),fog);
  float alpha=1.;
@@ -532,7 +539,14 @@ precision mediump float;varying lowp vec4 vTint;varying mediump vec2 vUv;varying
 void main(){
  float edge=max(0.,1.-dot(vUv,vUv));
  float alpha=vKind>1.5?edge*edge:vKind>.5?edge:sqrt(edge)*(.72-.25*vUv.y);
- gl_FragColor=vec4(vTint.rgb,vTint.a*alpha);
+ vec3 color=vTint.rgb;
+ if(vKind>2.5){
+   float r=length(vUv),curl=sin(vUv.x*13.+sin(vUv.y*9.))*sin(vUv.y*11.-vUv.x*3.);
+   alpha=1.-smoothstep(.48,.98,r+curl*.075);
+   float core=1.-smoothstep(.08,.83,r+curl*.12);
+   color=mix(vec3(.88,.12,.008),vTint.rgb,core);
+ }
+ gl_FragColor=vec4(color,vTint.a*alpha);
 }`;
 
 function strut(g,a,b,r,col,tag=0,segments=5){
@@ -1156,6 +1170,7 @@ export function createRenderer(canvas,buildWorld){
     world.roadProps?.drawNear(eye[0],eye[2],260,triangle);
     visitAirSupport(frame.airUnits,eye,triangle);
     visitSkyTraffic(frame.sky,eye,triangle);
+    for(const p of frame.items||[])if(['recreation-ball','fishing-float'].includes(p.type)&&sphereVisible(planes,p.x,p.y,p.z,.3))visitRecreationProp(p,triangle);
     if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),triangle);
     for(const p of frame.fx||[]){
       if(p.type==='police-round')visitPoliceRound(p,heightAt,triangle);
@@ -1232,7 +1247,7 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform2f(u.uSlope,0,0);gl.uniform4f(u.uDoor,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
     }
     function marker(p,isItem){
-      if(!p||!Number.isFinite(p.x))return;
+      if(!p||!Number.isFinite(p.x)||['recreation-ball','fishing-float'].includes(p.type))return;
       const floor=heightAt(p.x,p.z);
       if(p.type==='matinee-screen'){
         if(!sphereVisible(planes,p.x,floor+6.1,p.z,7.6))return;
@@ -1286,6 +1301,7 @@ export function createRenderer(canvas,buildWorld){
   }
   function draw(f){
     if(contextLost||!f.cam)return false;
+    f={...f,cam:explosionCamera(f.cam,f.sky,f.reducedMotion)};
     for(const [car,model] of damagedModels){
       if(!hasPanelDamage(car.crush)||!f.cars?.includes(car)){
         gl.deleteBuffer(model.buffer);damagedModels.delete(car);
@@ -1339,6 +1355,7 @@ export function createRenderer(canvas,buildWorld){
     const spots=new Float32Array(8);let si=0;
     for(const unit of f.airUnits||[]){const b=unit.beam;if(b&&si<8){spots.set([b.x,b.y,b.z,b.r],si);si+=4}}
     gl.uniform4fv(u['uSearch[0]'],spots);
+    gl.uniform4fv(u['uBlast[0]'],explosionLights(f.sky,eye));
     const playerCar=(f.cars||[]).find(v=>v.occupied);
     gl.uniform1f(u.uFogDensity,(world.kind==='state'?.00032:.00086)+cloud*.00065+rain*.0039);
     gl.uniform1f(u.uHeadY,playerCar?roadPose(playerCar).height:0);
@@ -1368,7 +1385,7 @@ export function createRenderer(canvas,buildWorld){
     }
     roomMeshes.draw(f.rooms||[],view);
     steam.draw(f.cars,f.time||0,view,right,up,eye,heightAt);
-    effectSize=0;visitWeather(f,forward,right,up,light,effect);
+    effectSize=0;visitExplosionParticles(f.sky,eye,right,up,effect);visitWeather(f,forward,right,up,light,effect);
     if(effectSize){
       bindProgram(rainfall);matrix(rainfall.u.uView,view);
       gl.bindBuffer(gl.ARRAY_BUFFER,effectBuffer);
