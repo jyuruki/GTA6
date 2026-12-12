@@ -525,3 +525,39 @@
  .cookDial{margin:9px 6px;height:17px}
  .cookSteps{margin-top:5px}
 }
+
+/* Coast Air boarding card */
+#menu[data-page=airline] .sheet{width:min(506px,100%);background:linear-gradient(153deg,#203d4a,#131b27)}
+#menu[data-page=airline] .menuitems{gap:8px}
+#menu[data-page=airline] .menuStatus{color:#afe9e1;letter-spacing:.04em;font-size:14px}
+#menu[data-page=airline] h2{font-size:32px;margin-bottom:3px}
+#menu[data-page=airline] button{border-radius:8px;min-height:42px;font-size:14px}
+#menu[data-page=airline] .strong{background:#9ce8d9;color:#122d37}
+#menu[data-page=airline] .menuBack{background:transparent}
+.airPass,.airSeats,.airRoute{grid-column:1/-1}
+.airPass{background:#fff1d8;color:#162b38;overflow:hidden;border-radius:10px;line-height:1.35;font-size:14px}
+.airStrip,.airPlaces,.airNext,.airSeats{display:flex;justify-content:space-between;align-items:center}
+.airStrip,.airNext{padding:9px 15px;font-size:13px;font-weight:650}
+.airNext{border-top:1px dashed #a7a79f;color:#35515e}
+.airStrip{color:#f6f1da;background:#146b72;letter-spacing:.12em;text-transform:uppercase}
+.airPlaces{padding:11px 15px;position:relative}
+.airPlaces:before{content:'→';position:absolute;font-size:26px;font-weight:500;color:#cc6839;left:53%}
+.airPlaces div:last-child{text-align:right}
+.airPlaces strong{display:block;font-size:clamp(20px,4vw,28px);line-height:1.2;letter-spacing:-.026em;font-variant-numeric:tabular-nums}
+.airSeats{gap:12px;font-size:14px;background:#11202d;padding:12px;border-radius:10px}
+.airGrid{display:grid;grid-template-columns:repeat(6,minmax(37px,1fr));gap:5px}
+#menu .airGrid button{padding:4px;color:#fff0d5;background:#304756;border:1px solid #d0dcb426}
+#menu .airGrid button[aria-pressed=true]{color:#1c3240;background:#ffc682}
+@media(max-width:485px){
+ #menu[data-page=airline] .sheet{padding:14px}
+ .airGrid{grid-template-columns:repeat(3,1fr);flex:1}
+ .airSeats strong{max-width:78px}
+ .airPlaces{font-size:13px}.airPlaces:before{left:51%}
+ .airNext,.airStrip{font-size:12px;padding:7px 12px}
+}
+@media(max-height:500px){
+ #menu[data-page=airline] .sheet{padding:14px}
+ .airPlaces,.airNext,.airStrip,.airSeats{padding:6px 10px}
+ .airPlaces strong{font-size:19px}
+ #menu[data-page=airline] .boardHint{padding:2px}
+}

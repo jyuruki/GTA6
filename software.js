@@ -1,3 +1,4 @@
+import {projectFlight} from './flight-art.js';
 import {drawSportScene} from './sport-art.js';
 import {projectTransit} from './transit-art.js';
 import {assembleMotor} from './studio-motor.js';
@@ -642,6 +643,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   visitAirSupport(frame.airUnits,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam},queue,glazing);
   const riders=[];
+  if(frame.flight)projectFlight(frame.flight,dynamic,cam.cabin);
   for(const v of frame.transit||[]){
    const pc=cameraPoint([v.x,v.y,v.z]);
    if(pc[2]<-7||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+7)continue;

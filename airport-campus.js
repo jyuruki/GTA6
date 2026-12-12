@@ -12,7 +12,7 @@ const rooms=[
 ];
 const cities=['Port Gellhorn','San Fierro','Carcer City','North Yankton','Los Santos','Alderney City','Liberty City','Las Venturas'];
 const flights=['LC 218','PA 731','LS 486','CW 149','PA 816','CW 504','LS 271','LC 347'];
-function flightAt(wing,i){const j=(i+(wing==='B'?4:0))%8;return {gate:wing+(i+1),city:cities[j],flight:wing==='A'?flights[j]:['LC 414','PA 286','LS 721','CW 562','PA 314','CW 920','LS 602','LC 482'][i]};}
+function flightAt(wing,i){const j=(i+(wing==='B'?4:0))%8;return {gate:wing+(i+1),city:wing==='B'&&i===7?'Mile Zero':cities[j],flight:wing==='A'?flights[j]:['LC 414','PA 286','LS 721','CW 562','PA 314','CW 920','LS 602','LC 482'][i]};}
 
 function panel(k,x,y,z,w,h,title,sub='',color=ink,ceiling=0){
   const tex=k.atlas(384,104,(c,W,H)=>{
@@ -118,7 +118,7 @@ function flightBoard(k,x,y,z,wing){
       const f=flightAt(wing,i),yy=65+i*26;
       if(i%2){c.fillStyle='#243e4c';c.fillRect(0,yy-19,w,23)}
       c.font='17px monospace';c.fillStyle='#e7e3d5';c.fillText(f.flight,15,yy);c.fillText(f.city,111,yy);
-      c.fillStyle='#f5c75c';c.fillText(f.gate,335,yy);c.fillStyle=i===7?'#88d5ab':'#ced6cf';c.fillText(i===7?'BOARDING':'ON TIME',405,yy);
+      c.fillStyle='#f5c75c';c.fillText(f.gate,335,yy);c.fillStyle=i===7?'#88d5ab':'#ced6cf';c.fillText(f.flight==='LC 482'?'HOURLY :15':i===7?'BOARDING':'ON TIME',405,yy);
     }
   });
   k.g.box(x,y,z,5.7,2.76,.18,ink);k.g.plaque(x,y,z+.097,5.58,2.64,tex);

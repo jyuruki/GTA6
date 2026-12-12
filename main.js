@@ -1,3 +1,4 @@
+import {openFlights,flightCamera,updateFlight} from './flight-board.js';
 import {foodPages} from './market-ui.js';
 import {playMenu,bindSportControls} from './sport-interface.js';
 import {transitBoard,rideCamera,updateRide} from './transit-board.js';
@@ -174,7 +175,17 @@ function openMap(){if(!active||game.status==='scene')return;returnTo=overlay==='
 function closeMap(){if(returnTo==='menu'){returnTo='';overlay='menu';menu();refresh()}else closeAll()}
 $('atlasFloor').onclick=()=>indoorHUD?.openPlan?.();
 $('atlasExit').onclick=()=>{closeAll();indoorHUD?.walkOutside()};
-let rideForward=false;
+let rideForward=false,flightView=0;
+function flights(notice='',back=closeAll){
+ openFlights(game,{page,button,refresh,closeAll,back,notice,
+   guide:(id,action)=>indoorHUD?.flightGuide(id,action),
+   route(stop){
+     if(stop.id==='airport')pinVenue(world.venues.find(v=>v.id===stop.id));
+     else choosePin(stop.road,{...stop,kind:'flight',name:'Mile Zero · Coast Air',walkUp:true});
+     closeAll();indoorHUD?.walkOutside();info('Directions to '+stop.name);
+   }
+ });
+}
 function pinTransit(stop){
  const place={...stop,id:'transit-'+stop.id,name:stop.name+' · Transit',kind:'transit',walkUp:true};
  choosePin(stop.road,place);
@@ -186,8 +197,8 @@ function transitMenu(id){
  },id);
 }
 $('ridePause').onclick=openMenu;
-$('rideView').onclick=()=>{rideForward=!rideForward;refresh()};
-$('rideSkip').onclick=()=>{game.transit.skip();refresh()};
+$('rideView').onclick=()=>{if(game.airline.active)flightView=(flightView+1)%4;else rideForward=!rideForward;refresh()};
+$('rideSkip').onclick=()=>{game.act('skip');refresh()};
 function gameEvent(name){
  if(name==='open-sport'){
    pauseAction();playMenu(game,{page,button,closeAll,refresh,start(mode){
@@ -196,8 +207,13 @@ function gameEvent(name){
    }});return;
  }
  if(name==='sport-exit'){clearInput();cam=null;yaw=game.player.a;routeAt=0;refresh();return}
+ if(name==='open-airline'){pauseAction();flights();return}
+ if(name==='flight-start'){
+   flightView=0;enteringRoom=null;detachIndoor(false);
+   cam=null;journalMarker=null;clearWaypoint();audio.effect('checkpoint');return;
+ }
  if(name==='open-transit'){pauseAction();transitMenu();return}
- if(name==='transit-arrived'){
+ if(name==='transit-arrived'||name==='flight-arrived'){
    clearInput();cam=null;yaw=game.player.a;orbit=orbitPitch=0;routeAt=0;
    audio.effect('checkpoint');refresh();return;
  }
@@ -555,6 +571,7 @@ function buildingBridge(kind,objective,arrival,building){
  const sync=(pose,record)=>game.syncInterior({...pose,y:pose.y+.14,a:record.facing??pose.a},{...record,name,objective:storyRoom?storyMeeting(kind):objective});
  return {arrival,building,map:openMap,time:()=>clock,body:()=>game.player,notice:info,focus:()=>hud.focus({preventScroll:true}),
    openGunCounter:counterMenu,
+   openFlights(message){pauseAction();flights(message)},
    openMarket(venue,node,walk){
      pauseAction();food().counter(venue,node,id=>{closeAll();walk(id)});
    },
@@ -613,7 +630,7 @@ async function goInside(kind,objective,resume=null){
 }
 function fieldJobAction(){const label=game.fieldJobs.label;return !gear.active&&!garage&&label===game.actionLabel?label:''}
 function interact(){if(game.boarding||game.surrendering||enteringRoom)return;if(indoorHUD){indoorHUD.interact();refresh();return}if(nearJournalMarker()){meetContact();return}
- if(game.actionLabel==='Transit'||game.sports.label&&!game.recreation.active){game.act('interact');return}
+ if(game.actionLabel==='Coast Air'||game.actionLabel==='Transit'||game.sports.label&&!game.recreation.active){game.act('interact');return}
  if(fieldJobAction()){journalMarker=null;clearWaypoint();game.act('interact');routeAt=0;refresh();return}
  if(game.canMeetStory&&!gear.active&&!garage){journalMarker=null;clearWaypoint();game.act('mission');refresh();return}
  const interior=visiting();if(game.courier.active&&game.actionLabel===game.courier.label){game.act('interact');routeAt=0}else if(garageEligible())shop();else if(interior)approachRoom(...interior);else if(!game.actionLabel&&game.nearbyPerson())game.talk();else game.act('interact');refresh()}
@@ -861,12 +878,17 @@ function menu(){
    setText('menuStatus',game.sports.current.site.name);
    button(row,game.sports.current.result?'Leave game':'End match',()=>{game.sports.leave();closeAll()});refresh();return;
  }
+ if(game.airline.active){
+   setText('menuStatus',game.airline.journey.id+' · '+game.airline.journey.to);
+   button(row,'Skip flight',()=>{game.airline.skip();closeAll()});refresh();return;
+ }
  if(game.transit.active){
    setText('menuStatus','To '+game.transit.journey.route.stop.name);
    button(row,'Skip ride',()=>{game.transit.skip();closeAll()});refresh();return;
  }
  button(row,'Map',openMap);button(row,'Journal',journal);
  if(game.transit.table.stops.length)button(row,'Transit',()=>transitMenu());
+ if(game.airline.terminals)button(row,'Flights',()=>flights('',menu));
  button(row,'Wardrobe',()=>wardrobe(menu));button(row,'Car rental',motorPool);button(row,'Settings',settings);
  button(row,freePlaySlot?'Return to campaign':'Free play',()=>{game.save();location.assign(freePlaySlot?'./?play=story':'./?mode=free')});refresh();
 }
@@ -1066,7 +1088,7 @@ window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){tit
    if(k==='escape')goBack();else sportControls.key(k,true);
    return;
  }
- if(game.transit.active&&!overlay){
+ if((game.airline.active||game.transit.active)&&!overlay){
    if(k==='escape')goBack();
    if(k==='v')$('rideView').click();
    if(k===' '||k==='e')$('rideSkip').click();
@@ -1139,7 +1161,7 @@ function pollController(now,dt){
  if(controllerUI.update(pad,dt,screen)||screen||!active||game.status!=='play')return;
  if(pad.pressed('menu')){openMenu();return}
  if(game.sports.active){controllerFrame=pad;sportControls.controller(pad);return}
- if(game.transit.active){
+ if(game.airline.active||game.transit.active){
    if(pad.pressed('south'))$('rideSkip').click();
    if(pad.pressed('north'))$('rideView').click();
    return;
@@ -1176,10 +1198,12 @@ function refresh(){
    visible('hud',false);visible('episodeResult',false);visible('rideHud',false);
    sportControls.draw();return;
  }
- const journey=game.transit.journey;
+ const journey=game.airline.journey||game.transit.journey;
  visible('rideHud',play&&!!journey);
  if(play&&journey){
    visible('hud',false);visible('episodeResult',false);
+   if(game.airline.active){updateFlight(journey,flightView,setText,$('rideBar'));return}
+   setText('rideSkip','Skip ride');
    setText('rideView',rideForward?'Chase view':'Cab view');
    updateRide(journey,setText,$('rideBar'));return;
  }
@@ -1265,6 +1289,7 @@ function refresh(){
  $('ammo').disabled=!game.canFight||gear.owned.length<2;setText('ammo',foot||game.time-lastFire<2?gear.ammo:'');maps.drawMini(game,path,custom||null);
 }
 function camera(dt,scene){
+ if(game.airline.active)return flightCamera(game.airline.journey,flightView,innerWidth/innerHeight);
  if(game.transit.active)return rideCamera(game.transit.journey,rideForward);
  const p=game.player,v=Math.abs(p.speed),isCar=!!game.vehicle;
  const plane=game.vehicle?.style==='seaplane',land=world.heightAt&&!plane&&game.vehicle?.style!=='boat';
@@ -1364,7 +1389,7 @@ function drawFrame(now){
     const before={x:game.player.x,z:game.player.z};
     if(game.sports.active){
       game.update(dt,sportControls.input(keys,controllerFrame));sportControls.draw();
-    }else if(game.transit.active)game.update(dt,{});
+    }else if(game.airline.active||game.transit.active)game.update(dt,{});
     else if(indoorHUD){indoorHUD.update(dt,input);game.update(dt,{})}
     else if(!enteringRoom){game.update(dt,steerToDoor(input,dt));if(!game.boarding)crossedEntrance(before)}
     gear.tick(dt);
@@ -1412,6 +1437,9 @@ function drawFrame(now){
      frame.cam=sport.cam;frame.sport=sport;
      frame.people=frame.people.filter(p=>!p.lead).concat(sport.actors);
      frame.target=null;frame.items=[];
+   }else if(game.airline.active){
+     frame.flight=game.airline.journey.unit;
+     frame.people=[];frame.cars=[];frame.target=null;frame.items=[];frame.fx=[];frame.airUnits=[];
    }else if(game.transit.active){
      frame.people=frame.people.filter(p=>!p.lead);frame.target=null;frame.items=[];
    }else if(pin?.place?.walkUp&&!game.vehicle)frame.target=pin.place;
@@ -1425,7 +1453,7 @@ function drawFrame(now){
      const mark=here&&(game.interior.legacy?(indoorHUD?.marker||here.scene.nodes[0]):here.scene.marker);
      frame.target=mark&&Math.hypot(mark.x-game.interior.x,mark.z-game.interior.z)>1.8?{...here.place.toWorld({...mark,y:0}),indoor:true}:null;
    }
-   if(fauna)frame.wildlife={animals:fauna.update(!overlay||overlay==='photo'?dt:0,game.player,game.time,game.day),triangles:animalTriangles,time:game.time};
+   if(fauna&&!game.airline.active)frame.wildlife={animals:fauna.update(!overlay||overlay==='photo'?dt:0,game.player,game.time,game.day),triangles:animalTriangles,time:game.time};
    if(!overlay&&frame.wildlife&&game.status==='play')audio.wilderness(frame.wildlife.animals,game);
    if(sc?.direction)cinema.stage(frame,sc,game,sceneClock);
    else if(sc){
@@ -1450,7 +1478,7 @@ function drawFrame(now){
 }
 function applySharedDestination(){
  const url=new URL(location.href),query=url.searchParams;
- if(!query.size||game.transit.active||game.sports.active)return;
+ if(!query.size||game.airline.active||game.transit.active||game.sports.active)return;
  const destination=query.get('place'),job=query.get('job'),photo=query.get('activity')==='stormwatch';
  const localOffer=game.fieldJobs.offers.find(offer=>offer.id===job);
  const trail=world.trails?.find(t=>t.id===query.get('trail'));

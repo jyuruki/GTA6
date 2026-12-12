@@ -1,3 +1,4 @@
+import {flightMesh,flightJoints} from './flight-art.js';
 import {drawSportGuides,equipment} from './sport-art.js';
 import {visitTransitGroups,transitMesh} from './transit-art.js';
 import {assembleMotor} from './studio-motor.js';
@@ -1492,6 +1493,18 @@ export function createRenderer(canvas,buildWorld){
         drawMesh(shader,mesh);
       }
       gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
+    }
+    if(f.flight){
+      const v=f.flight,body=cached('flight:tern',()=>flightMesh(builder()));
+      gl.uniform4f(u.uModel,v.x,v.y,v.z,v.a);gl.uniform1f(u.uBodyPivot,2.53);
+      gl.uniformMatrix4fv(u['uJoint[0]'],false,flightJoints(v));
+      gl.uniform3f(u.uFlight,v.bank,v.pitch,0);drawMesh(shader,body);
+      gl.uniform3f(u.uFlight,0,0,0);gl.uniform1f(u.uBodyPivot,0);
+      if(markers&&v.y<17){
+        const c=Math.cos(v.a),s=Math.sin(v.a),opacity=.38*(1-v.y/17);
+        effect(v.x,.084,v.z,1.7*c,0,1.7*s,-11.2*s,0,11.2*c,shade,opacity,2);
+        effect(v.x,.084,v.z,10.41*c,0,10.41*s,-1.82*s,0,1.82*c,shade,opacity,2);
+      }
     }
     for(const v of f.transit||[]){
       if(!sphereVisible(planes,v.x,v.y+1.5,v.z,6.7))continue;

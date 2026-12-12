@@ -178,6 +178,12 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
       tour.active=tour.started=true;guide();save();
     }
   });
+  function flightGuide(id,action){
+    if(!alive||venue.type!=='airport'||!byId.has(id))return;
+    const n=preview(id).nodes.find(v=>v.action===action);
+    if(!n)return;
+    takeOver();trip={id,n};guide();
+  }
   function walkOutside(){
     if(section.id==='entry'&&!connector&&dist(p,venue.entryLocal)<.025){close();return}
     takeOver();trip={id:'entry',exit:true};
@@ -205,6 +211,11 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
         takeOver();trip={id:section.id,n:next};guide();
       };
       bridge.openMarket(venue,n,walkToDepartment);return;
+    }
+    if(venue.type==='airport'&&bridge.openFlights&&
+       ['airport-checkin','airport-bag','airport-screen','airport-gate-B8','airport-board'].includes(n.action)){
+      const message=n.action==='airport-board'?'':game.city.use(n.action,venue);
+      bridge.openFlights(message);return;
     }
     if(n.action==='gun-counter'){bridge.openGunCounter();return}
     if(n.action==='arcade'){
@@ -283,7 +294,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',onHide);
   window.addEventListener('resize',plan.paint);
   document.getElementById('app').append(root);game.city.visit(venue.id);
-  return {update,interact,walkOutside,openPlan:plan.open,interrupt:takeOver,detach:(persist=true)=>close(true,persist),
+  return {update,interact,flightGuide,walkOutside,openPlan:plan.open,interrupt:takeOver,detach:(persist=true)=>close(true,persist),
     get action(){return actionLabel()},get description(){return target?.node?.label||section.name},
     closePanel(){if(plan.visible)plan.close();if(arcade)arcade();root.hidden=true}};
 }

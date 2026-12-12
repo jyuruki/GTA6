@@ -135,13 +135,13 @@ export function createSound(){
  const notes=[[0,4,7,11,9,7,4,2,0,7,12,14,11,7,4,2],[0,0,7,3,0,10,7,5,0,3,7,12,10,7,3,5],[0,7,10,14,12,10,7,3,5,12,15,19,15,12,10,7]];
  return {unlock,effect,speak,stopVoice,wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
  cycle(){unlock();radio=(radio+1)%4;step=0;next=0;try{localStorage.setItem('ld-radio',radio)}catch{}},horn(){unlock();if(!ac)return;tone(255,ac.currentTime,.22,.13,'sawtooth');tone(321,ac.currentTime,.25,.085,'triangle')},
- update(game,throttle,region){if(!ac||ac.state!=='running')return;const now=ac.currentTime,driving=!!game.vehicle&&game.status==='play'&&!document.hidden;
+ update(game,throttle,region){if(!ac||ac.state!=='running')return;const now=ac.currentTime,driving=!!game.vehicle&&game.status==='play'&&!document.hidden,flight=!!game.airline?.active&&game.status==='play'&&!document.hidden;
  const s=Math.abs(game.player.speed)||0,air=game.vehicle?.style==='seaplane',boat=game.vehicle?.style==='boat';
  if(!mute&&!document.hidden&&(game.status==='play'||game.status==='scene')){
-   weatherAudio.update(game.weather,!!game.vehicle&&!boat,driving&&!boat&&!air&&game.vehicle.style!=='plane'?s:0);
+   weatherAudio.update(game.weather,flight||!!game.vehicle&&!boat,driving&&!boat&&!air&&game.vehicle.style!=='plane'?s:0);
  }else weatherAudio.pause();
- engine.frequency.setTargetAtTime((air?58:boat?43:32)+s*(air?.69:1.2)+throttle*7,now,.09);bass.gain.setTargetAtTime(driving?.024+throttle*.024:.0001,now,.1);
- const sirensActive=game.status==='play'&&!document.hidden;
+ engine.frequency.setTargetAtTime(flight?67+.31*s:(air?58:boat?43:32)+s*(air?.69:1.2)+throttle*7,now,.09);bass.gain.setTargetAtTime(flight?.028:driving?.024+throttle*.024:.0001,now,.1);
+ const sirensActive=!flight&&game.status==='play'&&!document.hidden;
  let nearest=Infinity;if(sirensActive){for(const c of game.cars||[])if(c.emergencyLights||game.heat>0&&c.driver==='police'&&c.policeDuty==='response')nearest=Math.min(nearest,Math.hypot(c.x-game.player.x,c.z-game.player.z))}
  let rotorLevel=0,rate=0;
  if(game.status==='play'&&!document.hidden&&!mute)for(const u of game.policeAir||[]){
@@ -151,12 +151,12 @@ export function createSound(){
  }
  rotorGain.gain.setTargetAtTime(rotorLevel*.15,now,.14);if(rotorLevel)rotorRate.frequency.setTargetAtTime(5+9*rate,now,.16);
  const loud=Math.max(0,1-nearest/125);sirenVolume.gain.setTargetAtTime(loud*.044+.0001,now,.10);if(loud)siren.frequency.setTargetAtTime(520+300*(.5+.5*Math.sin(now*3.3)),now,.03);
- if(!game.vehicle&&game.status==='play'&&!document.hidden&&!mute&&s>.5&&now>nextFoot){
+ if(!flight&&!game.vehicle&&game.status==='play'&&!document.hidden&&!mute&&s>.5&&now>nextFoot){
    nextFoot=now+(s>6?.28:.39);noise(now,.063,.064,350);tone(75,now,.06,.033);
    const wet=game.weather?.wetness||0;
    if(wet>.12){noise(now+.016,.05+.07*wet,.036*wet,1450,'bandpass');noise(now+.055,.04,.019*wet,2200)}
  }
- if(game.status==='play'&&!document.hidden&&!mute&&now>nextAmbient){
+ if(!flight&&game.status==='play'&&!document.hidden&&!mute&&now>nextAmbient){
    nextAmbient=now+1.25+Math.random()*1.1;playCoast(region,now,driving,tone,noise);
  }
  if(voice||voiceLoading||!driving||!radio||mute){next=0;return}if(!next||next<now-.1)next=now+.02;

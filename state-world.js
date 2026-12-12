@@ -1,3 +1,5 @@
+import {layRunway} from './runway-art.js';
+import {installAirports} from './flight-art.js';
 import {installTransit,reserveTransit} from './transit-sites.js';
 import {coastalPalm} from './wilderness-plants.js';
 import {buildRecreationSites} from './recreation-sites.js';
@@ -248,22 +250,7 @@ export function buildStateWorld(geometry) {
   function airstripAt(x,z,margin){
     return runways.some(r=>x>=Math.min(r.x1,r.x2)-r.w/2-margin&&x<=Math.max(r.x1,r.x2)+r.w/2+margin&&z>=Math.min(r.z1,r.z2)-r.w/2-margin&&z<=Math.max(r.z1,r.z2)+r.w/2+margin&&project({x,z},r).dist<=(r.w/2+margin)**2);
   }
-  for(const r of runways){
-    const len=Math.hypot(r.x2-r.x1,r.z2-r.z1),dx=(r.x2-r.x1)/len,dz=(r.z2-r.z1)/len;
-    function stripe(t0,t1,off,width,y,color){
-      const point=(t,s)=>[r.x1+t*dx-(off+s)*dz,y,r.z1+t*dz+(off+s)*dx];
-      const mid=point((t0+t1)/2,0);if(terrain(mid[0],mid[2])==='water')return;
-      quad(point(t0,width/2),point(t1,width/2),point(t1,-width/2),point(t0,-width/2),color);
-    }
-    for(let t=0;t<len;t+=30){
-      const end=Math.min(len,t+30);
-      stripe(t,end,0,r.w,.009,'#646a6e');
-      if(t%60===0)stripe(t,Math.min(end,t+17),0,.52,.023,'#ecebdc');
-      for(const side of [-1,1])stripe(t,end,side*(r.w/2-1),.42,.022,'#e3e0cf');
-    }
-    for(const start of [10,len-40])for(const side of [-1,1])for(let i=0;i<4;i++)
-      stripe(start,start+22,side*(3+i*2.7),1.6,.026,'#e6e4d6');
-  }
+  runways.forEach((r,i)=>layRunway(g,r,terrain,i));
   // Reserve campuses before placing town buildings and trees.
   venueSites=buildVenueSites(g,blocks,solids,nearbyRoad);
   storySites=buildStateStorySites(g,blocks,places,(x,z)=>atlasGrid(x/scaleX+310,z/scaleZ+425));
@@ -586,5 +573,6 @@ export function buildStateWorld(geometry) {
     const beach=z>=beachZ0-r&&z<=beachZ1+r&&beachPoint(z);
     return beach&&x+r>beach.x-beach.half&&x-r<beach.x+185;
   },markSite);
+  installAirports(g,stateWorld);
   return installTransit(g,stateWorld,railTracks);
 }

@@ -128,3 +128,29 @@ with the highlighted button or Space as the marker crosses the green band.
 **Assist this step** also advances the recipe. Unfinished dishes can be resumed.
 Finished meals stay in the fridge and can be eaten from **Food & pantry**.
 The journal and the two markets also show which ingredients are still missing.
+
+### Coast Air
+
+```bash
+BLENDER_OUT="$PWD/art" blender -b --python-exit-code 1 -P scripts/blender/aviation.py
+```
+
+[Bayline-aviation.blend](../../art/Bayline-aviation.blend) contains the Tern 30,
+a simpler parked aircraft and the covered Mile Zero ticket counter. The lower
+detail model is hidden in the Outliner. The moving aircraft has open window
+surrounds, overhead bins, three seats per row and independent propeller hubs.
+The cockpit faces local negative Z. The game rotates each propeller about its
+hub and retracts the undercarriage in the same pass as the body. Twelve
+travelers use the shared seated character model.
+
+Use **Pause → Flights** to mark the international terminal. Check in, follow
+the pass prompts to gate B8 and board at the end of the bridge. The island
+return desk is across the road from the tower. Choose a forward, wing or
+rear seat on either side. V cycles through four views and Space skips the
+flight. Controller Y and A and the on-screen buttons work as well.
+
+The line runs hourly, outbound at 15 minutes past the hour and inbound at
+45 minutes past. The game advances to the next departure at boarding. Each
+leg takes 24 minutes on the airport clock and about 199 seconds to watch.
+The fare is $35 in story mode and included in Free Play. The aircraft is a
+passenger service. Other destinations on the departure boards are scenery.
