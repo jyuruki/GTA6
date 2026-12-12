@@ -1,4 +1,5 @@
 import {lettering} from './guide-lettering.js';
+import {placeInCoach} from './coach-light.js';
 import {coachPoint} from './transit-cabin.js';
 
 const short={airport:'AIRPORT',washington:'WASHINGTON',hearts:'HEARTS ISL',tisha:'FLEA MKT'};
@@ -31,10 +32,11 @@ export function projectSign(sign,draw){
 }
 export function transitDisplays(transit,eye,units){
   const signs=[],time=transit.now;
-  function add(x,y,z,a,key,generate,range){
+  function add(x,y,z,a,key,generate,range,unit){
     const u=eye.x-x,v=eye.z-z;
     if(v*Math.cos(a)-u*Math.sin(a)<=.025||u*u+v*v+(eye.y-y)**2>range*range)return;
-    signs.push({x,y,z,a,key,rects:glyphs(key,generate)});
+    const sign={x,y,z,a,key,rects:glyphs(key,generate)};
+    signs.push(unit?placeInCoach(sign,unit):sign);
   }
   for(const p of transit.table.stops){
     if(Math.abs(eye.x-p.x)>22||Math.abs(eye.z-p.z)>22)continue;
@@ -60,7 +62,7 @@ export function transitDisplays(transit,eye,units){
       const center=coachPoint(v,0,z*end);
       const yaw=v.a+((end>0)!==inside?0:Math.PI);
       add(center.x,v.y+h,center.z,yaw,text+'/'+size+'/'+inside+'/'+v.waiting,
-        rects=>layout(rects,text,size,.5,0,0,inside&&v.waiting?mint:amber),range);
+        rects=>layout(rects,text,size,.5,0,0,inside&&v.waiting?mint:amber),range,v);
     }
     const nose=rail?5.322:4.716,top=rail?2.823:2.543;
     display(-1,nose,top,head,.022,34,false);

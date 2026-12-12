@@ -1,3 +1,5 @@
+import {placeInCoach} from './coach-light.js';
+
 // A passenger's position follows the same clock and vehicle transform as
 // the doors. All times here are timetable minutes, including past midnight.
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -224,7 +226,7 @@ export function cabinPeople(list,units,eye,time,table,journey,hero,ground){
     const distance=(v.x-eye.x)**2+(v.z-eye.z)**2;
     if(!occupied&&distance>46*46)continue;
     const rail=v.kind==='rail';
-    const add=p=>{if(p&&!nearEye(eye,p))list.push(p)};
+    const add=p=>{if(p&&!nearEye(eye,p))list.push(placeInCoach(p,v))};
     add(operator(v));
     if(!occupied&&distance>32*32)continue;
     if(rail){

@@ -7,6 +7,7 @@ import {progressSaveKey} from '../save-slots.js';
 import {boarding,cabinPeople,railQueueSize,coachPoint} from '../transit-cabin.js';
 import {installTransit,reserveTransit} from '../transit-sites.js';
 import {buildingLevel} from '../building-models.js';
+import {coachOf,coachRig} from '../coach-light.js';
 import {transitDisplays,projectSign} from '../transit-signs.js';
 import {announcement,boundFor,nextStop,changeFor,finalStop} from '../transit-cues.js';
 import {createTransitAudio} from '../transit-audio.js';
@@ -281,6 +282,7 @@ test('in-car, curbside and destination signs match live departures and face the 
     const time=table.departures(p.id,480)[0].leave-3;
     const transit={now:time,table};
     const board=transitDisplays(transit,{...p.road,y:1.7},[])[0];
+    assert.equal(coachOf(board),null);
     assert.ok(board?.key.startsWith('stop/')&&board.key.includes('NOW'),p.id);
     const back={x:p.x-p.dz*2,y:1.8,z:p.z+p.dx*2};
     assert.equal(transitDisplays(transit,back,[]).length,0);
@@ -300,6 +302,7 @@ test('in-car, curbside and destination signs match live departures and face the 
       assert.ok(cab.some(q=>q.key.startsWith(clock===2?'AT ':'NEXT ')),s.id);
       const street=transitDisplays({table,now:clock},eye(0,-14),[v]);
       assert.ok(street.some(q=>q.key.startsWith(s.line+'  ')),s.id);
+      for(const q of [...cab,...street])assert.equal(coachOf(q),q.key.startsWith('stop/')?null:coachRig(v));
     }
     const v=servicePosition(s,0,4);
     function count(d){

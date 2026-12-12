@@ -251,3 +251,29 @@ both hands on 26 characters in five seated positions. The minimum palm
 clearance was between 0.1 and 1.9 mm in the seated samples. This is a set
 of checks at rest. During motion, the test separately measures joint
 continuity and upper-arm and forearm lengths.
+
+### Light aboard a bus or train
+
+The two overhead strips in each Blender model light the passengers and
+interior. Near the windows, sky colour changes with time and cloud. In
+WebGL the rails and seat coverings catch narrow reflections, the ceiling
+picks up bounced light and soft shadows follow the passengers' feet
+and hips. Canvas shades the centre of each visible polygon. The light
+fades at the doorways, under the floor and outside the body shell.
+
+[Check the fixtures](../tests/coach-light.mjs) with Node. To check for
+shimmer in Chromium with Playwright installed, run
+`python scripts/coach-stability.py`. Use `--swiftshader` to select the
+software renderer explicitly. On a Linux desktop with a display the
+default is ANGLE OpenGL.
+
+The test holds the night lighting constant and turns the camera with the
+vehicle as it crosses more than 150 metres of the map. It looks straight
+up at the vents and down at the floor. The same parts of these surfaces
+should remain fixed on screen. A test version of the new lighting using
+map coordinates changed 59,923 of 6,127,200 pixel samples by more than
+two levels in a colour channel on ANGLE OpenGL. Carrying small offsets
+from the coach floor through the shader and filtering narrow slots
+reduced the largest change to 1 out of 255. SwiftShader also measured a
+peak of 1. The test uses 92 comparisons of the centre 370 × 180 pixels
+of a 460 × 260 frame. It excludes passing scenery and moving actors.

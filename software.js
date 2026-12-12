@@ -7,6 +7,7 @@ import {coastField,sampleCoast} from './coast-field.js';
 import {projectFlight} from './flight-art.js';
 import {drawSportScene} from './sport-art.js';
 import {projectSign} from './transit-signs.js';
+import {coachRig,coachOf,coachFill} from './coach-light.js';
 import {projectTransit,serviceDetail} from './transit-art.js';
 import {assembleMotor,steeringColumn,turnSteeringWheel} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
@@ -490,7 +491,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   if(minRow<gh){groundCtx.putImageData(lowRes,0,0,0,minRow,gw,gh-minRow);ctx.drawImage(shot,0,minRow,gw,gh-minRow,0,minRow*h/gh,w,(gh-minRow)*h/gh)}
   queue.length=0;glazing.length=0;
-  let carCoverage=1;
+  let carCoverage=1,coach=null;
   const far=performanceScale<.79?140:200,cut=performanceScale<.79?2.0:.65;
   const shadeCache=new Map(),{horizon,sun,light,dusk}=lighting;
   const shade=(id,shadeBin,fog,mat)=>{
@@ -540,6 +541,18 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const nd=.83*facing+.17*Math.max(0,n[1]);
    const fog=clamp(Math.floor(Math.max(0,cz-30)/(17-rain*7)),0,12);
    let color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat),middle=points[0];
+   if(coach&&mat!==4&&!glassMaterial(mat)){
+    let x=0,y=0,z=0;
+    for(const p of points){x+=p[0];y+=p[1];z+=p[2]}
+    middle=[x/points.length,y/points.length,z/points.length];
+    const interior=coachFill(coach,middle,area2>0?[-n[0],-n[1],-n[2]]:n,light*(1-cloud*.54));
+    if(interior){
+     const source=materials[id],{weight,power}=interior;
+     const blend=weight*(1-fog*.043);
+     color=px(mix([color&255,color>>8&255,color>>16&255],
+      [source[0]*power+3,source[1]*(power*.96+.023)+4,source[2]*(power*.89+.082)+6],blend));
+    }
+   }
    if(blastLight[3]||blastLight[7])color=warmBlast(color,middle[0],middle[1],middle[2]);
    const alpha=glassMaterial(mat)?.36:opacity;
    (alpha<1?glazing:queue).push({xy,iz,depth:depth/points3.length+depthBias,color,alpha,coverage:carCoverage,earth:(mat===36||mat===37)&&cz<110});
@@ -664,7 +677,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const pc=cameraPoint([v.x,v.y,v.z]);
    if(pc[2]<-7||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+7)continue;
    if(v.kind==='bus'&&pc[2]<75)shadow(v.x,v.z,1.73,5.4,v.a,.33);
-   projectTransit(v,serviceDetail(v,cam.x,cam.y,cam.z,true),dynamic);
+   const detail=serviceDetail(v,cam.x,cam.y,cam.z,true);
+   coach=detail?coachRig(v):null;
+   projectTransit(v,detail,dynamic);
+   coach=null;
   }
   for(const v of frame.cars||[]){
    const pose=roadPose(v),baseY=pose.height+(v.y||0);
@@ -760,8 +776,19 @@ export function createSoftwareRenderer(canvas,buildWorld){
     return [p.x+x*co-z*si,y+h,p.z+x*si+z*co];
    };
    const transformed=mesh.vertices.map(worldPoint);
-   if(range<29&&p.blood?.marks?.length)visitActorInjuries(p,mesh,worldPoint,(a,b,c,col)=>dynamic([a,b,c],col));
+   const cabin=coachOf(p);
    if(range<30&&!p.swimming&&p.seatFloor===undefined)shadow(p.x+.07,p.z+.05,.31,.41,a,.27,p.groundY??(y>heightAt(p.x,p.z)&&!p.y?y:undefined));
+   if(cabin&&range<12&&p.pose==='ride'&&p.seatFloor!==undefined){
+    const fade=clamp((12-range)/4,0,1);
+    shadow(p.x-.036*si,p.z+.036*co,.25,.165,a,.37*fade*clamp(((p.sitProgress??1)-.67)/.33,0,1),cabin.floor+.388);
+    for(const bone of [34,35]){
+     const pivot=mesh.pivots[bone];
+     const [x,h,z]=worldPoint([pivot[0],pivot[1]-.087,pivot[2]-.042,bone]);
+     if(h<cabin.floor+.19)shadow(x,z,.106,.19,a,.45*fade*clamp((cabin.floor+.19-h)/.15,0,1),cabin.floor-.01);
+    }
+   }
+   coach=cabin;
+   if(range<29&&p.blood?.marks?.length)visitActorInjuries(p,mesh,worldPoint,(a,b,c,col)=>dynamic([a,b,c],col));
    for(const f of mesh.faces){
     if(p.wheelView&&!visibleFromSeat(f.bone))continue;
     const points=f.ids.map(i=>transformed[i]);
@@ -769,6 +796,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     if(normal[0]*(cam.x-points[0][0])+normal[1]*(cam.y-points[0][1])+normal[2]*(cam.z-points[0][2])<=0)continue;
     emit(points,colorIndex(actorColor(mesh,f)),normal,0,c[2],1,false);
    }
+   coach=null;
   }
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){
    if(!p)continue;
