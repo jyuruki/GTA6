@@ -6,19 +6,22 @@ const blank=()=>({games:0,wins:0,baskets:0,threes:0,rebounds:0,steals:0,assists:
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 export function createSports(sites,state,io){
   const venues=sites.filter(p=>['basketball','bowling'].includes(p.kind));
-  let current=null,record=blank(),saved=null;
+  let current=null,record=blank(),saved=null,kit=null;
   function here(){
     if(!io.available())return null;
     return venues.find(p=>distance(p.point,state.player)<(p.kind==='basketball'?7:3.25))||null;
   }
   function athlete(i){
     const lead=state.protagonist;
-    if(i===0)return {lead,outfit:state.outfit(),id:'home'};
-    if(i===1)return {lead:state.otherProtagonist,outfit:state.outfit()==='mango'?'berry':'mango',id:'rival'};
-    return {role:'athlete',id:'pickup-'+i,color:i===2?'#3f8d85':'#ad5354'};
+    const outfit=kit||state.outfit();
+    if(i===0)return {lead,outfit,id:'home'};
+    if(i===1)return {lead:state.otherProtagonist,outfit:outfit==='away'?'home':'away',id:'rival'};
+    return {role:'athlete',id:'pickup-'+i,color:(i===2)===(outfit!=='away')?'#3f8d85':'#ad5354'};
   }
   function finish(result){
-    if(current.kind==='bowling'){
+    if(current.mode==='practice'){
+      io.practice?.(result.score);
+    }else if(current.kind==='bowling'){
       record.bowlingGames++;record.strikes+=result.strikes;record.spares+=result.spares;
       record.bowlingBest=Math.max(result.score,record.bowlingBest);
     }else{
@@ -29,11 +32,12 @@ export function createSports(sites,state,io){
     saved=null;
     io.sound('reward');io.save();
   }
-  function start(mode,checkpoint=null){
+  function start(mode,checkpoint=null,jersey=null){
     const site=here();
     if(current||!site||!['play','pause'].includes(state.status))return false;
     const basket=site.kind==='basketball';
-    if(!(basket?['duel','doubles']:['solo','versus']).includes(mode))return false;
+    if(!(basket?['duel','doubles','practice']:['solo','versus']).includes(mode))return false;
+    kit=basket&&(jersey==='home'||jersey==='away')?jersey:null;
     const api={athlete,finish,sound:io.sound,checkpoint};
     current=basket?createBasketball(site,mode,api):createBowling(site,mode,api);
     saved=null;io.enter();io.save();return true;
@@ -45,7 +49,7 @@ export function createSports(sites,state,io){
   function replay(){
     if(!current?.result)return false;
     const mode=current.mode;
-    current=null;return start(mode);
+    current=null;return start(mode,null,kit);
   }
   function restore(data){
     current=null;record=blank();
@@ -58,12 +62,12 @@ export function createSports(sites,state,io){
     saved=cp&&venues.some(s=>s.id===cp.id)?cp:null;
   }
   function snapshot(){
-    const match=current&&!current.result?{id:current.site.id,mode:current.mode,data:current.snapshot()}:saved;
+    const match=current&&!current.result?{id:current.site.id,mode:current.mode,kit,data:current.snapshot()}:saved;
     return {record:{...record},match};
   }
   function resume(){
     if(!saved||!saved.data||here()?.id!==saved.id)return false;
-    return start(saved.mode,saved.data);
+    return start(saved.mode,saved.data,saved.kit);
   }
   return {venues,here,start,leave,replay,restore,snapshot,resume,
     get label(){const site=here();return site?site.kind==='basketball'?'Play basketball':'Ten-pin bowling':''},

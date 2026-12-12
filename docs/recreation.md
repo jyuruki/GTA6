@@ -15,6 +15,10 @@ The apartment is available immediately in Free play and after collecting the key
 
 Choose **Play basketball** at Ocean Beach, Bayside or Gellhorn. Play **1 on 1** or **2 on 2** on the half court, or choose **Five-shot practice** for an unopposed round. In a pickup game, score at least 11 and lead by two. A basket inside the arc counts for two points. A shot from beyond it counts for three.
 
+Use the uniform button to cycle through **Teal jersey**, **Coral jersey** and **Street clothes**. Your choice lasts for the match, including saves and replays. Leaving the court restores what you were wearing.
+
+**Five-shot practice** starts at the free throw line, then moves to the corner, a layup, the right wing and the top of the arc. Dribble to a different spot if you like. The middle number shows how many attempts remain. A saved round resumes at the first unfinished attempt. The best score out of five is separate from match wins.
+
 - Hold **Shoot** and release inside the green band. Distance, fatigue and defensive pressure change the window. Near the rim, the shooter goes up for a layup. A quick tap still plays the entire motion and counts as an early release.
 - Change hands with **Cross**. Use **Step back** in singles or **Pass** in doubles. Cut down an open lane and call for a return. A defender can intercept an exposed pass.
 - On defense, **Guard** helps close the gap to the ball handler. Time a steal while the ball is low or jump to contest a shot. After a steal or a defensive rebound inside the arc, take the ball outside before shooting.
@@ -48,4 +52,6 @@ The fitness stations beside each court use a short six-rep timing activity. Tap 
 
 Pickup uses a fixed 120 Hz simulation. A shared ball path drives the prop, both hands and the start of free flight. The actor's fitted shoulder height adjusts the release. A moving receiver leads the catch with both hands, and the physics solver resolves the last fraction of the incoming step at contact. Court footwork tracks planted shoes through turns and shortens the stride on a defensive shuffle.
 
-Run `node --test tests/court-handling.mjs tests/sports.mjs tests/locomotion.mjs` for the handoffs, wrist and ankle checks, match rules, scoring and save round trips.
+The court's board shows both scores and the shot clock. Watch the net to see the direction and speed of the ball as it passes through. The six seated spectators and two bystanders follow play and react to a basket.
+
+Run `node --test tests/hardcourt.mjs tests/court-handling.mjs tests/sports.mjs tests/locomotion.mjs` for the handoffs, wrist and ankle checks, match rules, scoring and save round trips.

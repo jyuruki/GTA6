@@ -1,14 +1,29 @@
-"""Render or resume the four-camera print in a separate frames directory."""
+"""Render or resume a short film in a separate frames directory."""
 import argparse
+from dataclasses import dataclass
 import hashlib
 from pathlib import Path
 import struct
 import subprocess
 
 ROOT=Path(__file__).resolve().parents[3]
-SOURCE=ROOT/'art/Bayline-keys.blend'
-FRAMES=312
-FPS=24
+
+
+@dataclass(frozen=True)
+class Film:
+    name: str
+    title: str
+    source: str
+    frames: int
+    fps: int
+    cuts: tuple
+    samples: int
+
+
+FILMS={f.name:f for f in (
+    Film('spare-keys','Spare Keys','keys',312,24,(1,58,142,205),14),
+    Film('last-possession','Last Possession','hardcourt',270,30,(1,57,102,140,182,211),12),
+)}
 SIZE=(1280,720)
 
 
@@ -21,17 +36,19 @@ def complete(path):
         return header[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',header[16:24])==SIZE and fp.read(4)==b'IEND'
 
 
-def render(folder,threads,start,stop):
+def render(film,folder,threads,start,stop):
     import bpy
     folder.mkdir(exist_ok=True,parents=True)
     ledger=folder/'source.sha256'
-    key=hashlib.sha256(SOURCE.read_bytes()).hexdigest()
+    source=ROOT/('art/Bayline-'+film.source+'.blend')
+    key=hashlib.sha256(source.read_bytes()).hexdigest()
     if ledger.exists() and ledger.read_text()!=key:
         raise ValueError('A different revision used this directory. Choose a new directory for this print.')
     ledger.write_text(key)
-    bpy.ops.wm.open_mainfile(filepath=str(SOURCE))
+    bpy.ops.wm.open_mainfile(filepath=str(source))
     s=bpy.context.scene
-    assert s.frame_end==FRAMES and s.render.fps==FPS
+    assert s.frame_end==film.frames and s.render.fps==film.fps
+    assert tuple(sorted(m.frame for m in s.timeline_markers if m.camera))==film.cuts
     (folder/'mix.wav').write_bytes(s.sequence_editor.sequences[0].sound.packed_file.data)
     s.render.use_sequencer=False
     s.render.threads_mode='FIXED'
@@ -39,7 +56,11 @@ def render(folder,threads,start,stop):
     s.render.resolution_x,s.render.resolution_y=SIZE
     s.cycles.use_denoising=True
     s.cycles.denoiser='OPENIMAGEDENOISE'
-    s.cycles.samples=14
+    s.cycles.samples=film.samples
+    if film.source=='hardcourt':
+        s.cycles.max_bounces=3
+        s.cycles.diffuse_bounces=1
+        s.cycles.glossy_bounces=1
     s.cycles.use_animated_seed=False
     s.render.use_persistent_data=True
     for index in range(start,stop+1):
@@ -50,26 +71,30 @@ def render(folder,threads,start,stop):
         s.render.filepath=str(path)
         bpy.ops.render.render(write_still=True)
         assert complete(path)
-        print('Frame',index,'of',FRAMES,s.camera.name,flush=True)
+        print('Frame',index,'of',film.frames,s.camera.name,flush=True)
 
 
-def finish(folder):
-    for index in range(1,FRAMES+1):
+def finish(film,folder):
+    for index in range(1,film.frames+1):
         path=folder/f'{index:04d}.png'
         if not complete(path):
             raise ValueError(f'Missing or truncated frame {path}')
-    dest=ROOT/'cinema/spare-keys.mp4'
+    dest=ROOT/'cinema'/(film.name+'.mp4')
+    cuts=','.join(str((frame-1)/film.fps) for frame in film.cuts)
+    fade=round(.56*film.fps)
+    filters='scale=1280:720:out_color_matrix=bt709,format=yuv420p,hqdn3d=.59:.58:1.74:1.55'
+    filters+=f',fade=in:s=0:n=7,fade=out:s={film.frames-fade-1}:n={fade}'
     subtitle=dest.with_suffix('.vtt')
     subprocess.run(['ffmpeg','-nostdin','-loglevel','error','-y','-threads','2',
-        '-framerate',str(FPS),'-start_number','1','-i',folder/'%04d.png',
+        '-framerate',str(film.fps),'-start_number','1','-i',folder/'%04d.png',
         '-i',folder/'mix.wav','-i',subtitle,
-        '-map','0:v','-map','1:a','-map','2:s','-t','13',
-        '-vf','scale=1280:720:out_color_matrix=bt709,format=yuv420p,hqdn3d=.59:.58:1.74:1.55,fade=in:s=0:n=7,fade=out:s=298:n=13',
-        '-c:v','libx264','-crf','17','-preset','slow','-threads','3','-g','48',
-        '-force_key_frames','0,2.375,5.875,8.5',
+        '-map','0:v','-map','1:a','-map','2:s','-t',str(film.frames/film.fps),
+        '-vf',filters,
+        '-c:v','libx264','-crf','17','-preset','slow','-threads','3','-g',str(film.fps*2),
+        '-force_key_frames',cuts,
         '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709',
         '-c:a','aac','-b:a','192k','-c:s','mov_text','-disposition:s:0','0',
-        '-metadata','title=Spare Keys','-metadata:s:a:0','language=eng',
+        '-metadata','title='+film.title,'-metadata:s:a:0','language=eng',
         '-metadata:s:s:0','language=eng','-metadata:s:s:0','handler_name=English captions',
         '-movflags','+faststart',dest],check=True)
 
@@ -77,12 +102,16 @@ def finish(folder):
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('frames',type=Path)
+    cli.add_argument('--film',choices=FILMS,default='spare-keys')
     cli.add_argument('--threads',type=int,default=3)
     cli.add_argument('--start',type=int,default=1)
-    cli.add_argument('--stop',type=int,default=FRAMES)
+    cli.add_argument('--stop',type=int)
     cli.add_argument('--encode',action='store_true')
     args=cli.parse_args()
+    film=FILMS[args.film]
+    args.stop=film.frames if args.stop is None else args.stop
+    if not 1<=args.start<=args.stop<=film.frames:cli.error('Invalid frame range')
     if args.encode:
-        finish(args.frames.resolve())
+        finish(film,args.frames.resolve())
     else:
-        render(args.frames.resolve(),args.threads,args.start,args.stop)
+        render(film,args.frames.resolve(),args.threads,args.start,args.stop)

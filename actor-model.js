@@ -259,7 +259,8 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       const mirror=pose==='layup'&&p.hand===-1,sign=mirror?-1:1;
       const bone=order[i],base=3*(mirror&&i>=3?i+(i%2===1?1:-1):i);
       // Parent indices follow the pelvis, spine, head, legs, arms hierarchy.
-      joint(m,bone,parents[i],j[bone],clip[base],sign*clip[base+1],sign*clip[base+2],
+      const look=bone===32?p.eyeContact:null;
+      joint(m,bone,parents[i],j[bone],clip[base]+.71*(look?.pitch||0),sign*clip[base+1]+.74*(look?.yaw||0),sign*clip[base+2],
         i===0?clip[39]:0,i===0?clip[40]:0,i===0?clip[41]:0);
     }
     if(pose==='drive'&&(p.rim||p.carrier))fitDriver(p,mesh,state,articulatePoint,segmentMatrix);
@@ -270,7 +271,8 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   }
   // Stable identity offsets keep breathing and glances continuous across map cells.
   const profile=appearanceVariant(p),offset=profile*1.57;
-  const stepping=!!p.walk||p.walk===0&&Math.abs(p.speed)>.01;
+  const ready=pose==='defend'||pose==='dribble';
+  const stepping=ready&&p.walk===0||!!p.walk||p.walk===0&&Math.abs(p.speed)>.01;
   const phase=stepping?p.walk:time*2.15+offset,beat=Math.sin(phase);
   const glance=.72*Math.sin(time*.81+offset)+.28*Math.sin(time*1.91+offset);
   const exit=pose==='unboard',ride=pose==='ride',carShot=pose==='driveFire',drive=pose==='drive'||carShot,board=pose==='board',pull=pose==='pull',eject=pose==='eject',rising=pose==='rise',down=pose==='down',collapse=pose==='collapse';
@@ -331,14 +333,16 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const descent=settling?(1-Math.cos(seated*legFold))/(1-Math.cos(legFold)):seated;
   const lean=settling?.226*seated:pose==='sit'?.157:ride||exit&&p.passenger?.081*seated:0;
   const typing=pose==='counter',working=typing?1-clamp(p.actionT||0):0;
-  const tip=lean+(typing?.065+.063*working:0)+(settling?.21*Math.sin(seated*Math.PI):0);
+  const joy=clamp(p.ovation||0),loss=clamp(-p.ovation||0);
+  const crouched=ready&&steps?(1-clamp(gait))*(pose==='defend'?1:.79):0;
+  const tip=lean+.178*crouched+.169*loss-.143*joy+(typing?.065+.063*working:0)+(settling?.21*Math.sin(seated*Math.PI):0);
   const rootPitch=-leanIn+fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,twist+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
-    shift+.016*settle+.063*step,-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight+rise+.003*relaxed*breath+impact,0);
+    shift+.016*settle+.063*step,-.071*crouched-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight+rise+.003*relaxed*breath+impact,0);
   joint(m,33,0,j[33],-tip-(acting?.lean||0)+.008*breath-.041*accent+seatLean*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
   const focus=p.eyeContact;
   const gaze=pose==='readPass'?.03*glance:typing?-.183*working+.034*glance+.68*(focus?.yaw||0):focus ? .7*focus.yaw+.052*glance : (pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
-  joint(m,32,33,j[32],(acting?.nod||0)-(pose==='readPass'?.38+.052*breath:0)-working*(.272+.074*Math.sin(time*1.471+offset))+(focus?.pitch||0)*.78+.62*lean+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'&&!acting||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
+  joint(m,32,33,j[32],(acting?.nod||0)-(pose==='readPass'?.38+.052*breath:0)-working*(.272+.074*Math.sin(time*1.471+offset))+(focus?.pitch||0)*.78+.62*lean+.139*crouched+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'&&!acting||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
     .25*seatTurn+(steps?-.69*(twist+counter):0)+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),(acting?.tilt||0)+.023*glance-.07*fall+.012*settle);
   for(let side=0;side<2;side++){
     const sign=side===0?-1:1,cycle=phase+side*Math.PI;
@@ -460,6 +464,18 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       upper+=flinch*(fear?1.78:1.24);elbow+=flinch*(fear?1.36:1.58);
       spread+=sign*flinch*(fear?.25:.44);inward+=sign*.34*flinch;
     }
+    if(joy){
+      const rise=ramp(joy,side?0:.173,1),wave=Math.sin(time*7.24+side*.79);
+      upper+=rise*(.21+.073*wave-.24*seated);
+      spread+=sign*(2.393+.131*wave)*rise;
+      elbow+=rise*(.21+.126*Math.sin(time*7.24-.56+side));
+    }
+    if(loss){
+      const shrug=Math.sin(Math.PI*loss);
+      upper-=(.15*shrug+.08)*loss;
+      spread+=sign*(.54*shrug+.083*loss);
+      elbow+=.89*shrug;
+    }
     if(pose==='dribble'){
       const onBall=p.basket?ramp(sign*p.basket.mark[0],-.191,.191):Number(side===(p.hand===-1?0:1));
       const high=t*t;
@@ -468,7 +484,8 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       spread=sign*(.29-onBall*(.075+.045*high));
       inward=sign*(.19-.24*onBall);
     }else if(pose==='defend'){
-      upper=.64+.05*stride;spread=sign*1.06;inward=-.12*sign;elbow=.26;
+      const reach=sign*(.106+.087*Math.sin(time*3.615));
+      upper=.489+.05*stride+reach;spread=sign*(.896+reach);inward=-.12*sign;elbow=.31-reach;
     }
     if(panic){elbow+=.59;spread+=sign*.13;upper-=.26*stride;}
     if(pet){

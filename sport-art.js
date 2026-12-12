@@ -1,15 +1,27 @@
 import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 import library from './studio-recreation.js';
+import court from './studio-hardcourt.js';
 import {studioMesh} from './studio-mesh.js';
 
 export function equipment(g,name,transform){
-  const source=library[name];
+  const ball=name==='Basketball'||name==='ParkBall';
+  const source=ball?court[name]:library[name];
   for(const {vertices,faces} of studioMesh(source)){
     const pts=vertices.map(transform);
+    // The four grooves stay dark but the leather shares its normal
+    // across every triangle, including along the edges of each panel.
+    const smooth=ball&&g.quad?vertices.map(p=>{
+      const d=Math.hypot(...p);
+      return p.map(c=>c/d);
+    }):null;
     for(const {ids,slot} of faces){
       const mat=slot==='metal'||slot==='silver'?1:slot==='light'?4:0;
       const color=source.palette[slot]||slot;
-      if(ids.length===4&&g.quad)g.quad(pts[ids[0]],pts[ids[1]],pts[ids[2]],pts[ids[3]],color,mat);
+      if(smooth){
+        const [a,b,c,d]=ids;
+        g.tri(pts[a],pts[b],pts[c],color,mat,undefined,[smooth[a],smooth[b],smooth[c]]);
+        if(d!==undefined)g.tri(pts[a],pts[c],pts[d],color,mat,undefined,[smooth[a],smooth[c],smooth[d]]);
+      }else if(ids.length===4&&g.quad)g.quad(pts[ids[0]],pts[ids[1]],pts[ids[2]],pts[ids[3]],color,mat);
       else{
         g.tri(pts[ids[0]],pts[ids[1]],pts[ids[2]],color,mat);
         if(ids.length===4)g.tri(pts[ids[0]],pts[ids[2]],pts[ids[3]],color,mat);
@@ -35,7 +47,8 @@ export function visitSportItems(items,tri,compact=false){
     const {name,x,y,z,spin=0,a=0,lean=0}=item;
     const c=Math.cos(a),s=Math.sin(a),f=Math.cos(spin),r=Math.sin(spin);
     const l=Math.cos(lean),k=Math.sin(lean);
-    equipment({tri},name==='Pin'&&compact?'LanePin':name,([u,v,w])=>{
+    const shape=compact?(name==='Pin'?'LanePin':name==='Basketball'?'ParkBall':name):name;
+    equipment({tri},shape,([u,v,w])=>{
       const h=v*f-w*r,d=v*r+w*f,t=l*u-k*h;
       return [x+c*t-s*d,y+k*u+l*h,z+s*t+c*d];
     });

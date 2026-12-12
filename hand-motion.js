@@ -241,7 +241,7 @@ export function animateHands(p,mesh,state,time,offset){
   const transition=pose==='board'||pose==='collapse'?1-smooth(t/.32):
     pose==='unboard'||pose==='rise'?smooth((t-.68)/.32):0;
   const acting=p.duel?.rig||p.fallen||p.cinemaProp||p.carryParcel?0:relaxed.has(pose)?1:transition;
-  const rest=pose==='ride'?smooth(((p.sitProgress??1)-.18)/.82):pose==='sit'?1:
+  const rest=pose==='ride'?smooth(((p.sitProgress??1)-.18)/.82)*(1-smooth((p.ovation||0)*1.31)):pose==='sit'?1:
     leaving?1-smooth((p.actionT||0)/.34):0;
   const run=pose==='walk'?smooth((Math.abs(p.speed||0)-1.9)/4.8):0;
   for(let side=0;side<2;side++){
@@ -275,6 +275,7 @@ export function animateHands(p,mesh,state,time,offset){
       hinge(m,hand,fore,j[hand],base.x,angle+(mark?.power||0)*.117);
       if(turn)hinge(m,hand,hand,j[hand],base.y,.24*turn);
     }
+    if(p.ovation>0&&!rest)keyCurl=.184+.873*smooth(p.ovation);
     const extension=mark?mark.power*Math.min(1,.36+.63*mark.roll):0;
     const curl=keyCurl||(pulling?1.19:mesh.closedHand?1.28:rest*.014+acting*(1-rest)*(expressive?.085+.071*gesture:
       (.202+.075*breath)*(1-.91*extension)+run*(.551+.080*Math.sin(p.walk||0))));

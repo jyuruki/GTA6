@@ -692,7 +692,7 @@ export function createGame(world, callbacks={}) {
   });
   const sports=createSports(world.recreationSites||[],s,{
     available:()=>!building&&!activeCar&&!boardingCar&&!missionOn&&!side&&!recreation.active&&!airline.active&&!transit.active&&!fieldJobs.active&&!courier.active&&!marina.active&&!valet.active&&!heatMeter&&!s.surrendering&&!footPerson?.duel?.rig&&callbacks.storyAvailable?.()!==false,
-    sound:signal,save,
+    sound:signal,save,practice:recreation.finishPractice,
     enter(){streetCombat.reset();currentAction='';player.speed=0;stopAutoDrive()},
     exit(){makePartner();refreshPeople();refreshContext();signal('sport-exit')}
   });

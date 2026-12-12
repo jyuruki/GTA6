@@ -193,6 +193,14 @@ def signed(buf,v):
     unsigned(buf,v*2 if v>=0 else -v*2-1)
 
 
+def flat_triangle(a,b,c):
+    # Quantisation can move three distinct points onto the same line.
+    # Use integer cross products so a fine but visible sliver survives.
+    x,y,z=b[0]-a[0],b[1]-a[1],b[2]-a[2]
+    u,v,w=c[0]-a[0],c[1]-a[1],c[2]-a[2]
+    return y*w==z*v and z*u==x*w and x*v==y*u
+
+
 def pack(obj,deps,precision):
     """Quantise the evaluated mesh, keeping indexed quads and split materials."""
     evaluated=obj.evaluated_get(deps)
@@ -211,7 +219,13 @@ def pack(obj,deps,precision):
         for p in mesh.polygons:
             coords=[tuple(round(v*precision) for v in game(mesh.vertices[k].co)) for k in p.vertices]
             poly=list(dict.fromkeys(coords))
-            if len(poly)<3:
+            # Use the same diagonal as both runtime renderers.
+            if len(poly)==4:
+                if flat_triangle(poly[0],poly[1],poly[2]):
+                    del poly[1]
+                elif flat_triangle(poly[0],poly[2],poly[3]):
+                    del poly[3]
+            if len(poly)<3 or len(poly)==3 and flat_triangle(*poly):
                 continue
             idx=[ids.setdefault(pt,len(ids)) for pt in poly]
             polys.append((p.material_index,idx))

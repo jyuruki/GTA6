@@ -36,53 +36,58 @@ def patterns():
 
 
 
-def review():
+def dressed(entry,offset,continuous=None):
     from portrait import portrait
     from skeleton import skeleton
     from tailoring import arms
 
+    look=entry['look']
+    slim=entry['person']['lead']=='Lucia'
+    name='Mara' if slim else 'Ellis'
+    palette={**palettes[name],**extra,**look['colors'],**look['trousers']}
+    model=Model(look['face'],offset,palette)
+    portrait(model,slim,False)
+    for s in (-1,1):
+        arms(model,slim,False,s)
+    top=look['top']
+    short=top in ('Hoops','Camp')
+
+    def keep(ob):
+        style=ob['variants']
+        if style=='tee':return short
+        if style in ('jacket','closed'):return False
+        if ob['joint'] in (12,13):return top=='Camp'
+        return short or not ob.name.startswith('Timepiece')
+
+    def discard(ob):
+        model.objects.remove(ob)
+        bpy.data.objects.remove(ob,do_unlink=True)
+
+    for ob in list(model.objects):
+        if not keep(ob):discard(ob)
+    upper(model,slim,False,top)
+    lower(model,slim,False,look['bottom'])
+    if top=='Blazer':
+        for ob in list(model.objects):
+            if ob['variants']=='waist':discard(ob)
+    # The laces on a windbreaker and a high-top have separate finishes.
+    # Give the shoe its own material datablocks without splitting the rig.
+    group=Model(model.key+' footwear',offset,{**palettes[name],**extra,**look['footwear']},
+                folder=model.collection)
+    footwear(group,slim,False,look['shoe'])
+    model.objects.extend(group.objects)
+    if look['eyes']:eyewear(model,slim,look['eyes'])
+    skeleton(model,entry['frames'],narrow=slim,continuous=continuous)
+    return model
+
+
+def review():
     clear()
     source=Path(__file__).with_name('outfit-poses.mjs')
     line=json.loads(subprocess.check_output(['node',str(source)],text=True))
     for i,entry in enumerate(line):
-        look=entry['look']
-        slim=entry['person']['lead']=='Lucia'
-        name='Mara' if slim else 'Ellis'
-        palette={**palettes[name],**extra,**look['colors'],**look['trousers']}
         offset=((2-i%5)*.865,i//5*2.04,i//5*.39)
-        model=Model(look['face'],offset,palette)
-        portrait(model,slim,False)
-        for s in (-1,1):
-            arms(model,slim,False,s)
-        top=look['top']
-        short=top in ('Hoops','Camp')
-
-        def keep(ob):
-            style=ob['variants']
-            if style=='tee':return short
-            if style in ('jacket','closed'):return False
-            if ob['joint'] in (12,13):return top=='Camp'
-            return short or not ob.name.startswith('Timepiece')
-
-        def discard(ob):
-            model.objects.remove(ob)
-            bpy.data.objects.remove(ob,do_unlink=True)
-
-        for ob in list(model.objects):
-            if not keep(ob):discard(ob)
-        upper(model,slim,False,top)
-        lower(model,slim,False,look['bottom'])
-        if top=='Blazer':
-            for ob in list(model.objects):
-                if ob['variants']=='waist':discard(ob)
-        # The laces on a windbreaker and a high-top have separate finishes.
-        # Give the shoe its own material datablocks without splitting the rig.
-        group=Model(model.key+' footwear',offset,{**palettes[name],**extra,**look['footwear']},
-                    folder=model.collection)
-        footwear(group,slim,False,look['shoe'])
-        model.objects.extend(group.objects)
-        if look['eyes']:eyewear(model,slim,look['eyes'])
-        skeleton(model,entry['frames'],narrow=slim)
+        dressed(entry,offset)
 
     scene=bpy.context.scene
     scene.name='Bayline  •  Changing room'

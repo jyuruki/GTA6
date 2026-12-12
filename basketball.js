@@ -1,16 +1,23 @@
+import {courtCamera} from './court-camera.js';
+import {supportSection} from './court-crowd.js';
 import {sportBasis} from './sport-art.js';
 import {hoop,distance,clamp,pointsAt,releaseWindow,jumpShot,ballStep,bounceHeight} from './court-physics.js';
+import {createNet,moveNet,netShape} from './court-net.js';
 import {actorGeometry} from './actor-model.js';
 import {trackStride,strideSnapshot} from './locomotion.js';
 import {athleteY,ballAt,localCatch,dribbleMark,shootingMark,shotProgress,shotLift,
   shotEnd,passLoad,passEnd,passingMark,passProgress,prepareCatch,catchRadius,receiveTime} from './ball-handling.js';
 
 const clockLength=14;
+// Start at the stripe, work both sides of the arc and finish from deep.
+// Players may dribble away from each starting point before they shoot.
+const spots=[[0,7.8,'Free throw'],[-6.92,12.13,'Corner'],[1.42,12.29,'Layup'],
+  [4.71,9.61,'Right wing'],[0,5.55,'Top of the arc']];
 const turn=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 const angleDiff=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const ease=v=>{v=clamp(v);return v*v*(3-2*v)};
 const athlete=(id)=>({id,team:id%2,energy:1,x:0,z:0,vx:0,vz:0,a:0,
-  gather:null,blend:null,receive:0,trap:false,incoming:null,crossFrom:null,spin:0,
+  gazeX:0,gazeY:0,gazeD:2,gather:null,blend:null,receive:0,trap:false,incoming:null,crossFrom:null,spin:0,
   runner:null,dribble:0,hand:id%2?-1:1,cool:0,stun:0,burst:0,step:0,jump:0,
   shot:0,pass:0,reach:0,charge:null,layup:false,hold:0,decision:2,guard:0});
 function setPose(p,x,z,a){
@@ -22,11 +29,13 @@ function keepIn(p){
 }
 
 export function createBasketball(site,mode,io){
-  const {world,camera,angle}=sportBasis(site);
-  const teamSize=mode==='doubles'?2:1;
-  const people=Array.from({length:teamSize*2},(_,i)=>athlete(i));
+  const basis=sportBasis(site),{world,camera,angle}=basis;
+  const net=createNet();
+  const practice=mode==='practice',teamSize=mode==='doubles'?2:1;
+  const people=Array.from({length:practice?1:teamSize*2},(_,i)=>athlete(i));
   // Match the release point to each actor's fitted shoulders.
   for(const p of people)p.shoulder=actorGeometry(io.athlete(p.id),false).pivots[13][1]-1.414;
+  const coral=io.athlete(0).outfit==='away';
   const me=people[0],scores=[0,0],records={twos:0,threes:0,attempts:0,steals:0,blocks:0,rebounds:0,assists:0};
   let phase='live',team=0,owner=me,ball=null,clock=0,shotClock=clockLength;
   let clear=false,restart=0,feedback='',until=0,result=null,lastAssist=-100,nextBounce=0;
@@ -36,6 +45,12 @@ export function createBasketball(site,mode,io){
   function say(text,hold=1.45){feedback=text;until=clock+hold}
   function openCheck(side){
     owner=null;team=side;clear=false;ball=null;shotClock=clockLength;phase='live';serves++;passes=0;passAt=-5;
+    if(practice){
+      const [x,z]=spots[records.attempts];
+      setPose(me,x,z,turn({x,z},hoop));
+      assign(me);shotClock=spots.length-records.attempts;
+      return;
+    }
     for(const p of people){
       const attack=p.team===team;
       if(p.id<2)setPose(p,0,attack?5.55:7.53,attack?0:Math.PI);
@@ -45,9 +60,9 @@ export function createBasketball(site,mode,io){
     lastAssist=-100;
   }
   function assign(p){
-    if(p.team!==team){team=p.team;clear=pointsAt(p)===2;shotClock=clockLength;lastAssist=-100;passes=0;passAt=-5}
-    if(ball||owner)transition(p);
+    if(ball||owner)transition(p,p.jump>0?.241:.148);
     if(owner&&owner!==p)transition(owner);
+    if(p.team!==team){team=p.team;clear=pointsAt(p)===2;shotClock=clockLength;lastAssist=-100;passes=0;passAt=-5}
     const caught=ball||(owner&&ballAt(owner,dribbleMark(owner)));
     p.incoming=caught?localCatch(p,caught):null;p.receive=caught?receiveTime:0;
     p.trap=ball?.kind==='pass';
@@ -60,6 +75,21 @@ export function createBasketball(site,mode,io){
     for(const p of people)transition(p,.207);
     owner=null;team=side;restart=1.46;phase='check';say(message,1.48);
     for(const p of people)p.charge=null;
+  }
+  function settlePractice(made){
+    records.attempts++;
+    scores[made?0:1]++;
+    if(made){
+      records[ball.value===3?'threes':'twos']++;
+      io.sound('collect');
+    }
+    shotClock=spots.length-records.attempts;
+    const message=made?(ball.bank?'Banked in':ball.rim?'Rolled in':'Swish'):ball.rim?'Off the rim':'Miss';
+    stop(message+' · '+scores[0]+' / '+records.attempts,0);
+    if(!shotClock){
+      result={...records,score:scores[0],misses:scores[1],label:scores[0]===spots.length?'Perfect round':'Round complete'};
+      io.finish(result);
+    }
   }
   function score(){
     const value=ball.value,side=people[ball.shooter].team;
@@ -85,6 +115,7 @@ export function createBasketball(site,mode,io){
     return best;
   }
   function pressure(p){
+    if(practice)return 0;
     const q=defender(p),range=distance(p,q),fraction=Math.cos(turn(p,q)-turn(p,hoop));
     return clamp((2.25-range)/1.54)*clamp(.57+.43*fraction)*(q.stun>0?.12:q.jump>0||q.guard>0?1:.78);
   }
@@ -112,7 +143,7 @@ export function createBasketball(site,mode,io){
     ball=jumpShot(pos,offset,.72+.071*d,p.id,pointsAt(p));
     ball.loading={offset};ball.layup=p.layup;ball.spin=p.spin;
     p.charge=null;p.shot=.43+duration;p.energy=clamp(p.energy-.091);owner=null;
-    if(!p.team)records.attempts++;
+    if(!practice&&!p.team)records.attempts++;
     if(p===me)say(miss?(power<target?'Early':'Late')+(fade>.53?' · contested':''):'Good release',.79);
   }
   function passTarget(from,to){
@@ -173,11 +204,11 @@ export function createBasketball(site,mode,io){
     p.crossFrom=dribbleMark(p);p.dribble=0;
     p.hand*=-1;p.burst=.33;p.step=retreat?1:0;p.energy=clamp(p.energy-.11);p.cool=.54;
     const q=defender(p);
-    if(distance(p,q)<1.68&&q.jump<=0)q.stun=.2;
+    if(q&&distance(p,q)<1.68&&q.jump<=0)q.stun=.2;
     io.sound('shoe');
   }
   function press(key){
-    if(phase!=='live')return;
+    if(phase!=='live'||practice&&!owner)return;
     if(key==='primary'){
       if(owner===me)startShot(me);
       else if(owner?.team!==me.team||ball)jump(me);
@@ -214,8 +245,13 @@ export function createBasketball(site,mode,io){
     p.x+=p.vx*dt;p.z+=p.vz*dt;keepIn(p);
     const v=Math.hypot(p.vx,p.vz);
     p.energy=clamp(p.energy+dt*(fast&&mag>.42?-.17:v>3?.013:.095));
-    const look=p===owner?p.charge!==null||v<.52?hoop:{x:p.x+p.vx,z:p.z+p.vz}:owner||ball||hoop;
-    const aim=p.pass>0?p.gather.aim:turn(p,p.shot>0?hoop:look);
+    // Keep the defender and hoop in view during a lateral cut. The feet
+    // follow travel while the chest only turns part way into the change.
+    let aim=p.pass>0?p.gather.aim:turn(p,p.shot>0||p===owner?hoop:owner||ball||hoop);
+    if(p===owner&&p.charge===null&&v>.25){
+      const across=(p.vx*Math.cos(aim)-p.vz*Math.sin(aim))/v;
+      aim+=.459*across*ease((v-.25)/2.05);
+    }
     p.a+=angleDiff(p.a,aim)*Math.min(1,dt*(p.pass>0?18:12.4));
   }
   function chase(p,goal,dt,speed=.89,sprint=false){
@@ -285,6 +321,11 @@ export function createBasketball(site,mode,io){
     const b=ball;
     if(b.loading){pushOff(b);return}
     ballStep(b,dt,io.sound);
+    if(practice){
+      if(b.scored||b.kind==='loose'||b.age>3.5||Math.abs(b.x)>8||b.z<0||b.z>15)
+        settlePractice(b.scored);
+      return;
+    }
     if(b.scored){if(phase==='live')score();return}
     if(phase!=='live')return;
     if(Math.abs(b.x)>7.48||b.z<.04||b.z>14.14){
@@ -333,7 +374,8 @@ export function createBasketball(site,mode,io){
     clock+=dt;
     if(phase==='final')return;
     if(phase==='check'){
-      if(ball?.scored)ballStep(ball,dt,io.sound);
+      for(const p of people)trackStride(p.runner,dt,0,p.a+Math.PI,null,true);
+      if(ball&&(ball.scored||practice))ballStep(ball,dt,io.sound);
       restart-=dt;
       if(restart<=0){
         if(result){phase='final';return}
@@ -341,7 +383,7 @@ export function createBasketball(site,mode,io){
       }
       return;
     }
-    if(ball?.kind!=='shot'||ball.rim)shotClock=Math.max(0,shotClock-dt);
+    if(!practice&&(ball?.kind!=='shot'||ball.rim))shotClock=Math.max(0,shotClock-dt);
     if(shotClock<=0){
       ball=null;stop('Shot clock · possession changes',1-team);
       io.sound('whistle');return;
@@ -395,12 +437,42 @@ export function createBasketball(site,mode,io){
   }
   function update(dt,input={}){
     carry+=clamp(dt,0,.25);
-    while(carry>=1/120){step(1/120,input);carry-=1/120}
+    const h=1/120;
+    while(carry>=h){
+      step(h,input);
+      moveNet(net,ball,h);
+      for(const p of people)followPlay(p,h);
+      carry-=h;
+    }
+  }
+  // Track the rim on the gather and the flight of the ball once it
+  // clears the shooter's sightline. Turn the head only as far as the
+  // shoulders allow, even if the play passes directly behind a defender.
+  function followPlay(p,h){
+    const shot=p.charge!==null||p.shot||ball?.shooter===p.id&&ball.age<.346;
+    const target=shot?hoop:owner||ball||hoop;
+    const aim=target===p?defender(p)||hoop:target;
+    const distanceToPlay=distance(p,aim);
+    const height=aim===hoop?hoop.y:aim===ball?ball.y:1.46;
+    const delta=angleDiff(p.a,turn(p,aim));
+    const yaw=clamp(delta,-.94,.94)*ease((Math.PI-Math.abs(delta))/1.41);
+    const pitch=clamp(Math.atan2(height-1.59,Math.max(.51,distanceToPlay)),-.39,.65);
+    const above=phase!=='live'&&ball?.scored&&people[ball.shooter].team===p.team;
+    p.gazeD=distanceToPlay;
+    p.gazeX+=clamp((yaw-p.gazeX)*14,-4.83,4.83)*h;
+    p.gazeY+=clamp(((above?.22:pitch)-p.gazeY)*11,-3.94,3.94)*h;
   }
   function actorPose(p,freeze=false){
     const actor=io.athlete(p.id),speed=p.runner.speed||0;
     let pose=p===owner?'dribble':p.team!==team?'defend':'walk',actionT=0,y=0,basket=null;
-    if(phase!=='live'){pose='watch'}
+    if(phase!=='live'){
+      pose='watch';
+      if(ball?.scored){
+        const won=people[ball.shooter].team===p.team;
+        const lift=ease((1.46-restart-(p.id===ball.shooter?0:.114))/.461);
+        actor.ovation=(won?1:-1)*lift*(result?1:.76*(1-ease((.57-restart)/.57)));
+      }
+    }
     else if(p.shot||p.charge!==null){
       pose=p.layup?'layup':'basketball';
       actionT=shotProgress(p);
@@ -425,11 +497,17 @@ export function createBasketball(site,mode,io){
     }
     if(!basket&&phase==='live')basket=prepareCatch(p,ball);
     const q=world(p.x,0,p.z);
-    Object.assign(actor,{x:q.x,z:q.z,y:athleteY+y,basket,sportClock:clock,groundY:site.baseY+.056,a:angle(p.a),pose,actionT,speed,
+    Object.assign(actor,{x:q.x,z:q.z,y:athleteY+y,basket,sportClock:clock,eyeContact:{yaw:p.gazeX,pitch:p.gazeY,distance:p.gazeD},groundY:site.baseY+.056,a:angle(p.a),pose,actionT,speed,
       walk:p.runner.walk||0,gaitBlend:p.runner.gaitBlend||0,footwork:strideSnapshot(p.runner,freeze),
       hand:basket?.hand??p.hand});
     if(p.blend&&clock-p.blend.at<p.blend.span){
-      actor.bodyBlend={from:p.blend.from,t:ease((clock-p.blend.at)/p.blend.span)};
+      const t=ease((clock-p.blend.at)/p.blend.span),from=p.blend.from;
+      actor.bodyBlend={from,t};
+      if(from.y>athleteY&&!y){
+        const landing=(from.y-athleteY)*(1-t);
+        actor.y+=landing;
+        if(basket)basket.mark[1]-=landing;
+      }
     }
     return actor;
   }
@@ -446,16 +524,10 @@ export function createBasketball(site,mode,io){
     for(const p of people){
       const actor=actorPose(p);
       actors.push(actor);
-      guides.push({...world(p.x,.083,p.z),r:p===me?.52:.4,ring:true,color:p===me?'#9bffeb':p.team?'#f49068':'#59c7d8'});
+      guides.push({...world(p.x,.083,p.z),r:p===me?.52:.4,ring:true,color:p===me?'#fff5ce':Boolean(p.team)!==coral?'#f49068':'#59c7d8'});
     }
-    // Local spectators turn toward the play and cheer after a basket.
-    const focus=ball||owner||hoop;
-    for(const [id,x,z,color] of [['rene',-6.32,15.13,'#78bfd4'],['mavis',-5.52,15.41,'#f3ba60'],
-      ['jas',3.63,15.03,'#97bd91'],['mo',4.44,15.5,'#d85c55']]){
-      const spot=world(x,0,z);
-      actors.push({id:'sideline/'+id,x:spot.x,z:spot.z,y:.034,role:'local',color,
-        a:angle(turn({x,z},focus)),pose:phase==='check'&&ball?.scored?'wave':'watch'});
-    }
+    const made=phase!=='live'&&ball?.scored;
+    supportSection(actors,basis,ball||owner||hoop,clock,made?1.46-restart:0,made?people[ball.shooter].team:0);
     if(ball){
       items.push({...world(ball.x,ball.y,ball.z),name:'Basketball',a:angle(0),spin:ball.spin});
       guides.push({...world(ball.x,.078,ball.z),r:.129,color:'#764535'});
@@ -466,24 +538,23 @@ export function createBasketball(site,mode,io){
       items.push({...at,name:'Basketball',a:angle(0),spin:owner.spin});
       guides.push({x:at.x,z:at.z,y:site.baseY+.076,r:.11,color:'#774432'});
     }
-    const target=owner||ball||hoop;
-    const x=clamp((me.x+target.x)*.24,-2.6,2.6);
-    const z=clamp((me.z+target.z)*.21+5.28,6.25,10.73);
-    const narrow=clamp((1.35-aspect)/.8);
-    // Keep the player and the active ball in shot on a narrow phone, even
-    // when they're on opposite wings. Avoid the baseline behind the camera.
-    const focusX=x+clamp((1-aspect)*1.9)*((me.x+target.x)*.48-x);
-    const spread=Math.abs(me.x-target.x);
-    const extra=clamp((1/Math.max(.39,aspect)-1)*(4.55+spread*.39),0,11.5);
-    const cam=camera([focusX*.98,5.46+1.89*narrow,Math.max(-13.2,Math.min(z-9.61,me.z-4.24)-extra)],
-      [focusX*.87,1.48,z+1.41],58+narrow*11);
-    return {actors,items,guides,cam};
+    const cam=courtCamera(camera,me,owner||ball||hoop,aspect);
+    const court={id:site.id,score:[...scores],shotClock,net:netShape(net)};
+    return {actors,items,guides,cam,court};
   }
   function hud(){
     const attack=owner===me,ours=team===0,ally=owner&&owner!==me&&ours;
+    if(practice){
+      const hint=clock<until?feedback:ball?'Watch the shot':'Hold Shoot · release in the green';
+      return {kind:'basketball',coral,practice:true,title:'Five-shot practice',score:[...scores],time:shotClock,
+        detail:spots[records.attempts]?.[2]||'Five shots',hint,energy:me.energy,band:windowFor(me),
+        power:clamp(me.charge||0),active:me.charge!==null,
+        controls:attack?{primary:me.charge!==null?'Release':distance(me,hoop)<2.31?'Layup':'Shoot',
+          move:'Cross',pass:'Step back',run:'Sprint'}:{},done:phase==='final',result};
+    }
     const hint=result&&phase==='final'?result.label:clock<until?feedback:clear?(ours?'Dribble outside the arc':'Keep them inside'):
       !owner?'Go for the rebound':attack?'Hold to shoot · release in the green':ally?'Cut toward the basket':'Stay between the ball and the basket';
-    return {kind:'basketball',score:[...scores],time:shotClock,title:teamSize===2?'2 on 2':'1 on 1',
+    return {kind:'basketball',coral,score:[...scores],time:shotClock,title:teamSize===2?'2 on 2':'1 on 1',
       team,hint,energy:me.energy,band:windowFor(me),power:clamp(me.charge||0),active:me.charge!==null,
       controls:{primary:attack?(me.charge!==null?'Release':distance(me,hoop)<2.31?'Layup':'Shoot'):ally?'Call':'Jump',
         move:attack?'Cross':ally?'Call':owner?'Steal':'Rebound',
@@ -495,11 +566,17 @@ export function createBasketball(site,mode,io){
   }
   const cp=io.checkpoint;
   if(Array.isArray(cp?.scores)&&cp.scores.length===2&&cp.scores.every(n=>Number.isSafeInteger(n)&&n>=0&&n<1000)&&
+      (!practice||cp.scores[0]+cp.scores[1]<spots.length)&&
       !(Math.max(...cp.scores)>=11&&Math.abs(cp.scores[0]-cp.scores[1])>=2)){
     scores.splice(0,2,...cp.scores);
     for(const key in records)if(Number.isSafeInteger(cp.records?.[key])&&cp.records[key]>=0)records[key]=Math.min(999,cp.records[key]);
     seed=cp.seed>>>0;serves=cp.serves>>>0;
-    openCheck(cp.team===1?1:0);say('Back on court · check ball');
+    if(practice){
+      records.attempts=scores[0]+scores[1];
+      records.threes=Math.min(records.threes,scores[0]);
+      records.twos=scores[0]-records.threes;
+    }
+    openCheck(!practice&&cp.team===1?1:0);say(practice?'Back on court · finish your round':'Back on court · check ball');
   }else openCheck(0);
   return {kind:'basketball',mode,site,update,press,release,view,hud,snapshot,
     get phase(){return phase},get result(){return result},get carrier(){return owner?.id},get ball(){return ball},

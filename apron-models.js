@@ -1,6 +1,6 @@
 import {entranceFraction} from './apron-passengers.js';
 import library from './studio-ramp.js';
-import {studioMesh} from './studio-mesh.js';
+import {fixtureKit} from './fixture-model.js';
 
 // Object bounds in model metres. The bridge pivot is at the terminal wall.
 // Leave the carts detachable so empty ones can share the exact same chassis.
@@ -17,7 +17,7 @@ export function groundService(f,site){
     const p=f.at(x,z,site.a+yaw);
     const [u,v,w,r]=bounds[model],c=Math.cos(p.a),s=Math.sin(p.a);
     const contact=model==='Plover'?[.98,1.526]:model==='Roller'?[.857,1.066]:null;
-    items.push({...p,y,model,dye,c,s,cx:p.x+u*c-w*s,cz:p.z+u*s+w*c,cy:y+v,r,contact});
+    items.push({...p,y,model,dye,c,s,mobile:model==='AutoDoor'||model==='Sweep',cx:p.x+u*c-w*s,cz:p.z+u*s+w*c,cy:y+v,r,contact});
   }
   const {fore}=site;
   add('HeadHouse',0,0,fore);
@@ -66,28 +66,8 @@ const tint=[{},{
 const metal=new Set(['metal','chrome','rail','steel','buckle','alloy']);
 const glow=new Set(['lamp','light','amber','sunset']);
 const glass=new Set(['glass','sky']);
-const detail=new Map();
-export const rampKey=(part,level)=>part.model+'|'+part.dye+'|'+level;
-
-function groups(part,level){
-  const key=rampKey(part,level);
-  if(detail.has(key))return detail.get(key);
-  const source=library[part.model];
-  const pieces=[];
-  for(const {bone,vertices,faces,occlusion} of studioMesh(source)){
-    if(bone>level)continue;
-    const polygons=[];
-    for(const {ids,slot} of faces){
-      const color=tint[part.dye][slot]||source.palette[slot];
-      const mat=metal.has(slot)?1:glow.has(slot)?4:glass.has(slot)?2:0;
-      const light=occlusion?ids.map(i=>1-occlusion[i]/37.5):null;
-      polygons.push({ids,color,mat,light});
-    }
-    pieces.push({vertices,polygons});
-  }
-  detail.set(key,pieces);
-  return pieces;
-}
+const kit=fixtureKit(library,tint,slot=>metal.has(slot)?1:glow.has(slot)?4:glass.has(slot)?2:0);
+export const rampKey=kit.key,rampMesh=kit.mesh,projectRamp=kit.project;
 
 // Both views submit the same grouping and rotation to shadow and colour passes.
 // Keep the antenna phase tied to the simulation, including when paused.
@@ -111,42 +91,5 @@ export function visitRamp(site,eye,frame,visible,software,visit,cover){
     const level=d<(software?6.6:25)?2:d<(software?24:69)?1:0;
     const a=part.a+(model==='Sweep'?(time%5)*Math.PI*.4:0);
     visit(part,level,a);
-  }
-}
-export function rampMesh(g,part,level){
-  for(const {vertices,polygons} of groups(part,level)){
-    for(const {ids,color,mat,light} of polygons){
-      const [a,b,c,d]=ids.map(i=>vertices[i]);
-      g.tri(a,b,c,color,mat,undefined,undefined,light);
-      if(d)g.tri(a,c,d,color,mat,undefined,undefined,light&&[light[0],light[2],light[3]]);
-    }
-  }
-  return g;
-}
-// A parked tractor, bridge or cart needs one transform per vertex
-// when the detail level changes. Camera and light response stay live.
-// Keep one transformed copy per stand. The moving leaves and antenna
-// never enter this cache.
-const mounted=new WeakMap();
-function fit(part,level,angle){
-  const fixed=!part.leaf&&part.model!=='Sweep';
-  const saved=fixed&&mounted.get(part);
-  if(saved&&saved.level===level)return saved.items;
-  const c=Math.cos(angle),s=Math.sin(angle);
-  const items=groups(part,level).map(({vertices,polygons})=>{
-    const points=vertices.map(([x,y,z])=>[part.x+c*x-s*z,part.y+y,part.z+s*x+c*z]);
-    return {points,polygons:polygons.map(({ids,color,mat})=>({ids,color,mat,
-      vertices:ids.map(i=>points[i])}))};
-  });
-  if(fixed)mounted.set(part,{items,level});
-  return items;
-}
-export function projectRamp(part,level,angle,draw,project){
-  for(const {points,polygons} of fit(part,level,angle)){
-    const view=project&&points.map(project);
-    for(const face of polygons){
-      const {ids,vertices,color,mat}=face;
-      draw(vertices,color,mat,view&&ids.map(i=>view[i]),face);
-    }
   }
 }

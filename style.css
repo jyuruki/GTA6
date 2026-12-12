@@ -442,6 +442,14 @@
 #courtPoints{margin-top:5px}
 #courtPoints span{font-size:12px;font-weight:800;letter-spacing:.1em}
 #courtPoints b{font-size:31px;color:#fff4e5;line-height:1}
+#courtPoints small{font-size:11px;letter-spacing:.08em}
+#homeLabel{color:var(--sea)}
+#awayLabel{color:#ffaf93}
+#sportHud[data-away=true] #homeLabel{color:#ffaf93}
+#sportHud[data-away=true] #awayLabel{color:var(--sea)}
+@media(orientation:landscape){
+ #sportHud[data-game=basketball] .sportPanel{left:auto;right:max(16px,env(safe-area-inset-right));width:clamp(255px,28vw,306px);transform:none}
+}
 #shotClock{padding:4px 8px;border-radius:6px;background:#f5d0a3;color:#372331;font-size:20px}
 #shotClock.short{background:#e46047;color:#fff0d7}
 .energyLine{background:#fff2;height:4px;margin-top:7px;border-radius:4px;overflow:hidden}
@@ -509,6 +517,13 @@
  #sportHud .sportPanel{top:6px;padding:6px 10px}
  #sportPause{top:7px;width:40px;height:40px}
  #sportHud[data-game=bowling] .sportPanel{width:min(68vw,540px)}
+ #sportHud[data-game=basketball] .sportPanel{width:clamp(204px,35vw,236px);right:max(9px,env(safe-area-inset-right));left:auto;padding:5px 8px}
+ #sportHud[data-game=basketball] #courtPoints,#sportHud[data-game=basketball] #courtPoints span{gap:4px}
+ #sportHud[data-game=basketball] .sportHead{gap:5px}
+ #sportHud[data-game=basketball] .sportHead small{font-size:10px}
+ #sportHud[data-game=basketball] #courtPoints small{font-size:9px}
+ #sportHud[data-game=basketball] #shotClock{font-size:16px;padding:3px 6px}
+ #sportHud[data-game=basketball] .energyLine{height:3px;margin-top:5px}
  .sportHead strong,.sportHead small{font-size:11px}
  #courtPoints{margin-top:1px}
  #courtPoints b{font-size:24px}

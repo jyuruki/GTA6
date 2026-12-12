@@ -56,8 +56,11 @@ function linear(image,u,v){
   const {pixels,w,h}=image;
   const x=Math.min(w-1,Math.max(0,u*w-.5)),y=Math.min(h-1,Math.max(0,v*h-.5));
   const a=x|0,b=y|0,k=b*w+a,j=a<w-1?k+1:k,s=b<h-1?w:0;
+  const p=pixels[k],q=pixels[j],m=pixels[k+s],n=pixels[j+s];
+  // Painted areas and most signage have long runs of identical texels.
+  if(p===q&&p===m&&p===n)return p|0;
   const t=Math.round((x-a)*256),r=Math.round((y-b)*256);
-  return mix(mix(pixels[k],pixels[j],t),mix(pixels[k+s],pixels[j+s],t),r);
+  return mix(mix(p,q,t),mix(m,n,t),r);
 }
 
 export function filteredPixel(image,u,v,squaredFootprint){
@@ -71,7 +74,8 @@ export function filteredPixel(image,u,v,squaredFootprint){
 }
 
 export function textureTriangle(poly,i,w,h,zBuffer,colors){
-  const {xy,iz,uv,texture}=poly,j=i+1;
+  const {xy,iz,uv,texture,tint}=poly,j=i+1;
+  const red=(tint&255)/255,green=(tint>>>8&255)/255,blue=(tint>>>16&255)/255;
   const x=xy[0],y=xy[1],ax=xy[i*2]-x,ay=xy[i*2+1]-y,bx=xy[j*2]-x,by=xy[j*2+1]-y,D=ax*by-ay*bx;
   if(Math.abs(D)<.001)return;
   const dax=by/D,day=-bx/D,dbx=-ay/D,dby=ax/D;
@@ -136,8 +140,12 @@ export function textureTriangle(poly,i,w,h,zBuffer,colors){
         if(dep<=zBuffer[k])continue;
         const inv=1/dep,u=U*inv,v=V*inv;
         let sample=linear(base,u,v);
-        if(ratio)sample=mix(sample,linear(other,u,v),ratio);
+        if(ratio){
+          const b=linear(other,u,v);
+          if(sample!==b)sample=mix(sample,b,ratio);
+        }
         if((sample>>>24)<128)continue;
+        if(tint!=null)sample=0xff000000|((sample&255)*red)|(((sample>>>8)&255)*green<<8)|(((sample>>>16)&255)*blue<<16);
         zBuffer[k]=dep;colors[k]=sample;
       }
     }

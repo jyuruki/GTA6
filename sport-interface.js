@@ -1,5 +1,6 @@
 // Shared inputs for the two walk-up games. Press/release are separate events
 // so short taps also work on a browser running below the display refresh rate.
+import {fitPatterns} from './clothes.js';
 const $=id=>document.getElementById(id);
 const clamp=n=>Math.max(-1,Math.min(n,1));
 function put(el,str){if(el.textContent!==String(str))el.textContent=str}
@@ -100,15 +101,18 @@ export function bindSportControls(get,pause){
     if(old!==game){old=game;clear();cards=''}
     const d=game.hud(),bowling=d.kind==='bowling';
     hud.dataset.game=d.kind;
+    hud.dataset.away=String(!!d.coral);
     hud.classList.toggle('finished',d.done);
     hud.classList.toggle('powerOn',d.active);
     put($('sportHint'),d.hint);
     put($('sportTitle'),d.title);
-    put($('sportDetail'),bowling?d.detail:d.team?'Visitors’ ball':'Home ball');
+    put($('sportDetail'),d.detail??(d.team?'Visitors’ ball':'Home ball'));
     if(bowling)drawCards(d);
     else{
+      put($('homeLabel'),d.practice?'MADE':'HOME');
+      put($('awayLabel'),d.practice?'MISSED':'AWAY');
       put($('homePoints'),d.score[0]);put($('awayPoints'),d.score[1]);
-      put($('shotClock'),Math.ceil(d.time));$('shotClock').classList.toggle('short',d.time<4);
+      put($('shotClock'),Math.ceil(d.time));$('shotClock').classList.toggle('short',!d.practice&&d.time<4);
       $('sportEnergy').style.transform='scaleX('+d.energy+')';
     }
     const meter=$('releaseZone');
@@ -125,8 +129,8 @@ export function bindSportControls(get,pause){
     if(d.done){
       const r=d.result;
       put($('sportResult'),r.label);
-      put($('sportFinal'),r.opponent===undefined?r.score+' points':r.score+' – '+r.opponent);
-      put($('sportStats'),bowling?r.strikes+' strikes  ·  '+r.spares+' spares':
+      put($('sportFinal'),d.practice?r.score+' / 5':r.opponent===undefined?r.score+' points':r.score+' – '+r.opponent);
+      put($('sportStats'),d.practice?r.twos+' inside  ·  '+r.threes+' beyond the arc':bowling?r.strikes+' strikes  ·  '+r.spares+' spares':
         r.threes+' threes  ·  '+r.rebounds+' rebounds  ·  '+r.assists+' assists  ·  '+r.blocks+' blocks');
     }
   }
@@ -143,9 +147,25 @@ export function playMenu(game,{page,button,closeAll,refresh,start}){
     'Ten frames. Move left or right to aim, up or down for hook. Step to change your starting position. Hold Bowl and release for power. A strike earns the next two rolls, a spare the next one.';
   row.append(text);
   if(basket){
-    button(row,'1 on 1',()=>start('duel'),'strong');
-    button(row,'2 on 2',()=>start('doubles'));
-    button(row,'Five-shot practice',()=>{closeAll();game.recreation.interact();refresh()});
+    const options=[['home','Teal jersey'],['away','Coral jersey'],[null,'Street clothes']];
+    let choice=game.outfit()==='away'?1:0;
+    const ready=fitPatterns();
+    const play=async mode=>{
+      // This match can borrow a jersey. Leaving the park never changes
+      // the saved wardrobe. Let the first uniform finish loading before
+      // either player appears, even on a slow connection.
+      const kit=options[choice][0];
+      await ready;
+      if(uniform.isConnected&&game.status==='pause')start(mode,kit);
+    };
+    button(row,'1 on 1',()=>play('duel'),'strong');
+    button(row,'2 on 2',()=>play('doubles'));
+    const uniform=button(row,options[choice][1],()=>{
+      choice=(choice+1)%options.length;
+      uniform.textContent=options[choice][1];
+    });
+    uniform.title='Change your outfit for this game';
+    button(row,'Five-shot practice',()=>play('practice'));
   }else{
     button(row,'Solo game',()=>start('solo'),'strong');
     button(row,'Bowl against Sam',()=>start('versus'));

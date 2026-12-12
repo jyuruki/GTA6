@@ -45,7 +45,7 @@ def library(kit):
     return models
 
 
-def styled(models,preset,i,folder):
+def styled(models,preset,i,folder,*,continuous=None):
     look=preset['look']
     face,body=look['face'],look['body']
     palette=dict(base,**look['colors'])
@@ -86,7 +86,7 @@ def styled(models,preset,i,folder):
             obj['variants']=ob['variants']
             obj['library']=key
             model.objects.append(obj)
-    skeleton(model,preset['frames'],look['slim'],fit)
+    skeleton(model,preset['frames'],look['slim'],fit,continuous=continuous)
     return model
 
 

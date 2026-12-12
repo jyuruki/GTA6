@@ -3,6 +3,7 @@
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
+import {possession} from './pickup.mjs';
 import {performance} from './spare_keys.mjs';
 import {steeringSamples} from './driver.mjs';
 import {skinChild} from '../../actor-skin.js';
@@ -10,7 +11,7 @@ import {actorGeometry,articulatePoint} from '../../actor-model.js';
 
 const kind=process.argv[2];
 const source={cast:'motion',residents:'lineup',company:'company',tailor:'outfit-poses'}[kind];
-const samples=kind==='keys'?performance().cast.map(({name,lead,frames})=>({
+const samples=kind==='hardcourt'?possession().cast:kind==='keys'?performance().cast.map(({name,lead,frames})=>({
   person:{lead},look:{face:name},frames
 })):kind==='drivers'?steeringSamples(JSON.parse(readFileSync(0,'utf8'))):JSON.parse(execFileSync(process.execPath,[fileURLToPath(new URL('./'+source+'.mjs',import.meta.url))],
   {maxBuffer:8*1024*1024}));

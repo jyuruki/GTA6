@@ -220,15 +220,41 @@ the lower one to finish. Leaving the game mid-trip keeps the ticket.
 
 ## Pickup basketball and Palm Lanes
 
-[Bayline Recreation](../../art/Bayline-recreation.blend) contains the court
-hoop, net, basketball, bowling ball, pin, low-detail pin, bench and ball return.
-The game attaches balls to animated hand sockets until release. WebGL shares
-one indexed pin mesh across a rack and rotates each instance independently.
+[Bayline Hardcourt](../../art/Bayline-hardcourt.blend) stages the last
+possession of a tied game at Ocean Beach. Play frames 1–270 at 30 fps.
+The six cameras follow the ball, both players, the net and eight spectators.
+The stereo mix is packed into the file. The other two courts reuse the
+thirteen models with district colours. Each painted surface has a single
+layer of triangles in Blender. The browser turns those faces into a filtered
+texture and keeps the trim, seats and fixtures in their own meshes.
+
+`scripts/blender/pickup.mjs` records a seeded game at 120 Hz. It supplies
+the body poses, expressions, score changes, ball spin, net motion and
+sound cues. Rebuild using Blender 4.3, Node, Python, NumPy and SciPy.
+Use `DATA_ONLY=1` for just the equipment and park export.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 3 --python-exit-code 1 -P scripts/blender/hardcourt.py
+blender -b -t 2 art/Bayline-hardcourt.blend --python-exit-code 1 -P scripts/blender/verify_motion.py
+```
+
+To render the short in Cycles, use a Python environment with Blender's
+`bpy` module and an installation of FFmpeg with libx264. The frames
+directory can resume a partial render from the same saved scene.
+
+```sh
+python scripts/blender/picture/opening.py /tmp/bayline-hoops --film last-possession --threads 3
+python scripts/blender/picture/opening.py /tmp/bayline-hoops --film last-possession --encode
+```
+
+[Bayline Recreation](../../art/Bayline-recreation.blend) contains the bowling
+ball, two pin models, a bench and the ball return. WebGL shares one indexed
+pin mesh across a rack and rotates each instance independently.
 
 ```sh
 BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/recreation.py
 npm run release:assets
-node --test tests/recreation.mjs tests/sports.mjs
+node --test tests/recreation.mjs tests/sports.mjs tests/court-handling.mjs tests/hardcourt.mjs
 ```
 
 Open **Journal → Home & recreation**, choose a court or bowling alley and

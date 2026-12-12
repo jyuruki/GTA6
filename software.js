@@ -8,6 +8,8 @@ import {coastField,sampleCoast} from './coast-field.js';
 import {projectInterior} from './tern-interior.js';
 import {ternRig,ternFill} from './tern-light.js';
 import {projectFlight} from './flight-art.js';
+import {flatArtwork} from './court-paint.js';
+import {finishes,parkLight,parkExposure,visitCourts,projectCourt} from './court-models.js';
 import {drawSportScene} from './sport-art.js';
 import {projectSign} from './transit-signs.js';
 import {coachRig,coachOf,coachFill} from './coach-light.js';
@@ -191,7 +193,7 @@ function distantVehicle(car,crush){
 }
 export function createSoftwareRenderer(canvas,buildWorld){
  const roomWalls=wallVisibility([]);
-  const castDetail=createCastDetail(true);
+  const castDetail=createCastDetail(true),paintPanel=flatArtwork(finishes);
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
  const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
  const airport=world.venues?.find(v=>v.ramp);
@@ -539,6 +541,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   // Project the actual 3D cabin from its metric seat coordinates.
   // World geometry remains in the ordinary view, including the terrain
   // and runway that are visible through the open windows.
+  const park=!cabin&&parkLight(world.recreationSites,camPos,light,rain);
   const local=cabin&&cam.local;
   const along=local&&unit(minus(local.aim,local.eye));
   const side=local&&cameraRight(along);
@@ -561,7 +564,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   };
   const door=cam.streetClip;
   const clip=door?{x:door.x-.09*Math.sin(door.a),z:door.z+.09*Math.cos(door.a),nx:Math.sin(door.a),nz:-Math.cos(door.a)}:null;
-  function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1,projected=null){
+  function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1,projected=null,panel=null){
    if(clip){points=exteriorHalfSpace(points,clip);if(points.length<3)return}
    let points3=projected||points.map(cameraPoint);
    if(points3.every(p=>p[2]<near)||points3.every(p=>p[0]<-p[2]*xlim)||points3.every(p=>p[0]>p[2]*xlim)||points3.every(p=>p[1]<-p[2]*ylim)||points3.every(p=>p[1]>p[2]*ylim))return;
@@ -573,6 +576,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const incidence=dot(n,coach===cabinOrigin?planeSun:sun);
    const facing=solid?incidence:Math.abs(incidence);
    const nd=.83*facing+.17*Math.max(0,coach===cabinOrigin?dot(n,planeUp):n[1]);
+   if(panel){id=colorIndex('#ffffff');cz=cameraPoint([panel.cx,panel.cy,panel.cz])[2]}
    const fog=clamp(Math.floor(Math.max(0,cz-30)/(17-rain*7)),0,12);
    let color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat),middle=points[0];
    // An illuminated cabin strip has its own output. Sun direction must
@@ -590,7 +594,20 @@ export function createSoftwareRenderer(canvas,buildWorld){
       [source[0]*power+3,source[1]*(power*.96+.023)+4,source[2]*(power*.89+.082)+6],blend));
     }
    }
+   if(park&&mat!==4&&!coach&&cz<140){
+    const power=parkExposure(park,panel?[panel.cx,panel.y+.2,panel.cz]:middle,!!panel);
+    if(power>0){
+     const source=materials[id];
+     color=px([(color&255)+power*(11+.29*source[0]),
+       (color>>8&255)+power*(10+.27*source[1]),(color>>16&255)+power*(9+.23*source[2])]);
+    }
+   }
    if(blastLight[3]||blastLight[7])color=warmBlast(color,middle[0],middle[1],middle[2]);
+   if(panel){
+    const {texture,uv}=paintPanel(panel,points3,cam,right,up,forward);
+    queue.push({xy,iz,uv,texture,tint:color,depth:depth/points3.length,color,alpha:1,coverage:1});
+    return;
+   }
    const alpha=glassMaterial(mat)?.36:opacity;
    (alpha<1?glazing:queue).push({xy,iz,depth:depth/points3.length+depthBias,color,alpha,coverage:carCoverage,earth:(mat===36||mat===37)&&cz<110});
   }
@@ -704,20 +721,25 @@ export function createSoftwareRenderer(canvas,buildWorld){
    return depth+r>=near&&depth-r<=far&&Math.abs(side)<=Math.max(0,depth)*xlim+r*(1+xlim)&&Math.abs(high)<=Math.max(0,depth)*ylim+r*(1+ylim);
   };
   const roomCover=frame.rooms?.length&&roomWalls(cam,null,w/h,frame.rooms);
-  function rampFace(pts,col,mat,screen,face){
-    if(!screen)return dynamic(pts,col,mat);
+  function fixtureFace(pts,col,mat,screen,face,panel=null){
+    if(!screen&&!panel)return dynamic(pts,col,mat);
+    if(!screen)screen=pts.map(cameraPoint);
     const a=screen[0];
     if(a[2]<near&&screen.every(p=>p[2]<near)||
        a[0]<-a[2]*xlim&&screen.every(p=>p[0]<-p[2]*xlim)||
        a[0]>a[2]*xlim&&screen.every(p=>p[0]>p[2]*xlim))return;
     const n=face.normal??=unit(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0])));
-    emit(pts,face.dye??=colorIndex(col),n,mat,a[2],2,false,0,1,screen);
+    emit(pts,face.dye??=colorIndex(col),n,mat,a[2],2,false,0,1,clip?null:screen,panel);
   }
   if(airport)visitRamp(airport,camPos,frame,visible,true,
     (part,level,angle)=>{
       if(level&&part.contact)shadow(part.x,part.z,...part.contact,angle,.34,part.y);
-      projectRamp(part,level,angle,rampFace,clip?null:cameraPoint);
+      projectRamp(part,level,angle,fixtureFace,clip?null:cameraPoint);
     },roomCover);
+  visitCourts(world.recreationSites,camPos,frame,visible,true,
+    (part,level,rows,display)=>projectCourt(part,level,rows,display,
+      (pts,col,mat,screen,face)=>fixtureFace(pts,col,mat,screen,face,mat===35?part:null),
+      clip?null:cameraPoint),roomCover);
   visitAirSupport(frame.airUnits,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat),visible);
   visitDashboard(frame,roadPose,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   visitInstruments(frame,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));

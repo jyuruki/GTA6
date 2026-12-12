@@ -221,7 +221,9 @@ export function installRoadside(mesh,world){
   const counts={bin:0,beachLamp:0,bench:0,lamp:0,signal:0,streetSign:0,shelter:0,bend:0,guide:0,tree:0,sidewalk:0,destination:0};
   const lights=[...(world.siteLights||[])];
   const lightMount=new WeakMap();
-  for(const source of lights)add(lightIndex,key(source.x,source.z),source);
+  // Parks have their own bank of inward-facing lights. Keep the four
+  // roadside slots for ordinary lamps, including the street by the gate.
+  for(const source of lights)if(!source.court)add(lightIndex,key(source.x,source.z),source);
   function place(item,r,h,baseY){
     item.y=baseY??height(item.x,item.z);
     add(byTile,key(item.x,item.z),item);counts[item.kind]++;

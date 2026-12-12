@@ -125,7 +125,7 @@ Tap **Shoot** to fire the starter sidearm and **Reload** to transfer spare ammun
 
 ## Pickup, bowling and the Bayside kitchen
 
-Use **Pause → Journal → Home & recreation** to find the closest game. Basketball at Ocean Beach, Bayside and Gellhorn supports singles, doubles and five-shot practice. Hold Shoot and release in the green. In a match, play to 11, win by two and take the ball outside the arc on a change of possession. Palm Lanes offers ten frames alone or against Sam. See the [court controls, scoring and save guide](docs/recreation.md).
+Use **Pause → Journal → Home & recreation** to find the closest game. Basketball at Ocean Beach, Bayside and Gellhorn supports singles, doubles and five-shot practice. Choose a team jersey or play in street clothes. Hold Shoot and release in the green. The overhead board tracks points and the shot clock. In a match, play to 11, win by two and take the ball outside the arc on a change of possession. Palm Lanes offers ten frames alone or against Sam. See the [court controls, scoring and save guide](docs/recreation.md).
 
 Track a recipe, pick up ingredients at Palm Grove Market or Harbor Fresh Grocery and check out. Back at Bayside, use the kitchen counter to prepare a meal.
 

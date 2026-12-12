@@ -17,14 +17,21 @@ def verify():
     scene = bpy.context.scene
     turns = list(scene['wheel_turns']) if kind == 'drivers' else None
     frames = range(1, len(turns)+1) if turns else [1, *range(12, 45)]
-    if kind == 'keys':
-        assert (scene.render.fps, scene.frame_end) == (24, 312)
+    shoots = {
+        'hardcourt': (30, 270, [1, 57, 102, 140, 182, 211]),
+        'keys': (24, 312, [1, 58, 142, 205]),
+    }
+    if kind in shoots:
+        fps, count, cuts = shoots[kind]
+        assert (scene.render.fps, scene.frame_end) == (fps, count)
         audio = scene.sequence_editor.sequences[0]
-        assert audio.sound.packed_file.size > 2000000
         assert audio.frame_final_duration == scene.frame_end
-        print('Spare Keys | packed audio', audio.sound.packed_file.size, 'bytes')
+        # Both stereo mixes have signed 16-bit samples and a PCM WAV header.
+        expected = count*44100*4//fps + 44
+        assert audio.sound.packed_file.size == expected, (audio.sound.packed_file.size, expected)
+        print(kind, '| packed audio', audio.sound.packed_file.size, 'bytes')
         cameras = sorted((m.frame, m.camera) for m in scene.timeline_markers if m.camera)
-        assert [at for at, _ in cameras] == [1, 58, 142, 205]
+        assert [at for at, _ in cameras] == cuts
         for at, camera in cameras:
             scene.frame_set(at)
             assert scene.camera == camera, (at, camera.name, scene.camera.name)

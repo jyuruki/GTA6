@@ -1,4 +1,4 @@
-"""Editable court and ten-pin equipment, in metres."""
+"""Editable ten-pin equipment, in metres."""
 from math import sin, cos, pi
 import os
 from pathlib import Path
@@ -11,10 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from studio import Model, TAU, clear, section, xyz, export
 
 PALETTE=dict(glaze='#fff4e1', band='#da3447', charcoal='#352e3d', trim='#172531',
-             ball='#6e3ca3', swirl='#a466cb', inside='#20192e', line='#ef9d61',
-             leather='#df702e', pebble='#c35225', seam='#40271f', net='#e8e6d9',
-             rim='#ef642c', pole='#496472', brace='#b5bdbc', brand='#157374',
-             foam='#265865', silver='#a6b3be', glass='#a0c5ca', light='#ffe8bc',
+             ball='#6e3ca3', swirl='#a466cb', inside='#20192e',
+             brand='#157374',silver='#a6b3be',
              vinyl='#b75150', cushion='#d06a5d', piping='#f4c27a', foot='#343041')
 
 
@@ -34,74 +32,25 @@ def pin(far=False):
     return m
 
 
-def ball(bowling):
-    m=Model('HouseBall' if bowling else 'Basketball',(.58 if bowling else 0,.128,0),PALETTE)
-    p=m.part('Urethane cover' if bowling else 'Pebbled leather')
-    r=.108 if bowling else .12
+def ball():
+    m=Model('HouseBall',(.58,.128,0),PALETTE)
+    p=m.part('Urethane cover')
+    r=.108
     n=24
     rings=[]
     for j in range(15):
         a=(j/14-.5)*pi
         ring=[]
         for i in range(n):
-            az=TAU*i/n+(sin(a*3)*.62 if bowling else 0)
+            az=TAU*i/n+sin(a*3)*.62
             ring.append((sin(az)*r*cos(a),r*sin(a),cos(az)*r*cos(a)))
         rings.append(ring[::-1])
-    p.loft(rings,(lambda j,i:'swirl' if i%8 in [1,2] else 'ball') if bowling else 'leather',False)
+    p.loft(rings,lambda j,i:'swirl' if i%8 in [1,2] else 'ball',False)
     p.build()
-    if bowling:
-        p=m.part('Three bevels')
-        for x,z,radius in [(-.024,-.018,.011),(.014,-.023,.011),(.011,.044,.014)]:
-            u=Vector((x,(r**2-x**2-z**2)**.5,z)).normalized()
-            p.pipe([u*.102,u*.109],[radius+.002,radius],'inside',12)
-        p.build()
-    else:
-        p=m.part('Curved channels')
-        for axis in range(4):
-            path=[]
-            for i in range(49):
-                a=TAU*i/48
-                if axis==0:q=(cos(a),0,sin(a))
-                elif axis==1:q=(0,cos(a),sin(a))
-                else:
-                    b=(.67+.24*cos(2*a))*(1 if axis==2 else -1)
-                    q=(cos(b)*cos(a),cos(b)*sin(a),sin(b))
-                path.append(Vector(q)*(r+.0009))
-            p.pipe(path,.00295,'seam',4,False)
-        p.build()
-    return m
-
-
-def hoop():
-    m=Model('Hoop',(0,0,1.2),PALETTE)
-    p=m.part('Padded steel stanchion')
-    p.box((0,1.65,1.34),(.169,3.3,.201),'pole')
-    p.box((0,.897,1.34),(.303,1.8,.3),'foam')
-    p.box((0,.109,1.34),(.54,.214,.57),'pole')
-    for s in [-1,1]:
-        p.pipe([(0,2.676,1.34),(s*.45,3.475,.548)],.059,'pole',6)
-        p.pipe([(0,3.242,1.34),(s*.44,3.22,.512)],.064,'pole',6)
-    p.box((0,3.402,.44),(1.83,1.07,.079),'glass')
-    for side in [-1,1]:
-        p.box((side*.911,3.402,.435),(.063,1.12,.107),'pole')
-        p.box((side*.274,3.251,.385),(.044,.455,.028),'glaze')
-    for y in [2.868,3.932]:
-        p.box((0,y,.44),(1.871,.06,.118),'pole')
-    for y in [3.05,3.464]:
-        p.box((0,y,.383),(.593,.041,.03),'glaze')
-    p.box((0,3.013,.314),(.174,.076,.221),'rim')
-    p.pipe([(.235*sin(i*TAU/24),3.05,.235*cos(i*TAU/24)) for i in range(25)],.015,'rim',5,False)
-    p.build()
-    p=m.part('Knotted net')
-    for i in range(10):
-        for s in [-1,1]:
-            # Each thread is a two-sided strip, narrow enough for the distant mesh.
-            for k in range(4):
-                def knot(j,w):
-                    a=TAU*(i+s*.5*j)/10
-                    r=[.231,.199,.163,.143,.15][j]
-                    return (r*sin(a)+w*cos(a),3.04-j*.107,r*cos(a)-w*sin(a))
-                p.face([knot(k,-.006),knot(k,.006),knot(k+1,.006),knot(k+1,-.006)],'net')
+    p=m.part('Three bevels')
+    for x,z,radius in [(-.024,-.018,.011),(.014,-.023,.011),(.011,.044,.014)]:
+        u=Vector((x,(r**2-x**2-z**2)**.5,z)).normalized()
+        p.pipe([u*.102,u*.109],[radius+.002,radius],'inside',12)
     p.build()
     return m
 
@@ -139,10 +88,10 @@ def seat():
 
 def build():
     clear()
-    models=[pin(),pin(True),ball(False),ball(True),hoop(),returner(),seat()]
+    models=[pin(),pin(True),ball(),returner(),seat()]
     export(models,'studio-recreation.js')
     models[1].collection.hide_render=models[1].collection.hide_viewport=True
-    for m in models[4:]:
+    for m in models[3:]:
         for o in m.objects:
             for p in o.data.polygons:p.use_smooth=False
     scene=bpy.context.scene

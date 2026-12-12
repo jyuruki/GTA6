@@ -73,7 +73,7 @@ test('both leads and the pickup teammate fit the ball with the fingertips withou
     for(let i=0;i<=30;i++){
       const t=i/30*(pass?passEnd:dribble?1:shotEnd);
       const mark=dribble?dribbleMark({...source,dribble:t}):pass?passingMark(source,t):shootingMark(source,t);
-      const p={...body,pose,hand,actionT:dribble?(mark[1]-radius)/(1.014-radius):t,
+      const p={...body,pose,hand,walk:0,speed:0,gaitBlend:0,actionT:dribble?(mark[1]-radius)/(1.014-radius):t,
         basket:{kind:dribble?'dribble':pass?'pass':'shot',mark},sportClock:i/120};
       const {mesh,mat,joint}=inspect(p);
       for(let side=0;side<2;side++){
