@@ -123,6 +123,12 @@ Free play supplies the Sidearm, Moreland 850, Mediator, Sandbar Revolver, Vice C
 
 Tap **Shoot** to fire the starter sidearm and **Reload** to transfer spare ammunition into the magazine. Hits briefly show the person's remaining health. A surviving pedestrian can get back up with their injuries. At zero health they stay down, including after saving and reloading. Wounds follow the person as they move. Droplets land on the pavement and blood can pool beside a downed pedestrian. To buy ammunition, choose **Journal → Player → Loadout → Map nearest gun store**. Walk inside, approach the staffed register and tap **Browse ammunition**. Each $25 box adds 36 sidearm rounds, 18 Moreland rounds or 54 Mediator rounds to the buyer’s spare ammunition. The two protagonists keep separate wallets and inventories.
 
+## Pickup, bowling and the Bayside kitchen
+
+Use **Pause → Journal → Home & recreation** to find the closest game. Basketball at Ocean Beach, Bayside and Gellhorn supports singles, doubles and five-shot practice. Hold Shoot and release in the green. In a match, play to 11, win by two and take the ball outside the arc on a change of possession. Palm Lanes offers ten frames alone or against Sam. See the [court controls, scoring and save guide](docs/recreation.md).
+
+Track a recipe, pick up ingredients at Palm Grove Market or Harbor Fresh Grocery and check out. Back at Bayside, use the kitchen counter to prepare a meal.
+
 ## Wilderness and hiking
 
 Open **Map → Places → Trailheads**, select a hike and follow the road waypoint. Auto-drive can take your car to the approach. Park and get out to switch to the walking route. The minimap follows the bends in the marked path. You can join a route partway, stop at the lookout or clear it from the map.

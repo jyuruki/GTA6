@@ -87,7 +87,7 @@ export function lapFrame(mesh,m,side,scale=1){
   return {x,y,z,wrist,center,normal};
 }
 
-function reachHand(mesh,m,side,t,scale,target=lapFrame(mesh,m,side,scale),room=.185){
+function reachHand(mesh,m,side,t,scale,target=lapFrame(mesh,m,side,scale),room=.185,forward=.123){
   const s=side*2-1,j=mesh.pivots,hand=39+side,fore=16+side,arm=12+side;
   const base=mesh.handFrames[side];
   const shoulder=point(m,33,j[arm]),elbow=point(m,arm,j[fore]),wrist=point(m,fore,j[hand]);
@@ -96,7 +96,7 @@ function reachHand(mesh,m,side,t,scale,target=lapFrame(mesh,m,side,scale),room=.
   const aim=sub(guide,shoulder),axis=unit(aim);
   const distance=Math.min(a+b-.00004,Math.max(Math.abs(a-b)+.00004,length(aim)));
   const along=(a*a-b*b+distance*distance)/(2*distance);
-  const pole=mix(sub(elbow,shoulder),[s*room,-.372,.123],t);
+  const pole=mix(sub(elbow,shoulder),[s*room,-.372,forward],t);
   const bend=unit(reject(pole,axis)),height=Math.sqrt(Math.max(0,a*a-along*along));
   const hinge=add(add(shoulder,axis,along),bend,height),end=add(shoulder,axis,distance);
   const y=unit(mix(vector(m,fore,base.y),target.y,t));
@@ -200,6 +200,40 @@ function typeAtDesk(p,mesh,m,side,time,offset){
   return .178+.187*strike;
 }
 
+// Locate the gripping knuckles on the sphere and solve back to the
+// shoulders. Each hand can peel off the ball at a different time.
+function courtGrip(p,mesh,m,side){
+  const {kind,mark}=p.basket,t=p.actionT||0;
+  const shot=kind==='shot',dribble=kind==='dribble'||kind==='catch',layup=p.pose==='layup';
+  const s=side*2-1,dominant=p.hand===s;
+  const scale=p.scale||1,base=mesh.handFrames[side],j=mesh.pivots;
+  const loaded=p.basket.grip??(dribble?0:smooth(t/(shot?.226:.302)));
+  const touch=dominant?smooth((mark[1]-.634)/.289):loaded;
+  const fade=shot?dominant?1-smooth((t-.61)/.151):
+    layup?1-smooth((t-.23)/.16):1-smooth((t-.48)/.117):
+    dribble?1:1-smooth((t-.44)/.198);
+  const power=touch*fade*(p.basket.weight??1);
+  if(power<.0001){
+    hinge(m,39+side,16+side,j[39+side],base.x,0);
+    return .082;
+  }
+  const high=shot&&dominant?smooth((t-.329)/.203):0;
+  const flick=smooth((t-.514)/.167);
+  const flank=[s*.951,.07,.33];
+  const pocket=shot&&dominant?mix([s*.878,.04,.462],[s*.118,-.54+flick*.219,.85+flick*.098],high):flank;
+  const normal=unit(dominant?mix([s*.204,.968,.121],pocket,loaded):pocket);
+  const x=normal.map(d=>s*d);
+  const guide=shot&&!dominant?smooth((t-.303)/.19):0;
+  const fingers=mix([-s*.086,-.042-.577*guide,1],[s*.117,-1,-.211],high);
+  const y=unit(reject(fingers,normal));
+  const z=cross(x,y);
+  const knuckle=add(mark,normal,.119+.0315*scale);
+  const delta=sub(j[39+side],j[41+side]);
+  const wrist=add(add(add(knuckle,x,dot(delta,base.x)),y,dot(delta,base.y)),z,dot(delta,base.z));
+  reachHand(mesh,m,side,power,scale,{x,y,wrist},.168-.108*high,.123-.368*high);
+  return .082+power*(.164-.021*high);
+}
+
 export function animateHands(p,mesh,state,time,offset){
   const m=state.matrices,j=mesh.pivots,pose=p.pose||'idle';
   const leaving=pose==='unboard'&&p.passenger;
@@ -221,6 +255,7 @@ export function animateHands(p,mesh,state,time,offset){
     if(pose==='readPass'||p.ternTicket){
       readPass(mesh,m,side,time,offset,p.scale||1,p.ternTicket?p.reading:undefined);keyCurl=.114;
     }
+    else if(p.basket)keyCurl=courtGrip(p,mesh,m,side);
     else if(pose==='counter')keyCurl=typeAtDesk(p,mesh,m,side,time,offset);
     else if(pulling){
       hinge(m,fore,fore,j[fore],unit(sub(j[fore],j[hand])),.951);

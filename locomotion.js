@@ -80,10 +80,40 @@ function cycle(out,phase,speed,strength){
 const newCycle=()=>({feet:[{},{}]});
 const tracks=new WeakMap();
 export function resetStride(p){tracks.delete(p)}
+
+// Side steps need a wider base, a shorter flight and less heel roll than
+// a forward run. Turn the toes slightly into the shuffle without flipping
+// the shoes as the travel angle passes behind the player.
+function courtStride(sample,track,moving,dt){
+  const w=track.shuffle||0,angle=sample.direction,sa=Math.sin(angle);
+  const [left,right]=sample.feet;
+  sample.rise-=w*.082*sample.strength;
+  sample.weight*=1-.52*w;
+  sample.twist*=1-.49*w;
+  if(moving)track.free=null;
+  else track.free??=left.lift>right.lift?0:1;
+  for(let i=0;i<2;i++){
+    const foot=sample.feet[i];
+    foot.z*=1-.39*w;
+    foot.pitch*=1-.62*w;
+    foot.lift*=1-.54*w;
+    foot.side=(i?1:-1)*(.108+.197*w);
+    foot.yaw=(i?1:-1)*.096+.201*sa-clamp(angle*.66,-.51,.51);
+    // Collect the raised foot first. The other foot can leave the
+    // floor once its partner has come down to support the body's weight.
+    const target=moving?sample.strength:i===track.free?ease(track.blend,.5,1):ease(track.blend,0,.5);
+    const previous=foot.strength??0;
+    foot.strength=previous+clamp(target-previous,-dt*11,dt*11);
+    foot.recovery=.059*Math.sin(Math.PI*foot.strength);
+  }
+  const gap=right.side-left.side-sa*(right.z-left.z);
+  const space=Math.max(0,.193-gap)*.5;
+  left.side-=space;right.side+=space;
+}
 // The player and their companion have stable identities. Record the
 // contact point in street coordinates once per footfall, so it stays
 // there even if the body turns. Never put renderer data in a saved game.
-export function trackStride(p,dt,distance,heading,ground){
+export function trackStride(p,dt,distance,heading,ground,court=false){
   if(!(dt>0))return;
   const moving=distance>dt*.04;
   let track=tracks.get(p);
@@ -96,14 +126,19 @@ export function trackStride(p,dt,distance,heading,ground){
     if(!track.blend)track.speed=speed;
     else track.speed=mix(track.speed,speed,1-Math.exp(-dt*24));
     track.heading=heading;
-    track.phase=stridePhase(track.phase,distance,track.speed);
+    if(court){
+      const side=ease(1-Math.cos(heading-p.a),.018,.254);
+      track.shuffle=mix(track.shuffle??side,side,1-Math.exp(-dt*24));
+    }
+    track.phase=stridePhase(track.phase,distance/(1-.39*(track.shuffle||0)),track.speed);
   }
-  track.blend=clamp(track.blend+(moving?10:-6.2)*dt);
+  track.blend=clamp(track.blend+(moving?10:court?-3.4:-6.2)*dt);
   p.gaitBlend=ease(track.blend);
   p.speed=speed;
   p.walk=track.blend?track.phase:0;
   if(!track.blend){
     track.pins[0].live=track.pins[1].live=false;
+    if(court)for(const q of track.sample.feet)q.strength=0;
     return;
   }
   const sample=cycle(track.sample,track.phase,track.speed,p.gaitBlend);
@@ -111,6 +146,7 @@ export function trackStride(p,dt,distance,heading,ground){
   const angle=turn(track.heading-p.a);
   const ca=Math.cos(angle),sa=Math.sin(angle);
   sample.ground=ground;sample.direction=angle;
+  if(court)courtStride(sample,track,moving,dt);
   let slope=0;sample.center=0;
   if(ground){
     const dx=.32*Math.sin(track.heading),dz=-.32*Math.cos(track.heading);
@@ -129,21 +165,33 @@ export function trackStride(p,dt,distance,heading,ground){
   for(let side=0;side<2;side++){
     const pin=track.pins[side],foot=sample.feet[side];
     foot.z+=bias;
-    if(!moving||p.gaitBlend<.96){pin.live=false;continue}
+    if(!moving||p.gaitBlend<.96){
+      // Retain the most recent contact correction while easing to rest.
+      // Discarding it above 99% strength used to pop a planted ankle by
+      // up to the entire reach allowance on the first stationary tick.
+      if(pin.live){
+        foot.ox=pin.ox;foot.oz=pin.oz;foot.oa=pin.oa;
+      }
+      continue;
+    }
     if(!foot.contact){
       // Preserve the last contact correction as the ankle leaves the
       // ground, then let the swing follow the new direction of travel.
       if(pin.live){
         const t=1-ease((foot.cycle-sample.contact)/(1-sample.contact),0,.38);
         foot.ox=pin.ox*t;foot.oz=pin.oz*t;foot.oa=pin.oa*t;
+        pin.swing=t;
       }
       continue;
     }
     const x=foot.side-sa*foot.z,z=.015+ca*foot.z;
     const tx=p.x+x*c-z*s,tz=p.z+x*s+z*c;
     const yaw=p.a+foot.yaw+clamp(angle*.66,-.51,.51);
-    if(!pin.live||pin.phase>foot.cycle){
-      pin.x=tx;pin.z=tz;pin.a=yaw;pin.live=true;
+    if(!pin.live||pin.phase>foot.cycle||pin.swing!=null){
+      const t=pin.live?pin.swing||0:0;
+      pin.x=t?tx+t*(pin.ox*c-pin.oz*s):tx;
+      pin.z=t?tz+t*(pin.ox*s+pin.oz*c):tz;
+      pin.a=t?yaw+pin.oa*t:yaw;pin.live=true;pin.swing=null;
     }
     // A sudden reversal may put the old plant outside the reachable
     // area. Keep the closest feasible point rather than starting over.
@@ -156,9 +204,17 @@ export function trackStride(p,dt,distance,heading,ground){
     foot.oz=pin.oz=-(pin.x-tx)*s+(pin.z-tz)*c;
     foot.oa=pin.oa=pin.a-yaw;
   }
+
+}
+// Basketball frames are disposable render descriptions. Keep the actual
+// planted contacts on a stable runner and freeze them for pose changes.
+export function strideSnapshot(runner,freeze=false){
+  const sample=tracks.get(runner)?.sample;
+  if(!sample||!runner.walk)return null;
+  return freeze?{...sample,feet:sample.feet.map(foot=>({...foot}))}:sample;
 }
 export function stridePose(p,state,surface=null){
-  const sample=tracks.get(p)?.sample;
+  const sample=p.footwork||tracks.get(p)?.sample;
   if(sample&&p.walk===sample.phase&&p.walk!==0)return sample;
   const result=cycle(state.stride??(state.stride=newCycle()),p.walk,p.speed||1.55,p.gaitBlend??1);
   result.direction=p.strideAngle||0;
@@ -258,21 +314,21 @@ export function fitStride(p,mesh,state,stride,index){
   const base=ground?ground(p.x,p.z):0,scale=p.scale||1;
   let ceiling=Infinity;
   for(let side=0;side<2;side++){
-    const leg=legs[side],q=stride.feet[side];
+    const leg=legs[side],q=stride.feet[side],weight=q.strength??w;
     const hip=rest[10+side],knee=rest[14+side],foot=rest[34+side];
     const {arc,sole}=shoe(mesh,side);
     const here=leg.hip,target=leg.ankle;
     for(let j=0;j<3;j++)here[j]=m[j]*hip[0]+m[j+4]*hip[1]+m[j+8]*hip[2]+m[j+12];
     let x=q.side*scale-sa*q.z+q.ox,z=foot[2]+ca*q.z+q.oz;
     let yaw=q.yaw+clamp(direction*.66,-.51,.51)+q.oa;
-    x=mix(foot[0],x,w);z=mix(foot[2],z,w);yaw*=w;
-    const pitch=q.pitch*w,k=128+96*pitch,i=Math.floor(k);
+    x=mix(foot[0],x,weight);z=mix(foot[2],z,weight);yaw*=weight;
+    const pitch=q.pitch*weight,k=128+96*pitch,i=Math.floor(k);
     const sweep=mix(arc[i],arc[i+1],k-i);
     leg.floor=leg.gx=leg.gz=0;
     if(ground)readFloor(leg,ground,p,c,s,x,z,base,yaw);
     const h=index[34+side]*16;
     orientShoe(m,h,yaw,pitch,leg.gx,leg.gz);
-    markFoot(m,h,target,sole,sweep,leg,pitch,x,z,q.lift*w*scale);
+    markFoot(m,h,target,sole,sweep,leg,pitch,x,z,(q.lift*weight+(q.recovery||0))*scale);
     const a=leg.a=span(hip,knee),b=leg.b=span(knee,foot);
     // Keep a small flex on the weight-bearing knee and leave room for
     // an abrupt change of direction on shortened or scaled legs.

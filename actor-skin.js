@@ -65,6 +65,27 @@ function blend(x,y,z,u,v,w,q,t){
   const dx=u-x,dy=v-y,dz=w-z;
   return [x+dx*k+(q[1]*dz-q[2]*dy)*r,y+dy*k+(q[2]*dx-q[0]*dz)*r,z+dz*k+(q[0]*dy-q[1]*dx)*r];
 }
+// Blend rotations first, then attach each child to the new parent joint.
+// Mixing translations independently would shorten the limbs on a turn.
+// The hands and facial joints are solved afterwards in the new frame.
+export function blendBody(from,to,pivots,t){
+  for(let i=0;i<13;i++){
+    const m=i*16,p=jointIndex[parents[i]]*16,[x,y,z]=pivots[order[i]];
+    const q=relative(tmp,from,m,to,m);
+    for(let row=0;row<3;row++){
+      const a=m+row,b=p+row;
+      const start=from[a]*x+from[a+4]*y+from[a+8]*z+from[a+12];
+      const end=to[a]*x+to[a+4]*y+to[a+8]*z+to[a+12];
+      to[a+12]=i?to[b]*x+to[b+4]*y+to[b+8]*z+to[b+12]:start+(end-start)*t;
+    }
+    for(let k=m;k<m+12;k+=4){
+      const r=blend(from[k],from[k+1],from[k+2],to[k],to[k+1],to[k+2],q,t);
+      to[k]=r[0];to[k+1]=r[1];to[k+2]=r[2];
+    }
+    for(let a=m;a<m+3;a++)to[a+12]-=to[a]*x+to[a+4]*y+to[a+8]*z;
+  }
+}
+
 export function skinPoint(v,m){
   const code=-16-v[4],pair=code>>7,child=pair>=240?pair-224:pair>>4;
   const i=(pair>=240?jointIndex[parents[child]]:pair&15)*16,j=child*16;

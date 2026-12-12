@@ -1,7 +1,7 @@
 import {rigidTag} from './actor-light.js';
 import {animateFace} from './facial-motion.js';
 import {handFrames,animateHands} from './hand-motion.js';
-import {order,parents,jointIndex,skinPoint,skinChild} from './actor-skin.js';
+import {order,parents,jointIndex,skinPoint,skinChild,blendBody} from './actor-skin.js';
 import {fitStride,stridePose} from './locomotion.js';
 import {fitDriver} from './driving-pose.js';
 import {drawingOutfit} from './clothes.js';
@@ -234,6 +234,7 @@ export function actorElevation(p,time){
   return p.swimming?(p.walk?-1.29:-1.49)+.035*Math.sin(time*2.4):0;
 }
 export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
+  if(Number.isFinite(p.sportClock))time=p.sportClock;
   let state=motions.get(p);
   if(!state){
     const matrices=new Float32Array(order.length*16);
@@ -460,11 +461,12 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       spread+=sign*flinch*(fear?.25:.44);inward+=sign*.34*flinch;
     }
     if(pose==='dribble'){
-      const onBall=side===(p.hand===-1?0:1),high=t*t;
-      upper=onBall?.21+.35*high:.68-.18*stride;
-      elbow=onBall?.12+.89*high:.79;
-      spread=sign*(onBall?.17+.045*(1-high):.29);
-      inward=onBall?-.05*sign:.19*sign;
+      const onBall=p.basket?ramp(sign*p.basket.mark[0],-.191,.191):Number(side===(p.hand===-1?0:1));
+      const high=t*t;
+      upper=(1-onBall)*(.68-.18*stride)+onBall*(.21+.35*high);
+      elbow=.79+onBall*(.89*high-.67);
+      spread=sign*(.29-onBall*(.075+.045*high));
+      inward=sign*(.19-.24*onBall);
     }else if(pose==='defend'){
       upper=.64+.05*stride;spread=sign*1.06;inward=-.12*sign;elbow=.26;
     }
@@ -549,6 +551,13 @@ function segmentMatrix(m,bone,a,b,targetA,targetB){
   m[off+15]=1;
 }
 function finishImpactPose(p,mesh,state,time){
+  const mix=p.bodyBlend;
+  if(mix){
+    const source=actorMovement(mix.from,time,mesh);
+    const floor=soleHeight(mesh,source.matrices)*(1-mix.t)+soleHeight(mesh,state.matrices)*mix.t;
+    blendBody(source.matrices,state.matrices,mesh.pivots,mix.t);
+    plantFeet(mesh,state.matrices,floor);
+  }
   const r=p.duel?.rig;
   if(r)applyVehicleRagdoll(state.matrices,mesh,r,p.pose==='rise'?1-ramp(p.actionT,0,.75):1);
   const offset=appearanceVariant(p)*.87;
@@ -594,13 +603,16 @@ function fitSteps(p,mesh,state){
   }
 }
 
-function plantFeet(mesh,m,height,weight=1){
+function soleHeight(mesh,m){
   let floor=Infinity;
   for(const [x,y,z,bone] of mesh.soles){
     const k=jointIndex[bone]*16;
     floor=Math.min(floor,m[k+1]*x+m[k+5]*y+m[k+9]*z+m[k+13]);
   }
-  const correction=(height-floor)*weight;
+  return floor;
+}
+function plantFeet(mesh,m,height,weight=1){
+  const correction=(height-soleHeight(mesh,m))*weight;
   for(let i=13;i<m.length;i+=16)m[i]+=correction;
 }
 export function articulatePoint(v,m){
