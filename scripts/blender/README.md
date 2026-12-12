@@ -154,3 +154,18 @@ The line runs hourly, outbound at 15 minutes past the hour and inbound at
 leg takes 24 minutes on the airport clock and about 199 seconds to watch.
 The fare is $35 in story mode and included in Free Play. The aircraft is a
 passenger service. Other destinations on the departure boards are scenery.
+
+## Highlands and boardwalks
+
+[Bayline Highlands](../../art/Bayline-highlands.blend) contains the park kiosk,
+wayfinding posts, lookout bench, survey cairn and public viewer. Each prop has
+a base silhouette and a detail layer. Only the former is sent for distant
+tiles. The kiosk displays a scaled trace of the current walking route over
+the contour print. Markers and the six passport badges share the route colors.
+The viewer's positive local Z axis points back toward the eyecups.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/highlands.py
+npm run release:assets
+node --test tests/hiking.mjs tests/hike-navigation.mjs tests/wilderness-terrain.mjs
+```

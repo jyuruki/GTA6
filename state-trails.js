@@ -1,8 +1,15 @@
 import {vegetationDetail} from './wilderness-plants.js';
 import {wildernessRoutes} from './wilderness-routes.js';
-import {lettering} from './guide-lettering.js';
+import {trailFixture} from './highland-art.js';
 
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+// Side, yaw relative to the deck and initial pitch. Each viewer faces a
+// surveyed opening between the trees or down the long side of the ridge.
+const outlook={
+  'kalaga-summit':[-1,-84,-22],'sawtooth-ridge':[0,39,-16],
+  'cedar-falls':[-1,-57,-13],'red-bluff':[0,-39,-14],
+  'grassriver-walk':[0,-15,-6],'keys-hammock':[0,-9,-6]
+};
 const cell=64,tile=192,key=(i,j)=>i+j*1024;
 function insert(map,i,j,value){
   const id=key(i,j);let list=map.get(id);
@@ -24,39 +31,6 @@ function direction(a,b){
   const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz)||1;
   return {x:dx/length,z:dz/length};
 }
-function fixtures(g,p,trail,lod){
-  const {x,y,z,dx,dz,kind}=p,angle=Math.atan2(dz,dx);
-  const pos=(u,v,t)=>[x+u*dx-t*dz,y+v,z+u*dz+t*dx];
-  const box=(u,v,t,w,h,d,col)=>g.box(...pos(u,v,t),w,h,d,col,angle);
-  const rect=(x1,y1,x2,y2,c)=>g.quad(pos(x1,y1,.139),pos(x1,y2,.139),pos(x2,y2,.139),pos(x2,y1,.139),c);
-  if(kind==='trailhead'){
-    for(const u of [-1.56,1.56])box(u,1.32,0,.22,2.64,.22,'#644e3d');
-    box(0,1.85,0,3.35,1.34,.24,'#485c4c');box(0,2.64,0,3.76,.16,.69,'#755c43');
-    rect(-1.48,1.34,-.70,2.34,'#d7cbaa');
-    if(lod)return;
-    const way=[[-1.42,1.45],[-1.17,1.63],[-1.31,1.72],[-1.08,1.94],[-1.16,2.07],[-.87,2.26]];
-    for(let k=1;k<way.length;k++){
-      const [a,b]=way[k-1],[c,d]=way[k];
-      g.quad(pos(a-.018,b,.146),pos(a+.018,b,.146),pos(c+.018,d,.146),pos(c-.018,d,.146),'#926246');
-    }
-    const size=Math.min(.038,2.13/(trail.sign.length*6));
-    lettering(rect,trail.sign,-.59,2.22,size,'#faf2d9');
-    lettering(rect,Math.round(trail.length)+' M',-.59,1.79,.028,'#d5ddbc');
-    rect(-.57,1.39,1.42,1.47,trail.color);
-  }else if(kind==='blaze'){
-    box(0,.81,0,.17,1.62,.18,'#705943');
-    box(0,1.40,0,.24,.36,.23,trail.color);
-    if(!lod)box(0,1.42,.13,.12,.08,.04,'#efe9cc');
-  }else if(trail.biome==='alpine'||trail.biome==='pine'||trail.biome==='woodland'){
-    for(let i=0;i<4;i++)g.cyl(...pos(i%2*.10,i*.27+.15,0),.77-i*.15,.61-i*.11,.31,'#9d9986',6-i%2);
-    box(0,1.17,0,.34,.065,.35,'#ac9866');
-    if(!lod)box(0,1.207,0,.045,.017,.26,'#625e4f');
-  }else{
-    for(const u of [-.72,.72])box(u,.25,0,.12,.5,.46,'#705b49');
-    box(0,.52,0,1.8,.12,.51,'#a98a63');box(0,.82,-.22,1.8,.32,.105,'#9c805d');
-  }
-}
-
 export function buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight,nearbyRoad,solids}){
   const segments=new Map(),tiles=new Map(),props=new Map(),decks=[],deckTiles=new Map(),trails=[];
   function query(x,z,margin=0){
@@ -132,9 +106,10 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight,nea
       if(kind==='lookout')[x,z]=endAt(-1.60,2.82);
       const y=board||kind==='lookout'?p.y:landHeightAt(x,z);
       if(kind==='trailhead'){
-        for(const side of [-1,1])solids.push({x:x+rx*side*1.56,z:z+rz*side*1.56,baseY:y,r:.16,h:2.64});
-      }else if(kind==='blaze')solids.push({x,z,r:.13,h:1.62,baseY:y});
-      else solids.push({x,z,r:.70,h:1.25,baseY:y});
+        for(const side of [-1,1])solids.push({x:x+rx*side*1.56,z:z+rz*side*1.56,baseY:y,r:.17,h:2.75});
+      }else if(kind==='blaze')solids.push({x,z,r:.13,h:1.69,baseY:y});
+      else if(board||trail.biome==='coastal')solids.push({x,z,w:1.88,d:.53,a:Math.atan2(rz,rx),h:.97,baseY:y});
+      else solids.push({x,z,r:.70,h:1.15,baseY:y});
       const item={x,z,y,dx:rx,dz:rz,kind,s:p.s,trailId:trail.id};
       trail.markers.push(item);
       insert(props,Math.floor(x/tile),Math.floor(z/tile),{item,trail});
@@ -160,6 +135,14 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight,nea
     }
     addProp(points.find(p=>p.s>10)||points[0],'trailhead',width+2.30);
     addProp(end,'lookout',board?width-.26:width+1.28);
+    const [side,turn,pitch]=outlook[trail.id]||[0,0,-8];
+    const yaw=Math.atan2(dir.x,-dir.z)+turn*Math.PI/180;
+    const [x,z]=endAt(side*2.59,side===0?3.91:1.58);
+    const item={x,z,y:end.y,dx:Math.cos(yaw),dz:Math.sin(yaw),kind:'viewer',s:end.s,trailId:trail.id};
+    solids.push({x,z,r:.256,h:1.71,baseY:end.y});
+    trail.viewer={x:x+.435*item.dz,z:z-.435*item.dx,y:end.y+1.52,yaw,pitch:pitch*Math.PI/180};
+    trail.markers.push(item);
+    insert(props,Math.floor(x/tile),Math.floor(z/tile),{item,trail});
   }
   function trailVerge(g,s){
     // Open gaps between drifts preserve sight lines into the habitat.
@@ -220,7 +203,7 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight,nea
       }
       if(!lod)for(let v=.32;v<4.28;v+=.32)g.quad(pt(-3.1,v,.014),pt(3.1,v,.014),pt(3.1,v+.028,.014),pt(-3.1,v+.028,.014),'#897859');
     }
-    for(const {item,trail} of props.get(key(tx,tz))||[])fixtures(g,item,trail,lod);
+    for(const {item,trail} of props.get(key(tx,tz))||[])trailFixture(g,item,trail,lod);
   }
   function support(x,z){
     const d=deckAt(x,z);let top=d?d.y:-Infinity;
@@ -239,5 +222,13 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight,nea
     }
     return null;
   }
-  return {trails,draw,support,near:(x,z,r=0)=>!!deckAt(x,z,r)||!!query(x,z,r),at:(x,z,r=0)=>deckAt(x,z,r)?.trail||query(x,z,r)?.s.trail||null};
+  function progress(x,z,margin=0){
+    const deck=deckAt(x,z);
+    if(deck)return {trail:deck.trail,meters:deck.trail.length,y:deck.y,deck:true,distance:Math.hypot(x-deck.x,z-deck.z)};
+    const hit=query(x,z,margin);
+    if(!hit)return null;
+    const {s,t,d}=hit;
+    return {trail:s.trail,meters:s.a.s+(s.b.s-s.a.s)*t,y:s.a.y+(s.b.y-s.a.y)*t,distance:d,deck:false};
+  }
+  return {trails,draw,support,progress,near:(x,z,r=0)=>!!deckAt(x,z,r)||!!query(x,z,r),at:(x,z,r=0)=>deckAt(x,z,r)?.trail||query(x,z,r)?.s.trail||null};
 }

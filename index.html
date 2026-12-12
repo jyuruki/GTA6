@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
 <meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-5.0">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=cfc6a1a5614c">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=cc0d193891e9">
 <link rel="stylesheet" href="./story-interface.css?v=81194540db63">
 <link rel="stylesheet" href="./gamepad-ui.css?v=db05f389c26f">
 <link rel="stylesheet" href="./weapon-wheel.css?v=f3470a7e6fbe">
@@ -71,10 +71,10 @@
  <div class="directorySheet"><header><div><h2>City directory</h2></div><button class="glass directoryClose">Back</button></header>
  <label class="directoryFilter">Show <select aria-label="Venue category"></select></label><div class="directoryList"></div>
  <div class="directoryActions" hidden><strong class="directoryName"></strong><p class="directoryDetail"></p><button class="primary directoryPin">Set waypoint</button></div></div></section>
-<section id="watchJournal" class="screen overlay" hidden aria-label="Storm Watch photo album">
+<section id="watchJournal" class="screen overlay" hidden aria-label="Photo album">
  <div class="watchSheet"><div class="watchHeader"><div><h2 id="watchTitle">Storm Watch</h2><p id="watchSubtitle"></p></div><button id="watchBack" class="glass">Close</button></div><div id="watchContent"></div></div>
 </section>
-<section id="viewfinder" class="screen" hidden aria-label="Storm Watch viewfinder">
+<section id="viewfinder" class="screen" hidden aria-label="Camera viewfinder">
  <div class="photoTop"><div class="photoCaption"><b id="photoTitle"></b><small id="photoHint"></small></div><button class="glass" id="photoClose">Album</button></div>
  <div class="frameCorners" aria-hidden="true"></div>
  <div class="cameraBar"><button id="shutter" aria-label="Take photo"><span></span></button><button id="photoZoom" class="glass" aria-label="Change zoom">1×</button></div>
@@ -153,7 +153,10 @@
     "./gamepad.js": "./gamepad.js?v=11182c5ee927",
     "./guide-lettering.js": "./guide-lettering.js?v=74d5a75af893",
     "./gun-shop.js": "./gun-shop.js?v=8442e0c0645e",
-    "./hike-navigation.js": "./hike-navigation.js?v=1408e39bc27c",
+    "./highland-art.js": "./highland-art.js?v=29cfca046a5a",
+    "./hike-navigation.js": "./hike-navigation.js?v=e2c1db3ad032",
+    "./hiking-ui.js": "./hiking-ui.js?v=cc0c3680d10c",
+    "./hiking.js": "./hiking.js?v=2caad8a90a5a",
     "./hotel-lobby.js": "./hotel-lobby.js?v=deb3ac063dba",
     "./hotel-luggage.js": "./hotel-luggage.js?v=3d0f4a562b64",
     "./hotel-presentation.js": "./hotel-presentation.js?v=897a9ab8b4b3",
@@ -167,7 +170,7 @@
     "./legacy-sites.js": "./legacy-sites.js?v=3d150cf7fa48",
     "./loadout.js": "./loadout.js?v=2626e4b2a9ca",
     "./look-controls.js": "./look-controls.js?v=2f09fd297426",
-    "./main.js": "./main.js?v=1d4c1357706d",
+    "./main.js": "./main.js?v=79029828fc36",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=bc3b47b166de",
@@ -216,7 +219,7 @@
     "./save-slots.js": "./save-slots.js?v=7b5342598e08",
     "./service-livery.js": "./service-livery.js?v=c2c01e6a30ad",
     "./show-cues.js": "./show-cues.js?v=1043770d7988",
-    "./sim.js": "./sim.js?v=c2918e23e194",
+    "./sim.js": "./sim.js?v=0bf3eb2e47c4",
     "./sky-rockets.js": "./sky-rockets.js?v=efa79a50eab2",
     "./sky-traffic-art.js": "./sky-traffic-art.js?v=457c13029299",
     "./software.js": "./software.js?v=0d1eb1f71e21",
@@ -235,11 +238,11 @@
     "./state-scenery.js": "./state-scenery.js?v=9c078ceb8676",
     "./state-story-sites.js": "./state-story-sites.js?v=1d0e9ca330ae",
     "./state-town-streets.js": "./state-town-streets.js?v=dd92340353f6",
-    "./state-trails.js": "./state-trails.js?v=9d78ccaeb207",
-    "./state-world.js": "./state-world.js?v=93249c879ded",
+    "./state-trails.js": "./state-trails.js?v=915af71b03f6",
+    "./state-world.js": "./state-world.js?v=34e131cbfd6f",
     "./steam.js": "./steam.js?v=92f9daafa560",
     "./storm-sky.js": "./storm-sky.js?v=518afb28434b",
-    "./storm-watch.js": "./storm-watch.js?v=73f9338c1947",
+    "./storm-watch.js": "./storm-watch.js?v=930a7864225c",
     "./story-contacts.js": "./story-contacts.js?v=8f268c583c69",
     "./story-map.js": "./story-map.js?v=4f47ef9634cf",
     "./story-voices.js": "./story-voices.js?v=80b5885563eb",
@@ -250,6 +253,7 @@
     "./studio-actor.js": "./studio-actor.js?v=758dcc60c08e",
     "./studio-actors.js": "./studio-actors.js?v=b86e82fffbd2",
     "./studio-aviation.js": "./studio-aviation.js?v=90dc7e7dbde4",
+    "./studio-highlands.js": "./studio-highlands.js?v=7c623f58a5da",
     "./studio-market.js": "./studio-market.js?v=1aea30cbc256",
     "./studio-mesh.js": "./studio-mesh.js?v=2cce3013c945",
     "./studio-motor.js": "./studio-motor.js?v=2752c9667589",
@@ -298,7 +302,7 @@
     "./wilderness-fauna-wings.js": "./wilderness-fauna-wings.js?v=32a4bda994d4",
     "./wilderness-fauna.js": "./wilderness-fauna.js?v=8c03c8d9da77",
     "./wilderness-plants.js": "./wilderness-plants.js?v=94afbb2be704",
-    "./wilderness-routes.js": "./wilderness-routes.js?v=06e8d6d4f716",
+    "./wilderness-routes.js": "./wilderness-routes.js?v=5af9ce6622bd",
     "./wildlife-campus-art.js": "./wildlife-campus-art.js?v=897d02aca592",
     "./wildlife-campus.js": "./wildlife-campus.js?v=c1b29b860c98",
     "./wildlife-draw.js": "./wildlife-draw.js?v=5dda447e8661",
@@ -316,4 +320,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=1d4c1357706d"></script></body></html>
+<script type="module" src="./main.js?v=79029828fc36"></script></body></html>

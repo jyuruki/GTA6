@@ -561,3 +561,28 @@
  .airPlaces strong{font-size:19px}
  #menu[data-page=airline] .boardHint{padding:2px}
 }
+
+/* The parks passport uses the trailhead paint chip and actual route profile. */
+#menu[data-page=trails] .sheet{width:min(620px,100%);background:linear-gradient(145deg,#273e37fa,#122627fa);border:1px solid #8bb4a56b}
+#menu[data-page=trails] .menuStatus{color:#bad5bc}
+#menu[data-page=trails] .menuitems{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#menu .trailCard,#menu .trailBanner{display:flex;gap:12px;align-items:center;text-align:left;line-height:1.25}
+#menu .trailCard{background:#3c554a78;border:1px solid #9db7a942;color:#fff5dd;padding:14px 9px;font-size:16px}
+#menu .trailCard:hover,#menu .trailCard:focus-visible{background:#536d5c}
+#menu .trailCard small,#menu .trailBanner small{display:block;color:#d4dfcc;font-variant-numeric:tabular-nums;margin-top:5px;font-size:13px}
+.trailSeal{flex-shrink:0}
+.trailWidth,.trailProfile,.trailBanner,.trailNotes,.trailHelp{grid-column:1/-1}
+.trailProfile{width:100%;border-block:1px solid #bbdeb330;background:#15282394}
+.trailHelp{font-size:14px;line-height:1.4;color:#d0e4d5}
+.trailNotes{color:#ecdab8;padding-top:5px}
+.trailEntry{display:grid;grid-template-columns:70px 1fr;gap:10px;font-size:14px;line-height:1.44;color:#dce6d8;border-top:1px solid #d8d3b825;padding:7px 0;margin-top:4px}
+.trailEntry span:first-child{color:#c0be9b;font-variant-numeric:tabular-nums}
+@media(max-width:520px){
+ #menu[data-page=trails] .menuitems{gap:7px}
+ #menu .trailCard{grid-column:1/-1;padding:6px 10px}
+ #menu .trailCard .trailSeal,#menu .trailBanner .trailSeal{width:42px;height:42px}
+ #menu[data-page=trails] .sheet{padding:12px}
+ #menu[data-page=trails] .menuitems button{font-size:14px}
+ #menu[data-page=trails] h2{font-size:25px}
+}
+.watchGroup{margin:14px 0 8px;color:#c3d7ce;font-weight:500;font-size:16px}

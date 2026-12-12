@@ -77,10 +77,13 @@ Tap **Shoot** to fire the starter sidearm and **Reload** to transfer spare ammun
 
 Open **Map → Places → Trailheads**, select a hike and follow the road waypoint. Auto-drive can take your car to the approach. Park and get out to switch to the walking route. The minimap follows the bends in the marked path. You can join a route partway, stop at the lookout or clear it from the map.
 
+**Journal → Home & recreation → Trail guide** shows the six elevation profiles and each character’s trail passport. At a trail, use **Trail guide** to follow the path to the lookout or back to the road. Move to take control. A full hike from the road earns a stamp, a moving time and three field notes. Partial progress survives a reload. At the deck, choose **Photograph lookout** to pan and zoom from the mounted viewer. Review the picture under **Journal → Photo album**.
+
 | Hike | One-way distance | On the ground |
 | --- | ---: | --- |
 | [Mount Kalaga Summit Trail](https://jyuruki.github.io/GTA6/?trail=kalaga-summit) | 3.7 km | Follow switchbacks through pine forest and exposed rock to the lookout at about 808 m elevation. |
 | [Sawtooth Ridge Trail](https://jyuruki.github.io/GTA6/?trail=sawtooth-ridge) | 2.4 km | Climb past pine and scrub to the ridge crest. |
+| Red Bluff Spiral Trail | 2.05 km | Follow the orange blazes around the hill for 390 m of climbing. |
 | [Cedar Crown Trail](https://jyuruki.github.io/GTA6/?trail=cedar-falls) | 1.3 km | Walk a shorter summit route through woodland. |
 | [Grassrivers Slough Boardwalk](https://jyuruki.github.io/GTA6/?trail=grassriver-walk) | 880 m | Cross a wetland on a raised plank walkway with rails and a viewing deck. |
 | [Abismo Key Hammock Walk](https://jyuruki.github.io/GTA6/?trail=keys-hammock) | 570 m | Follow the low coastal trail through the Keys. |

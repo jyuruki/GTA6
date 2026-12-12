@@ -7,7 +7,7 @@ const sink={quad(){},tri(){},box(){},cyl(){},water(){}};
 const world=buildStateWorld(sink),physics=createCollisionWorld(world);
 
 test('each roadside trail connects its public road to a solid, marked lookout',()=>{
-  assert.equal(world.trails.length,5);
+  assert.equal(world.trails.length,6);
   assert.ok(Math.max(...world.peaks.map(p=>p.y))>780);
   let overWater=0;
   for(const trail of world.trails){

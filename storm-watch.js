@@ -16,13 +16,22 @@ export function coastPhotos(world){
   ];
 }
 
+export function trailPhotos(world){
+  return (world.trails||[]).map(t=>{
+    const q=t.lookout,{yaw,pitch}=t.viewer;
+    return {id:'lookout-'+t.id,title:t.name,trail:t,district:'Lookout · '+Math.round(q.y)+' m',
+      weather:'Any weather',hint:'Walk to the lookout, then use the mounted viewer to frame your own picture.',
+      vantage:q,radius:5.3,mount:t.viewer,yaw,pitch,ready:()=>true};
+  });
+}
+
 export function createStormWatch(world,game,ui){
   const storage=openProgressStorage();
-  const shots=coastPhotos(world),$=id=>document.getElementById(id);
+  const shots=coastPhotos(world),parks=trailPhotos(world),all=[...shots,...parks],$=id=>document.getElementById(id);
   let album={},tracked='',selected=null,subject=null,heading=0,pitch=0,zoom=1,drag=null,pending=false,fresh=false;
   try{
     const parsed=JSON.parse(storage.getItem(progressKeys.album)||'{}');
-    for(const shot of shots){
+    for(const shot of all){
       const entry=parsed?.photos?.[shot.id];
       if(entry&&typeof entry.image==='string'&&entry.image.startsWith('data:image/jpeg;base64,'))album[shot.id]=entry;
     }
@@ -34,8 +43,8 @@ export function createStormWatch(world,game,ui){
   const trackedShot=()=>shots.find(p=>p.id===tracked);
   const stopAllowed=()=>!game.sideActive&&(!game.vehicle||Math.abs(game.vehicle.speed)<.7);
   const near=p=>p&&distance(p.vantage,game.player)<=p.radius;
-  const nearest=()=>shots.find(near);
-  const count=()=>Object.keys(album).length;
+  const nearest=()=>all.find(p=>near(p)&&(!p.trail||!game.vehicle));
+  const count=(group=shots)=>group.filter(p=>album[p.id]).length;
   const add=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt)el.textContent=txt;return el};
   function action(parent,label,fn,cls='glass'){
     const el=add('button',cls,label);el.onclick=fn;parent.append(el);return el;
@@ -46,18 +55,22 @@ export function createStormWatch(world,game,ui){
     ui.notice('Storm Watch · '+p.hint);
   }
   function journal(id){
-    ui.open('journal');selected=shots.find(p=>p.id===id)||null;
+    ui.open('journal');selected=all.find(p=>p.id===id)||null;
     const content=$('watchContent');content.replaceChildren();
-    $('watchTitle').textContent=selected?selected.title:'Storm Watch';
-    $('watchSubtitle').textContent=selected?selected.district+' · '+selected.weather:count()+' of '+shots.length+' coastal photographs';
+    $('watchTitle').textContent=selected?selected.title:'Photo album';
+    $('watchSubtitle').textContent=selected?selected.district+' · '+selected.weather:count()+' / '+shots.length+' coast · '+count(parks)+' / '+parks.length+' lookouts';
     $('watchBack').textContent=selected?'Album':'Back';$('watchBack').onclick=()=>selected?journal():ui.back();
     if(!selected){
-      const grid=add('div','watchGrid');content.append(grid);
-      for(const p of shots){
-        const b=add('button','watchCard'),pic=album[p.id];
-        if(pic){const img=add('img');img.src=pic.image;img.alt=p.title;b.append(img);}
-        const label=add('span','watchLabel');label.append(add('small','',p.district),add('strong','',p.title),add('span','',pic?'In album':p.weather));
-        b.append(label);b.dataset.photo=p.id;b.onclick=()=>journal(p.id);grid.append(b);
+      for(const [title,group] of [['Storm Watch',shots],['Lookouts',parks]]){
+        if(!group.length)continue;
+        const grid=add('div','watchGrid');
+        content.append(add('h3','watchGroup',title),grid);
+        for(const p of group){
+          const b=add('button','watchCard'),pic=album[p.id];
+          if(pic){const img=add('img');img.src=pic.image;img.alt=p.title;b.append(img);}
+          const label=add('span','watchLabel');label.append(add('small','',p.district),add('strong','',p.title),add('span','',pic?'In album':p.weather));
+          b.append(label);b.dataset.photo=p.id;b.onclick=()=>journal(p.id);grid.append(b);
+        }
       }
       if(tracked)action(content,'Stop tracking photo',()=>{tracked='';persist();ui.leave();ui.clearRoute();},'watchText');
       return;
@@ -67,28 +80,33 @@ export function createStormWatch(world,game,ui){
     content.append(add('p','watchHint',p.hint));
     const row=add('div','watchActions');content.append(row);
     if(game.sideActive){content.append(add('p','watchHint','Finish or leave your current job to take this photograph.'));return}
-    if(near(p)&&stopAllowed())action(row,pic?'Retake photo':'Open camera',()=>openCamera(p),'primary');
+    if(near(p)&&stopAllowed()&&(!p.trail||!game.vehicle))action(row,pic?'Retake photo':'Open camera',()=>openCamera(p),'primary');
+    else if(p.trail)action(row,'Map trailhead',()=>{ui.leave();ui.trail(p.trail)},'primary');
     else action(row,'Track this photo',()=>track(p),'primary');
+    if(pic)action(row,'Save picture',()=>{
+      const link=add('a');link.download='leonida-'+p.id+'.jpg';link.href=pic.image;link.click();
+    });
 
   }
   function openCamera(p=trackedShot()||nearest()){
-    if(!near(p)||!stopAllowed())return;
+    if(!near(p)||!stopAllowed()||p.trail&&game.vehicle)return;
     subject=p;pending=false;fresh=false;zoom=1;drag=null;
     const pos=game.player;
-    heading=Math.atan2(p.subject.x-pos.x,pos.z-p.subject.z);
-    pitch=Math.atan2(p.subject.y-eyeHeight(),Math.max(1,distance(pos,p.subject)));
+    heading=p.yaw??Math.atan2(p.subject.x-pos.x,pos.z-p.subject.z);
+    pitch=p.pitch??Math.atan2(p.subject.y-eyeHeight(),Math.max(1,distance(pos,p.subject)));
     ui.open('photo');updateControls();
   }
   function eyeHeight(){
     const p=game.player;return (world.heightAt?.(p.x,p.z)||0)+(game.vehicle?2.14:1.66);
   }
   function camera(){
-    const p=game.player,y=eyeHeight();
+    const p=subject?.mount||game.player,y=subject?.mount?.y??eyeHeight();
     return {x:p.x,y,z:p.z,viewHeading:heading,tx:p.x+Math.sin(heading)*20*Math.cos(pitch),ty:y+20*Math.sin(pitch),tz:p.z-Math.cos(heading)*20*Math.cos(pitch),fov:64/zoom};
   }
   function problem(){
     if(!subject)return '';
     if(!near(subject)||!stopAllowed())return 'Stop inside the marked photo area.';
+    if(subject.trail)return '';
     if(!subject.ready(game.weather))return 'Waiting for '+subject.weather.toLowerCase()+'. You can return when the forecast changes.';
     const p=game.player,q=subject.subject,b=Math.atan2(q.x-p.x,p.z-q.z),angle=Math.atan2(Math.sin(heading-b),Math.cos(heading-b));
     const h=Math.atan2(q.y-eyeHeight(),Math.max(1,distance(p,q))),halfV=32*Math.PI/180/zoom,halfH=Math.atan(Math.tan(halfV)*innerWidth/innerHeight);
@@ -99,7 +117,7 @@ export function createStormWatch(world,game,ui){
     if(!subject)return;
     const message=problem();
     $('photoTitle').textContent=subject.title;$('photoHint').textContent=message||'Drag to compose, then take the photo.';
-    $('shutter').disabled=!!message||pending||!fresh;$('photoZoom').textContent=zoom===1?'1×':'1.5×';
+    $('shutter').disabled=!!message||pending||!fresh;$('photoZoom').textContent=zoom+'×';
   }
   function capture(canvas){
     if(!subject)return;
@@ -114,7 +132,9 @@ export function createStormWatch(world,game,ui){
     }catch{ui.notice('The camera could not save this frame.');updateControls();return}
     if(tracked===p.id)tracked='';
     const saved=persist();ui.sound();ui.clearRoute();journal(p.id);
-    $('watchSubtitle').textContent=saved?(count()===shots.length?'Album complete · 3 of 3 photos':'Photo saved · '+count()+' of '+shots.length):'Photo available this session · device storage is full';
+    const group=p.trail?parks:shots,n=count(group);
+    const title=p.trail?'Lookouts':'Storm Watch';
+    $('watchSubtitle').textContent=saved?title+' · '+(n===group.length?'Complete':'Photo saved')+' · '+n+' / '+group.length:'Photo available this session · device storage is full';
   }
   const pad=$('viewfinder');
   pad.onpointerdown=e=>{if(e.target!==pad||drag)return;pad.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};};
@@ -125,8 +145,8 @@ export function createStormWatch(world,game,ui){
   pad.onpointermove=e=>{if(drag?.id!==e.pointerId)return;look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;};
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
   $('photoClose').onclick=()=>journal(subject?.id);
-  $('photoZoom').onclick=()=>{zoom=zoom===1?1.5:1;fresh=false;updateControls()};
+  $('photoZoom').onclick=()=>{zoom=zoom===1?1.5:zoom===1.5&&subject?.trail?3:1;fresh=false;updateControls()};
   $('shutter').onclick=()=>{if(subject&&!problem()){pending=true;$('shutter').disabled=true}};
-  return {journal,camera,openCamera,capture,updateControls,look,get needsFrame(){return pending||!fresh},get tracked(){return trackedShot()},get nearest(){return nearest()},get canShoot(){return stopAllowed()&&!!nearest()},
+  return {journal,camera,openCamera,lookout(t){const p=parks.find(p=>p.trail===t);if(p)openCamera(p)},capture,updateControls,look,get needsFrame(){return pending||!fresh},get tracked(){return trackedShot()},get nearest(){return nearest()},get canShoot(){return stopAllowed()&&!!nearest()},
     start(){const next=trackedShot()||shots.find(p=>!album[p.id]);if(next)track(next);else journal()},cancelView(){pending=false;drag=null;subject=null},get count(){return count()}};
 }
