@@ -1,40 +1,33 @@
-// Bones use model-space pivots with optional parents. Both renderers receive
-// exactly the same posed triangles, including folded wings and grazing necks.
-const tau=Math.PI*2;
-export function faunaRig(detail){
-  const verts=[],joints=[],tris=[],points=[];
-  function vertex(p,b){const i=verts.length;verts.push({p:[p[0],p[1],p[2]],b});points.push([0,0,0]);return i;}
-  function face(ids,c){for(let j=1;j+1<ids.length;j++)tris.push([ids[0],ids[j],ids[j+1],c]);}
-  function poly(pts,c,b=-1){face(pts.map(p=>vertex(p,b)),c);}
-  function loft(rows,col,b=-1,caps=true){
-    const rings=rows.map(row=>row.map(p=>vertex(p,b))),n=rings[0].length;
-    if(caps)face(rings[0],typeof col==='string'?col:col[0]);
-    for(let j=0;j+1<rings.length;j++)for(let i=0;i<n;i++){
-      const q=(i+1)%n,shade=typeof col==='string'?col:col[i%col.length];
-      face([rings[j][i],rings[j+1][i],rings[j+1][q],rings[j][q]],shade);}
-    if(caps)face(rings.at(-1).slice().reverse(),typeof col==='string'?col:col[0]);
-  }
-  function ell(x,y,z,rx,ry,rz,c,b=-1,n=7){
-    if(!detail){
-      const row=[[x+rx,y,z],[x,y+ry,z],[x-rx,y,z],[x,y-ry,z]].map(p=>vertex(p,b));
-      const tail=vertex([x,y,z-rz],b),nose=vertex([x,y,z+rz],b);
-      for(let j=0;j<4;j++){const next=row[(j+1)%4];face([row[j],next,nose],c);face([next,row[j],tail],c);}
-      return;
+import {studioMesh} from './studio-mesh.js';
+import {wildlifeChannel} from './wildlife-motion.js';
+
+// Decode each Blender mesh once and reuse its bind coordinates and buffers.
+// Each rigid group has a single pivot in the same space as its parent.
+export function faunaRig(source){
+  const verts=[],tris=[],points=[];
+  for(const {bone,vertices,faces} of studioMesh(source)){
+    const offset=verts.length;
+    for(const p of vertices){
+      verts.push({p,b:bone});
+      points.push([0,0,0]);
     }
-    const ys=n<=6?[[-.98,.19],[-.42,.91],[.41,.91],[.98,.17]]:[[-.98,.21],[-.57,.83],[.13,1],[.68,.72],[.98,.18]];
-    loft(ys.map(([v,r])=>Array.from({length:n},(_,i)=>{const a=(i+.16)*tau/n;
-      return [x+rx*Math.cos(a)*r,y+ry*Math.sin(a)*r,z+v*rz];})),c,b,detail);
+    for(const {ids,slot} of faces){
+      const color=source.palette[slot]||slot;
+      for(let i=2;i<ids.length;i++)tris.push([offset+ids[0],offset+ids[i-1],offset+ids[i],color]);
+    }
   }
-  function limb(a,b,r,s,c,bone=-1,n=5){
-    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=Math.hypot(dx,dy,dz)||1;
-    const ux=dx/len,uy=dy/len,uz=dz/len,flat=Math.hypot(ux,uz);
-    const nx=flat?uz/flat:1,nz=flat?-ux/flat:0,mx=uy*nz,my=uz*nx-ux*nz,mz=-uy*nx;
-    n=detail?n:3;
-    loft([[a,r],[b,s]].map(([p,r])=>Array.from({length:n},(_,j)=>{const cs=r*Math.cos(j*tau/n),sn=r*Math.sin(j*tau/n);
-      return [p[0]+cs*nx+sn*mx,p[1]+sn*my,p[2]+cs*nz+sn*mz];})),c,bone,false);
+  const joints=source.meta.rig.map(([o,parent,channel])=>({o,parent,move:wildlifeChannel(channel),m:new Float64Array(12)}));
+  const feet=[];
+  for(const [index,[,,channel]] of source.meta.rig.entries()){
+    if(!['paw','waderLeg','rabbitBack','rabbitFront','lizardLeg','turtlePaddle','otterLeg','frogLeg'].includes(channel[0]))continue;
+    const ids=[];
+    for(let k=0;k<verts.length;k++)if(verts[k].b===index)ids.push(k);
+    if(!ids.length)continue;
+    const low=Math.min(...ids.map(k=>verts[k].p[1]));
+    const tolerance=Math.max(.005,Math.min(.028,(source.meta.rig[index][0][1]-low)*.13));
+    feet.push(ids.filter(k=>verts[k].p[1]<=low+tolerance));
   }
-  const joint=(o,move,parent=-1)=>{joints.push({o,move,parent,m:new Float64Array(12)});return joints.length-1;};
-  return {detail,verts,tris,joints,points,ell,loft,poly,limb,joint};
+  return {verts,tris,points,joints,feet};
 }
 const product=new Float64Array(12);
 function transform(m,x,y,z,a,b,c){
@@ -106,10 +99,3 @@ export function poseFauna(rig,animal,time,emit,smooth=false){
   }
   return rig.tris.length;
 }
-export function eyes(m,x,y,z,sz,b=-1){
-  if(!m.detail)return;
-  for(const s of [-1,1])m.poly([[s*x,y+sz,z],[s*(x+.018),y,z+sz*1.28],[s*x,y-sz,z],[s*(x+.01),y,z-sz]],'#221e1b',b);
-}
-export const stride=a=>a.gaitWeight??(a.behavior==='flee'?1.65:a.behavior==='walk'||a.behavior==='swim'?1:a.behavior==='forage'?.22:.045);
-export const stepTime=(t,a)=>a.gaitPhase===undefined?t:a.gaitPhase+(a.phase||0);
-export const forage=a=>a.forageWeight??(a.behavior==='forage'?1:0);

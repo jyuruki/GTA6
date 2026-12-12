@@ -312,3 +312,18 @@ node --test tests/harbor.mjs tests/key-lento-job.mjs tests/fishing.mjs tests/veh
 | Pipit | 2,378 | 286 |
 
 The tables count the exterior and cabin meshes. The occupants, gauges and landing pad are separate. The dial markings and needles are sent to the renderer only within the cockpit’s immediate vicinity. The rim positions in [driving-pose.js](../../driving-pose.js) and [studio-motor.js](../../studio-motor.js) are measured relative to a seated character. The same two-link solution places the hands of Mara and Ellis at the boat wheel, flight controls and road steering wheels.
+
+## Wild animals
+
+[Bayline Wildlife](../../art/Bayline-wildlife.blend) contains one animated rig per wild species. Play frames 1–49 at 12 fps to inspect the walk, swim or flight cycle. The hidden archive holds the two lighter meshes for each animal and all three levels for the doe. Local +Z in the game points toward the nose. The gallery uses Blender's Z-up coordinates.
+
+Start from the repository root. The first step measures the body parts and samples the game's joint channels. The Blender script shapes the meshes, binds the preview rigs and writes both browser modules. Set `WILDLIFE_DATA` to read measurements from a different file. Set `DATA_ONLY=1` to skip saving the gallery when iterating on shapes.
+
+```sh
+node scripts/blender/nature/measure.mjs > /tmp/bayline-wildlife.json
+BLENDER_OUT="$PWD/art" blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/nature/collection.py
+npm run release:assets
+node --test tests/natural-history.mjs tests/wilderness-fauna.mjs
+```
+
+The browser loads `studio-field-portraits.js` when a wild animal comes within 38 metres. Until then the two smaller meshes cover the full distance range. At most two close-ups and five detailed animals in total are drawn per WebGL frame. Canvas draws up to one close-up and three detailed animals. Visibility is checked before assigning detail. All tiers use the same live gait phase. Only the near meshes receive separate contact shadows beneath the feet.

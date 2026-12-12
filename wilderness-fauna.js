@@ -1,10 +1,17 @@
 import {faunaRig,poseFauna} from './wilderness-fauna-rig.js';
-import {wingModels} from './wilderness-fauna-wings.js';
-import {terrestrial} from './wilderness-fauna-land.js';
-import {aquatic} from './wilderness-fauna-water.js';
+import field from './studio-field.js';
 import {faunaSpecies,bySpecies} from './wilderness-fauna-catalog.js';
 export {faunaSpecies};
-const builders={...terrestrial,...aquatic,...wingModels},meshes=new Map();
+const meshes=new WeakMap();
+let portraits=null,loading=null;
+// The city pays no download cost for the close-up collection. Keep rendering
+// the regular animal if a connection drops.
+export function preparePortraits(){
+  if(!loading)loading=import('./studio-field-portraits.js')
+    .then(module=>(portraits=module.default))
+    .catch(()=>null);
+  return loading;
+}
 const tau=Math.PI*2,tileSize=72,maxRange=117,maxActors=19,waterY=-.62;
 const key=(x,z)=>x+','+z;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -17,11 +24,15 @@ function hash(a,b,c=0){
 }
 function deterministic(s){return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
 function detailLevel(lod){return lod===undefined||lod===true||lod===0||lod==='near'||lod==='high';}
-export function animalTriangles(animal,time,lod,emit,smooth=false){
-  if(!animal||!builders[animal.species]||typeof emit!=='function')return 0;
-  const detail=detailLevel(lod),sex=animal.species==='whiteTailedDeer'&&animal.antlers===false?'doe':'',k=animal.species+'/'+detail+'/'+sex;
-  if(!meshes.has(k)){const m=faunaRig(detail);m.antlers=sex!=='doe';builders[animal.species](m);meshes.set(k,m);}
-  return poseFauna(meshes.get(k),animal,time,emit,smooth);
+export function animalTriangles(animal,time,lod,emit,smooth=false,contact){
+  if(!animal||!Object.hasOwn(bySpecies,animal.species)||typeof emit!=='function')return 0;
+  const id=animal.species==='whiteTailedDeer'&&animal.antlers===false?'doe':animal.species;
+  const source=lod==='portrait'?(portraits?.[id+'Focus']||field[id]):field[id+(detailLevel(lod)?'':'Far')];
+  if(!meshes.has(source))meshes.set(source,faunaRig(source));
+  const rig=meshes.get(source);
+  const n=poseFauna(rig,animal,time,emit,smooth);
+  if(contact)contact(animal,rig);
+  return n;
 }
 function naturalMap(world){
   const roads=new Map(),objects=new Map(),step=96;
@@ -46,7 +57,15 @@ function naturalMap(world){
     if(cover==='forest')return elevation(x,z)>75?'ridge':z<0?'pine':'woodland';
     return '';
   }
-  function checked(x,z,rad=1,medium=null){
+  function footing(x,z,rad){
+    // A centre sample alone allows a mammal to stand sideways on a cliff.
+    // Sample both axes of its footprint, including sharp ridges and ditches.
+    const d=Math.max(.32,rad),centre=elevation(x,z);
+    const a=elevation(x-d,z)-centre,b=elevation(x+d,z)-centre;
+    const c=elevation(x,z-d)-centre,e=elevation(x,z+d)-centre;
+    return (b-a)**2+(e-c)**2<(1.39*d)**2&&Math.max(Math.abs(a+b),Math.abs(c+e))<.43*d;
+  }
+  function checked(x,z,rad=1,medium=null,landed=false){
     const bounds=world.bounds;
     if(!bounds||x<bounds.minX+rad||x>bounds.maxX-rad||z<bounds.minZ+rad||z>bounds.maxZ-rad)return '';
     const cover=world.terrain?.(x,z)??world.ground?.(x,z);
@@ -61,6 +80,7 @@ function naturalMap(world){
     for(const b of objects.get(cell)||[]){const dx=x-b.x,dz=z-b.z,pad=rad+.22;
       if(b.r?dx*dx+dz*dz<(b.r+pad)**2:Math.hypot(Math.max(0,Math.abs(dx*b.c+dz*b.s)-b.w),Math.max(0,Math.abs(dz*b.c-dx*b.s)-b.d))<pad)return '';}
     if(!isWater(h)){
+      if(landed&&!footing(x,z,rad))return '';
       if(world.visitScenerySolids?.(x-rad,z-rad,x+rad,z+rad,o=>Math.hypot(x-o.x,z-o.z)<rad+(o.r||.35)))return '';
     }else if(world.ground?.(x,z)==='land')return '';
     return h;
@@ -105,6 +125,7 @@ export function createWildernessFauna(world){
   let marks=[],trailSource=null,visible=[],all=[],lastSelection=null,lastAge=0,clock=0,previous=null;
   const waterLevel=(x,z)=>world.waterHeightAt?.(x,z)??waterY;
   function makeGroup(center,s,seed,tag,wet,trail){
+    const landed=!['flier','soarer','flutter'].includes(s.gait);
     const random=deterministic(seed),members=[],heading=random()*tau;
     const count=s.group===1?1:2+Math.floor(random()*(s.group-1));
     for(let i=0;i<count;i++){
@@ -112,7 +133,7 @@ export function createWildernessFauna(world){
       for(let attempt=0;attempt<12;attempt++){
         const spread=i?2.8+random()*3.5:attempt?.9+attempt*.65:0,a=random()*tau;
         const x=center.x+Math.cos(a)*spread,z=center.z+Math.sin(a)*spread;
-        const clr=map.checked(x,z,Math.max(.53,s.radius*.70),wet);if(clr){p={x,z};break;}}
+        const clr=map.checked(x,z,Math.max(.53,s.radius*.70),wet,landed);if(clr){p={x,z};break;}}
       if(!p)continue;
       const phase=random()*tau,scale=.86+random()*.19,initial=chooseGait(s,wet,.40,i);
       const actor={id:tag+':'+i,species:s.id,name:s.name,x:p.x,y:0,z:p.z,a:heading+(random()-.5)*.44,scale,phase,radius:s.radius*scale,
@@ -207,10 +228,10 @@ export function createWildernessFauna(world){
       // Inspect enough of the next step to turn before a tree, cliff, bank or road edge.
       const probe=Math.max(.53,a.radius*.75),advance=Math.max(dt,.25),nx=a.x+Math.sin(a.a)*a.speed*advance,nz=a.z+Math.cos(a.a)*a.speed*advance;
       if(a.tick<=0||a.cachedSafe===undefined){
-        a.tick=.115;a.cachedSafe=Boolean(map.checked(nx,nz,probe,a.water));
+        a.tick=.115;a.cachedSafe=Boolean(map.checked(nx,nz,probe,a.water,!air));
         if(a.cachedSafe&&!a.water&&Math.abs(map.elevation(nx,nz)-map.elevation(a.x,a.z))>Math.max(.34,a.speed*advance*.61))a.cachedSafe=false;
       }
-      if(a.cachedSafe&&map.checked(a.x+dx,a.z+dz,probe,a.water)){a.x+=dx;a.z+=dz;walked=Math.hypot(dx,dz);}
+      if(a.cachedSafe&&map.checked(a.x+dx,a.z+dz,probe,a.water,!air)){a.x+=dx;a.z+=dz;walked=Math.hypot(dx,dz);}
       else{a.desire=wrap(a.a+((a.index+a.seed)%2?1:-1)*1.89);a.a=wrap(a.a+((a.index+a.seed)%2?1:-1)*2.5*dt);a.speed*=.75;a.nextDecision=.40;}
     }
     // Advance the stride by movement actually accepted by the terrain. Feet
@@ -247,6 +268,7 @@ export function createWildernessFauna(world){
     if(!lastSelection||distance(p,lastSelection)>9||clock-lastAge>2.5||trailSource!==world.trails)select(p);
     for(const a of all)advance(a,bySpecies[a.species],dt,p,time,day,vehicleSpeed);
     visible=all.filter(a=>a.range<=maxRange&&(a.species!=='eveningBat'||day<.29||day>.71)).sort((a,b)=>a.range-b.range).slice(0,maxActors);
+    if(!loading&&visible[0]?.range<38)preparePortraits();
     return visible;
   },get animals(){return visible;},get markers(){if(!marks.length&&world.trails)marks=trailMarkers(world.trails);return marks;},habitatAt(x,z){return map?.checked(x,z,.45)||'';},
   dispose(){tiles.clear();trailGroups.clear();all=[];visible=[];lastSelection=null;}};

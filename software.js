@@ -22,7 +22,7 @@ import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects
 import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial,rotateDoor,seatedMotion,visibleFromSeat,visitDashboard} from './vehicle-cabin.js';
 import {exteriorHalfSpace} from './room-street.js';
-import {drawWildlife} from './wildlife-draw.js';
+import {drawWildlife,wildlifeContacts} from './wildlife-draw.js';
 import {captureRainRoofs,cloudCover,createWeatherEffects,skyFlash} from './weather-effects.js';
 import {createStormPanorama} from './storm-sky.js';
 import {suitcaseMesh} from './hotel-luggage.js';
@@ -707,7 +707,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   carCoverage=1;
-  drawWildlife(frame.wildlife,camPos,visible,(a,b,c,color)=>dynamic([a,b,c],color),true);
+  drawWildlife(frame.wildlife,camPos,visible,(a,b,c,color)=>dynamic([a,b,c],color),true,
+   wildlifeContacts(world.landHeightAt||heightAt,(x,y,z,u,v,a,opacity)=>shadow(x,z,u*.78,v*.78,a,opacity*.62)));
   for(const p of [...(frame.people||[]),...riders]){
    if(cam.helm&&p.carrier?.pilot)continue;
    const y=actorFloor(p,heightAt,world.walkHeightAt)+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;

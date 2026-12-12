@@ -20,7 +20,7 @@ import {visitPoliceRound} from './police-fire.js';
 import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects.js';
 import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial,seatedMotion,visibleFromSeat,visitDashboard} from './vehicle-cabin.js';
-import {drawWildlife} from './wildlife-draw.js';
+import {drawWildlife,wildlifeContacts} from './wildlife-draw.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
 import {isExposureSet,exposureMesh} from './exposure-scenery.js';
@@ -1200,6 +1200,11 @@ export function createRenderer(canvas,buildWorld){
   // Batch the world-space triangles for wildlife, impact spray and wound overlays.
   // All the blood geometry shares the same upload and draw as moving wildlife.
   let movingVertices=new Float32Array(0),movingMesh=null,gpuBytes=0;
+  const contactShadows=wildlifeContacts(world.landHeightAt||heightAt,(x,y,z,u,v,a,alpha,animal)=>{
+    const c=Math.cos(a),s=Math.sin(a);
+    effect(x,y+.026,z,c*u,Math.tan(animal.roll||0)*u,s*u,-s*v,-Math.tan(animal.pitch||0)*v,c*v,
+      [.026,.035,.064],alpha,2);
+  });
   function prepareMovingGeometry(frame,eye,planes){
     if(movingMesh)movingMesh.count=0;
     let n=0;
@@ -1226,7 +1231,7 @@ export function createRenderer(canvas,buildWorld){
       if(range<10000)cornerMesh(p,triangle,range>121);
     }
     for(const p of frame.items||[])if(['recreation-ball','fishing-float'].includes(p.type)&&sphereVisible(planes,p.x,p.y,p.z,.3))visitRecreationProp(p,triangle);
-    if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,visible,triangle);
+    if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,visible,triangle,false,contactShadows);
     for(const p of frame.fx||[]){
       if(p.type==='police-round')visitPoliceRound(p,heightAt,triangle);
       else if(isBloodEffect(p)&&Math.hypot(p.x-eye[0],p.z-eye[2])<65&&sphereVisible(planes,p.x,heightAt(p.x,p.z)+.6,p.z,4))
@@ -1498,7 +1503,7 @@ export function createRenderer(canvas,buildWorld){
     const fov=clamp(cam.fov||61,cam.optics?20:32,100),aspect=width/height;
     const lens=perspective(fov,aspect,.24,world.kind==='state'?6500:2700);
     const view=multiply(lens,lookAt(eye,target,up)),planes=clipPlanes(view);
-    prepareMovingGeometry(f,eye,planes);
+    effectSize=0;prepareMovingGeometry(f,eye,planes);
     const day=Number.isFinite(f.day)?f.day:.72;
     const elevation=-Math.cos(day*TAU),angle=(day-.5)*TAU;
     const sun=unit([-Math.sin(angle)*.53,elevation*.97,-.78]);
@@ -1557,7 +1562,7 @@ export function createRenderer(canvas,buildWorld){
     gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,coast);gl.uniform1i(u.uCoast,2);gl.uniform4fv(u.uChart,chartUV);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadowSize,shadowSize);gl.uniform1f(u.uShadows,shadows?1:0);
-    effectSize=0;drawObjects(street,planes,f,eye,true,background,
+    drawObjects(street,planes,f,eye,true,background,
       {view:relative,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize});
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
