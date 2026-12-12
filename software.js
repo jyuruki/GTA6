@@ -754,7 +754,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const y=actorFloor(p,heightAt,world.walkHeightAt)+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
    const a=p.a||0,co=Math.cos(a),si=Math.sin(a),range=Math.hypot(p.x-cam.x,p.z-cam.z);
    const detail=castDetail(p,range**2+(y+.9-cam.y)**2,cam);
-   const mesh=cinematicActorGeometry(p,detail),motion=seatedMotion(p,deckMotion(p,actorMovement(p,frame.time||0),frame));
+   const mesh=cinematicActorGeometry(p,detail),motion=seatedMotion(p,deckMotion(p,actorMovement(p,frame.time||0,mesh,detail?world.walkHeightAt:null),frame));
    const worldPoint=v=>{
     const [x,h,z]=articulatePoint(v,motion);
     return [p.x+x*co-z*si,y+h,p.z+x*si+z*co];

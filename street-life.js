@@ -1,3 +1,4 @@
+import {stridePhase} from './locomotion.js';
 import {residentStyle} from './resident-style.js';
 import {restoreVehicleRagdoll} from './vehicle-ragdoll.js';
 // A resident keeps a small circuit of reachable addresses on their side of the
@@ -169,7 +170,7 @@ function advance(p,q,step,dt,clear,speed){
   const t=Math.min(1,step/gap),x=p.x+dx*t,z=p.z+dz*t;
   if(!clear({x,z}))return false;
   p.x=x;p.z=z;p.a+=wrap(Math.atan2(dx,-dz)-p.a)*Math.min(1,dt*9);
-  p.speed=speed;p.walk=(p.walk||.01)+dt*speed*4.8;
+  p.speed=speed;p.walk=stridePhase(p.walk||.01,t*gap,speed);
   return t>=1;
 }
 // Walk a short arc around a stopped cart or another pedestrian, returning to

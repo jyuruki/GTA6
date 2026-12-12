@@ -1,3 +1,4 @@
+import {stridePhase} from './locomotion.js';
 // Street-facing infill for developed districts. Ground-floor shops have physical
 // doorways; nearby scenery tiles supply their rooms, facades and furniture.
 import {walkwayIndex} from './walk-surfaces.js';
@@ -143,10 +144,11 @@ function frontResident(b,time){
   const {variant,w,d,style}=b,period=30+variant,phase=((time+b.phase)%period)/period;
   const forward=phase<.33,back=phase>.52&&phase<.85,walking=forward||back;
   const f=forward?phase/.33:back?1-(phase-.52)/.33:phase<=.52?1:0;
+  const pace=w*.59/(period*.33),travel=w*.59*(forward?f:1-f);
   const place=local(b,(f-.5)*w*.59,d*.5+2.49),business=trades[style][variant%6].toLowerCase();
   const pose=walking?(variant%4===1?'carry':'idle'):['phone','carry','readPass','watch'][variant%4];
   return {...place,id:'frontage/'+b.id,color:['#8c7169','#587e84','#ab8354','#708567','#956b7c','#647d97'][variant%6],
-    a:walking?b.a+(forward?Math.PI/2:-Math.PI/2):b.a,pose,walk:walking?time*4.3:0,speed:walking?w*.59/(period*.33):0,
+    a:walking?b.a+(forward?Math.PI/2:-Math.PI/2):b.a,pose,walk:walking?stridePhase(.03,travel,pace):0,speed:walking?pace:0,
     activity:walking?'Walking along the shopfront':'Outside the '+business};
 }
 export function installCityFrontages(world,protectedSite=()=>false,onPlace=()=>{}){

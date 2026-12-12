@@ -188,3 +188,23 @@ behind it is omitted. A diagnostic run with `--single-sample` found ten
 pixels across three views. The script returns a failure on **any** difference
 and saves the matching pair of PNGs if requested. These results leave
 driver-specific edge artifacts to check when changing the depth pass.
+
+## Walking and running
+
+In Free Play, exit the car and hold **C** with the movement keys to walk.
+Release **C** for the normal pace. **Space** or **Shift** sprints. A partial
+deflection of the movement stick gives fine control on phones and controllers.
+
+The leg solver measures distance after collision handling. It keeps a loaded
+foot in the same place while the hip turns, rolls from the heel to the toe
+using the shape of the shoe, and checks clearance under the outsole on uneven
+ground. A planted leg limits the height of the pelvis. A free leg folds up
+on the return and can leave the ground entirely during a run. The two
+rendering passes share a pose for each person.
+
+Run `node --test tests/locomotion.mjs tests/visual-quality.mjs` to check
+cycle length, heel strike, toe-off, sprint flight, bone lengths and stops.
+The surface tests turn through flat pavement, a cross-slope, a 40% grade,
+a curb and a staircase at three speeds. They check coverage at the vertices
+of each shoe. A short edge falling between samples can still intersect the
+sole. Boarding steps on transit vehicles have separate authored marks.

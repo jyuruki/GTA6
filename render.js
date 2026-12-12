@@ -1279,7 +1279,7 @@ export function createRenderer(canvas,buildWorld){
       if(!p.blood?.marks?.length)continue;
       const range=Math.hypot(p.x-eye[0],p.z-eye[2]),y=actorFloor(p,heightAt,world.walkHeightAt)+actorElevation(p,frame.time||0);
       if(range>29||!sphereVisible(planes,p.x,y+.9,p.z,1.5))continue;
-      const mesh=actorGeometry(p,castDetail(p,range**2+(y+.9-eye[1])**2,frame.cam)),motion=deckMotion(p,actorMovement(p,frame.time||0),frame);
+      const mesh=actorGeometry(p,castDetail(p,range**2+(y+.9-eye[1])**2,frame.cam)),motion=deckMotion(p,viewPose(p,frame,range*range),frame);
       const a=p.a||0,co=Math.cos(a),si=Math.sin(a);
       visitActorInjuries(p,mesh,v=>{
         const [u,h,z]=articulatePoint(v,motion);
@@ -1291,6 +1291,19 @@ export function createRenderer(canvas,buildWorld){
     gl.bindBuffer(gl.ARRAY_BUFFER,movingMesh.buffer);
     if(gpuBytes<movingVertices.byteLength){gpuBytes=movingVertices.byteLength;gl.bufferData(gl.ARRAY_BUFFER,gpuBytes,gl.DYNAMIC_DRAW)}
     gl.bufferSubData(gl.ARRAY_BUFFER,0,movingVertices.subarray(0,n));movingMesh.count=n/10;
+  }
+  // A person can be sampled for the shadow pass and the camera. Share
+  // the exact same support pose, including any terrain probes, for both.
+  const poses=new Map();
+  function viewPose(p,frame,distance2){
+    let motion=poses.get(p);
+    if(!motion){
+      const near=distance2<22*22&&p.walk;
+      const body=actorGeometry(p,!!near);
+      motion=actorMovement(p,frame.time||0,body,near?world.walkHeightAt:null);
+      poses.set(p,motion);
+    }
+    return motion;
   }
   function drawObjects(shader,planes,f,eye,markers,background,pass){
     const u=shader.u;
@@ -1446,7 +1459,7 @@ export function createRenderer(canvas,buildWorld){
       if(range2>230*230)continue;
       const detail=markers&&castDetail(p,range2+(floor+(p.y||0)+.9-eye[1])**2,f.cam);
       const m=cached('p:'+actorKey(p,detail)+(p.cinemaProp||'')+(p.wheelView?'/arms':''),()=>makePerson(p,detail));
-      const motion=seatedMotion(p,deckMotion(p,actorMovement(p,f.time||0),f));
+      const motion=seatedMotion(p,deckMotion(p,viewPose(p,f,range2),f));
       gl.uniformMatrix4fv(u['uJoint[0]'],false,motion.matrices);
       const py=actorElevation(p,f.time||0);
       // Indoor floors and raised courts sit above the underlying street.
@@ -1461,7 +1474,11 @@ export function createRenderer(canvas,buildWorld){
         for(const bone of [34,35]){
           const pivot=rig.pivots[bone];
           const [x,h,z]=articulatePoint([pivot[0],pivot[1]-.087,pivot[2]-.042,bone],motion);
-          effect(p.x+x*co-z*si,shadeY+.001,p.z+x*si+z*co,.17*co,0,.17*si,-.31*si,0,.31*co,shade,.63*fade*(1-ease(.04,.20,h+offset)),2);
+          const leg=motion.planted?motion.legs[bone-34]:null;
+          const slope=leg?.floor||0;
+          effect(p.x+x*co-z*si,shadeY+.001+slope,p.z+x*si+z*co,
+            .17*co,.17*(leg?.gx||0),.17*si,-.31*si,.31*(leg?.gz||0),.31*co,
+            shade,.63*fade*(1-ease(.04,.20,h+offset-slope)),2);
         }
       }
       gl.uniform4f(u.uModel,p.x,floor+py,p.z,p.a||0);
@@ -1568,7 +1585,7 @@ export function createRenderer(canvas,buildWorld){
     const fov=clamp(cam.fov||61,cam.optics?20:32,100),aspect=width/height;
     const lens=perspective(fov,aspect,.24,world.kind==='state'?6500:2700);
     const view=multiply(lens,lookAt(eye,target,up)),planes=clipPlanes(view);
-    effectSize=0;prepareMovingGeometry(f,eye,planes);
+    effectSize=0;poses.clear();prepareMovingGeometry(f,eye,planes);
     const day=Number.isFinite(f.day)?f.day:.72;
     const elevation=-Math.cos(day*TAU),angle=(day-.5)*TAU;
     const sun=unit([-Math.sin(angle)*.53,elevation*.97,-.78]);

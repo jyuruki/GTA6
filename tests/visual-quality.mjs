@@ -64,19 +64,33 @@ test('blink and speech follow the head without disturbing the rest of the skelet
 test('walking and running alternate planted soles without discontinuities across a cycle',()=>{
   for(const speed of [1.5,3,7.8]){
     const p={speed,color:'#af614f'},mesh=actorGeometry(p);
-    const lifts=[0,0];let previous;
+    const lifts=[0,0],contact=[0,0];let previous,flight=0,landings=0,both=0;
     for(let step=0;step<=100;step++){
       p.walk=.01+step*Math.PI/50;
       const motion=actorMovement(p,1,mesh);
       const heights=[34,35].map(bone=>Math.min(...mesh.soles.filter(v=>v[3]===bone).map(v=>articulatePoint(v,motion)[1])));
-      assert.ok(Math.abs(Math.min(...heights)-.024)<.0001);
+      const floor=Math.min(...heights);
+      assert.ok(floor>=.02399);
+      if(floor>.0241)flight++;
+      else if(previous&&Math.min(...previous)>.0241)landings++;
+      if(Math.max(...heights)<.0241)both++;
       for(let i=0;i<2;i++){
-        if(previous)assert.ok(Math.abs(previous[i]-heights[i])<.06);
+        if(heights[i]<.0241)contact[i]++;
+        if(previous)assert.ok(Math.abs(previous[i]-heights[i])<.035);
         lifts[i]=Math.max(lifts[i],heights[i]);
       }
       previous=heights;
     }
     assert.ok(lifts.every(h=>h>.05));
+    assert.ok(contact.every(n=>n>=18&&n<=65)&&Math.abs(contact[0]-contact[1])<=2);
+    if(speed<2.2){
+      assert.equal(flight,0);
+      assert.ok(both>5&&both<26);
+    }else{
+      assert.equal(landings,2);
+      assert.equal(both,0);
+      assert.ok(speed>6?flight>36&&flight<65:flight>4&&flight<27);
+    }
   }
 });
 

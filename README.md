@@ -253,7 +253,7 @@ In the atlas, move the cursor with the left stick, pan with the right stick, and
 | Accelerate or steer | Hold the tall pedal and either steering arrow simultaneously | W / ↑ and A / D or ← / → |
 | Brake or reverse | Hold the wide pedal. Keep holding at a stop to reverse. | S / ↓ |
 | Handbrake | Hold the lever beside the pedals | Space |
-| Walk or run | Use the stick and hold Run to sprint | WASD or arrows, Space to sprint |
+| Walk or run | Move the stick partway to walk. Hold Run to sprint. | WASD or arrows, hold C to walk, Shift or Space to sprint |
 | Enter, exit or interact | Stop and tap the contextual action button | E |
 | Shoot while walking or running | Use the stick with one thumb and hold **Shoot** with the other. Tap a person to select them or drag to aim. Tap **Reload** to change magazines. | Move with WASD or arrows and hold F. R reloads. |
 | Shoot from a road car | Hold **Shoot** while using the pedals or steering. The driver uses their sidearm. | Hold X while driving. |

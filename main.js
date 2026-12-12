@@ -1056,7 +1056,7 @@ function showHelp(){
    ['On foot','Stop and use the action button to get out. Move with the stick and hold Run to sprint. Drag the scenery to look around.'],
    ['On-foot actions','Tap a person to aim, or drag the sight onto them. Hold Shoot or F while moving to keep firing. Hold the stick with one thumb and Shoot with the other. Reload with R. Tap Melee (Q) repeatedly for a combo. The same button switches to Stomp at a grounded opponent. Weapon (Z) opens the weapon wheel; tap a weapon to equip it. Keys 1–8 select directly. Hold Guard (G) to block. Surrender (H) appears when an officer approaches on foot. Use Talk (T) beside a resident to hear what they’re doing.'],
    ['Navigation','Tap the minimap, then touch a road or choose Places to mark a destination. Auto-drive follows the route in a road vehicle. Any driving input takes over.'],
-   ['Keyboard','WASD or arrows move. Space sprints or applies the handbrake. E interacts, F shoots on foot or sounds the horn in a car, X fires the sidearm while driving, V switches characters, M opens the map, and Esc goes back.']
+   ['Keyboard','WASD or arrows move. On foot, hold C to walk or Shift to sprint. Space sprints or applies the handbrake. E interacts, F shoots on foot or sounds the horn in a car, X fires the sidearm while driving, V switches characters, M opens the map, and Esc goes back.']
  ]){const el=document.createElement('p');el.className='log';const title=document.createElement('b'),sub=document.createElement('small');title.textContent=name;sub.textContent=text;el.append(title,sub);r.append(el)}
  finishPage(r,settings);
 }
@@ -1240,7 +1240,7 @@ function sample(){
  const pad=controllerFrame,sprint=run||!!pad&&(controllerSprint||pad.held('lb'));
  return {steer:clamp(s+(pad?.moveX||0),-1,1),throttle:Math.max(f,pad?.throttle||0),brake:Math.max(b,pad?.brake||0),
    handbrake:down('hand',' ')||!!pad?.held('east'),moveX:clamp(s+joyX+(pad?.moveX||0),-1,1),moveY:clamp(f-b+joyY+(pad?.moveY||0),-1,1),
-   viewAngle:yaw+orbit,pitch:orbitPitch,sprint,run:sprint};
+   viewAngle:yaw+orbit,pitch:orbitPitch,sprint,run:sprint,stroll:keys.has('c')};
 }
 function pollController(now,dt){
  controllerFrame=null;
@@ -1427,7 +1427,7 @@ function refresh(){
  visible('driveShoot',!!game.vehicle&&game.canShoot);visible('footActions',game.canFight&&!game.surrendering);visible('cycleWeapon',gear.owned.length>1);$('reload').disabled=!gear.canReload;
  hud.classList.toggle('boarding',game.boarding);
  setText('keyboard',controllerMode?(controllerType==='playstation'?'Create / Share  Map     Options  Pause     ↑  Quick actions':'View  Map     Menu  Pause     ↑  Quick actions'):
-   playing?'WASD Move   E '+(event.label||'Interact')+'   Shift Run   Esc Pause':foot?'WASD Move   E Interact   Q Melee   Z Weapon   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD Drive   E Interact   F Horn   X Shoot   V Switch   M Map');
+   playing?'WASD Move   E '+(event.label||'Interact')+'   Shift Run   Esc Pause':foot?'WASD Move   C Walk   E Interact   Q Melee   Z Weapon   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD Drive   E Interact   F Horn   X Shoot   V Switch   M Map');
  setText('toast',performance.now()<localNoticeUntil?localNotice:game.toast||'');
  const target=playing?null:custom||game.target;if(routeAt<=clock){path=travelPath(target);routeAt=clock+(foot&&hike&&target===hikeGoal() ? .14 : .55)}
  setText('navStep',cue?'':game.interior?.legacy?indoorHUD?.guide||'':game.autoDriving&&game.autoDriveStatus?game.autoDriveStatus:target?navigation():'');

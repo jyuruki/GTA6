@@ -525,7 +525,7 @@ export function enterInterior(kind,onClose,options={}){
       }
       if(Math.hypot(dest.x-p.x,dest.z-p.z)<.05&&++departing.i>=departing.path.length){finishClose(departing.done);return}
     }else if(!chatting){
-      const v=dt*(input.sprint?8:5.7)/m,cs=Math.cos(p.a),sn=Math.sin(p.a);
+      const v=dt*(input.sprint?8:input.stroll?1.52:5.7)/m,cs=Math.cos(p.a),sn=Math.sin(p.a);
       dz=(-cs*f+sn*s)*v;move(scene,p,(sn*f+cs*s)*v,dz);
       if(dz>0&&p.z>=entry.z-.009&&Math.abs(p.x-entry.x)<site.portalWidth*.5-.16){finishClose(false);return}
     }

@@ -1,3 +1,4 @@
+import {trackStride,resetStride,stridePhase} from './locomotion.js';
 import {onDeck} from './harbor-motion.js';
 import {displayName} from './crew-names.js';
 import {createCorners} from './corners.js';
@@ -823,7 +824,7 @@ export function createGame(world, callbacks={}) {
     changed:()=>{chooseTarget();refreshPeople();refreshContext()},
     scene:(title,lines)=>makeScene(title,lines,()=>notify(valet.objective,3))
   });
-  function setPlayer(p,a){stopAutoDrive();player.x=p.x;player.z=p.z;player.a=a;player.speed=0;feet=0;mapTimer=0;}
+  function setPlayer(p,a){stopAutoDrive();player.x=p.x;player.z=p.z;player.a=a;player.speed=0;feet=0;resetStride(footPerson);resetStride(partner);mapTimer=0;}
   function makePartner(){footPerson={...point(player),a:player.a,lead:crew,color:crewColors[crew],walk:0};const other=crew==='Lucia'?'Jason':'Lucia';
     partner={...beside(player,player.a,-1),a:player.a,lead:other,color:crewColors[other],walk:0};}
   function stopImpactMotion(v){
@@ -1276,7 +1277,7 @@ export function createGame(world, callbacks={}) {
       delete v.boarding;boardingCar=null;v.braking=false;
       if(b.mode==='exit'){
         for(const p of [footPerson,partner]){delete p.doorSide;delete p.doorReach;delete p.passenger;delete p.actionT;delete p.y;p.pose=undefined;p.walk=p.speed=0}
-        feet=0;mapTimer=0;refreshPeople();signal('exit');notify('On foot · '+displayName(crew),1.4);
+        feet=0;resetStride(footPerson);resetStride(partner);mapTimer=0;refreshPeople();signal('exit');notify('On foot · '+displayName(crew),1.4);
       }else{
         sit(v);signal('enter');
         if(b.transfer){setHeat(0);completeStep()}else notify(labelFor(v),1.5);
@@ -1325,7 +1326,7 @@ export function createGame(world, callbacks={}) {
       const path=p.path,alarm=(heatMeter>0||hornTimer>0)&&distance(p,player)<19,
         t=path.t+path.sign*dt*p.pace*(alarm?2.7:1), q=forward(path.anchor,path.dir,t);
       if(Math.abs(t)>path.max||!safe(q,.3)||isWater(q)){path.sign*=-1;continue;}
-      path.t=t;p.x=q.x;p.z=q.z;p.a=turn(path.dir+(path.sign<0?Math.PI:0));p.speed=p.pace*(alarm?2.7:1);p.walk+=dt*(alarm?10:5);
+      path.t=t;p.x=q.x;p.z=q.z;p.a=turn(path.dir+(path.sign<0?Math.PI:0));p.speed=p.pace*(alarm?2.7:1);p.walk=stridePhase(p.walk,dt*p.speed,p.speed);
     }
   }
   function makeScene(title,dialogue,next,direction=null) {
@@ -1761,7 +1762,7 @@ export function createGame(world, callbacks={}) {
     const attack=streetCombat.playerPose(),aiming=attack?.pose==='fire'||attack?.pose==='aim';
     const magnitude=Math.hypot(mx,my),view=Number.isFinite(input.viewAngle)?input.viewAngle:player.a;
     if(magnitude>.05&&attack?.pose!=='tackle'){
-      const a=view+Math.atan2(mx,my),speed=(isWater(player)?2.3:input.sprint?8:encounters.pace)*Math.min(1,magnitude),q=forward(player,a,speed*dt);
+      const a=view+Math.atan2(mx,my),speed=(isWater(player)?2.3:input.sprint?8:input.stroll?1.52:encounters.pace)*Math.min(1,magnitude),q=forward(player,a,speed*dt);
       const walkable=k=>safe(k,.36)&&!insideVehicle(k,.31);
       const alreadyInside=insideVehicle(player,.31);
       const sx={x:q.x,z:player.z};if(walkable(sx)||alreadyInside&&safe(sx,.36))player.x=sx.x;
@@ -1776,33 +1777,40 @@ export function createGame(world, callbacks={}) {
         player.x=formerX;player.z=formerZ;player.speed*=.45;break;
       }
     }
-    animateFoot(dt,Math.atan2(player.x-formerX,formerZ-player.z),streetCombat.playerPose());
+    animateFoot(dt,Math.atan2(player.x-formerX,formerZ-player.z),streetCombat.playerPose(),Math.hypot(player.x-formerX,player.z-formerZ));
 
     const behind=beside(forward(player,player.a,-1.15),player.a,-1.25),d=distance(partner,behind);
     if((paired()||fishing())&&d>1.2){
       const a=angleTo(partner,behind),q=forward(partner,a,Math.min(d,dt*6));
-      if(safe(q,.4)){partner.x=q.x;partner.z=q.z;partner.a=a;partner.walk+=dt*7;partnerDistance=0;}
-      else partnerDistance+=dt;
-      if(d>16||partnerDistance>4){const p=safe(behind,.4)?behind:point(player);partner.x=p.x;partner.z=p.z;partnerDistance=0;}
-    }else partner.walk=0;
+      if(safe(q,.4)){
+        const travelled=distance(partner,q);
+        partner.x=q.x;partner.z=q.z;partner.a=a;partnerDistance=0;
+        trackStride(partner,dt,travelled,a,world.walkHeightAt||world.heightAt);
+      }else{
+        trackStride(partner,dt,0,partner.a,world.walkHeightAt||world.heightAt);
+        partnerDistance+=dt;
+      }
+      if(d>16||partnerDistance>4){const p=safe(behind,.4)?behind:point(player);partner.x=p.x;partner.z=p.z;partnerDistance=0;
+        resetStride(partner);partner.walk=partner.speed=0;}
+    }else if(partner.walk||partner.speed)trackStride(partner,dt,0,partner.a,world.walkHeightAt||world.heightAt);
     for(let i=films.length-1;i>=0;i--){
       const item=films[i];if(distance(player,item)<2.9){found.add(item.id);films.splice(i,1);s.cash+=50;s.health=Math.min(100,s.health+10);notify('Film roll '+found.size+' / 8 · +$50',3);signal('collect');save();}
     }
   }
-  function animateFoot(dt,travelYaw,attack){
-    // Ease the final stride out and base cadence on distance the soles actually
-    // cover, so pushing into a wall doesn't produce an in-place sprint.
-    const lastSpeed=footPerson.speed||0;
-    footPerson.speed=lastSpeed+(player.speed-lastSpeed)*(1-Math.exp(-dt*14));
-    const moving=footPerson.speed>.12;
-    // Short strides at a stroll, longer steps as the hips open into a run.
-    const cadence=3.75-2.12*clamp((footPerson.speed-1.5)/5,0,1);
-    feet+=moving?footPerson.speed*dt*(isWater(player)?2.5:cadence):0;
-    footPerson.gaitBlend=Math.min(1,footPerson.speed/1.6);
+  function animateFoot(dt,travelYaw,attack,travelled=player.speed*dt){
     const aiming=attack?.pose==='fire'||attack?.pose==='aim';
     footPerson.strideAngle=aiming&&player.speed>.1?turn(travelYaw-attack.a):0;
     footPerson.groundY=building?player.worldY:undefined;
-    footPerson.x=player.x;footPerson.z=player.z;footPerson.a=player.a;footPerson.y=building?(player.worldY||0)-(world.heightAt?.(player.x,player.z)||0):0;footPerson.walk=moving?feet:0;footPerson.swimming=!building&&isWater(player);footPerson.carryParcel=courier.carrying||missionOn&&campaigns[story].key==='morningedition'&&stage>0;
+    footPerson.x=player.x;footPerson.z=player.z;footPerson.a=player.a;
+    footPerson.y=building?(player.worldY||0)-(world.heightAt?.(player.x,player.z)||0):0;
+    footPerson.swimming=!building&&isWater(player);
+    if(footPerson.swimming){
+      resetStride(footPerson);
+      feet=(feet+travelled*2.5)%(Math.PI*2);
+      footPerson.speed=player.speed;footPerson.walk=player.speed>.1?feet:0;
+      footPerson.gaitBlend=Math.min(1,player.speed/1.6);
+    }else trackStride(footPerson,dt,travelled,travelYaw,building?null:world.walkHeightAt||world.heightAt);
+    footPerson.carryParcel=courier.carrying||missionOn&&campaigns[story].key==='morningedition'&&stage>0;
     const performance=s.surrendering?{pose:'surrender',actionT:clamp(police.surrenderTime/.65,0,1)}:recreation.performance||attack;
     if(performance){Object.assign(footPerson,performance);footPerson.combatPose=true}
     else if(footPerson.combatPose){delete footPerson.pose;delete footPerson.actionT;delete footPerson.aimPitch;delete footPerson.combatPose}

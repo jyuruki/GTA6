@@ -1,3 +1,4 @@
+import {stridePhase} from './locomotion.js';
 import {cabinDimensions,driverIdentity,localToStreet,streetToLocal} from './vehicle-cabin.js';
 
 const clamp=n=>Math.max(0,Math.min(1,n));
@@ -33,12 +34,15 @@ function approachRoute(v,person,door,clear){
   return route?{route,length:length(route),approach:Math.max(.12,length(route)/4.3)}:null;
 }
 function walkRoute(v,person,plan,elapsed){
-  let left=clamp(elapsed/plan.approach)*plan.length;
+  const walked=clamp(elapsed/plan.approach)*plan.length;
+  let left=walked;
   for(let i=1;i<plan.route.length;i++){
     const a=plan.route[i-1],b=plan.route[i],d=dist(a,b);
     if(left<=d||i===plan.route.length-1){
       const ratio=clamp(left/(d||1));place(person,v,mix(a.x,b.x,ratio),mix(a.z,b.z,ratio),0,Math.atan2(b.x-a.x,a.z-b.z),'idle',0);
-      person.walk=elapsed*8;person.speed=3.7;break;
+      person.speed=plan.length/plan.approach;
+      person.walk=stridePhase(.08,walked,person.speed);
+      person.gaitBlend=Math.min(1,elapsed*8,Math.max(0,plan.approach-elapsed)*7);break;
     }
     left-=d;
   }

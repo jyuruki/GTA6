@@ -1,5 +1,6 @@
 // All shot positions, including the remote end of a phone call, are locations
 // in the running world. The director only edits the frame passed to the renderer.
+import {stridePhase} from './locomotion.js';
 import {actorMovement,articulatePoint} from './actor-model.js';
 import {isExposureSet} from './exposure-scenery.js';
 import {openFloor} from './venue-routes.js';
@@ -133,7 +134,9 @@ export function createCampaignCinema(world,clip){
     const arrivalActor=cast[0],mark=set.spots[0];
     Object.assign(arrivalActor,blend(set.entrance||mark,mark,approach));
     arrivalActor.y=set.floor(arrivalActor)-(world.heightAt?.(arrivalActor.x,arrivalActor.z)||0);
-    arrivalActor.walk=approach<1?elapsed*7+.01:0;
+    const entry=approach<1?distance(set.entrance,mark):0;
+    arrivalActor.speed=entry/1.38;
+    arrivalActor.walk=approach<1?stridePhase(.01,approach*entry,arrivalActor.speed):0;
     arrivalActor.gaitBlend=approach<1?Math.sin(Math.PI*approach):0;
     const speaker=cast.find(a=>a.cinemaName===scene.speaker)||cast[0];
     const others=cast.filter(a=>a!==speaker);

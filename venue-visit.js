@@ -239,7 +239,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
       p.a=wrap(input.viewAngle-placement.a);p.pitch=input.pitch;
       if(pending)guide();
       simTime+=dt;if(simTime>nextSound){audio?.venueSound?.(venue.type,soundIndex++);nextSound=simTime+3.8+Math.random()*2.6}
-      const speed=trail?(input.sprint?joggingPace:walkingPace):(input.sprint?8:5.7);
+      const speed=trail?(input.sprint?joggingPace:walkingPace):(input.sprint?8:input.stroll?1.52:5.7);
       let dx=0,dz=0;
       if(trail&&target){
         const q=trail[next];

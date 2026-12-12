@@ -1,3 +1,4 @@
+import {fitStride,stridePose} from './locomotion.js';
 import {fitDriver} from './driving-pose.js';
 import {castKey,appendCast,outfitFor,limb} from './studio-actor.js';
 import {applyVehicleRagdoll} from './vehicle-ragdoll.js';
@@ -178,7 +179,7 @@ export function actorGeometry(p,detail=true){
     fit(hands.left,16);
     if(!reach)fit(hands.right,17);
   }
-  const soles=vertices.filter(v=>(v[3]===34||v[3]===35)&&v[1]<.032);
+  const soles=vertices.filter(v=>(v[3]===34||v[3]===35)&&v[1]<.041);
   if(p.scale&&p.scale!==1){
     for(const point of [...vertices,...Object.values(pivots)])for(let j=0;j<3;j++)point[j]*=p.scale;
   }
@@ -224,9 +225,10 @@ export function actorElevation(p,time){
   if(Number.isFinite(p.y))return p.y;
   return p.swimming?(p.walk?-1.29:-1.49)+.035*Math.sin(time*2.4):0;
 }
-export function actorMovement(p,time,mesh=actorGeometry(p,false)){
+export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   let state=motions.get(p);
   if(!state){state={matrices:new Float32Array(order.length*16)};motions.set(p,state)}
+  state.planted=false;
   let pose=poseOf(p),t=clamp(p.actionT||0);
   if(p.fallen>0&&!actionPoses.has(pose)){
     if(!state.lastFallen||p.fallen>state.lastFallen)state.fallStart=p.fallen;
@@ -279,8 +281,10 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const swim=p.swimming?1:0,crawl=swim&&stepping?1:0;
   const braced=armedPoses.has(pose)&&pose!=='driveFire';
   const launcher=p.weapon==='launcher',longGun=launcher||['moreland','carbine','marksman','compact'].includes(p.weapon);
-  const run=walking&&!swim?clamp(((Math.abs(p.speed)||2)-(p.lead?5.6:1.8))/(p.lead?2.4:1.2)):0;
-  const gait=walking&&!swim?(p.gaitBlend??1)*Math.min(1.38,Math.max(.72,Math.abs(p.speed||2)*.42))*(pose==='carry'?.64:aiming||guard?.55:1):0;
+  const steps=walking&&!swim&&!p.treads&&!braced&&!guard&&!melee&&!p.dogPat&&pose!=='dance'&&pose!=='cower'?
+    stridePose(p,state,surface):null;
+  const run=steps?steps.jog*steps.strength*(.63+.37*steps.run):walking&&!swim?clamp(((Math.abs(p.speed)||2)-(p.lead?5.6:1.8))/(p.lead?2.4:1.2)):0;
+  const gait=steps?steps.strength*(.72+.22*steps.jog+.14*steps.run):walking&&!swim?(p.gaitBlend??1)*Math.min(1.38,Math.max(.72,Math.abs(p.speed||2)*.42))*(pose==='carry'?.64:aiming||guard?.55:1):0;
   // With a low seat the knees rise and the shins extend towards the
   // pedals. Counter-rotate the ankle to keep the sole on the cabin floor.
   const lowSeat=Number.isFinite(p.y)&&p.sitProgress==null?seated*clamp((.359-p.y)/.441):0;
@@ -293,11 +297,14 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const upright=relaxed*(pose==='sit'||pose==='helm'?0:1);
   const stance=profile===0?-.8:profile===1?.56:profile===2?.84:-.43;
   const settle=relaxed*Math.sin(time*.93+offset)+upright*stance*.63;
-  const sway=gait*(braced?.014:.026)*beat+dance*.105*beat;
+  const sway=steps? .018*steps.twist:gait*(braced?.014:.026)*beat+dance*.105*beat;
+  const twist=steps?(.087+.057*steps.jog)*steps.twist:.032*gait*(braced?.18:1)*beat;
+  const shift=steps?steps.weight:.019*gait*Math.cos(phase);
+  const rise=steps?steps.rise:-.017*gait*(1+Math.cos(phase*2));
   const accent=pose==='talk'?Math.max(0,Math.sin(phase*1.27))**3:0;
   const listening=pose==='watch'?Math.max(0,Math.sin(time*2.6+offset))**4:0;
   const step=dance*Math.sin(phase*1.45);
-  const torsoGait=gait*(braced?.18:1);
+  const counter=steps?-twist*(1.72+.19*steps.jog):-.075*gait*(braced?.18:1)*beat;
   // Fold the thigh and shin equally so the shoes stay under the hips
   // while the lead leans in to greet Pebble. Plant the soles after posing.
   const pet=clamp(p.dogPat||0),fold=1.14*pet,leanIn=.75*pet;
@@ -309,29 +316,41 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const descent=settling?(1-Math.cos(seated*legFold))/(1-Math.cos(legFold)):seated;
   const tip=settling?.21*Math.sin(seated*Math.PI):0;
   const rootPitch=-leanIn+fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
-  joint(m,0,null,j[0],rootPitch,.032*torsoGait*beat+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
-    .019*gait*Math.cos(phase)+.016*settle+.063*step,-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight-.017*gait*(1+Math.cos(phase*2))+.003*relaxed*breath+impact,0);
-  joint(m,33,0,j[33],-tip+.008*breath-.041*accent+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn-.075*torsoGait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
+  joint(m,0,null,j[0],rootPitch,twist+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
+    shift+.016*settle+.063*step,-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight+rise+.003*relaxed*breath+impact,0);
+  joint(m,33,0,j[33],-tip+.008*breath-.041*accent+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
   const gaze=(pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
-  joint(m,32,33,j[32],.021*breath-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
-    .25*seatTurn+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall+.012*settle);
+  joint(m,32,33,j[32],.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
+    .25*seatTurn+(steps?-.69*(twist+counter):0)+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall+.012*settle);
   for(let side=0;side<2;side++){
     const sign=side===0?-1:1,cycle=phase+side*Math.PI;
     const lateral=aiming?Math.sin(p.strideAngle||0):0;
     // Heel strike at pi/2, stance on the falling half-cycle, then toe-off.
     const stride=gait*Math.sin(cycle)*(aiming?Math.cos(p.strideAngle||0):1);
-    const lift=Math.max(0,Math.cos(cycle+.28)),swing=gait*lift*lift;
-    const contact=gait*Math.max(0,-Math.cos(cycle)),brace=Math.sin(Math.PI*fall);
-    const bounce=dance*(.11+.27*Math.max(0,sign*step));
-    const thigh=fold+leanIn+.63*lowSeat+bounce+(.47+.10*run)*stride+.32*swing+.07*contact+.05*gait+swim*(.22+.24*Math.sin(cycle))+legFold*seated+.48*crouch+.37*fall+(down?.027*breath:0)+.67*weight+(melee?(side?.13:-.17)*jab:0)+exitStep*(sign===doorSide?.33:-.20);
-    const knee=-2*fold+.60*lowSeat-1.8*bounce-(.76+.43*run)*swing-.14*contact-.10*gait-swim*(.32+.30*Math.max(0,Math.sin(cycle+.5)))-(legFold+.14)*seated-.99*crouch-fall*(side?.40:.63)-1.13*weight-exitStep*(sign===doorSide?.17:.42);
-    joint(m,10+side,0,j[10+side],thigh,0,.42*lateral*gait*Math.sin(cycle)+sign*(.025*gait+fall*(side?.17:.28)+.04*seated+.26*exitStep*(sign===doorSide?1:.4)));
-    joint(m,14+side,10+side,j[14+side],knee,0,0);
-    joint(m,34+side,14+side,j[34+side],fold-1.16*lowSeat+.8*bounce-(.39+.09*run)*stride+.31*swing+.07*contact+.05*gait+.12*seated,0,0);
-    let upper=-stride*(.46+.24*run),elbow=.035+run*.74+.28*Math.max(0,-stride),spread=.012*sign;
+    const brace=Math.sin(Math.PI*fall);
+    if(!steps){
+      const lift=Math.max(0,Math.cos(cycle+.28)),swing=gait*lift*lift;
+      const contact=gait*Math.max(0,-Math.cos(cycle));
+      const bounce=dance*(.11+.27*Math.max(0,sign*step));
+      const thigh=fold+leanIn+.63*lowSeat+bounce+(.47+.10*run)*stride+.32*swing+.07*contact+.05*gait+swim*(.22+.24*Math.sin(cycle))+legFold*seated+.48*crouch+.37*fall+(down?.027*breath:0)+.67*weight+(melee?(side?.13:-.17)*jab:0)+exitStep*(sign===doorSide?.33:-.20);
+      const knee=-2*fold+.60*lowSeat-1.8*bounce-(.76+.43*run)*swing-.14*contact-.10*gait-swim*(.32+.30*Math.max(0,Math.sin(cycle+.5)))-(legFold+.14)*seated-.99*crouch-fall*(side?.40:.63)-1.13*weight-exitStep*(sign===doorSide?.17:.42);
+      joint(m,10+side,0,j[10+side],thigh,0,.42*lateral*gait*Math.sin(cycle)+sign*(.025*gait+fall*(side?.17:.28)+.04*seated+.26*exitStep*(sign===doorSide?1:.4)));
+      joint(m,14+side,10+side,j[14+side],knee,0,0);
+      joint(m,34+side,14+side,j[34+side],fold-1.16*lowSeat+.8*bounce-(.39+.09*run)*stride+.31*swing+.07*contact+.05*gait+.12*seated,0,0);
+    }
+    let upper=steps?0:-stride*(.46+.24*run),elbow=.035+(steps?0:run*.74)+.28*Math.max(0,-stride),spread=.012*sign;
     upper+=.042*gait*Math.cos(cycle)-.094*relaxed+.025*relaxed*Math.sin(time*1.83+offset+side);
     elbow+=.15*relaxed+.08*gait*Math.max(0,-Math.sin(cycle-.38));
     spread+=sign*(.032*relaxed+.021*gait);
+    if(steps){
+      // Recover the wrist before the elbow at a run. The arm is already
+      // coming back as the opposite heel touches down.
+      const jog=steps.jog,pace=steps.run,swing=Math.sin(cycle+.17+jog*.12);
+      upper+=steps.strength*(-.048-.246*jog+.061*Math.cos(cycle));
+      upper-=gait*swing*(.405+.25*jog+.157*pace);
+      elbow+=steps.strength*(.129+1.062*jog+.128*pace+.17*jog*Math.cos(cycle-.24)-.117*swing*jog);
+      spread+=sign*steps.strength*(.024+.033*jog-.018*swing);
+    }
     // A small asymmetry keeps the two arms from mirroring in a queue.
     // Let the gait and seat weights take over continuously during movement.
     if(upright){
@@ -439,7 +458,10 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   if((braced||carShot)&&!p.swimming)constrainWeaponRig(mesh,m,p,{load,recoil,aimPitch,carShot,seatTurn,carrying,longGun,launcher});
   // Plant the supporting shoe as the opposite knee lifts, including during
   // a kneel or recovery. The vehicle sets the seated footwell height itself.
-  if(settling){
+  state.planted=!!steps;
+  if(steps){
+    fitStride(p,mesh,state,steps,jointIndex);
+  }else if(settling){
     plantFeet(mesh,m,.014-(p.y||0));
   }else if(pet||dance||(walking&&!swim)||reach>1e-5||fall>1e-5||crouch>1e-5||weight||flinch){
     plantFeet(mesh,m,walking?.024:.014,1-ramp(seated,0,.98));

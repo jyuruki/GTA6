@@ -1,3 +1,4 @@
+import {stridePhase} from './locomotion.js';
 import {laneCenter} from './road-network.js';
 const gap=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z);
 const bearing=(p,q)=>Math.atan2(q.x-p.x,p.z-q.z);
@@ -81,7 +82,7 @@ export function createCityFleet(world,graph,fleet,createCar,spatial,player,perso
     for(const offset of [0,.51,-.51,1.12,-1.12,1.55,-1.55]){
       const angle=a+offset,step=Math.min(d,dt*2.7),q={x:p.x+step*Math.sin(angle),z:p.z-step*Math.cos(angle)};
       if(spatial.hit(q,.27)||world.ground(q.x,q.z)==='water'||fleet.some(v=>gap(v,q)<1.62))continue;
-      Object.assign(p,q,{a:angle,pose:'carryCase',walk:p.walk+step*4.7,speed:2.7});return false;
+      Object.assign(p,q,{a:angle,pose:'carryCase',walk:stridePhase(p.walk,step,2.7),speed:2.7});return false;
     }
     p.walk=p.speed=0;return false;
   }
