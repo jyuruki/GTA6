@@ -192,3 +192,40 @@ The software renderer samples reduced versions of the same atlas. WebGL
 shares plant geometry between instances when supported and batches the
 visible plants into dynamic buffers on other devices. For details of the
 camera tests see [Visual overhaul](../../docs/visual-overhaul.md).
+
+## Residents
+
+Open [Bayline Residents](../../art/Bayline-residents.blend) to inspect the
+eight rigged examples. Frame 1 shows the resting poses. Frames 12 to 44
+contain one stride. Expand **Pattern library** in the Outliner to inspect the
+alternate haircuts, glasses, clothes and simplified meshes. The suffixes
+`Md` and `Lo` refer to the two distance versions. The eight portraits share
+two garment patterns. The builds vary in height, breadth and waist shape,
+with the eyes, mouth and hair fitted to each face.
+
+From the repository root, regenerate the preview motion and Blender source
+with the same version of the game. To regenerate missing browser assets
+before running `lineup.mjs`, set `KIT_ONLY=1` on the residents Blender
+command once. For a studio render, add `RENDER=1` to the final Blender
+command and optionally set `PORTRAITS=1` for two groups of close-ups.
+
+```bash
+node scripts/blender/lineup.mjs > /tmp/bayline-lineup.json
+LINEUP=/tmp/bayline-lineup.json BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/residents.py
+npm run release:assets
+node --test tests/blender-cast.mjs tests/blender-residents.mjs tests/human-animation.mjs
+```
+
+The cast and resident builders bake a short-range lighting pass onto each
+detailed mesh. Inspect **Ambient visibility** in the mesh attributes.
+The exporter stores two values per byte. In WebGL this darkens the vertex
+colours once at upload. The software renderer and wardrobe preview use an
+average for each face. The runtime still computes directional lighting and
+moving shadows independently.
+
+The renderer uses the most detailed residents within about 6 m on foot
+and 4.4 m for passengers. Medium detail extends to 32 m and 16 m
+respectively. The Canvas renderer switches sooner. A small overlap between
+the distance bands keeps a person near a boundary from changing shape on
+successive frames. The clothing tests compare samples on the printed
+panels with the same triangles the browser uses for the shirt.

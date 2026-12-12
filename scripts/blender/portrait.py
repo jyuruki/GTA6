@@ -3,24 +3,27 @@ from math import cos, sin, exp, pi
 from studio import section, blend, TAU
 
 
-def portrait(model,narrow,low):
+def portrait(model,narrow,low,traits=None):
+    traits_map=traits or {}
     p=model.part('Profile • ears and facial planes',32)
     lid=model.part('Lids',37)
     lips=model.part('Lip movement',38)
     y0,z0=1.518,-.024
-    sx=.935 if narrow else 1.025
-    sy=.975 if narrow else 1.015
+    sx=traits_map.get('width',.935 if narrow else 1.025)
+    sy=traits_map.get('height',.975 if narrow else 1.015)
 
     def head(x,y,d):
         return (x*sx,y0+y*sy,z0+d)
 
     # Anatomy in horizontal sections. The extra loops at the bridge, nostrils
     # and brow carry their own depth, keeping the profile continuous in motion.
-    jaw=.87 if narrow else 1.06
+    jaw=traits_map.get('jaw',.87 if narrow else 1.06)
     rows=[
         (.000,.024*jaw,-.082,.030,-.023),
         (.006,.037*jaw,-.093,.041,-.012),
         (.017,.054*jaw,-.095,.054,.001),
+        (.026,.060*jaw,-.093,.066,.006),
+        (.028,.061*jaw,-.092,.069,.007),
         (.031,.063*jaw,-.092,.072,.008),
         (.042,.070*jaw,-.096,.080,.011),
         (.052,.075*jaw,-.097,.085,.013),
@@ -43,8 +46,16 @@ def portrait(model,narrow,low):
         (.222,.065,-.065,.078,.003),
         (.232,.045,-.045,.061,.006),
         (.238,.020,-.017,.030,.007)]
+    # Blend the jaw into the zygomatic arch over the whole lower face.
+    # A single transition loop gives an unnatural shelf in grazing light.
+    def width(y,w):
+        prev=jaw if y<=.062 else (.65+.35*jaw) if y==.071 else (.70+.30*jaw) if y==.076 else 1
+        f=max(0,min(1,(y-.029)/.081))
+        return w/prev*(1+(jaw-1)*(1-f*f*(3-2*f)))*(1+.55*traits_map.get('cheek',0)*exp(-((y-.104)/.031)**2))
+    rows=[(y,width(y,w),front-traits_map.get('chin',0)*exp(-((y-.018)/.024)**2),back,side)
+          for y,w,front,back,side in rows]
     if low:
-        rows=[rows[i] for i in (1,4,8,10,14,17,20,22)]
+        rows=[rows[i] for i in (1,6,10,12,16,19,22,24)]
     edge=[0,.058,.108,.158,.208,.27,.35,.44,.54,.635,.72,.805,.875,.935,.98,1.]
     if low:
         edge=[0,.19,.47,.74,.93,1.]
@@ -57,12 +68,12 @@ def portrait(model,narrow,low):
         f=min(1,abs(x)/w)
         # Flatter anterior arc and an elliptical back of the head.
         d=front+(side-front)*(1-(1-f**2.46)**.59)
-        cheek=.006*bump(y,.100,.018)*bump(f,.67,.27)
-        socket=.0065*bump(y,.123,.012)*bump(f,.42,.21)
+        cheek=.0055*bump(y,.102,.026)*bump(f,.65,.28)
+        socket=.0052*bump(y,.123,.015)*bump(f,.42,.26)
         chin=.004*bump(y,.014,.012)*bump(f,0,.66)
         muzzle=.0045*bump(y,.051,.019)*bump(f,.05,.53)
-        bridge=(.018 if narrow else .021)*bump(y,.093,.028)*bump(x,0,.010)
-        tip=.010*bump(y,.087,.007)*bump(x,0,.010)
+        bridge=traits_map.get('bridge',.018 if narrow else .021)*bump(y,.093,.028)*bump(x,0,traits_map.get('nose',.010))
+        tip=.009*bump(y,.087,.009)*bump(x,0,.011)
         wing=.010*bump(y,.082,.006)*bump(abs(x),.013,.006)
         if y<.079:
             bridge*=max(0,(y-.071)/.008)
@@ -97,6 +108,8 @@ def portrait(model,narrow,low):
         def at(v):
             x,y,h=v
             return head(x,y,surface(x,y)-h)
+        if traits and color in ('lip','rose','blush','nostril') and points[0][1]<.065:
+            points=[(x*traits_map['mouth'],.050+(y-.050)*traits_map['lip'],d) for x,y,d in points]
         vertices=[at(v) for v in points]
         if len(vertices)==3 or low:
             obj.face(vertices,color,(0,0,-1))
@@ -107,9 +120,12 @@ def portrait(model,narrow,low):
 
     for s in [-1,1]:
         def eye(points,color,obj=p):
+            if traits and color!='nostril':
+                points=[(x+traits_map['eyes'],y+traits_map['tilt']*(x-.034),d) for x,y,d in points]
             patch([(s*x,y,d) for x,y,d in points],color,obj)
         def disc(x,y,w,h,lift,color):
-            eye([(x+w*sin(i*TAU/8),y+h*cos(i*TAU/8),lift) for i in range(8)],color)
+            steps=12 if w>.003 else 7
+            eye([(x+w*sin(i*TAU/steps),y+h*cos(i*TAU/steps),lift) for i in range(steps)],color)
         eyeline=.121 if narrow else .119
         eye_shape=[(.016,eyeline,.003),(.024,eyeline+.005,.003),(.036,eyeline+.007,.004),
                    (.046,eyeline+.005,.003),(.054,eyeline+.002,.002),(.044,eyeline-.004,.003),
@@ -118,10 +134,10 @@ def portrait(model,narrow,low):
             eye([(.018,eyeline,.004),(.038,eyeline+.005,.007),(.055,eyeline+.002,.004),(.032,eyeline-.005,.007)],'lash')
         else:
             eye(eye_shape,'sclera')
-            disc(.0345,eyeline+.0003,.00675,.006,.005,'lash')
-            disc(.0345,eyeline,.00565,.005,.006,'iris')
-            disc(.0345,eyeline+.0004,.0034,.0037,.007,'pupil')
-            disc(.0345+s*.002,eyeline+.002,.00145,.0013,.008,'glint')
+            disc(.0345,eyeline+.0003,.00675,.006,.0058,'lash')
+            disc(.0345,eyeline,.00565,.005,.0066,'iris')
+            disc(.0345,eyeline+.0004,.0034,.0037,.0075,'pupil')
+            disc(.0345+s*.002,eyeline+.002,.00125,.0013,.0085,'glint')
             eye([(.016,eyeline,.005),(.024,eyeline+.006,.005),(.036,eyeline+.008,.006),
                  (.046,eyeline+.006,.005),(.057,eyeline+.003,.004),(.049,eyeline+.003,.005),
                  (.036,eyeline+.005,.006),(.025,eyeline+.004,.005)],'lash')
@@ -129,9 +145,15 @@ def portrait(model,narrow,low):
                  (.044,eyeline-.005,.004),(.032,eyeline-.007,.005)],'blush')
             eye([(.019,eyeline+.007,.002),(.033,eyeline+.012,.003),(.045,eyeline+.010,.003),(.055,eyeline+.006,.002),
                  (.044,eyeline+.008,.003),(.032,eyeline+.010,.003)],'shade')
-            eye([(x,eyeline+(y-eyeline)*1.55,.012) for x,y,d in eye_shape],'skin',lid)
+            eye([(x,eyeline+(y-eyeline)*1.65,.012) for x,y,d in eye_shape],'skin',lid)
+            eye([(.018,eyeline,.0124),(.032,eyeline-.002,.013),(.048,eyeline-.001,.0124),
+                 (.055,eyeline+.002,.0124),(.048,eyeline-.002,.013),(.032,eyeline-.0035,.013)],'lash',lid)
             eye([(.006,.079,.002),(.012,.081,.003),(.017,.080,.002),(.013,.077,.002)],'nostril')
-            if narrow:
+            if traits and traits.get('fold'):
+                eye([(.021,.109,.0015),(.040,.104,.0018),(.055,.107,.0016),(.040,.105,.002)],'shade')
+                eye([(.051,.117,.0012),(.066,.112,.0018),(.060,.116,.0019)],'shade')
+                eye([(.006,.159,.0014),(.026,.160,.0016),(.048,.158,.0017),(.027,.159,.0018)],'shade')
+            if traits_map.get('freckles',narrow):
                 for x,y,r in [(.058,.102,.0011),(.047,.099,.0009),(.050,.106,.0013),(.031,.102,.0009),(.024,.097,.0008)]:
                     disc(x+s*.001,y+s*.0015,r,r,.0013,'freckle')
             ex=.089
@@ -139,11 +161,11 @@ def portrait(model,narrow,low):
             p.oval(head(s*(ex+.005),.110,-.002),(.007,.018,.009),'shade',8,4,-s*.22)
             p.pipe([head(s*x,y,z) for x,y,z in [(.087,.122,-.005),(.096,.128,-.003),(.100,.124,.004),(.100,.110,.010),(.094,.092,.006)]],
                    [.002,.004,.004,.003,.0015],'skin',5)
-            if narrow:
+            if traits_map.get('earring',narrow):
                 p.oval(head(s*.092,.084,.002),(.004,.004,.004),'gold',6,3)
                 loop=[head(s*(.095+.008*sin(i*pi/8)),.070+.015*cos(i*pi/8),.001+.008*sin(i*pi/8)) for i in range(17)]
                 p.pipe(loop,.0019,'gold',5,False)
-        top=.147 if narrow else .141
+        top=traits_map.get('brow',.147 if narrow else .141)
         eye([(.015,.137,.004),(.024,top-.003,.004),(.041,top+.001,.004),(.048,top+.001,.004),(.057,top-.002,.004),
              (.067,.134,.003),(.054,top-.005,.004),(.042,top-.004,.004),(.022,.134,.004)],'brow')
 
@@ -155,16 +177,19 @@ def portrait(model,narrow,low):
         patch([(-.009,.044,.006),(0,.045,.007),(.009,.044,.006),(0,.043,.006)],'blush',lips)
     else:
         patch([(-.027,.051,.002),(0,.054,.004),(.027,.051,.002),(0,.045,.004)],'lip')
-    if not narrow:
+    if traits_map.get('beard',not narrow):
         # Connected sideburns and short tapered beard, with a clean cheek line.
         for s in [-1,1]:
             # Trace a curved line across existing topology and follow every
             # intermediate loop, so the beard stays above the moving jaw.
-            for j in range(15):
+            for j in range(19):
                 if j+1>=len(rows) or rows[j+1][0]>.125:
                     break
                 def boundary(y):
-                    return max(0,min(.955,((y-.023)/.077)**.54 if y>.023 else 0))
+                    if y<.028:
+                        return 0
+                    lip=.48+.025*cos(y*91)
+                    return min(.976,lip+.48*min(1,(max(0,y-.050)/.054)**1.12))
                 def rail(row,t):
                     y,w=row[:2]
                     f=boundary(y)+(1-boundary(y))*t
@@ -173,14 +198,16 @@ def portrait(model,narrow,low):
                 for k in range(steps):
                     r0,r1=rows[j:j+2]
                     lo,hi=k/steps,(k+1)/steps
-                    p.face([rail(r0,lo),rail(r1,lo),rail(r1,hi),rail(r0,hi)],'beard',(s*.45,0,-1))
+                    dye='beard' if r1[0]<=.026 or low or k else 'stubble'
+                    p.face([rail(r0,lo),rail(r1,lo),rail(r1,hi),rail(r0,hi)],dye,(s*.45,0,-1))
             if not low:
-                patch([(s*.001,.062,.002),(s*.012,.066,.003),(s*.024,.062,.003),(s*.034,.052,.003),
-                       (s*.027,.054,.002),(s*.018,.058,.002),(s*.004,.060,.002)],'beard')
+                patch([(s*.001,.064,.002),(s*.012,.068,.003),(s*.024,.064,.003),(s*.037,.055,.004),
+                       (s*.035,.048,.003),(s*.025,.055,.003),(s*.014,.059,.002),(s*.004,.059,.002)],'beard')
     p.build()
     lid.build()
     lips.build()
-    hairstyle(model,narrow,low,head)
+    if traits is None:
+        hairstyle(model,narrow,low,head)
 
 
 def hairstyle(model,narrow,low,head):

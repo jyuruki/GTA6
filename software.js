@@ -1,3 +1,5 @@
+import {actorColor} from './human-appearance.js';
+import {createCastDetail} from './cast-detail.js';
 import {coastField,sampleCoast} from './coast-field.js';
 import {projectFlight} from './flight-art.js';
 import {drawSportScene} from './sport-art.js';
@@ -239,6 +241,7 @@ function distantVehicle(car,crush){
  return faces;
 }
 export function createSoftwareRenderer(canvas,buildWorld){
+  const castDetail=createCastDetail(true);
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
  const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
  const grove=canvasGrove();
@@ -750,7 +753,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
   for(const p of [...(frame.people||[]),...riders]){
    const y=(p.seatFloor??(p.swimming?0:heightAt(p.x,p.z)))+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
    const a=p.a||0,co=Math.cos(a),si=Math.sin(a),range=Math.hypot(p.x-cam.x,p.z-cam.z);
-   const mesh=cinematicActorGeometry(p,range<(p.seatFloor===undefined?20:12)),motion=actorMovement(p,frame.time||0);
+   const detail=castDetail(p,range**2+(y+.9-cam.y)**2,cam);
+   const mesh=cinematicActorGeometry(p,detail),motion=actorMovement(p,frame.time||0);
    const worldPoint=v=>{
     const [x,h,z]=articulatePoint(v,motion);
     return [p.x+x*co-z*si,y+h,p.z+x*si+z*co];
@@ -762,7 +766,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     const points=f.ids.map(i=>transformed[i]);
     const normal=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
     if(normal[0]*(cam.x-points[0][0])+normal[1]*(cam.y-points[0][1])+normal[2]*(cam.z-points[0][2])<=0)continue;
-    emit(points,colorIndex(f.color),normal,0,c[2],1,false);
+    emit(points,colorIndex(actorColor(mesh,f)),normal,0,c[2],1,false);
    }
   }
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){

@@ -7,8 +7,9 @@ ORDER=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,37,38]
 SPACE=Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
 
 
-def skeleton(model,frames):
-    narrow=model.key=='Mara'
+def skeleton(model,frames,narrow=None,fit=None):
+    if narrow is None:
+        narrow=model.key=='Mara'
     bones={
         0:('Pelvis',None,(0,.88,0),(0,.96,0)),
         33:('Spine',0,(0,.96,0),(0,1.518,-.012)),
@@ -36,6 +37,8 @@ def skeleton(model,frames):
     joints={}
     for key,(name,parent,head,tail) in bones.items():
         joint=data.edit_bones.new(name)
+        if fit:
+            head,tail=fit(head,key),fit(tail,key)
         joint.head,joint.tail=xyz(head),xyz(tail)
         if parent is not None:
             joint.parent=joints[parent]

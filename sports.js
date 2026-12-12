@@ -15,7 +15,7 @@ export function createSports(sites,state,io){
     const lead=state.protagonist;
     if(i===0)return {lead,outfit:state.outfit(),id:'home'};
     if(i===1)return {lead:state.otherProtagonist,outfit:state.outfit()==='mango'?'berry':'mango',id:'rival'};
-    return {role:'local',id:'pickup-'+i,color:i===2?'#3f8d85':'#ad5354'};
+    return {role:'athlete',id:'pickup-'+i,color:i===2?'#3f8d85':'#ad5354'};
   }
   function finish(result){
     if(current.kind==='bowling'){

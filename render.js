@@ -1,3 +1,4 @@
+import {createCastDetail} from './cast-detail.js';
 import {coastField} from './coast-field.js';
 import {flightMesh,flightJoints} from './flight-art.js';
 import {drawSportGuides,equipment} from './sport-art.js';
@@ -210,7 +211,7 @@ export function addStreetDetails(g,world){
 function builder(tiled=false,scenery=false) {
   const map=new Map();
   let material=0,nearTile=110,oceanBatch=null;
-  function triangle(a,b,c,col,tag=material,normal,cornerNormals) {
+  function triangle(a,b,c,col,tag=material,normal,cornerNormals,contact) {
     const loX=Math.min(a[0],b[0],c[0]), hiX=Math.max(a[0],b[0],c[0]),loZ=Math.min(a[2],b[2],c[2]),hiZ=Math.max(a[2],b[2],c[2]);
     const span=Math.max(hiX-loX,hiZ-loZ);
     // Group fine street furniture separately from large terrain triangles.
@@ -228,8 +229,9 @@ function builder(tiled=false,scenery=false) {
     }
     let corner=0;
     for(const p of [a,b,c]){
-      const lightNormal=cornerNormals?cornerNormals[corner++]:n;
-      part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],co[0],co[1],co[2],tag);
+      const lightNormal=cornerNormals?cornerNormals[corner]:n,k=contact?contact[corner]:1;
+      part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],co[0]*k,co[1]*k,co[2]*k,tag);
+      corner++;
       for(let i=0;i<3;i++){part.min[i]=Math.min(part.min[i],p[i]);part.max[i]=Math.max(part.max[i],p[i]);}
     }
   }
@@ -1201,8 +1203,9 @@ function makePerson(p,detail) {
   // seams at the jaw, cap, cuffs and pockets. Normals are uploaded once.
   const adjacent=mesh.vertices.map(()=>[]);
   const normals=mesh.faces.map(f=>{
-    const [a,b,c]=f.ids.map(i=>mesh.vertices[i]);
-    const normal=unit(cross(sub(b,a),sub(c,a)));
+    // A quad's diagonal cross product accounts for both triangles.
+    const [a,b,c,d]=f.ids.map(i=>mesh.vertices[i]);
+    const normal=unit(cross(sub(c,a),sub(d||a,b)));
     for(const id of f.ids)adjacent[id].push({normal,color:f.color});
     return normal;
   });
@@ -1216,8 +1219,10 @@ function makePerson(p,detail) {
       }
       return unit(total);
     });
+    const ambient=mesh.occlusion&&f.ids.map(id=>1-.024*(mesh.occlusion[id]||0));
     for(let i=1;i+1<points.length;i++)
-      g.tri(points[0],points[i],points[i+1],f.color,actorMaterial(f.bone),normal,[corners[0],corners[i],corners[i+1]]);
+      g.tri(points[0],points[i],points[i+1],f.color,actorMaterial(f.bone),normal,
+        [corners[0],corners[i],corners[i+1]],ambient&&[ambient[0],ambient[i],ambient[i+1]]);
   }
   return g;
 }
@@ -1267,6 +1272,7 @@ function boxVisible(planes,b){return planes.every(p=>p[0]*(p[0]<0?b.min[0]:b.max
 function ease(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
 
 export function createRenderer(canvas,buildWorld){
+  const castDetail=createCastDetail();
   let gl;
   try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});}catch{}
   if(!gl)throw new Error('3D graphics unavailable');
@@ -1510,7 +1516,7 @@ export function createRenderer(canvas,buildWorld){
       if(!p.blood?.marks?.length)continue;
       const range=Math.hypot(p.x-eye[0],p.z-eye[2]),y=(p.seatFloor??(p.swimming?0:heightAt(p.x,p.z)))+actorElevation(p,frame.time||0);
       if(range>29||!sphereVisible(planes,p.x,y+.9,p.z,1.5))continue;
-      const mesh=actorGeometry(p,range<(p.seatFloor===undefined?32:16)),motion=actorMovement(p,frame.time||0);
+      const mesh=actorGeometry(p,castDetail(p,range**2+(y+.9-eye[1])**2,frame.cam)),motion=actorMovement(p,frame.time||0);
       const a=p.a||0,co=Math.cos(a),si=Math.sin(a);
       visitActorInjuries(p,mesh,v=>{
         const [u,h,z]=articulatePoint(v,motion);
@@ -1645,7 +1651,7 @@ export function createRenderer(canvas,buildWorld){
       if(!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
       const range2=(p.x-eye[0])**2+(p.z-eye[2])**2;
       if(range2>230*230)continue;
-      const detail=markers&&range2<(p.seatFloor===undefined?32*32:16*16);
+      const detail=markers&&castDetail(p,range2+(floor+(p.y||0)+.9-eye[1])**2,f.cam);
       const m=cached('p:'+actorKey(p,detail)+(p.cinemaProp||''),()=>makePerson(p,detail));
       const motion=actorMovement(p,f.time||0);
       gl.uniformMatrix4fv(u['uJoint[0]'],false,motion.matrices);

@@ -1,4 +1,4 @@
-"""Compare a street, trail or coastal camera across checkouts. Requires Python Playwright."""
+"""Compare a street, crowd, trail or coastal camera across checkouts. Requires Python Playwright."""
 
 import argparse
 import base64
@@ -23,7 +23,7 @@ MEASURE = """async ([disableMultiDraw,stationary,view,disableInstances,capture])
   const {createRenderer} = await import('/render.js');
   const {buildStateWorld} = await import('/state-world.js');
   const canvas = document.createElement('canvas');
-  const coast=view!=='street';
+  const crowd=view==='crowd',coast=view!=='street'&&!crowd;
   const width=coast?800:960,height=coast?450:540;
   canvas.style.cssText = 'width:'+width+'px;height:'+height+'px';
   document.body.replaceChildren(canvas);
@@ -86,7 +86,7 @@ MEASURE = """async ([disableMultiDraw,stationary,view,disableInstances,capture])
   const y = renderer.world.heightAt(x,z), co = Math.cos(a), si = Math.sin(a);
   let plane;
   const trail=renderer.world.trails?.find(t=>t.id===view);
-  if(!trail&&!['street','wetlands','mile-zero'].includes(view))throw Error('No trail in this checkout for '+view);
+  if(!trail&&!['street','crowd','wetlands','mile-zero'].includes(view))throw Error('No trail in this checkout for '+view);
   if(trail){
     const i=view==='red-bluff'?0:Math.floor(.36*trail.points.length);
     const pos=trail.points[i],next=trail.points[i+1];
@@ -98,7 +98,22 @@ MEASURE = """async ([disableMultiDraw,stationary,view,disableInstances,capture])
     const {flightCamera}=await import('/flight-board.js'),{flightPath}=await import('/flight-path.js');
     plane=flightCamera({unit:flightPath(renderer.world.runways).pose(75),seat:'8C'},0);
   }
-  const box=stationary||trail?[0,0,width,height]:view==='wetlands'?[167,14,323,168]:
+  const people=[],cars=[];
+  if(crowd){
+    const point=(i,j)=>({x:x+i*co-j*si,z:z+i*si+j*co,a});
+    const eye=point(0,6),target=point(0,-5);
+    plane={...eye,y:y+2.7,tx:target.x,ty:y+1,tz:target.z,fov:54};
+    people.push({...point(-.42,0),lead:'Lucia',id:42},{...point(.43,-.12),lead:'Jason',id:3,a:a+.5});
+    cars.push({...point(2,1),style:'sport',color:'#b23333',occupied:true});
+    for(let i=0;i<24;i++){
+      // Fixed slots make the costume and geometry budget repeatable.
+      people.push({...point(-4+i%6*1.5,-1-(i/6|0)*1.9),id:'club'+i,
+        color:['#5dc69b','#dcc878','#cc7782','#3d79a1'][i%4],walk:2+i,speed:2});
+    }
+    for(let i=0;i<5;i++)cars.push({...point(-7,-1-5*i),
+      style:['sedan','van','suv','coupe','taxi'][i],color:'#497b93'});
+  }
+  const box=stationary||trail||crowd?[0,0,width,height]:view==='wetlands'?[167,14,323,168]:
     view==='mile-zero'?[225,174,378,89]:[380,113,200,132];
   const samples = [], pixels = new Uint8Array(box[2]*box[3]*4);
   let previous, totalChange=0, largeChanges=0, channels=0, maxChange=0;
@@ -106,10 +121,10 @@ MEASURE = """async ([disableMultiDraw,stationary,view,disableInstances,capture])
   // itself cannot trip the game's automatic resolution scaling.
   const now = performance.now.bind(performance);
   let tick=0;
-  if (stationary||coast) performance.now=()=>tick;
+  if (stationary||coast||crowd) performance.now=()=>tick;
   try {
     // At two new tiles per frame the radius-four stream needs 25 frames.
-    for (let i=stationary||trail?-30:0;i<12;i++) {
+    for (let i=stationary||trail||crowd?-30:0;i<12;i++) {
       const dx=stationary?0:i*(coast?.006:.002);
       tick+=1000/60;
       const cam = plane?{...plane,x:plane.x+dx,tx:plane.tx+dx}:coast?
@@ -119,7 +134,7 @@ MEASURE = """async ([disableMultiDraw,stationary,view,disableInstances,capture])
       };
       calls=triangles=0;
       const start=now();
-      renderer.draw({cam,time:coast?75:2.2,day:trail?.416:coast?.645:.51,people:[],cars:[],reducedMotion:coast});
+      renderer.draw({cam,time:coast?75:2.2,day:trail?.416:coast?.645:.51,people,cars,reducedMotion:coast||crowd});
       if (canvas.width!==width || canvas.height!==height) throw Error('Resolution changed');
       if (i<0) continue;
       // WebGL has its origin at bottom left. Sample the whole stationary
@@ -151,7 +166,7 @@ MEASURE = """async ([disableMultiDraw,stationary,view,disableInstances,capture])
       meanChannelChange:totalChange/channels, fractionOver12:largeChanges/channels, maxChange,
       medianDrawAndReadbackMs:samples[4]};
   } finally {
-    if (stationary||coast) delete performance.now;
+    if (stationary||coast||crowd) delete performance.now;
     renderer.dispose();
   }
 }"""
@@ -161,7 +176,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkout", type=pathlib.Path, nargs="?",
                         default=pathlib.Path(__file__).resolve().parents[1])
-    parser.add_argument("--view", choices=["street","wetlands","mile-zero","red-bluff","cedar-falls","grassriver-walk","keys-hammock"], default="street",
+    parser.add_argument("--view", choices=["street","crowd","wetlands","mile-zero","red-bluff","cedar-falls","grassriver-walk","keys-hammock"], default="street",
                         help="coastal views require a checkout containing the Coast Air routes")
     parser.add_argument("--capture", type=pathlib.Path, help="save the last frame as a PNG")
     parser.add_argument("--no-instancing", action="store_true")

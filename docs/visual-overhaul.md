@@ -116,3 +116,38 @@ python3 scripts/visual-benchmark.py --view red-bluff --capture /tmp/bluff.png
 python3 scripts/visual-benchmark.py --view red-bluff --no-instancing --capture /tmp/portable.png
 python3 scripts/visual-benchmark.py --view red-bluff --stationary
 ```
+
+## Street cast
+
+![Eight of the new residents in an in-engine costume check](visual-residents.webp)
+
+The [resident collection](../art/Bayline-residents.blend) brings the same
+Blender rig, animated eyelids and lips, and local shading to the background
+cast. The game uses detailed residents at conversational distance. The
+middle and far meshes keep the same proportions and colors. See the
+[Blender notes](../scripts/blender/README.md) for the build procedure.
+
+The crowd benchmark places two leads, 24 walkers and six cars on the same
+street. It uses the full 960 × 540 frame, a 30-frame warmup and twelve
+2 mm camera steps with the game clock held constant. The table compares
+`2ddcba1` with the new cast on the same desktop Chromium and SwiftShader.
+
+| Crowd metric | Previous cast | Blender residents |
+| --- | ---: | ---: |
+| Draw calls in the last frame | 65 | 65 |
+| Submitted triangles in the last frame | 258,316 | 198,868 |
+| Total buffer allocations, including scenery | 45,460,068 B | 44,651,284 B |
+| Mean absolute RGB channel change, 0–255 | 0.484 | 0.496 |
+| Channel changes over 12 | 1.191% | 1.230% |
+| Median draw and readback on SwiftShader | 1,263 ms | 1,254 ms |
+
+The geometry workload fell by 23% in this crowd. A close-up of one
+resident uses more geometry than before. The small timing difference is
+within run-to-run variation. These results do not establish a change in
+device frame rate. Detail at silhouettes slightly increased moving-frame
+variation. With the camera stationary all 12 frames matched exactly.
+
+```bash
+python3 scripts/visual-benchmark.py --view crowd --capture /tmp/crowd.png
+python3 scripts/visual-benchmark.py --view crowd --stationary
+```

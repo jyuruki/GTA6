@@ -11,7 +11,7 @@ def dress(model,narrow,low):
         arms(model,narrow,low,s)
 
 
-def torso(model,narrow,low):
+def torso(model,narrow,low,layers=None):
     part=model.part('Canvas • lining, waist and shoulders',33)
     n=10 if low else 24
     fit=.894 if narrow else 1.06
@@ -65,6 +65,9 @@ def torso(model,narrow,low):
         t=max(0,min(1,(y-rows[i-1][0])/(rows[i][0]-rows[i-1][0])))
         return (x,y,depth(rings[i-1])*(1-t)+depth(rings[i])*t+lift*sign)
 
+    if layers:
+        layers(model,narrow,cloth,rings)
+        return
     jacket=model.part('Outer layer • cuffs, storm flap, hardware',33,'jacket')
     def patch(points,color,lift=.005,back=False,part=jacket):
         center=[sum(c)/len(points) for c in zip(*points)]

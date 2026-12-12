@@ -1,3 +1,4 @@
+import {actorColor} from './human-appearance.js';
 import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 import {outfits,outfitFor} from './studio-actor.js';
 
@@ -6,10 +7,10 @@ import {outfits,outfitFor} from './studio-actor.js';
 export function portrait(canvas,person,angle){
   const mesh=actorGeometry(person,true),motion=actorMovement(person,1.3,mesh);
   const points=mesh.vertices.map(v=>articulatePoint(v,motion));
-  drawPreview(canvas,points,mesh.faces,angle,canvas.height/1.98,canvas.height*.97,.037);
+  drawPreview(canvas,points,mesh.faces,angle,canvas.height/1.98,canvas.height*.97,.037,mesh);
 }
 
-export function drawPreview(canvas,vertices,faces,angle,scale,base,pitch){
+export function drawPreview(canvas,vertices,faces,angle,scale,base,pitch,mesh=null){
   const ctx=canvas.getContext('2d'),width=canvas.width,height=canvas.height;
   const im=ctx.createImageData(width,height),zBuffer=new Float32Array(width*height).fill(Infinity);
   const s=Math.sin(angle),c=Math.cos(angle),sn=Math.sin(pitch),cs=Math.cos(pitch);
@@ -38,7 +39,7 @@ export function drawPreview(canvas,vertices,faces,angle,scale,base,pitch){
       const nx=by*dz-dy*bz,ny=bz*dx-dz*bx;
       const nl=Math.hypot(nx,ny,area);
       const lit=Math.sign(area)*(nx*.42+ny*.65+area*.63)/nl;
-      const rgb=shade(f.color,.67+.41*Math.max(0,lit)+.11*(1-Math.abs(area)/nl));
+      const rgb=shade(mesh?actorColor(mesh,f):f.color,.67+.41*Math.max(0,lit)+.11*(1-Math.abs(area)/nl));
       const xmin=Math.max(0,Math.ceil(Math.min(a[0],b[0],d[0]))),xmax=Math.min(width-1,Math.max(a[0],b[0],d[0]));
       const ymin=Math.max(0,Math.ceil(Math.min(a[1],b[1],d[1]))),ymax=Math.min(height-1,Math.max(a[1],b[1],d[1]));
       for(let y=ymin;y<=ymax;y++)for(let x=xmin;x<=xmax;x++){

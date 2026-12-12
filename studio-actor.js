@@ -1,3 +1,4 @@
+import residents from './studio-residents.js';
 import cast from './studio-actors.js';
 import {studioMesh} from './studio-mesh.js';
 
@@ -21,7 +22,7 @@ const normal=a=>{const r=Math.hypot(...a)||1;return a.map(v=>v/r)};
 
 // Offline skinning into the game's bind pose, once per cached garment/pose.
 // Stretch only along the limb when the actor reaches a prop socket.
-function limb(a,b,lo,hi){
+export function limb(a,b,lo,hi){
   const rest=sub(b,a),posed=sub(hi,lo),from=normal(rest),to=normal(posed),axis=cross(from,to);
   const c=dot(from,to),stretch=Math.hypot(...posed)/Math.hypot(...rest)-1;
   const flip=c<-.99999?normal(cross(from,Math.abs(from[0])<.85?[1,0,0]:[0,1,0])):null;
@@ -36,9 +37,9 @@ function limb(a,b,lo,hi){
     return lo.map((p,i)=>p+cols[0][i]*x+cols[1][i]*y+cols[2][i]*z);
   };
 }
-export function appendCast({p,key,detail,pose,base,depth,pivots,hands,vertices,faces}){
-  const narrow=key==='Mara',model=cast[key+(detail?'':'Lo')],look=outfitFor(p.outfit);
-  const colors={...model.palette,...look.colors};
+export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,vertices,faces,occlusion}){
+  const narrow=key?key==='Mara':costume.slim;
+  const look=key?outfitFor(p.outfit):costume;
   const fingers=pose==='fists'||pose==='armed'?'closed':'open';
   const change={
     0:([x,y,z])=>[x,y+base,z],
@@ -57,12 +58,28 @@ export function appendCast({p,key,detail,pose,base,depth,pivots,hands,vertices,f
     change[12+j]=limb(shoulder,elbow,pivots[12+j],pivots[16+j]);
     change[16+j]=limb(elbow,wrist,pivots[16+j],hands[j?'right':'left']);
   }
-  for(const part of studioMesh(model)){
-    if(part.variants!=='all'&&part.variants!==look.layer&&part.variants!==fingers)continue;
-    const {bone}=part;
-    if(p.headDestroyed&&(bone===32||bone===37||bone===38))continue;
-    const start=vertices.length,transform=change[bone];
-    for(const point of part.vertices)vertices.push([...transform(point),bone]);
-    for(const {slot,ids} of part.faces)faces.push({ids:ids.map(i=>start+i),color:colors[slot]||slot,bone});
+  function apply(model,fit=null){
+    const colors={...model.palette,...look.colors};
+    for(const part of studioMesh(model)){
+      const style=part.variants;
+      if(style!=='all'&&style!==fingers&&!(key?style===look.layer:costume.layers.includes(style)))continue;
+      const {bone}=part;
+      if(p.headDestroyed&&(bone===32||bone===37||bone===38))continue;
+      const start=vertices.length,transform=change[bone];
+      if(part.occlusion)for(let i=0;i<part.vertices.length;i++)occlusion[start+i]=part.occlusion[i];
+      for(const v of part.vertices)vertices.push([...transform(fit?fit(v):v),bone]);
+      for(const {slot,ids} of part.faces)faces.push({ids:ids.map(i=>start+i),color:colors[slot]||slot,bone});
+    }
   }
+  if(key)return apply(cast[key+(detail?'':'Lo')]);
+  const suffix=detail==='mid'?'Md':detail?'':'Lo';
+  apply(residents[costume.body+suffix]);
+  const head=residents[costume.face+suffix];
+  apply(head);
+  // Fit every cut and spectacle frame to the corresponding sculpt. All
+  // take the head transform, including when the rider is leaning forward.
+  const {width,height}=head.meta;
+  const fit=([x,y,z])=>[x*width,1.518+(y-1.518)*height,z];
+  apply(residents[costume.cut+suffix],fit);
+  if(detail&&costume.frame)apply(residents[costume.frame+suffix],fit);
 }

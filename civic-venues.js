@@ -89,7 +89,7 @@ function grocery(k,name,harbor){
   sign(0,3.13,-7.83,7.3,1.15,name,'FRUIT • BAKERY • PANTRY','#55775f');
   k.stripes(0,3.14,21.4,.14,'#7e9a75');
   k.solid(5.5,3.7,3.8,.95,1,'#698764');
-  actor(5.55,2.7,'#648674');
+  actor(5.55,2.7,harbor?'#518792':'#648674','talk',Math.PI,null,'cashier');
   g.box(5.5,1.03,3.7,3.94,.11,1.10,'#d7c7a8');
   g.box(4.55,1.103,3.7,1.45,.04,.78,'#444c4c');
   marketProp(g,'Checkout',5.7,1.09,3.72,Math.PI-.13,1.41);

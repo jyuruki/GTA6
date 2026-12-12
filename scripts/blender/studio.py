@@ -220,7 +220,22 @@ def pack(obj,deps,precision):
             for v in poly:
                 signed(buf,v-last)
                 last=v
-        return [obj['joint'],obj['variants'],keys,base64.b64encode(buf).decode()],len(ids),len(polys)
+        part=[obj['joint'],obj['variants'],keys,base64.b64encode(buf).decode()]
+        ao=mesh.attributes.get('Ambient visibility')
+        if ao:
+            # Quantized 4-bit shading costs one byte per two vertices.
+            levels=bytearray((len(ids)+1)//2)
+            for v in mesh.vertices:
+                pt=tuple(round(q*precision) for q in game(v.co))
+                i=ids.get(pt)
+                if i is None:
+                    continue
+                q=max(0,min(15,round((1-ao.data[v.index].value)*37.5)))
+                shift=(i&1)*4
+                levels[i//2]=(levels[i//2] & ~(15<<shift)) | q<<shift
+            if any(levels):
+                part.append(base64.b64encode(levels).decode())
+        return part,len(ids),len(polys)
     finally:
         evaluated.to_mesh_clear()
 

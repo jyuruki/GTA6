@@ -3,7 +3,7 @@
 const decoded=new WeakMap();
 export function studioMesh(source){
   if(decoded.has(source))return decoded.get(source);
-  const parts=source.parts.map(([bone,variants,colors,payload])=>{
+  const parts=source.parts.map(([bone,variants,colors,payload,ambient])=>{
     const data=atob(payload);
     let offset=0;
     function uint(){
@@ -27,7 +27,11 @@ export function studioMesh(source){
       for(let i=0;i<3+(kind&1);i++)ids.push(last+=delta());
       faces.push({ids,slot:colors[kind>>1]});
     }
-    return {bone,variants,vertices,faces};
+    if(!ambient)return {bone,variants,vertices,faces};
+    const bytes=atob(ambient),occlusion=new Uint8Array(count);
+    if(bytes.length!==Math.ceil(count/2))throw Error('Invalid vertex light data');
+    for(let i=0;i<count;i++)occlusion[i]=(bytes.charCodeAt(i>>>1)>>((i&1)*4))&15;
+    return {bone,variants,vertices,faces,occlusion};
   });
   decoded.set(source,parts);
   return parts;
