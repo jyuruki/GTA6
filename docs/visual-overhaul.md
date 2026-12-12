@@ -151,3 +151,40 @@ variation. With the camera stationary all 12 frames matched exactly.
 python3 scripts/visual-benchmark.py --view crowd --capture /tmp/crowd.png
 python3 scripts/visual-benchmark.py --view crowd --stationary
 ```
+
+## Sight lines through the city
+
+Only uninterrupted sections of the six building shells and four shop portals
+can hide scenery. The renderer checks the entire bounding box against one
+wall at a time. Open doors, storefront glass and rounded corners stay clear,
+as do clipping planes used to look through a roof. This check runs for the
+view camera only. A building outside the view can still cast a shadow.
+
+The shadow pass also binds the face and UV data when a WebGL driver keeps
+those attributes active. Reusing the preceding road buffer could otherwise
+cause WebGL to skip an entire batch of buildings.
+
+Run `python3 scripts/city-visibility.py --desktop` with Chromium, Python
+Playwright and a desktop OpenGL context. Each pass draws the same sequence
+twice per camera and samples the second frame. It compares RGBA hashes with
+the wall test off and on, checks WebGL errors at every frame and totals the
+submitted geometry across the sampled frames. The portrait case turns off
+hardware instancing to exercise the fallback.
+
+| Chromium on Mesa llvmpipe | Triangles before | Triangles after | Draw calls before | Draw calls after | Changed views |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 60 landscape views, 800 × 450 | 5,830,835 | 3,237,462 | 3,729 | 2,861 | 0 |
+| 60 portrait views, 360 × 628 | 3,074,571 | 1,942,285 | 2,925 | 1,981 | 0 |
+
+The 35,164,800 sampled pixels cover empty streets, shops, bridges, the
+waterfront and skylines under four lighting conditions. The baseline has
+the same corrected shadow bindings. The comparison measures rendering
+workload on a software driver. It does not measure phone frame rates.
+
+To investigate individual samples, add `--swiftshader --capture /tmp/city`.
+With Chromium 156 and SwiftShader, five of the same 120 views differed at
+19 pixels in total. One close window loses ten bright specks when geometry
+behind it is omitted. A diagnostic run with `--single-sample` found ten
+pixels across three views. The script returns a failure on **any** difference
+and saves the matching pair of PNGs if requested. These results leave
+driver-specific edge artifacts to check when changing the depth pass.

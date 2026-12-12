@@ -23,11 +23,14 @@ export function storefront(g,b,name,paint,band){
   }
   const at=(u,v)=>frontagePoint(b,u,v),front=d*.5;
   const inside={architecture(site){site.shop=b;g.architecture(site)}};
-  inside.architecture(buildingAt({...b,paint,band,h:5.18},'Arcade-'+style));
+  const portal=buildingAt({...b,paint,band,h:5.18},'Arcade-'+style);
+  inside.architecture(portal);
   // The full-width header ends at 5.18 m. The linked tier template starts
   // at 3.30 m, so its datum is 1.88 m above the sidewalk.
-  if(h>5.19)g.architecture(buildingAt({...b,baseY:baseY+1.88,h:h-1.88,paint,band},design,true));
-  else fixture(g,'Parapet',b,baseY+5.18,a,band,paint,w,.475,d);
+  if(h>5.19){
+    portal.upper=buildingAt({...b,baseY:baseY+1.88,h:h-1.88,paint,band},design,true);
+    g.architecture(portal.upper);
+  }else fixture(g,'Parapet',b,baseY+5.18,a,band,paint,w,.475,d);
   fixture(g,'Sign-'+name,at(0,front+.391),baseY+3.733,a,band,band,Math.min(w*.746,1.26+name.length*.679));
   for(const part of b.interior.furniture){
     const {u,v,w,h,d,kind}=part,p=at(u,v),y=baseY+.105;

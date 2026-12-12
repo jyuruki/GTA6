@@ -55,6 +55,11 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
   const shader=createProgram(gl,vertex,facadeUniforms+lightCode+shadowCode+facadeLight);
   const shadow=createProgram(gl,vertex,depthFrag);
   const batches=new Map(),instances=ext?gl.createBuffer():null;
+  // From the pavement the upper track surface is never visible. Remove
+  // those instances before traversing the permanent list in either pass.
+  const street=permanent.filter(s=>s.fitting!=='ties');
+  let deck=Infinity;
+  for(const s of permanent)if(s.fitting==='ties')deck=Math.min(deck,s.root[1]);
   let stream=new Float32Array(0);
   function upload(target,data){
     const b=gl.createBuffer();
@@ -78,9 +83,10 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
     function visit(sites){
       for(const s of sites){
         if(room&&s.shop!==room)continue;
-        const {root,r}=s,x=root[0],z=root[2];
+        const root=s.root,x=root[0],z=root[2],r=s.r;
+        if(s.fitting==='ties'&&(eye[1]<root[1]||Math.abs(x-eye[0])>94||Math.abs(z-eye[2])>94))continue;
         if(!volumeVisible(planes,x,s.mid,z,s.radius))continue;
-        if(hidden&&hidden(x-r,z-r,x+r,z+r,s.top))continue;
+        if(hidden&&hidden(x-r,z-r,x+r,z+r,s.top,s.bottom))continue;
         const level=buildingLevel(s,...eye);
         if(level===3)continue;
         group(s,level,false).sites.push(s);
@@ -88,7 +94,7 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
         if(s.n&&level<2){group(s,level,true).sites.push(s);count+=s.n;}
       }
     }
-    if(!room)visit(permanent);
+    if(!room)visit(eye[1]<deck?street:permanent);
     terrain?.forEach(({buildings})=>visit(buildings));
     if(!count)return 0;
     if(count*16>stream.length){
@@ -155,10 +161,11 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
       }
       gl.vertexAttribPointer(a.aPoint,4,gl.FLOAT,false,32,0);
       if(a.aColor!==undefined)gl.vertexAttribPointer(a.aColor,4,gl.UNSIGNED_BYTE,false,32,20);
-      if(!pass.depth){
-        gl.vertexAttribPointer(a.aFace,4,gl.BYTE,false,32,16);
-        gl.vertexAttribPointer(a.aUv,2,gl.FLOAT,false,32,24);
-      }
+      // Some WebGL drivers retain these attributes in the depth program.
+      // Bind every live input to this mesh, even in the shadow pass. Leaving
+      // a pointer on a smaller, previous road tile can reject the whole draw.
+      if(a.aFace!==undefined)gl.vertexAttribPointer(a.aFace,4,gl.BYTE,false,32,16);
+      if(a.aUv!==undefined)gl.vertexAttribPointer(a.aUv,2,gl.FLOAT,false,32,24);
       if(ext){
         gl.bindBuffer(gl.ARRAY_BUFFER,instances);
         for(let i=0;i<layout.length;i++){

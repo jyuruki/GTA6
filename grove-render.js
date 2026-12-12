@@ -150,7 +150,7 @@ export function createGrove(gl,{createProgram,bindProgram,volumeVisible,lightCod
         const x=root[0],y=root[1]+(bed?.81:5.1)*root[3],z=root[2];
         const d2=(x-eye[0])**2+(y-eye[1])**2+(z-eye[2])**2;
         if(bed&&d2>10816||!volumeVisible(planes,x,y,z,radius))continue;
-        if(hidden&&d2>13225&&hidden(x-radius,z-radius,x+radius,z+radius,y+radius))continue;
+        if(hidden&&d2>13225&&hidden(x-radius,z-radius,x+radius,z+radius,y+radius,y-radius))continue;
         const level=plantLevel(plant,Math.sqrt(d2));
         if(bed&&level===2)continue;
         const batch=batches.get(name+level)||add(name,level);

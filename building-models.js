@@ -50,12 +50,13 @@ export function buildingAt(b,design,open=false){
   const n=levels?Math.max(1,Math.round((h-floorY)/pitch)):0;
   const storey=n?(h-floorY)/n:0;
   // Fixed bands above the cornice or below the lintel do not stretch.
-  const bottom=baseY-(fitting==='portal'?1.26:.5);
-  const top=baseY+h+(design==='Meridian'?7.2:fitting&&design!=='Sidewalk'?.55:3.54);
-  const r=Math.hypot(w*.56,d*.71)+(design==='Sidewalk'||fitting==='plaque'?1.11:0);
+  const station=fitting==='station';
+  const bottom=baseY-(fitting==='portal'?1.26:station?.81:.5);
+  const top=baseY+h+(design==='Meridian'?7.2:fitting&&design!=='Sidewalk'?1:3.54);
+  const r=Math.hypot(w*.56,d*.71)+(design==='Sidewalk'||fitting==='plaque'?1.11:station?.68:0);
   const seed=(Math.round(x*.38+z*.63)%821+821)%821;
   const root=new Float32Array([x,baseY,z,h-height,Math.cos(a),Math.sin(a),w/width,d/depth,...rgb(paint),fitting==='portal'?-1:n,...rgb(band),seed]);
-  return {design,open,root,n,storey,r,top,fitting,mid:(bottom+top)/2,radius:Math.hypot(r,(top-bottom)/2)};
+  return {design,open,root,n,storey,r,top,bottom,eaves:baseY+h,fitting,mid:(bottom+top)/2,radius:Math.hypot(r,(top-bottom)/2)};
 }
 
 export function townBuilding(b){

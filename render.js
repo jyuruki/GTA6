@@ -32,6 +32,7 @@ import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
 import {createGrove} from './grove-render.js';
 import {enclosedShop} from './shop-visibility.js';
+import {wallVisibility} from './wall-visibility.js';
 import {createBuildings} from './building-render.js';
 import {createSceneryStream} from './state-scenery.js';
 import {createRoadPose} from './surface-pose.js';
@@ -1093,6 +1094,7 @@ export function createRenderer(canvas,buildWorld){
   stage.map.clear();
   const multi=gl.getExtension('WEBGL_multi_draw');
   const starts=new Int32Array(city.length),counts=new Int32Array(city.length);
+  const wallView=wallVisibility(stage.buildings);
   const blocks=createBuildings(gl,stage.buildings,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode,depthFrag});
   const grove=world.drawSceneryTile?createGrove(gl,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode}):null;
   const foliage=createSceneryStream(world,(x,z,lod)=>{
@@ -1300,8 +1302,11 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform2f(u.uBreeze,(f.time||0)*1.34,f.reducedMotion?0:1+Math.min(1,f.weather?.rain||0));
     gl.uniform1i(u.uStatic,1);
     if(movingMesh?.count)drawMesh(shader,movingMesh);
-    const hidden=markers&&!pass.room&&world.hiddenFrom?.(f.cam);
-    const obscured=chunk=>hidden&&hidden(chunk.min[0],chunk.min[2],chunk.max[0],chunk.max[2],chunk.max[1]);
+    const ridge=markers&&!pass.room&&world.hiddenFrom?.(f.cam);
+    const wall=markers&&!pass.room&&wallView(f.cam,foliage,pass.aspect);
+    const hidden=!ridge?wall:!wall?ridge:
+      (x,z,r,t,h,b)=>wall(x,z,r,t,h,b)||ridge(x,z,r,t,h);
+    const obscured=chunk=>hidden&&hidden(chunk.min[0],chunk.min[2],chunk.max[0],chunk.max[2],chunk.max[1],chunk.min[1]);
     let visible=0;
     if(!pass.room)for(const chunk of city){
       if(!markers&&(chunk.ocean||chunk.paint))continue;
@@ -1627,7 +1632,7 @@ export function createRenderer(canvas,buildWorld){
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadowSize,shadowSize);gl.uniform1f(u.uShadows,shadows?1:0);
     const room=enclosedShop(world,cam,planes,foliage,aspect);
     drawObjects(street,planes,f,eye,true,background,
-      {view:relative,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY,room});
+      {view:relative,aspect,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY,room});
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
       const sea=world.waterHeightAt?.(a.x,a.z)??-.62;
