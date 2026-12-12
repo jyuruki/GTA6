@@ -15,25 +15,40 @@ const mammals={
   coyote:[.61,.196,.55,.249,.15,.55,.135,'#b29b78','#d6bea0','#6b5c4a']
 };
 function leg(m,kind,s,r,p,col,detail){
-  const [hipH,HW,BL]=p,hoof=kind==='whiteTailedDeer'||kind==='wildBoar',jump=kind==='marshRabbit'||kind==='easternGraySquirrel';
-  const x=s*HW*.63,z=r*BL*(r>0?.63:.64),start=[x,hipH*.89,z],thickness=HW*(kind==='floridaBlackBear'?.39:hoof?.25:.28);
-  const b=m.joint(start,(t,a)=>{const phase=jump?r>0?0:1.8:s*r>0?0:Math.PI;
-    const u=stepTime(t,a)*(jump?5.6:3.35)+phase;
-    return [stride(a)*(.32*Math.sin(u)),0,0];});
-  const bend=hipH*(r<0?-.18:.07),knee=[x,hipH*(jump&&r<0?.38:.48),z+bend],heel=[x,hipH*.135,z+(r<0?-.027:.01)];
-  const foot=m.joint(knee,(t,a)=>[.23*stride(a)*Math.max(0,Math.cos(stepTime(t,a)*(jump?5.6:3.35)+(s*r>0?0:Math.PI))),0,0],b);
-  if(detail)m.limb(start,knee,thickness,thickness*.65,col,b);
-  else m.limb(start,knee,thickness,thickness*.69,col,b,3);
-  m.limb(knee,heel,thickness*.67,thickness*.48,col,foot);
+  const [hipH,HW,BL]=p,hoof=kind==='whiteTailedDeer'||kind==='wildBoar',jump=kind==='easternGraySquirrel';
+  const x=s*HW*.58,z=r*BL*(r>0?.54:.56),start=[x,hipH*.94,z],thickness=HW*(kind==='floridaBlackBear'?.39:hoof?.25:.28);
+  // The front and rear legs on each side have offset stances. Keep each
+  // pair together for bounding squirrels, and fold on the return stroke.
+  const phase=jump?(r>0?0:1.8):(s*r>0?0:Math.PI)+(r<0?.36:0);
+  const cycle=(t,a)=>stepTime(t,a)*(jump?5.6:3.35)+phase;
+  const flex=(t,a)=>Math.max(0,-Math.cos(cycle(t,a)))**2*stride(a);
+  const b=m.joint(start,(t,a)=>[stride(a)*.32*Math.sin(cycle(t,a))-r*.18*flex(t,a),0,0]);
+  const bend=hipH*(r<0?-.16:.06),knee=[x,hipH*(jump&&r<0?.38:.48),z+bend],heel=[x,hipH*.135,z+(r<0?-.027:.01)];
+  const foot=m.joint(knee,(t,a)=>[r*.52*flex(t,a),0,0],b);
+  if(detail){
+    // The top section sits inside the rib cage. A muscular upper leg
+    // tapers into the knee and overlaps the pivot of the lower leg.
+    const ring=(y,z,w,d)=>Array.from({length:5},(_,i)=>
+      [x+w*Math.cos(tau*i/5),y,z+d*Math.sin(tau*i/5)]);
+    m.loft([ring(hipH*1.08,z,HW*.29,HW*.31),
+      ring(hipH*.80,z+bend*.21,HW*(r<0?.46:.4),HW*(r<0?.54:.46)),
+      ring(knee[1]-thickness*.36,knee[2],thickness*.67,thickness*.7)],col,b,false);
+  }else m.limb([x,hipH,z],knee,thickness*1.35,thickness*.69,col,b,3);
+  m.limb([x,knee[1]+thickness*.65,knee[2]],heel,thickness*.67,thickness*.48,col,foot);
   if(detail||hoof){
     const length=hoof?.08:jump?.11:.06;
-    m.limb(heel,[x,.028,z+length],thickness*.50,thickness*.60,hoof?'#45403a':col,foot,5);}
+    const toe=m.joint(heel,(t,a)=>[-.19*stride(a)*Math.sin(cycle(t,a))-.22*flex(t,a),0,0],foot);
+    m.limb([x,heel[1]+thickness*.16,heel[2]],[x,Math.min(.028,hipH*.08),z+length],
+      thickness*.50,thickness*.60,hoof?'#45403a':col,toe,5);
+  }
 }
 function tail(m,points,radii,shade,rate,banded=false){
   const base=m.joint(points[0],(t,a)=>[-.09+.095*Math.sin(t*.7),(.11+.065*stride(a))*Math.sin(t*rate),0]);
+  let joint=base;
   for(let i=0;i<points.length-1;i++){
-    const joint=i>1?m.joint(points[i],t=>[.04*Math.sin(t),.14*Math.sin(t*rate-i*.35),0],base):base;
-    m.limb(points[i],points[i+1],radii[i],radii[i+1],banded&&i%2?'#514a42':shade,joint);}
+    if(i>0)joint=m.joint(points[i],t=>[.045*Math.sin(t-i*.36),.10*Math.sin(t*rate-i*.56),0],joint);
+    m.limb(points[i],points[i+1],radii[i],radii[i+1],banded&&i%2?'#514a42':shade,joint);
+  }
 }
 function mammal(m,kind){
   const p=mammals[kind],[H,W,L,neck,head,z,snout,fur,pale,dark]=p,detail=m.detail;
@@ -122,12 +137,18 @@ function reptile(m,kind){
   if(snake){
     const col='#87755c',points=[];
     for(let j=0;j<12;j++)points.push([Math.sin(j*.70)*.112,.045+(j===0?.032:0),.68-j*.113]);
+    let bone=-1;
     for(let j=1;j<points.length;j++){
-      const bone=m.joint(points[j-1],(t,a)=>[0,.22*Math.sin(t*(a.behavior==='walk'?3.2:1.1)-j*.43),0]);
+      bone=m.joint(points[j-1],(t,a)=>{
+        const phase=t*1.1+stepTime(t,a)*2.1-j*.64;
+        // Subtract the parent's yaw so the wave propagates without
+        // accumulating into an ever tighter spiral.
+        return [0,.28*(Math.sin(phase)-(j===1?0:Math.sin(phase+.64))),0];
+      },bone);
       const r=.022+.032*Math.sin(j*Math.PI/12);m.limb(points[j-1],points[j],r,r*.97,col,bone,5);
       if(j<10){const [x,y,z]=points[j];m.poly([[x,y+r+.0005,z-.062],[x-r*.71,y+r*.9,z],[x,y+r+.001,z+.047],[x+r*.7,y+r*.9,z]],'#4c4539',bone);}}
     m.ell(0,.082,.707,.056,.033,.113,col);eyes(m,.043,.098,.73,.009);
-    for(let j=0;j<4;j++)m.ell(points[11][0],.046,points[11][2]-.016*j,.016-.002*j,.016-.002*j,.018,'#b6aa85',-1,4);return;
+    for(let j=0;j<4;j++)m.ell(points[11][0],.046,points[11][2]-.016*j,.016-.002*j,.016-.002*j,.018,'#b6aa85',bone,4);return;
   }
   if(frog){
     const W=kind==='pigFrog'?.08:.052,col=kind==='pigFrog'?'#788353':'#9aa56a';

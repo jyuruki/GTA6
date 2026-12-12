@@ -466,7 +466,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
      if(mat===3){
       const a=sampleTile(tx+waterTime,tz+waterTime,2)-128;
       const b=sampleTile(tx*.5-waterTime,tz*.5,2)-128;
-      offset=(a*.13+b*.10+Math.max(0,a+b-115)*.39)*(1-seaDepth);
+      const ripple=nearTexture>0?(sampleTile(tx*1.42+waterTime,tz*3.8-waterTime,2)-128)*nearTexture:0;
+      offset=(a*.12+b*.10+ripple*.095+Math.max(0,ripple+a*.4+b*.26-97)*.38)*(1-seaDepth);
      }else if(mat===8)offset=(sampleTile(tx,tz,0)-128)*.16*nearTexture;
      else if(mat===9||mat===16)offset=(sampleTile(tx,tz,1)-128)*.16*nearTexture;
      else if(mat===17)offset=((sampleTile(tx,tz,0)-128)*.048-(12*Math.max(0,1-Math.min(Math.abs(tx-22*Math.round(tx/22)),Math.abs(tz-22*Math.round(tz/22))))))*nearTexture;

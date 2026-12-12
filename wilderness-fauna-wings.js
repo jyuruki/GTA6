@@ -20,19 +20,63 @@ const flyers={
   redCockadedWoodpecker:['#514e49','#403d37','#ded7c6','#6a6759',.45,.175,.12]
 };
 const flying=a=>a.airborne===true||a.airborne!==false&&['fly','soar','flee','glide','takeoff'].includes(a.behavior);
-function wings(m,s,span,body,primary,under,length,mode){
+const airborne=a=>{
+  if(!flying(a))return 0;
+  // Waders unfold while lifting out of the shallows, then fold on landing.
+  if(!Number.isFinite(a.flight)||!waders[a.species])return 1;
+  const t=Math.max(0,Math.min(1,(a.flight-.15)/.56));
+  return t*t*(3-2*t);
+};
+function wings(m,span,body,primary,under,length,mode){
+  const rate=span>1.5?3.5:6.8;
   for(const side of [-1,1]){
-    const joint=m.joint([side*body*.46,0,length*.11],(t,a)=>{
-      if(!flying(a))return [0,side*1.12,side*(-.27+.04*Math.sin(t))];
-      const beat=a.behavior==='soar'?.10:1.06;return [.02,side*(.10+.075*Math.cos(t*6)),side*(.10+beat*.65*Math.sin(t*(span>1.5?3.5:6.8)))];});
     const p=(x,y,z)=>[side*x,y,z];
-    const shoulder=p(body*.42,.035,length*.23),wrist=p(span*.30,.083,length*.13),tip=p(span*.5,-.015,-length*.40),rear=p(span*.24,.001,-length*.53),root=p(body*.51,-.01,-length*.27);
-    m.poly([shoulder,wrist,rear,root],primary,joint);m.poly([wrist,tip,rear],under,joint);
-    if(m.detail){
-      for(let k=0;k<5;k++){const t=k/5,x=span*(.30+.19*t),z=length*(.10-.43*t);
-        m.poly([p(x,.052,z),p(x+span*.055,.015,z-.08),p(x+span*(mode==='raptor'?.082:.045),-.026,z-length*(.42-.04*k))],under,joint);}
-      m.poly([p(body*.55,.051,.01),p(span*.27,.086,length*.15),p(span*.25,.046,-length*.19)],primary,joint);
+    const shoulder=p(body*.46,.035,length*.11);
+    const joint=m.joint(shoulder,(t,a)=>{
+      const f=airborne(a),stroke=t*rate;
+      const beat=a.behavior==='soar'||a.behavior==='glide'?.09:.68;
+      const fold=-.22+.027*Math.sin(t);
+      return [.02*f,side*(1.08+f*(-.99+.082*Math.cos(stroke))),
+        side*(fold+f*(.14+beat*Math.sin(stroke)-fold))];
+    });
+    // The wrist follows the shoulder with a delay. The primaries sweep
+    // back on recovery and flatten to carry weight on the downstroke.
+    const wrist=p(span*.276,body*.40,-length*.11);
+    const tipJoint=m.joint(wrist,(t,a)=>{
+      const f=airborne(a),stroke=t*rate;
+      const beat=a.behavior==='soar'||a.behavior==='glide'?.04:.30;
+      const recovery=.5+.5*Math.cos(stroke-.4);
+      return [f*beat*recovery,side*(.65*(1-f)+beat*recovery*f),
+        side*(.18*(1-f)+f*(beat*Math.sin(stroke-1.65)-.055))];
+    },joint);
+    const front=p(span*.28,body*.42,length*.17),rear=p(span*.28,body*.36,-length*.45);
+    const root=p(body*.44,0,-length*.42),ridge=p(span*.157,body*.44,length*.02);
+    const lead=p(body*.44,body*.25,length*.24);
+    m.poly([lead,front,ridge],primary,joint);
+    m.poly([front,rear,ridge],primary,joint);
+    m.poly([rear,root,ridge],under,joint);
+    m.poly([root,lead,ridge],primary,joint);
+    const tip=p(span*.485,body*.17,-length*.34),fold=p(span*.39,body*.23,-length*.54);
+    m.poly([front,tip,fold,rear],under,tipJoint);
+    if(!m.detail)continue;
+    // A scalloped trailing edge and splayed outer flight feathers.
+    for(let k=0;k<7;k++){
+      const u=k/7,v=(k+1)/7;
+      const at=(q,edge)=>p(body*.47*(1-q)+span*.268*q,body*(.10+.30*q-.08*edge),
+        -length*(.21+edge*(.34+.035*Math.sin(q*3.14))));
+      m.poly([at(u,0),at(v,0),at(v,.86),at((u+v)*.5,1),at(u,.84)],under,joint);
     }
+    for(let k=0;k<7;k++){
+      const u=k/6,spread=mode==='raptor'?.12:.055;
+      const x=span*(.281+.131*u),z=length*(.13-.29*u);
+      const outer=span*(.346+.145*u+spread*Math.sin(u*2.42)),rearZ=-length*(.71-.39*u);
+      const y=body*(.34-.16*u);
+      m.poly([p(x,y,z),p(x+.026*span,y,z-.034*length),
+        p(outer+.013*span,y*.54,rearZ+.06*length),p(outer,y*.50,rearZ),
+        p(outer-.02*span,y*.61,rearZ+.07*length)],under,tipJoint);
+    }
+    m.poly([p(body*.59,body*.38,length*.1),p(span*.267,body*.48,length*.145),
+      p(span*.25,body*.42,-length*.158),p(body*.58,body*.35,-length*.23)],primary,joint);
   }
 }
 function wader(m,id){
@@ -41,10 +85,10 @@ function wader(m,id){
   m.ell(0,bodyY,0,pel?.225:W*2.02,pel?.205:W*1.80,L,c);
   // Feathered wings are authored around y=0; lift their bind vertices to the shoulder.
   const start=m.verts.length,bones=m.joints.length;
-  wings(m,1,L*2.98,L*.44,wing,id==='whiteIbis'?'#343c3c':wing,L,'wader');
+  wings(m,L*2.98,L*.44,wing,id==='whiteIbis'?'#343c3c':wing,L,'wader');
   for(let j=start;j<m.verts.length;j++)m.verts[j].p[1]+=bodyY;
   for(let j=bones;j<m.joints.length;j++)m.joints[j].o[1]+=bodyY;
-  const joint=m.joint([0,bodyY,L*.60],(t,a)=>[flying(a)?-.24:a.behavior==='forage'?.24+.26*Math.sin(t*1.3):.07*Math.sin(t*.66),.14*Math.sin(t*.8),0]);
+  const joint=m.joint([0,bodyY,L*.60],(t,a)=>[-.24*airborne(a)+(1-airborne(a))*(a.behavior==='forage'?.24+.26*Math.sin(t*1.3):.07*Math.sin(t*.66)),.14*Math.sin(t*.8),0]);
   const stem=[0,bodyY+.035,L*.51],elbow=[0,bodyY+N*.50,L*.81],back=[0,bodyY+N*.77,L*.57],top=[0,bodyY+N,L*.85];
   m.limb(stem,elbow,W*1.10,W*.83,c,joint);m.limb(elbow,back,W*.82,W*.63,c,joint);m.limb(back,top,W*.66,W*.66,c,joint);
   m.ell(0,top[1],top[2]+.025,W*1.05,W*.98,W*1.56,id==='woodStork'?'#6a6a61':c,joint);
@@ -58,7 +102,7 @@ function wader(m,id){
   if(id==='greatBlueHeron'){m.poly([[0,by+.07,bz-.02],[0,by+.11,bz-.28],[.02,by+.035,bz-.10]],'#3b4851',joint);}
   eyes(m,W,by+.025,bz,W*.17,joint);
   for(const side of [-1,1]){
-    const x=side*W*.61,hip=[x,H,0],b=m.joint(hip,(t,a)=>[flying(a)?1.05:(a.behavior==='walk'?.24:.035)*Math.sin(2.4*t+side*1.57),0,0]);
+    const x=side*W*.61,hip=[x,H,0],b=m.joint(hip,(t,a)=>[1.19*airborne(a)+(1-airborne(a))*(a.behavior==='walk'?.24:.035)*Math.sin(2.4*t+side*1.57),0,0]);
     m.limb(hip,[x,H*.51,-.04],W*.23,W*.18,leg,b,4);m.limb([x,H*.51,-.04],[x,.03,.02],W*.18,W*.14,leg,b,4);
     if(m.detail)for(const dx of [-.05,0,.05])m.limb([x,.025,.02],[x+dx,.017,.11+(dx===0?.04:0)],W*.12,.003,leg,b,3);
   }
@@ -68,12 +112,39 @@ function raptor(m,id){
   m.ell(0,0,0,H*.59,H*.69,L,back);
   const b=m.joint([0,.04,L*.43],(t,a)=>[.05*Math.sin(t+.4),.20*Math.sin(t*(owl?.43:.74)),0]);
   m.ell(0,H*.49,L*.70,H*(owl?.67:.44),H*(owl?.65:.47),H*.58,head,b);
-  m.limb([0,H*.40,L*.84],[0,H*.33,L+(id==='beltedKingfisher'?.24:.11)],H*.18,.009,bill,b);
-  eyes(m,H*(owl?.51:.40),H*.53,L*.77,H*.065,b);
+  if(m.detail&&(id==='baldEagle'||id==='osprey')){
+    // A hooked bill with a darker lower mandible. The eyes look forward
+    // and outward so their entire silhouette stays on the rounded head.
+    const hook=[0,H*.47,L*1.20];
+    m.limb([0,H*.45,L*.929],hook,H*.169,H*.079,bill,b,7);
+    m.limb(hook,[0,H*.295,L*1.245],H*.079,H*.018,bill,b,7);
+    m.limb([0,H*.326,L*.93],[0,H*.33,L*1.20],H*.080,H*.028,'#967442',b,5);
+    for(const side of [-1,1]){
+      const eye=(dx,dy,lift)=>[side*H*(.32+.58*dx+lift*.65),H*(.577+dy),L*.926+H*(-.68*dx+lift*.64)];
+      const socket=eye(.0,0,-.012);
+      m.ell(...socket,H*.084,H*.079,H*.078,'#332c24',b,6);
+      for(const [r,lift,color] of [[.055,.068,'#dfac50'],[.035,.081,'#231f1c']]){
+        m.poly(Array.from({length:8},(_,i)=>eye(r*Math.cos(i*tau/8),r*Math.sin(i*tau/8),lift)),color,b);
+      }
+      m.poly([eye(-.04,.021,.088),eye(-.015,.042,.088),eye(-.026,.008,.088)],'#e7dbc0',b);
+      m.poly([eye(-.113,.042,.009),eye(.078,.118,.0),eye(.157,.086,-.012),eye(.026,.061,.069)],head,b);
+    }
+  }else{
+    m.limb([0,H*.40,L*.84],[0,H*.33,L+(id==='beltedKingfisher'?.24:.11)],H*.18,.009,bill,b);
+    eyes(m,H*(owl?.51:.40),H*.53,L*.77,H*.065,b);
+  }
   if(owl&&m.detail)for(const s of [-1,1]){m.ell(s*H*.25,H*.51,L*.92,H*.18,H*.23,.023,'#c2b294',b,5);m.ell(s*H*.25,H*.56,L*.948,.025,.029,.012,'#28251e',b,4);}
   const t=L*(jay?1.93:1.58),tone=id==='baldEagle'?'#d8d6c1':wing;
-  m.poly([[-H*.35,-.03,-L*.51],[H*.35,-.03,-L*.51],[H*.52,-.047,-t],[-H*.52,-.047,-t]],tone);
-  wings(m,id,span,H*.86,back,wing,L,id==='osprey'||id==='baldEagle'||id==='turkeyVulture'?'raptor':'passerine');
+  const tail=m.joint([0,-.03,-L*.51],(t,a)=>[.076*Math.sin(t*1.83),-(a.roll||0)*.31,.036*Math.cos(t*1.5)]);
+  const fan=m.detail?7:1;
+  for(let i=0;i<fan;i++){
+    const at=(j,tip)=>{
+      const r=j*2/fan-1;
+      return [H*r*(tip?.62:.35),-.03-(tip?.017:0),tip?-t+L*.11*Math.abs(r):-L*.51];
+    };
+    m.poly([at(i,0),at(i+1,0),at(i+1,1),at(i+.5,1),at(i,1)],tone,tail);
+  }
+  wings(m,span,H*.86,back,wing,L,id==='osprey'||id==='baldEagle'||id==='turkeyVulture'?'raptor':'passerine');
   if(id==='osprey'||id==='beltedKingfisher'||id==='barredOwl'||id==='redCockadedWoodpecker')m.ell(0,-H*.26,L*.2,H*.47,H*.35,L*.59,'#d8cfb4',-1,5);
   if((id==='redCockadedWoodpecker'||id==='barredOwl')&&m.detail)for(const s of [-1,1])for(let k=0;k<3;k++){
     const z=(-.4+k*.24)*L;m.poly([[s*H*.48,-.02,z],[s*H*.47,.006,z+.037],[s*H*.36,-H*.32,z+.051]],'#c7bfa7');}

@@ -18,7 +18,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 # Use a fresh page and the public renderer API. A stationary clock isolates
 # camera movement from weather, traffic, and day/night transitions.
-MEASURE = """async disableMultiDraw => {
+MEASURE = """async ([disableMultiDraw,stationary]) => {
   const {createRenderer} = await import('/render.js');
   const {buildStateWorld} = await import('/state-world.js');
   const canvas = document.createElement('canvas');
@@ -54,42 +54,53 @@ MEASURE = """async disableMultiDraw => {
   const initialBufferBytes = bytes;
   const {x,z,a} = renderer.world.spawn;
   const y = renderer.world.heightAt(x,z), co = Math.cos(a), si = Math.sin(a);
-  const samples = [], pixels = new Uint8Array(200*132*4);
-  let previous, totalChange=0, largeChanges=0, channels=0;
+  const box = stationary ? [0,0,960,540] : [380,113,200,132];
+  const samples = [], pixels = new Uint8Array(box[2]*box[3]*4);
+  let previous, totalChange=0, largeChanges=0, channels=0, maxChange=0;
+  // Feed a steady 60 Hz clock during the hold so the diagnostic readback
+  // itself cannot trip the game's automatic resolution scaling.
+  const now = performance.now.bind(performance);
+  let tick=0;
+  if (stationary) performance.now=()=>tick;
   try {
-    for (let i=0;i<12;i++) {
-      const dx=i*.002;
+    // At two new tiles per frame the radius-four stream needs 25 frames.
+    for (let i=stationary?-30:0;i<12;i++) {
+      const dx=stationary?0:i*.002;
+      tick+=1000/60;
       const cam = {
         x:x+dx*co-4*si,y:y+1.5,z:z+dx*si+4*co,
         tx:x+dx*co+7*si,ty:y+1,tz:z+dx*si-7*co,fov:54
       };
       calls=triangles=0;
-      const start=performance.now();
+      const start=now();
       renderer.draw({cam,time:2.2,day:.51,people:[],cars:[]});
       if (canvas.width!==960 || canvas.height!==540) throw Error('Resolution changed');
-      // WebGL has its origin at bottom left. Sample the same asphalt patch
-      // every frame, including a small part of a lane stripe.
-      gl.readPixels(380,113,200,132,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      if (i<0) continue;
+      // WebGL has its origin at bottom left. Sample the whole stationary
+      // view or the same moving asphalt patch with a strip of lane paint.
+      gl.readPixels(...box,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       const error=gl.getError();
       if (error) throw Error('WebGL error '+error);
-      if (i>=3) samples.push(performance.now()-start);
+      if (i>=3) samples.push(now()-start);
       if (previous) {
         for (let j=0;j<pixels.length;j++) {
           if (j%4===3) continue;
           const delta=Math.abs(pixels[j]-previous[j]);
           totalChange+=delta;
+          if (delta>maxChange) maxChange=delta;
           if (delta>12) largeChanges++;
           channels++;
         }
       }
       previous=pixels.slice();
     }
-    if (!calls || !triangles || !totalChange) throw Error('No visible motion');
+    if (!calls || !triangles || (!stationary && !totalChange)) throw Error('No visible motion');
     samples.sort((a,b)=>a-b);
-    return {initialBufferBytes, finalDrawCalls:calls, finalTriangles:triangles,
-      meanChannelChange:totalChange/channels, fractionOver12:largeChanges/channels,
+    return {stationary, initialBufferBytes, finalDrawCalls:calls, finalTriangles:triangles,
+      meanChannelChange:totalChange/channels, fractionOver12:largeChanges/channels, maxChange,
       medianDrawAndReadbackMs:samples[4]};
   } finally {
+    if (stationary) delete performance.now;
     renderer.dispose();
   }
 }"""
@@ -100,6 +111,8 @@ def main():
     parser.add_argument("checkout", type=pathlib.Path, nargs="?",
                         default=pathlib.Path(__file__).resolve().parents[1])
     parser.add_argument("--no-multi-draw", action="store_true")
+    parser.add_argument("--stationary", action="store_true",
+                        help="compare full frames after 30 frames of scenery loading")
     parser.add_argument("--chromium", default=shutil.which("chromium"))
     args = parser.parse_args()
     handler = functools.partial(QuietHandler, directory=str(args.checkout.resolve()))
@@ -111,7 +124,8 @@ def main():
                                              args=["--enable-unsafe-swiftshader"])
                 page = browser.new_page(viewport={"width": 960, "height": 540})
                 page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
-                print(json.dumps(page.evaluate(MEASURE, args.no_multi_draw), indent=2))
+                options = [args.no_multi_draw, args.stationary]
+                print(json.dumps(page.evaluate(MEASURE, options), indent=2))
                 browser.close()
         finally:
             server.shutdown()

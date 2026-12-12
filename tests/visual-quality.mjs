@@ -144,3 +144,35 @@ test('seated legs clear the vehicle underside and match the start of an exit',as
     }
   }
 });
+
+test('near wildlife lighting follows the articulated surface in all 48 rigs',async()=>{
+  const {animalTriangles,faunaSpecies}=await import('../wilderness-fauna.js');
+  for(const {id} of faunaSpecies){
+    const p={species:id,x:2,y:3,z:-1,a:.6,pitch:.2,roll:.03,behavior:'walk'};
+    const flat=[],smooth=[];
+    animalTriangles(p,1,0,(a,b,c)=>flat.push(...a,...b,...c));
+    animalTriangles(p,1,0,(a,b,c,col,material,normals)=>{
+      smooth.push(...a,...b,...c);
+      for(const n of normals)assert.ok(Math.abs(1-Math.hypot(...n))<1e-6,id);
+    },true);
+    assert.deepEqual(smooth,flat,id);
+  }
+});
+
+test('a wader unfolds its wings through takeoff without a geometry jump',async()=>{
+  const {animalTriangles}=await import('../wilderness-fauna.js');
+  const bird={species:'greatBlueHeron',x:0,y:0,z:0,a:0,behavior:'flee'};
+  function frame(flight){
+    const xs=[];
+    animalTriangles({...bird,flight,airborne:flight>.15},.2,0,(a,b,c)=>xs.push(a[0],b[0],c[0]));
+    return xs;
+  }
+  const start=frame(.15),end=frame(.8);
+  assert.ok(Math.max(...end)>1.4*Math.max(...start));
+  let previous=start;
+  for(let step=1;step<=65;step++){
+    const next=frame(.15+step*.01);
+    assert.ok(next.every((n,i)=>Math.abs(n-previous[i])<.04));
+    previous=next;
+  }
+});

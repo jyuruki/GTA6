@@ -367,15 +367,25 @@ void main(){
    vec2 drift=vec2(.016,-.009)*uTime;
    float swell=texture2D(uSurface,w*.036+drift*.28).b-.5;
    float cap=texture2D(uSurface,w*.096-drift).b-.5;
-   vec3 wn=normalize(vec3(.22*swell+.16*cap,1.,.14*swell-.21*cap));
+   // Crosswind chop has a shorter period and smaller amplitude than
+   // the long swell. The last band fades before it can shimmer at sea.
+   vec2 wind=vec2(.87*w.x-.49*w.y,.49*w.x+.87*w.y);
+   float nearSea=1.-smoothstep(22.,92.,dist);
+   vec2 chop=texture2D(uSurface,wind*vec2(.20,.49)+vec2(.12*cap,.07*swell)+vec2(drift.x,-drift.y*2.1),.35).gb-.5;
+   chop*=nearSea*(1.+uWeather.y*.38);
+   vec3 wn=normalize(vec3(.20*swell+.12*cap+.21*chop.x,1.,.10*swell-.19*cap+.23*chop.y));
    float fres=pow(1.-clamp(dot(-ray,wn),0.,1.),3.);
-   vec3 base=mix(vColor*.59,vec3(.035,.38,.46),.35)*(.46+.56*uLight);
+   vec3 base=mix(vColor*.57,vec3(.014,.389,.466),.55)*(.46+.56*uLight);
    vec3 refl=reflect(ray,wn);
-   c=mix(base,mix(horizon(),zenith(),max(0.,refl.y)),.075+fres*.80);
-   float sparkle=pow(max(0.,dot(refl,uSun)),mix(165.,28.,fres));
-   sparkle*=1.-smoothstep(105.,450.,dist)*.79;
-   c+=sparkle*mix(vec3(1.,.95,.79),vec3(1.,.61,.31),uDusk)*uLight;
-   c+=vec3(.13,.17,.16)*smoothstep(.40,.57,swell+cap)*(1.-smoothstep(80.,340.,dist));
+   vec3 sky=mix(horizon(),zenith(),clamp(refl.y*1.8,0.,1.));
+   c=mix(base,sky,.11+fres*.76);
+   c*=1.+.19*chop.y+.085*cap;
+   float glint=clamp(dot(refl,uSun),0.,1.);
+   float sparkle=pow(glint,mix(210.,50.,fres));
+   sparkle*=1.-smoothstep(105.,450.,dist)*.87;
+   c+=(sparkle+.33*pow(glint,450.))*mix(vec3(1.,.95,.79),vec3(1.,.61,.31),uDusk)*uLight*(1.-uWeather.x*.92);
+   float crest=smoothstep(.34,.56,.41*cap+.29*swell+.81*chop.y);
+   c+=vec3(.16,.19,.17)*crest*nearSea*uLight;
  }else{
    float vis=dist<95.?mix(shadow(n),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
    vec3 sunColor=mix(vec3(1.0,.976,.905),vec3(1.,.785,.63),uDusk);
@@ -608,7 +618,11 @@ void main(){
  float edge=max(0.,1.-dot(vUv,vUv));
  float alpha=vKind>1.5?edge*edge:vKind>.5?edge:sqrt(edge)*(.72-.25*vUv.y);
  vec3 color=vTint.rgb;
- if(vKind>2.5){
+ if(vKind<-.5){
+   // A narrow, broken crest surrounds a swimmer at the waterline.
+   float radius=length(vUv)+.026*sin(vUv.x*19.+vUv.y*13.);
+   alpha=(1.-smoothstep(.01,.08,abs(radius-.82)))*(.64+.36*sin(vUv.x*31.-vUv.y*19.));
+ }else if(vKind>2.5){
    float r=length(vUv),curl=sin(vUv.x*13.+sin(vUv.y*9.))*sin(vUv.y*11.-vUv.x*3.);
    alpha=1.-smoothstep(.48,.98,r+curl*.075);
    float core=1.-smoothstep(.08,.83,r+curl*.12);
@@ -1363,13 +1377,14 @@ export function createRenderer(canvas,buildWorld){
   function prepareMovingGeometry(frame,eye,planes){
     if(movingMesh)movingMesh.count=0;
     let n=0;
-    function triangle(a,b,c,color,material=0){
+    function triangle(a,b,c,color,material=0,cornerNormals){
       if(n+30>movingVertices.length){
         const next=new Float32Array(Math.max(30*256,movingVertices.length*2));next.set(movingVertices);movingVertices=next;
       }
-      const normal=unit(cross(sub(b,a),sub(c,a))),tint=rgb(color);
+      const normal=cornerNormals?null:unit(cross(sub(b,a),sub(c,a))),tint=rgb(color);
+      let corner=0;
       for(const point of [a,b,c]){
-        movingVertices.set(point,n);movingVertices.set(normal,n+3);movingVertices.set(tint,n+6);movingVertices[n+9]=material;n+=10;
+        movingVertices.set(point,n);movingVertices.set(normal||cornerNormals[corner++],n+3);movingVertices.set(tint,n+6);movingVertices[n+9]=material;n+=10;
       }
     }
     world.roadProps?.drawNear(eye[0],eye[2],260,triangle);
@@ -1647,6 +1662,18 @@ export function createRenderer(canvas,buildWorld){
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadowSize,shadowSize);gl.uniform1f(u.uShadows,shadows?1:0);
     effectSize=0;drawObjects(street,planes,f,eye,true,background);
+    for(const a of f.wildlife?.animals||[]){
+      if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
+      const sea=world.waterHeightAt?.(a.x,a.z)??-.62;
+      const radius=Math.max(.16,a.radius||.55),depth=Math.abs(a.y-sea)/radius;
+      if(depth>.79)continue;
+      const c=Math.cos(a.a),s=Math.sin(a.a),wave=(f.time||0)*1.17+(a.phase||0);
+      for(let i=0;i<2;i++){
+        const age=(wave+i*.5)%1,r=radius*(.47+.63*age),shift=age*.47;
+        const power=(1-age)*(1-ease(.20,.79,depth))*(.35+.26*light);
+        effect(a.x-shift*s,sea+.016,a.z-shift*c,r*c,0,-r*s,r*1.42*s,0,r*1.42*c,[.78,.91,.92],power,-1);
+      }
+    }
     trails.update(f);let offset=0;
     trails.visit((a,b,c,d,opacity,wet)=>{
       const tag=(wet?26:25)+opacity;

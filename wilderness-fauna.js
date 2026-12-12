@@ -17,11 +17,11 @@ function hash(a,b,c=0){
 }
 function deterministic(s){return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
 function detailLevel(lod){return lod===undefined||lod===true||lod===0||lod==='near'||lod==='high';}
-export function animalTriangles(animal,time,lod,emit){
+export function animalTriangles(animal,time,lod,emit,smooth=false){
   if(!animal||!builders[animal.species]||typeof emit!=='function')return 0;
   const detail=detailLevel(lod),sex=animal.species==='whiteTailedDeer'&&animal.antlers===false?'doe':'',k=animal.species+'/'+detail+'/'+sex;
   if(!meshes.has(k)){const m=faunaRig(detail);m.antlers=sex!=='doe';builders[animal.species](m);meshes.set(k,m);}
-  return poseFauna(meshes.get(k),animal,time,emit);
+  return poseFauna(meshes.get(k),animal,time,emit,smooth);
 }
 function naturalMap(world){
   const roads=new Map(),objects=new Map(),step=96;
