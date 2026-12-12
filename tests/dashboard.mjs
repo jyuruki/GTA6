@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import library from '../studio-motors.js';
 import {roadSpec,motorCatalog,carSpec} from '../motor-catalog.js';
 import {driverCamera,seatedActors,seatedMotion,visitDashboard,cabinDimensions} from '../vehicle-cabin.js';
 import {steeringColumn,turnSteeringWheel,assembleMotor,roadDials} from '../studio-motor.js';
@@ -100,4 +101,53 @@ test('the speed matches the HUD in both directions and dial work is limited to t
   assert.notDeepEqual(draw(cam),reverse);
   v.occupied=false;
   assert.deepEqual(draw(cam),[]);
+});
+
+test('the wheel, two instrument lights and displays share their calibrated sockets',()=>{
+  const seen=new Set();
+  for(const def of actors){
+    const spec=roadSpec(def),meta=library[spec.shell].meta;
+    seen.add(meta.cabin);
+    const [wheel,cluster,screen]=meta.mounts;
+    assert.deepEqual([wheel[0],cluster[0],screen[0]],['Wheel','Cluster','Console'].map(s=>meta.cabin+s));
+    const column=steeringColumn(spec,0);
+    assert(distance(wheel.slice(1),column)<.0001);
+    assert(distance(cluster.slice(1),[column[0],meta.belt,meta.front+.410])<.0001);
+    const car={...def,x:6208.781,z:5340.632,y:2,a:1.275,occupied:true};
+    let origins=null;
+    const lights=(cluster,digital)=>{origins=[cluster,digital]};
+    visitDashboard({cam:{},cars:[car]},()=>({height:0,bank:0,pitch:0}),()=>{},lights);
+    assert.equal(origins,null);
+    visitDashboard({cam:{driverView:true},cars:[car]},()=>({height:0,bank:0,pitch:0}),()=>{},lights);
+    const pos=(x,y,z)=>[car.x+x*Math.cos(car.a)-z*Math.sin(car.a),
+      car.y+.012+y,car.z+x*Math.sin(car.a)+z*Math.cos(car.a)];
+    assert(distance(origins[0],pos(...cluster.slice(1)))<.0001);
+    assert(distance(origins[1],pos(screen[1],screen[2]-.041,screen[3]+.006))<.0001);
+  }
+  assert.equal(seen.size,4);
+});
+
+test('detailed controls replace low-detail faces only in the driver camera',()=>{
+  const families=new Set();
+  for(const car of actors){
+    const spec=roadSpec(car),style=library[spec.shell].meta.cabin;
+    if(families.has(style))continue;
+    families.add(style);
+    const sizes=[];
+    for(const driver of [false,true]){
+      const seen=new Set();
+      let rotating=0;
+      assembleMotor({tri(a,b,c,col,mat){
+        const key=[a,b,c].map(p=>p.map(x=>Math.round(10000*x)).join('/')).sort().join('|');
+        assert(!seen.has(key),style+' has coincident faces');
+        seen.add(key);
+        if(mat===21)rotating++;
+        assert.match(col,/^#[0-9a-f]{6}$/i);
+      }},spec,undefined,false,driver);
+      assert(driver?rotating>1200:rotating<500);
+      sizes.push(seen.size);
+    }
+    const added=sizes[1]-sizes[0];
+    assert(added>2000&&added<4600,style+' cost '+added);
+  }
 });

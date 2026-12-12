@@ -256,8 +256,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
  }
  const nearWatercraft=new WeakSet();
  const near=.24,queue=[],glazing=[],timeNow=()=>performance.now(),vehicles=new Map(),damagedVehicles=new WeakMap();
- function detailedVehicle(style,color,crush,livery,model){
-  const raw=getSoftwareVehicleGeometry(style,color||'#ab7972',crush,livery,model),vertices=[],faces=[],ids=new Map();
+ function detailedVehicle(style,color,crush,livery,model,driver){
+  const raw=getSoftwareVehicleGeometry(style,color||'#ab7972',crush,livery,model,driver),vertices=[],faces=[],ids=new Map();
   const vertex=(i,prop)=>{
    const key=[raw[i],raw[i+1],raw[i+2],prop].join(',');
    if(!ids.has(key)){ids.set(key,vertices.length);vertices.push([raw[i],raw[i+1],raw[i+2],prop]);}return ids.get(key);
@@ -268,7 +268,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   return {faces,vertices};
  }
- function vehicleModel(car,detailed){
+ function vehicleModel(car,detailed,driver=false){
   const key=car.style+car.color+(car.livery||'')+'/'+(car.model||'');
   const crush=car.crush?.some(v=>v>0)&&!['boat','plane','seaplane'].includes(car.style)?vehicleDamageProfile(car):null;
   let entry;
@@ -287,6 +287,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     entry={};vehicles.set(key,entry);
    }
   }
+  if(driver)return entry.driver||(entry.driver=detailedVehicle(car.style,car.color,crush,car.livery,car.model,true));
   if(detailed)return entry.near||(entry.near=detailedVehicle(car.style,car.color,crush,car.livery,car.model));
   return entry.far||(entry.far=distantVehicle(car,crush));
  }
@@ -696,7 +697,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const close=craft?v.occupied||distance<(nearWatercraft.has(v)?42:35):distance<(v.occupied||v.boarding?38:25);
    if(craft){if(close)nearWatercraft.add(v);else nearWatercraft.delete(v)}
    if(close){
-    const model=vehicleModel(v,true),a=v.a||0,co=Math.cos(a),si=Math.sin(a);
+    const model=vehicleModel(v,true,cam.driverView&&v.occupied),a=v.a||0,co=Math.cos(a),si=Math.sin(a);
     const af=craft?.spin||0,cf=Math.cos(af),sf=Math.sin(af);
     const bank=craft?.bank??-(v.roll||0),pitch=craft?.pitch??(v.bodyPitch||0);
     const cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch);

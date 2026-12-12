@@ -1,8 +1,8 @@
-"""Check pixel stability inside a moving train and bus.
+"""Check pixel stability inside a moving train, bus or road vehicle.
 
 Use Playwright and a local Chromium. Lock the camera to a lit surface,
 translate it with the vehicle, turn through a curve, and read the central
-rectangle of the real WebGL 1 buffer. The windows, moving passengers and
+region of the real WebGL 1 buffer. The windows, moving passengers and
 changing sky must stay outside the region tested.
 """
 import argparse
@@ -15,48 +15,64 @@ import shutil
 import threading
 from playwright.sync_api import sync_playwright
 
-CHECK = """async () => {
+CHECK = """async (road) => {
   const {createRenderer}=await import('/render.js'),{buildStateWorld}=await import('/state-world.js');
   const canvas=document.createElement('canvas');
-  canvas.style.cssText='width:460px;height:260px;';
+  const [width,height,x0,y0,w,h]=road?[736,414,260,0,330,166]:[460,260,45,40,370,180];
+  canvas.style.cssText='width:'+width+'px;height:'+height+'px;';
   document.body.replaceChildren(canvas);
   const gl=canvas.getContext('webgl',{alpha:false,preserveDrawingBuffer:true,antialias:true});
   let time=0;
   performance.now=()=>time;
-  const r=createRenderer(canvas,buildStateWorld);
+  const {driverCamera}=await import('/vehicle-cabin.js');
+  const {motorCatalog}=await import('/motor-catalog.js');
+  // Keep the road plane level so all chassis motion in the crop is known.
+  const r=createRenderer(canvas,road?stage=>({...buildStateWorld(stage),heightAt:()=>0}):buildStateWorld);
+  const cases=road?['Fiore','Mesa']:['rail','bus'];
   const v={x:0,z:0,a:0,kind:'rail',y:54,open:0};
-  const w=370,h=180,pixels=w*h;
-  function shot(index,ceiling,kind){
-    const a=.654+index*.028,deck=kind==='rail'?.606:.326;
-    Object.assign(v,{x:7250.1275+6.569*index,z:5637.8981-index*4.311,y:54+index*.026,a,kind});
-    const y=v.y+deck+(ceiling?1.791:.464),x=v.x,z=v.z;
-    const cam={x,y,z,tx:x,ty:y+(ceiling?1:-1),tz:z,fov:52,viewHeading:a,inCoach:true};
-    r.draw({cam,day:.929,time:1.998,transit:[v],people:[],cars:[]});
+  const pixels=w*h;
+  function shot(index,variant,kind){
+    const x=7250.1275+6.569*index,z=5637.8981-index*4.311;
+    Object.assign(v,{x,z,y:54+index*.026});
+    if(road){
+      const model=motorCatalog.find(m=>m.shell===kind);
+      Object.assign(v,{a:.781,fuel:.59,speed:28,occupied:true,crewLead:'Lucia',color:'#278184',
+        style:model.style,model:model.name,roll:variant?.027:0,bodyPitch:variant?.031:0});
+      const cam=driverCamera(v,r.world,{},0,16/9);
+      r.draw({cam,day:.929,time:1.998,people:[],cars:[v]});
+    }else{
+      const a=.654+index*.028,deck=kind==='rail'?.606:.326;
+      Object.assign(v,{a,kind});
+      const y=v.y+deck+(variant?1.791:.464);
+      const cam={x,y,z,tx:x,ty:y+(variant?1:-1),tz:z,fov:52,viewHeading:a,inCoach:true};
+      r.draw({cam,day:.929,time:1.998,transit:[v],people:[],cars:[]});
+    }
     time+=16.66;
-    if(canvas.width!==460||canvas.height!==260)throw Error("Unexpected drawing buffer size");
+    if(canvas.width!==width||canvas.height!==height)throw Error("Unexpected drawing buffer size");
     const data=new Uint8Array(pixels*4);
-    gl.readPixels(45,40,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    gl.readPixels(x0,y0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
     if(gl.getError())throw Error('GPU error');
     return data;
   }
   const results=[];
-  for(const ceiling of [true,false])for(const kind of ['rail','bus']){
-    const base=shot(0,ceiling,kind);
+  for(const variant of [true,false])for(const kind of cases){
+    const base=shot(0,variant,kind);
     let sum=0,peak=0,above=0,samples=0,low=255,high=0;
     for(let j=0;j<base.length;j+=4){
       const luma=(base[j]+base[j+1]+base[j+2])/3;
       low=Math.min(low,luma);high=Math.max(high,luma);
     }
-    if(high-low<17)throw Error('Blank or flat image for '+kind);
+    if(high-low<(road?100:17))throw Error('Blank or flat image for '+kind);
     for(let i=1;i<=23;i++){
-      const frame=shot(i,ceiling,kind);
+      const frame=shot(i,variant,kind);
       for(let j=0;j<base.length;j+=4){
         const d=Math.max(Math.abs(frame[j]-base[j]),Math.abs(frame[j+1]-base[j+1]),Math.abs(frame[j+2]-base[j+2]));
         if(d>2)above++;
         sum+=d;peak=Math.max(peak,d);samples++;
       }
     }
-    results.push({kind,surface:ceiling?'ceiling':'floor',peak,above,samples,mean:sum/samples});
+    const surface=road?(variant?'tilted':'level'):(variant?'ceiling':'floor');
+    results.push({kind,surface,peak,above,samples,mean:sum/samples});
   }
   return results;
 }"""
@@ -70,6 +86,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--swiftshader", action="store_true", help="Use software Vulkan even with DISPLAY")
+    cli.add_argument("--dashboard", action="store_true", help="Track the wheel, hands and gauges on two chassis")
     args = cli.parse_args()
     desktop = bool(os.getenv("DISPLAY")) and not args.swiftshader
     root = pathlib.Path(__file__).resolve().parents[1]
@@ -80,13 +97,13 @@ def main():
         try:
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=shutil.which("chromium"), headless=not desktop, args=options)
-                page = browser.new_page(viewport={"width": 468, "height": 270})
+                page = browser.new_page(viewport={"width": 744, "height": 422})
                 page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
-                results = page.evaluate(CHECK)
+                results = page.evaluate(CHECK, args.dashboard)
                 browser.close()
                 print(json.dumps(results, indent=2))
                 if any(result["peak"] > 1 for result in results):
-                    raise SystemExit("Coach lighting drift exceeded one code value")
+                    raise SystemExit("Interior colour drift exceeded one code value")
         finally:
             server.shutdown()
 

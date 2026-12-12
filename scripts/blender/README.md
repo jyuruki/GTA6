@@ -90,6 +90,18 @@ and HUD. The two pointers and seven-segment display draw only in the cab.
 The visible wheels in the Blender file are instances of the same modules used
 by the game. Road vehicles use the game's original seat and tyre centres.
 
+[The cockpit builder](cockpits.py) fits one of four wheel, dial and console
+sets to each of the 20 body types. The driver camera replaces the basic
+wheel and dial faces with these modules. The model keeps the recessed toe
+board and inboard wheel returns from all close angles. Taking the camera
+out of the cab removes the switchgear and fine markings from the draw.
+
+In Blender, select a camera named **Driver** in the Outliner and press
+Ctrl + Numpad 0. Each of the four cameras has a 97-frame instrument check.
+Scrub to frames 25 and 73 to test both steering limits. The top speed shown
+during the calibration is 93 mph at frame 49. The game supplies the real
+speed, steering position and fuel level independently of this clip.
+
 ```sh
 BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/motors.py
 npm run release:assets

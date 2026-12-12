@@ -34,7 +34,7 @@ export function wildlifeParts(rig,smooth,rgb){
 }
 
 // Convert the composed 3x4 row-major skeleton to GLSL columns. Include the
-// animal's size and lean, leaving the high magnitude map offset in uModel.
+// animal's size and lean, leaving camera translation in uModel.
 export function jointPalette(target,bones,joints,root,scale){
   for(let j=0;j<bones.length;j++){
     const id=bones[j],m=id<0?null:joints[id].m,base=16*j;
@@ -87,7 +87,7 @@ export function createWildlifeBatch(gl,{storeMesh,drawMesh,releaseModel,rgb}){
       jointPalette(q.palette,part.bones,rig.joints,root,animal.scale||1);
     }
   }
-  function draw(program){
+  function draw(program,eye=[0,0,0]){
     if(!count)return;
     const u=program.u;
     let last=0;
@@ -98,7 +98,7 @@ export function createWildlifeBatch(gl,{storeMesh,drawMesh,releaseModel,rgb}){
         last=q.material;
       }
       gl.uniformMatrix4fv(u['uJoint[0]'],false,q.palette);
-      gl.uniform4f(u.uModel,q.x,q.y,q.z,q.a);
+      gl.uniform4f(u.uModel,q.x-eye[0],q.y-eye[1],q.z-eye[2],q.a);
       drawMesh(program,q.part);
     }
     if(u.uAnimal)gl.uniform1f(u.uAnimal,0);

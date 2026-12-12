@@ -100,7 +100,7 @@ export function seatedMotion(actor,pose){
 const groundCache=new WeakMap();
 export const visibleFromSeat=bone=>bone===12||bone===13||bone===16||bone===17||bone>=39&&bone<=46;
 
-export function visitDashboard(frame,roadPose,triangle){
+export function visitDashboard(frame,roadPose,triangle,lights){
   if(!frame.cam.driverView)return;
   const v=frame.cars?.find(v=>v.occupied&&isRoadVehicle(v));
   if(!v)return;
@@ -109,5 +109,5 @@ export function visitDashboard(frame,roadPose,triangle){
   dashboard(v,(x,y,z)=>{
     const [u,h,w]=point(x,y,z),p=localToStreet(v,u,w);
     return [p.x,y0+h,p.z];
-  },triangle);
+  },triangle,lights);
 }

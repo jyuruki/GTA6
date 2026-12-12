@@ -3,7 +3,7 @@ import collection from './studio-motors.js';
 import {studioMesh,panelShading} from './studio-mesh.js';
 import {tint} from './human-appearance.js';
 
-export function assembleMotor(g,spec,paint,compact=false){
+export function assembleMotor(g,spec,paint,compact=false,driver=false){
   const shell=collection[spec.shell],{belt,roof,mid}=shell.meta;
   const tall=spec.style==='suv'||spec.style==='van',sport=spec.style==='sport'||spec.style==='coupe';
   const half=tall?2.47:sport?2.31:2.365,w=tall?1.07:sport?1.06:1,r=tall?.43:.375;
@@ -15,11 +15,12 @@ export function assembleMotor(g,spec,paint,compact=false){
   const emit=(model,x=0,y=0,z=0,s=1,k=1)=>{
     const flip=([u,v,d])=>[-u,v,d];
     for(const part of studioMesh(model)){
+      if(part.variants==='basic'&&(driver||compact))continue;
       if(compact&&part.variants==='inside')continue;
       const vertices=part.vertices.map(([u,v,d])=>[x+s*k*u,y+k*v,z+k*d]);
       for(const {ids,slot,corners,n} of panelShading(part)){
         const doorPanel=spec.equipment==='patrol'&&part.bone===34&&(slot==='paint'||slot==='shade');
-        const color=doorPanel?(slot==='paint'?'#ebeadd':'#b2baba'):colors[slot]||slot;
+        const color=doorPanel?(slot==='paint'?'#ebeadd':'#b2baba'):colors[slot]||model.palette[slot]||slot;
         for(let i=1;i+1<ids.length;i++){
           const b=s<0?i+1:i,c=s<0?i:i+1;
           const ns=[corners[0],corners[b],corners[c]];
@@ -32,6 +33,7 @@ export function assembleMotor(g,spec,paint,compact=false){
   if(spec.equipment)emit(collection[spec.equipment+(compact==='far'?'Lo':'')]);
   if(compact==='far'){emit(collection[spec.shell+'Lo']);return g}
   emit(shell);
+  if(driver&&!compact)for(const [name,x,y,z] of shell.meta.mounts)emit(collection[name],x,y,z);
   for(const side of [-1,1])for(const z of [-half*.59,half*.58])
     emit(collection[spec.rim],side*(w-.076),r+.022,z,side,r);
   const trim=collection[spec.trim];
@@ -73,9 +75,14 @@ export function roadDials(v){
 
 // Render the same seven strips at three positions. No buffers are rebuilt
 // for a changing speed or fuel reading. Only the dashboard camera needs it.
-export function dashboard(v,project,triangle){
+export function dashboard(v,project,triangle,lights){
   const spec=roadSpec(v),{front,belt}=collection[spec.shell].meta;
   const x=steeringColumn(spec,0)[0],{mph,sweep,fuel}=roadDials(v);
+  if(lights){
+    // Share the two measured display positions with the lighting pass.
+    const cluster=project(x,belt,front+.41),digital=project(0,belt-.041,front+.416);
+    lights(cluster,digital);
+  }
   function emit(part,u,h,z,angle=0){
     const c=Math.cos(angle),s=Math.sin(angle);
     const points=part.vertices.map(([a,b,d])=>project(u+a*c+b*s,h+b*c-a*s,z+d));

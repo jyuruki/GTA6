@@ -49,7 +49,7 @@ export function coachFill(r,p,n,day){
 }
 
 export const coachLightShader=`
-uniform vec4 uCoach;
+uniform vec4 uAnchor;
 uniform vec4 uAisle;
 vec3 carriageLight(vec3 original,vec3 n,vec3 ray,float dist){
   vec3 p=vScene;
@@ -58,12 +58,12 @@ vec3 carriageLight(vec3 original,vec3 n,vec3 ray,float dist){
   vec3 local=vec3(dot(n.xz,side),n.y,dot(n.xz,along));
   float x=abs(v.x),z=abs(v.z),h=v.y;
   // Exclude bodywork, the outside of the doors and the street below.
-  float inside=smoothstep(.016,.14,uAisle.z-x)*smoothstep(.16,.45,uCoach.w-z)
+  float inside=smoothstep(.016,.14,uAisle.z-x)*smoothstep(.16,.45,uAnchor.w-z)
     *smoothstep(-.026,-.001,h)*(1.-smoothstep(2.23,2.31,h));
   if(inside<=0.||dist>56.)return original;
   float strength=inside*(1.-smoothstep(35.,56.,dist));
   float dy=${fixture.height}-h;
-  float run=uCoach.w-${fixture.inset},end=clamp(v.z,-run,run)-v.z;
+  float run=uAnchor.w-${fixture.inset},end=clamp(v.z,-run,run)-v.z;
   float led=0.,sheen=0.;
   vec3 view=vec3(dot(ray.xz,side),ray.y,dot(ray.xz,along));
   vec3 refl=reflect(view,local);
@@ -88,11 +88,11 @@ vec3 carriageLight(vec3 original,vec3 n,vec3 ray,float dist){
   // Indirect light from the aisle softens faces turned away from a window.
   float human=vMat<-.5?1.:0.;
   colour+=vec3(.112,.082,.048)*human+(.07+.095*daylight)*rim;
-  float row=uCoach.w>5.?1.-smoothstep(1.74,2.12,z):1.-smoothstep(2.91,3.45,z);
+  float row=uAnchor.w>5.?1.-smoothstep(1.74,2.12,z):1.-smoothstep(2.91,3.45,z);
   float under=(1.-smoothstep(.02,.38,h))*smoothstep(.39,.854,x)*row;
   float lower=1.-smoothstep(.04,.34,h);
   // Contact at the three pairs of stanchions, including the offset bus pair.
-  vec3 poles=uCoach.w>5.?vec3(-2.241,-.06,2.241):
+  vec3 poles=uAnchor.w>5.?vec3(-2.241,-.06,2.241):
     (v.x>0.?vec3(-2.824,.513,2.039):vec3(-2.812,-.64,2.026));
   vec3 dz=abs(poles-v.z);
   float steel=length(vec2(x-.581,min(min(dz.x,dz.y),dz.z)));

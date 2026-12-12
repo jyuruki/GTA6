@@ -6,6 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from math import sin,cos,pi,sqrt,exp
 import bpy
 from mathutils import Vector
+from cockpits import cockpit_library, footwell, add_preview
 from coachwork import OPEN, instruments, coachwork, fleet_models, fleet_instances, studio_floor
 from studio import TAU,Model,section,blend,xyz,material,clear,export
 
@@ -238,11 +239,12 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
     z=.065 if sport else -.08
     y=-.095 if sport else .25 if tall else .035
     x=.47 if tall else .425
-    dashboard.box((0,.325,.01),(1.535,.116,1.92),'interior')
+
     dashboard.box((0,belt-.121,front+.150),(w*1.56,.237,.390),'interior')
     dashboard.box((0,belt-.104,front+.367),(w*1.54,.033,.055),'metal')
-    dashboard.box((0,belt-.048,front+.389),(.311,.187,.034),'black')
-    dashboard.box((0,belt-.041,front+.408),(.279,.159,.01),'seal')
+    simple=model.part('Instruments seen from outside',0,'basic')
+    simple.box((0,belt-.048,front+.389),(.311,.187,.034),'black')
+    simple.box((0,belt-.041,front+.408),(.279,.159,.01),'seal')
     dashboard.box((0,y+.497,.085),(.225,.205,1.35),'interior')
     for s in [-1,1]:
         for rows,col in [
@@ -256,11 +258,12 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
         if not sport and model.key not in ('Truck','Relay'):
             dashboard.box((s*x,y+.682,1.039),(.655,.47,.22),'seat')
             dashboard.box((s*x,y+.943,1.078),(.283,.175,.123),'emboss')
-    steering=model.part('Steering wheel • tilt axis',21,'inside')
+    steering=model.part('Steering wheel • tilt axis',21,'basic')
     # Two high-belt coupes have a telescopic column. Publish the same
     # socket used by the grip solver and both renderers in local metres.
     reach=-.432 if model.key in ('Duval','Lark') else -.469
     model.meta['reach']=reach
+    footwell(dashboard,model,w,belt,front,sport,tall)
     pivot=z+reach
     dashboard.pipe([(-x,belt-.076,front+.317),(-x,belt,pivot)],.039,'graphite',9)
     wheel=[(-x+.17*cos(i*TAU/24),belt+.158879*sin(i*TAU/24),pivot-.060477*sin(i*TAU/24)) for i in range(25)]
@@ -271,16 +274,17 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
     steering.box((-x,belt,pivot+.034),(.067,.029,.008),'metal')
     steering.build()
     # Recessed dials. The pointers and speed readout use the Meter collection.
-    dashboard.box((-x,belt+.001,front+.328),(.427,.101,.145),'interior')
+    dashboard.build()
+    simple.box((-x,belt+.001,front+.328),(.427,.101,.145),'interior')
     for u in [-.087,.087]:
         hub=-x+u
         for rad,depth,slot in [(.078,.394,'metal'),(.070,.402,'black')]:
-            dashboard.pipe([(hub,belt,front+depth-.005),(hub,belt,front+depth)],rad,slot,14,axis=(0,1,0))
+            simple.pipe([(hub,belt,front+depth-.005),(hub,belt,front+depth)],rad,slot,14,axis=(0,1,0))
         for j in range(7):
             a=-.59+j*.72
-            stripe(dashboard,[hub+.054*cos(a),belt+.054*sin(a),front+.405],
+            stripe(simple,[hub+.054*cos(a),belt+.054*sin(a),front+.405],
                 [hub+.065*cos(a),belt+.065*sin(a),front+.405],.006,'led',(-sin(a),cos(a),0),(0,0,1))
-    dashboard.build()
+    simple.build()
 
 
 def fascia(model,body,dark,head,tail,half,w,nose,rear,family,style):
@@ -522,7 +526,7 @@ def trim(model):
     piece.build()
 
 
-def assemble(shell,wheel,trim_model,spec):
+def assemble(shell,wheel,trim_model,spec,modules):
     style,_,belt,top,rake,last,_,_,_,_,_=spec
     tall=style in ('suv','van')
     sport=style in ('sport','coupe')
@@ -535,6 +539,12 @@ def assemble(shell,wheel,trim_model,spec):
         view.location=xyz(tuple(a+b for a,b in zip(shell.offset,origin)))
         view.scale=scale
         view['display_only']=True
+    for obj in shell.objects:
+        if obj['variants']=='basic':
+            obj.hide_render=obj.hide_viewport=True
+    for name,x,y,z in shell.meta['mounts']:
+        for obj in modules[name].objects:
+            instance(obj,(x,y,z),(1,1,1))
     for s in [-1,1]:
         for z in [-half*.59,half*.58]:
             for obj in wheel.objects:
@@ -630,6 +640,7 @@ def build():
         model=Model(key+'Lo',(0,0,0),dict(PALETTE,paint=spec[-1]),library)
         build_lod(model,spec)
         models.append(model)
+    models+=cockpit_library(PALETTE,library)
     models.append(instruments(PALETTE,library))
     models+=fleet_models(PALETTE,library)
     export(models,'studio-motors.js')
@@ -637,10 +648,12 @@ def build():
     for i,(key,spec) in enumerate(SPECS.items()):
         wheel=['Turbine','Split','Petal','Five'][i%4]
         addon=['fin','wing','lip',None,'fin',None,'lip','rails','basket','rails','rack',None,'basket',None,'fin',None,'rails','basket',None,None][i]
-        assemble(options[key],options[wheel],options.get(addon),spec)
+        assemble(options[key],options[wheel],options.get(addon),spec,options)
     fleet_instances(options)
     library.hide_render=library.hide_viewport=True
     studio_floor()
+    for key in ('Fiore','Duval','Ocean','Mesa'):
+        add_preview(options[key],options['Meter'],SPECS[key][0])
     scene=bpy.context.scene
     for area in bpy.context.screen.areas if bpy.context.screen else []:
         if area.type!='VIEW_3D':

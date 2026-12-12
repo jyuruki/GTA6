@@ -277,3 +277,31 @@ from the coach floor through the shader and filtering narrow slots
 reduced the largest change to 1 out of 255. SwiftShader also measured a
 peak of 1. The test uses 92 comparisons of the centre 370 × 180 pixels
 of a 460 × 260 frame. It excludes passing scenery and moving actors.
+
+### Inside a moving car
+
+For the driver view, press **C** in a car to cycle the cameras, or choose
+**Pause → Settings → Camera → Driver seat**. Try the Fiore, Duval, Ocean
+and Mesa for the four [Blender interior styles](../scripts/blender/README.md#road-vehicles).
+The wheel and spoke controls rotate on the steering column. At night the
+two displays cast soft light onto the rim and hands in WebGL.
+
+[The interior test](../scripts/coach-stability.py) also accepts
+`--dashboard`. It samples the hands, lower dash, wheel and instruments
+in a 330 × 166 rectangle of a 736 × 414 WebGL frame. It translates
+two chassis along the same path, both level and at a fixed lean.
+Time, speed, steering angle and lighting stay constant. The test plane
+is high above the water so a gap in the footwell exposes moving scenery.
+
+| Chromium 156, 92 comparisons | Peak change per channel | Pixels changing by more than 2 out of 255 |
+| --- | ---: | ---: |
+| Before the dashboard pass, ANGLE OpenGL | 109 | 156,084 |
+| New interiors and camera offsets, ANGLE OpenGL | 0 | 0 |
+| New interiors and camera offsets, SwiftShader | 0 | 0 |
+
+There were 5,039,760 samples per run. The renderer subtracts the camera
+position before converting moving models and instrument geometry to
+32-bit floats. Wall textures stay on static architecture. The Blender
+models now have closed toe boards and wheel arch returns. This comparison
+captures their combined effect. Real driving also changes the reflections,
+steering, road angle and sunlight.
