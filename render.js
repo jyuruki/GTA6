@@ -1,4 +1,4 @@
-import {packMesh,stabilizeShadow,uploadBlocks} from './mesh-buffer.js';
+import {indexMesh,packMesh,stabilizeShadow,uploadBlocks} from './mesh-buffer.js';
 import {visitRecreationProp} from './recreation-art.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
 import {visitSkyTraffic} from './sky-traffic-art.js';
@@ -1241,12 +1241,26 @@ export function createRenderer(canvas,buildWorld){
   allBuffers.push(effectBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,effectBuffer);
   gl.bufferData(gl.ARRAY_BUFFER,effectVertices.byteLength,gl.DYNAMIC_DRAW);
   const steam=createSteamRenderer(gl);
-  function upload(g){
+  function storeMesh(mesh,raw,indexed,dynamic=false){
+    const packed=packMesh(raw),data=indexed?indexMesh(packed):{vertices:packed};
+    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,data.vertices,dynamic?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
+    if(data.indices){
+      mesh.elements=gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.elements);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
+    }
+  }
+  function releaseModel(mesh){
+    gl.deleteBuffer(mesh.buffer);
+    if(mesh.elements)gl.deleteBuffer(mesh.elements);
+  }
+  function upload(g,indexed=false){
     const result=[];
     for(const part of g.map.values()){
-      const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-      gl.bufferData(gl.ARRAY_BUFFER,packMesh(part.v),gl.STATIC_DRAW);
-      result.push({buffer,packed:true,fine:part.fine,count:part.v.length/10,min:part.min,max:part.max,ocean:part.ocean});part.v=null;
+      const mesh={buffer:gl.createBuffer(),packed:true,fine:part.fine,count:part.v.length/10,min:part.min,max:part.max,ocean:part.ocean};
+      storeMesh(mesh,part.v,indexed);
+      result.push(mesh);part.v=null;
     }
     g.map.clear();return result;
   }
@@ -1287,7 +1301,7 @@ export function createRenderer(canvas,buildWorld){
   // expire on long trips, retaining the last two seconds even at 60 Hz.
   function cached(key,fn){
     let v=modelCache.get(key);
-    if(!v){v=upload(fn())[0];modelCache.set(key,v)}
+    if(!v){v=upload(fn(),true)[0];modelCache.set(key,v)}
     v.lastFrame=frameNum;
     return v;
   }
@@ -1295,7 +1309,7 @@ export function createRenderer(canvas,buildWorld){
     if(frameNum%120!==0)return;
     for(const [key,model] of modelCache){
       if(frameNum-model.lastFrame<120)continue;
-      gl.deleteBuffer(model.buffer);
+      releaseModel(model);
       modelCache.delete(key);
     }
   }
@@ -1330,7 +1344,10 @@ export function createRenderer(canvas,buildWorld){
   }
   function drawMesh(shader,m,first=0,count=m.count){
     bindMesh(shader,m);
-    gl.drawArrays(gl.TRIANGLES,first,count);
+    if(m.elements){
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.elements);
+      gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,first*2);
+    }else gl.drawArrays(gl.TRIANGLES,first,count);
   }
   // Pristine paint/style meshes are shared. A damaged car owns one buffer,
   // reused until the car leaves the fleet or is repaired.
@@ -1364,7 +1381,7 @@ export function createRenderer(canvas,buildWorld){
     entry.lastFrame=frameNum;
     if(entry.key!==key||(damage&&d.some((n,i)=>n!==entry.crush[i]))){
       const data=glazingLast(getSoftwareVehicleGeometry(v.style,v.color||'#9c6f69',damage?d:null,v.livery));
-      gl.bindBuffer(gl.ARRAY_BUFFER,entry.buffer);gl.bufferData(gl.ARRAY_BUFFER,packMesh(data.vertices),damage?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
+      storeMesh(entry,data.vertices,!damage,damage);
       entry.packed=true;entry.count=data.count;entry.solidCount=data.solidCount;entry.key=key;entry.crush=damage?d.slice():null;
     }
     return entry;
@@ -1579,7 +1596,7 @@ export function createRenderer(canvas,buildWorld){
     f={...f,cam:explosionCamera(f.cam,f.sky,f.reducedMotion)};
     for(const [car,model] of damagedModels){
       if(!hasPanelDamage(car.crush)||!f.cars?.includes(car)){
-        gl.deleteBuffer(model.buffer);damagedModels.delete(car);
+        releaseModel(model);damagedModels.delete(car);
       }
     }
     const now=performance.now()/1000,dt=now-lastWall;lastWall=now;frameNum++;
@@ -1703,9 +1720,9 @@ export function createRenderer(canvas,buildWorld){
   function dispose(){
     foliage?.dispose();steam.dispose();roomMeshes.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
-    for(const model of damagedModels.values())gl.deleteBuffer(model.buffer);
+    for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();
-    for(const model of modelCache.values())gl.deleteBuffer(model.buffer);
+    for(const model of modelCache.values())releaseModel(model);
     modelCache.clear();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }

@@ -47,3 +47,41 @@ export function stabilizeShadow(matrix,size){
   matrix[13]=Math.round(matrix[13]*half)/half;
   return matrix;
 }
+
+// Intern complete packed records. Equal positions on a seam may still have
+// different normals, material IDs or colours. Preserve the original triangle
+// order so a mesh's opaque/glass ranges retain exactly the same offsets.
+export function indexMesh(packed){
+  const count=packed.byteLength/20;
+  if(count<36||count>65535)return {vertices:packed};
+  const words=new Uint32Array(packed),indices=new Uint16Array(count);
+  let size=64;
+  while(size<count*1.5)size*=2;
+  const slots=new Uint16Array(size),mask=size-1;
+  let unique=0;
+  for(let index=0;index<count;index++){
+    const i=index*5;
+    let hash=words[i];
+    for(let j=1;j<5;j++)hash=Math.imul(hash^words[i+j],0x01000193);
+    let bucket=(hash^(hash>>>16))&mask;
+    while(slots[bucket]){
+      const j=(slots[bucket]-1)*5;
+      if(words[j]===words[i]&&words[j+1]===words[i+1]&&words[j+2]===words[i+2]&&
+        words[j+3]===words[i+3]&&words[j+4]===words[i+4])break;
+      bucket=(bucket+1)&mask;
+    }
+    if(!slots[bucket]){slots[bucket]=index+1;unique++}
+    indices[index]=slots[bucket]-1;
+  }
+  if(unique*20+indices.byteLength>=packed.byteLength)return {vertices:packed};
+  // Each first occurrence points to itself and comes before its duplicates.
+  // Compact in place only after we know the index buffer saves space.
+  let next=0;
+  for(let i=0;i<count;i++){
+    if(indices[i]===i){
+      if(i!==next)words.copyWithin(next*5,i*5,i*5+5);
+      indices[i]=next++;
+    }else indices[i]=indices[indices[i]];
+  }
+  return {vertices:new Uint8Array(packed,0,next*20),indices};
+}

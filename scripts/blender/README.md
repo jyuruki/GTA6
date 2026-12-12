@@ -1,0 +1,30 @@
+# Bayline art tools
+
+Open [the cast file](../../art/Bayline-cast.blend) in Blender 4.3 or later. The two
+original models are named Mara and Ellis. The save format still uses the game's
+original slot IDs. The Outliner holds a rig for each model, with rigid groups for
+the fingers, sleeves, shoes and face. Frame 1 is an idle pose. Scrub frames 12–44
+for one cycle of the game's walking motion. Each model's alternate tee, open or
+flexed fingers and distance mesh have their own objects or collections.
+
+To regenerate the file and browser assets from this repository, run these commands
+from the project root with Blender 4.3 and Node 22 or newer.
+
+```sh
+node scripts/blender/motion.mjs > /tmp/bayline-motion.json
+BLENDER_OUT="$PWD/art" CAST_MOTION=/tmp/bayline-motion.json blender -b -t 4 --python-exit-code 1 -P scripts/blender/actors.py
+npm run release:assets
+node --test tests/blender-cast.mjs
+```
+
+Set `RENDER=1` to also produce two Cycles studio stills. Without `BLENDER_OUT`
+the builder saves the editable source to `/tmp`. Rebuilding replaces the generated
+source file, so save hand edits under another name. Blender is only needed when
+authoring assets. The browser loads the checked-in ES modules directly.
+
+`studio.py` takes a mesh from Blender's evaluated dependency graph. It triangulates
+concave faces and encodes indexed triangles and quads with positions rounded to
+0.1 mm. The rig, material and garment variant travel with each part. Blender uses
+Z up. The renderer uses Y up and a forward direction along negative Z. The cast
+builder exports in bind pose before attaching the preview animation. Both game
+renderers then use the same joint transforms and the same clothes.

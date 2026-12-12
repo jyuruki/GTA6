@@ -34,7 +34,7 @@ export function seatedActors(v,eye,surface,steer=0,time=Infinity){
     const floor=surface.height+(v.y||0)-x*Math.sin(surface.bank)-seatZ*Math.sin(surface.pitch);
     if(Math.hypot(p.x-eye[0],p.z-eye[2])<.58&&Math.abs(eye[1]-floor-seatY-1.30)<.62)return [];
     const elapsed=time-v.shotTime,shooting=i===0&&v.occupied&&elapsed>=0&&elapsed<.68;
-    return [{...id,...p,a:v.a,pose:i?'ride':v.deadDriver?'down':shooting?'driveFire':'drive',
+    return [{...id,...p,...(id.lead?{outfit:v.wardrobe?.[id.lead]}:{}),a:v.a,pose:i?'ride':v.deadDriver?'down':shooting?'driveFire':'drive',
       actionT:shooting?elapsed/.68:0,aimYaw:shooting?v.shotHeading:0,aimPitch:shooting?v.shotPitch:0,seatFloor:floor,y:seatY,steer:Math.max(-1,Math.min(1,steer)),walk:0}];
   });
 }

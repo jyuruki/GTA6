@@ -230,3 +230,38 @@
 @media(max-width:520px) and (orientation:portrait) {
   #heat {--star:20px;gap:3px;font-size:10px;padding:6px}
 }
+
+#menu[data-page=wardrobe] .sheet{position:relative;width:min(580px,100%)}
+#menu[data-page=wardrobe] .menuitems{grid-template-columns:42% 1fr;gap:12px}
+#menu[data-page=wardrobe] .menuStatus{color:var(--aqua)}
+.fitting {
+  position:relative;display:grid;place-items:center;min-width:0;min-height:260px;
+  background:radial-gradient(ellipse at 50% 40%,#656775,#343846 80%);
+  border:1px solid #ffffff1a;border-radius:12px;overflow:hidden;
+}
+.fitting:before {content:'';position:absolute;bottom:3%;left:18%;width:64%;height:5%;background:radial-gradient(ellipse,#0b0b1999,transparent 70%)}
+.fitting canvas {position:absolute;max-width:100%;height:100%;object-fit:contain;cursor:grab;touch-action:none}
+.fitting canvas:active {cursor:grabbing}
+.menuitems .fitting .spin{position:absolute;bottom:8px;left:6px;padding:0;width:34px;min-height:34px;font-size:21px;text-align:center;border-radius:99px;background:#161723cc}
+.menuitems .fitting .spin:last-child{left:auto;right:6px}
+.lookList{display:grid;gap:5px}
+.menuitems .lookList button{display:flex;align-items:center;gap:10px;font-size:14px;line-height:1.2;min-height:39px}
+.lookList i{display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;border:1px solid #fff6}
+.lookList [aria-pressed=true]{border-color:var(--aqua);color:var(--aqua);background:#203941}
+.lookList .strong,.lookList .lookBack{justify-content:center}
+.lookList .lookBack{background:transparent;border:0}
+@media(max-height:520px) and (min-width:510px){
+  #menu[data-page=wardrobe] .sheet{width:min(680px,100%);padding:12px 16px}
+  #menu[data-page=wardrobe] .menuitems{grid-template-columns:29% 1fr}
+  #menu[data-page=wardrobe] .sheetTop{position:absolute;right:18px;top:4px}
+  #menu[data-page=wardrobe] .kicker{display:none}
+  #menu[data-page=wardrobe] h2{margin:0 0 6px;font-size:24px;display:inline-block}
+  #menu[data-page=wardrobe] .menuStatus{display:inline;margin:0 0 0 10px}
+  .lookList{grid-template-columns:1fr 1fr;gap:6px}
+  .fitting{min-height:clamp(190px,65vh,300px)}
+}
+@media(max-width:420px){
+  #menu[data-page=wardrobe] .sheet{padding:12px}
+  #menu[data-page=wardrobe] .menuitems{gap:7px}
+  .menuitems .lookList button{font-size:13px;gap:6px;padding:8px}
+}

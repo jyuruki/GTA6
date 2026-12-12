@@ -1,3 +1,4 @@
+import {outfitFor} from './studio-actor.js';
 import {blastTarget,blastOrigin,blastHarm} from './blast-damage.js';
 import {createFieldJobs} from './field-jobs.js';
 import {createRecreation} from './recreation.js';
@@ -287,6 +288,10 @@ export function createGame(world, callbacks={}) {
   let steerNow=0, skidAngle=0, mapTimer=0, route=[], autoSaveTimer=0, hornTimer=0, invisibleGrace=0;
   let district='',target=null,targetName='',nearestRoad={d:0,edge:null}, nearestCar=null, currentAction='', active=true, saved;
   let lastDay=.738, completedSide=0;
+  function wardrobeFrom(data){
+    return Object.fromEntries(['Lucia','Jason'].map(lead=>[lead,outfitFor(data?.[lead]).id]));
+  }
+  let wardrobe=wardrobeFrom();
   let crew='Lucia',standby=null,crewTogether=false,boardingCar=null,lastBooking=null;
   function load(){try{return JSON.parse(globalThis.localStorage?.getItem(progressSaveKey)||'null');}catch{return null;}}
   saved=load();
@@ -461,6 +466,12 @@ export function createGame(world, callbacks={}) {
     get storyTrail(){const id=step()?.trail;return id&&world.trails?.find(t=>t.id===id)},syncInterior,leaveInterior,
     player,cars:fleet,people:[],fx,get items(){const props=packageDrop?films.concat(packageDrop):marina.active?marina.items:valet.active?valet.items:films;return props.concat(courier.items(player),fieldJobs.items(player,s.time),showScenery(),recreation.items());},status:'ready',health:100,cash:180,day:lastDay,time:0,elapsedSeconds:0,
     get city(){return city},
+    outfit(lead=crew){return wardrobe[lead]},
+    wear(id){
+      if(outfitFor(id).id!==id||!['play','pause'].includes(s.status)||boardingCar)return false;
+      wardrobe[crew]=id;
+      refreshPeople();save();return true;
+    },
     get fuel(){return regional&&roadFuel(activeCar)?Math.round(fuelLevel(activeCar)*100):null},
     emergencyFuel(){if(!regional||!roadFuel(activeCar)||fuelLevel(activeCar)>.015)return false;activeCar.fuel=.12;save();return true},
     get weather(){return weather.state;},
@@ -752,6 +763,8 @@ export function createGame(world, callbacks={}) {
     const offer=storyOffer();
     if(offer&&!building)walkers.push(storyContactActor(offer,player,s.time));
     const victim=boardingCar?.boarding;
+    for(const actor of [...walkers,...crewAboard])if(actor?.lead)actor.outfit=wardrobe[actor.lead];
+    for(const car of [activeCar,boardingCar,standby?.vehicleRef])if(car)car.wardrobe=wardrobe;
     s.people=pedTraffic.concat(police.actors(),incidents.drivers,encounterActors,walkers,crewAboard,valet.actors(),victim?.driver&&!victim.inSeat?[victim.driver]:[]);
   }
   function contacts(id,colors,reference=null){
@@ -2382,7 +2395,7 @@ export function createGame(world, callbacks={}) {
     });
     const away=[...injuredResidents.values()];
     for(const p of pedTraffic)if(p.life&&p.health<100&&distance(player,p)>=225)away.push(residentSnapshot([p],p,s.time)[0]);
-    const data={v:3,skyTraffic:sky.snapshot(),fallenProps:world.roadProps?.save(),firstEdition,storyChoices,storyCue:cueBoard,lastStoryResult,storyScene:savedScene?{...savedScene,cursor:lineIndex}:null,
+    const data={v:3,wardrobe:{...wardrobe},skyTraffic:sky.snapshot(),fallenProps:world.roadProps?.save(),firstEdition,storyChoices,storyCue:cueBoard,lastStoryResult,storyScene:savedScene?{...savedScene,cursor:lineIndex}:null,
       failedReason:missionOn&&s.status==='failed'?s.failureReason:null,storyVan:storyVanSave(),
       playerFall:!activeCar&&footPerson?.duel?.rig?saveReaction(footPerson.duel,s.time):undefined,municipal:municipal.snapshot(),standby:standbyRecord(),lastBooking,injuredResidents:away.slice(-72),streetCast:streetCast.snapshot(),streetBlood:snapshotBloodEffects(fx,player),looseWalkers,courier:courier.snapshot(),residents:residentSnapshot(pedTraffic,player,s.time),boarding,tackleSuv:tackleSnapshot(),interior:building?{...building,worldY:player.worldY}:null,city:city.record,weather:weather.save(),...point(feetAtSave),a:feetAtSave.a,style:activeCar?.style||null,color:activeCar?.color||null,...bodySnapshot(activeCar),parkedCar:parkedSnapshot(),
       recreation:recreation.snapshot(),fieldJobs:fieldJobs.snapshot(),valet:valet.save(),marina:marina.save(),marinaId:activeCar?.marinaId,fishingComplete,y:activeCar?.y||0,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,health:s.health,cash:s.cash,crew,day:s.day,story,stage,missionOn,checkpoint,cargo,side,completedSide,films:[...found],shelved,timer,heat:Math.ceil(heatMeter),police:police.snapshot(),elapsed:s.elapsedSeconds};
@@ -2417,6 +2430,7 @@ export function createGame(world, callbacks={}) {
     tickBoarding(0);refreshPeople();
   }
   function restore(data){
+    wardrobe=wardrobeFrom(data.wardrobe);
     sky.restore(data.skyTraffic);
     world.roadProps?.restore(data.fallenProps);
     lastBooking=data.lastBooking&&Number.isFinite(data.lastBooking.bail)&&typeof data.lastBooking.station==='string'?data.lastBooking:null;
@@ -2495,6 +2509,7 @@ export function createGame(world, callbacks={}) {
     if(s.status==='ready'){if(validSave())restore(saved);else start();return;}
   }
   function reset(){
+    wardrobe=wardrobeFrom();
     sky.restore();
     world.roadProps?.restore();
     lastBooking=null;standby=null;crewTogether=false;
