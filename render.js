@@ -1,3 +1,4 @@
+import {visitRamp,rampKey,rampMesh} from './apron-models.js';
 import {assembleHarbor,visitInstruments,visitAirSupport} from './harbor-models.js';
 import {craftPose,deckMotion,isWatercraft} from './harbor-motion.js';
 import {actorFloor} from './walk-surfaces.js';
@@ -1055,6 +1056,7 @@ export function createRenderer(canvas,buildWorld){
   try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});}catch{}
   if(!gl)throw new Error('3D graphics unavailable');
   const stage=builder(true),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
+  const airport=world.venues?.find(v=>v.ramp);
   const allBuffers=[],programs=[],modelCache=new Map();
   const solid=createProgram(gl,vert,mainFrag),depth=createProgram(gl,vert,depthFrag),sky=createProgram(gl,skyVert,skyFrag);
   const rainfall=createProgram(gl,weatherVert,weatherFrag);
@@ -1422,6 +1424,16 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform1i(u.uStatic,0);
     dynamicOrigin();
     animalBatch.draw(shader,eye);
+    if(airport&&!pass.room)visitRamp(airport,eye,f,
+      (x,y,z,r)=>sphereVisible(planes,x,y,z,r),false,(part,level,angle)=>{
+        if(markers&&level&&part.contact){
+          const [w,d]=part.contact;
+          effect(part.x,part.y+.046,part.z,w*part.c,0,w*part.s,-d*part.s,0,d*part.c,shade,.58,2);
+        }
+        const mesh=cached('apron:'+rampKey(part,level),()=>rampMesh(builder(),part,level));
+        modelPose(part.x,part.y,part.z,angle);
+        drawMesh(shader,mesh);
+      },pass.roomCover);
     if(f.sport){
       // Reuse one indexed pin for a whole rack. Tilt, then lean, then yaw,
       // in the same order as the fallback renderer's visitSportItems().

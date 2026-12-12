@@ -282,6 +282,7 @@ The journal and the two markets also show which ingredients are still missing.
 ```bash
 BLENDER_OUT="$PWD/art" blender -b --python-exit-code 1 -P scripts/blender/aviation.py
 BLENDER_OUT="$PWD/art" blender -b --python-exit-code 1 -P scripts/blender/terminal.py
+BLENDER_OUT="$PWD/art" blender -b --python-exit-code 1 -P scripts/blender/ramp.py
 ```
 
 [Bayline-terminal.blend](../../art/Bayline-terminal.blend) is an editable
@@ -301,6 +302,25 @@ measurements together with the Blender reader if moving its keyboard.
 Use `PARTS_ONLY=1` with the second command to rebuild the JavaScript
 meshes alone. The scripts use one game metre per Blender metre and
 convert a point (x, y, z) to (x, −z, y) for the editor.
+
+[Bayline-ramp.blend](../../art/Bayline-ramp.blend) stages a parked Tern
+beside a telescoping boarding bridge. Five cameras cover the tractor,
+boarding bridge, cart couplings, tower and passenger drop-off. Play
+frames 1–120 to see the revolving aerial and automatic doors. The eight
+templates in [studio-ramp.js](../../studio-ramp.js) include the sign
+lettering. The runtime uses the same socket and drawbar positions as
+the Blender scene to place twelve trailers across four stands.
+
+Walk to the center of the terminal frontage. The glass panels retract
+for you or a traveler on the way to check-in or baggage claim. Both
+renderers draw the panels in their actual wall pockets. Canvas keeps
+camera-independent geometry for the parked equipment. The light,
+moving leaves and antenna follow the simulation clock.
+
+Run `node --test tests/apron.mjs` for mesh integrity, cart alignment,
+the turning antenna, door and baggage clearances. The Playwright
+comparison in `scripts/terminal-stability.py` also covers the curb,
+boarding bridges, luggage carts and tower, including the night approach.
 
 [Bayline-aviation.blend](../../art/Bayline-aviation.blend) contains the Tern 30,
 a simpler parked aircraft and the covered Mile Zero ticket counter. The lower

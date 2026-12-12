@@ -1,3 +1,4 @@
+import {groundService} from './apron-models.js';
 import {parkedTern as aircraft} from './flight-art.js';
 import {shellWall} from './world-campus-exterior.js';
 
@@ -8,14 +9,6 @@ function paintedStand(f,u,v,side){
   f.floor(u,v,18,19,apron,.078);
   f.floor(u,v,13,.13,gold,.105);f.floor(u-side*5.6,v, .15,4.1,gold,.11);
   for(const z of [-6.2,6.2])for(let i=0;i<4;i++)f.floor(u-5.2+i*2.7,v+z,1.19,.09,'#f2e4bc',.104);
-}
-function tug(f,u,v){
-  f.box(u,.60,v,1.5,.86,2.42,'#ce9b57');f.box(u,1.04,v+.63,1.34,.70,.83,'#e9cd91');
-  for(let i=0;i<3;i++){
-    const z=v-2.9-i*2.1;
-    f.box(u,.52,z,1.37,.19,1.59,steel);f.box(u,.89,z,.97,.60,1.15,['#9f8472','#69878a','#bd9676'][i]);f.box(u,.36,z+1.0,.09,.09,.54,steel);
-  }
-  for(const z of [v-.68,v+.72,v-2.9,v-5,v-7.1])for(const side of [-1,1])f.box(u+side*.66,.33,z,.22,.50,.42,'#404f50');
 }
 function serviceOverpass(f,v){
   // The terminal passage runs beneath a transverse apron service road.
@@ -34,16 +27,15 @@ function serviceOverpass(f,v){
 }
 export function airportFrontage(f,site){
   const {fore:v,w}=site;
-  f.floor(0,v-4.9,w+.9,7.2,'#c9c6b7',.112);
-  f.box(0,4.38,v-2.75,w+.4,.24,5.63,'#758c8f');
-  for(const x of [-16,-8,8,16]){
-    f.pipe(x,2.14,v-5.28,.15,.13,4.28,steel,8);f.pole(x,v-5.28,.16,4.28);
-    f.box(x,4.19,v-3.50,3.64,.07,.38,'#f2e1ac',4);
+  groundService(f,site);
+  f.floor(0,v-3.47,w+.9,6.74,'#b9b6a9',.116);
+  f.floor(0,4.55,33,7.2,'#8a8e8a',.091);
+  for(let i=0;i<10;i++)f.floor(0,1.53+.872*i,2.714,.382,'#eee9cf',.136);
+  for(const s of [-1,1]){
+    f.floor(s*9.732,8.04,15.28,.129,'#e4b65b',.136);
+    f.floor(s*9.518,8.331,15.61,.153,'#fcf3d7',.136);
+    for(const x of [6.17,14.91])f.light(s*x,3.82,v-3.36);
   }
-  f.sign(0,5.35,v-.46,'VICE CITY INTERNATIONAL',19.9,1.17,ink,'#faebc3',true);
-  f.sign(-10.4,4.43,v-5.70,'ARRIVALS',6.31,.71,ink,'#f2e4bc',true);
-  f.sign(9.90,4.43,v-5.70,'DEPARTURES',7.3,.71,ink,'#f2e4bc',true);
-  f.floor(0,4.6,33,7.4,'#8a8e8a',.087);
   const stalls=[];
   for(const u of [-14,-10.6,-7.2,7.2,10.6,14]){
     const kind=u===-7.2?'accessible':u>0?'taxi':'visitor',v=4.55;
@@ -58,19 +50,13 @@ export function airportFrontage(f,site){
   for(const [j,room] of wings.entries())for(const side of [-1,1]){
     const u=side*38.2,v=room.cv;
     paintedStand(f,u,v,side);aircraft(f,u,v,0,.85,(j+(side>0?1:0))%2?'#498586':'#b36945');
-    f.box(side*31.8,2.08,v-5.57,9.94,2.03,1.91,'#8da4a4');
-    f.box(side*31.8,2.85,v-5.57,10,.15,2.05,'#b2bdb6');f.block(side*31.8,v-5.57,9.9,1.92,3.0);
-    tug(f,side*33.7,v+5.8);
+    for(const edge of [-1,1])for(let i=0;i<8;i++){
+      f.floor(side*33.7+edge*1.18,v-1.81+i*1.181,.081,.614,'#fff3d3',.125);
+    }
   }
   serviceOverpass(f,site.sectionsById.get('transfer').cv);
   const bridge=site.footprints.at(-1);
   aircraft(f,-6.2,bridge.cv+bridge.d/2+1.53,-Math.PI/2,1.11,'#ac6c46');
-  // The control tower carries a red marker light above the stands.
-  const u=-42,t=45;
-  f.pipe(u,6,t,1.55,1.38,12.0,'#b6c2bc',10);f.pipe(u,12.53,t,2.05,3.1,1.07,steel,10);
-  f.pipe(u,14.04,t,3.1,3.48,2.01,'#658d9c',10);f.pipe(u,15.22,t,3.60,3.46,.35,ink,10);
-  f.pipe(u,16.43,t,.065,.04,2.14,steel,6);f.pipe(u,17.56,t,.20,.12,.17,'#ff9978',8,4);
-  f.block(u,t,3.14,3.14,16);
 }
 
 export function drawTerminalWing(f,lot){

@@ -1,4 +1,4 @@
-"""Compare 29 in-game views with the room visibility checks on and off.
+"""Compare in-game views inside and around the terminal with the room visibility checks on and off.
 
 The baseline still draws the same world and people with the same detail
 settings. Only the room visibility tests are bypassed, through temporary
@@ -45,7 +45,21 @@ VIEWS = {
  'reverse':['transfer',-.11,1.64,-4.93,.063,1.56,3.79,59],
  'passage':['transfer',-1.34,1.64,4.92,-1.34,1.51,-3.9,60],
  'bridge':['boarding',0,1.7,3.35,0,1.69,-3.87,57],
- 'door':['boarding',-.25,1.7,-1.35,-.33,1.54,-4.91,57]
+ 'door':['boarding',-.25,1.7,-1.35,-.33,1.54,-4.91,57],
+ 'from-car':['apron',11,1.56,-4,2,3.44,15,60,10],
+ 'entrance':['apron',1,1.52,4,-.21,3.52,15,62,2.86],
+ 'closing':['apron',1,1.52,4,-.21,3.52,15,62,5.42],
+ 'dropoff':['apron',-16.1,1.65,11.53,-6,2.3,11.97,53],
+ 'curb':['apron',-12,1.69,3,-1,3.52,13.2,58,7.4,.014],
+ 'tractor':['apron',29.37,1.66,76.74,33.7,1.05,73.46,53],
+ 'coupling':['apron',29,1.61,70.82,34,1.14,70.56,66],
+ 'empty-cart':['apron',31,1.29,66.32,33.4,1.07,68.75,58],
+ 'stand':['apron',28.1,1.69,58.13,34,2,63.45,67],
+ 'rotunda':['apron',33.5,1.65,59.3,28.4,1.98,63.12,54],
+ 'tower':['apron',-21,1.58,38,-42,7.2,45,57],
+ 'aerial':['apron',62,26,35,33,2,68,53],
+ 'rear':['apron',-40,2,101,-32,1.2,104,64],
+ 'underwing':['apron',32,1.7,81,33.34,2.85,63.4,55]
 }
 
 CAPTURE = """async ([views, cpu]) => {
@@ -78,15 +92,17 @@ CAPTURE = """async ([views, cpu]) => {
   const campus=await walk.open(site,game);
   const images={};
   let pixels=0;
-  for(const [name,[id,x,y,z,u,v,q,fov]] of Object.entries(views)){
-    const {place}=campus.section(id),p=place.toWorld({x,y,z});
+  const apron={toWorld:({x,y,z})=>({x:site.x+x,z:site.z+site.half+z,y})};
+  for(const [name,[id,x,y,z,u,v,q,fov,time=4.8,day=.46]] of Object.entries(views)){
+    const place=id==='apron'?apron:campus.section(id).place;
+    const p=place.toWorld({x,y,z});
     const target=place.toWorld({x:u,y:v,z:q});
     const cam={...p,y:p.y+.14,tx:target.x,ty:target.y+.14,tz:target.z,fov};
-    const time=4.8;
-    game.player=p;stamp+=1000/60;
+    game.player=p;game.day=day;stamp+=1000/60;
     const rooms=walk.visible(game,time);
     const people=renderer.world.indoorPeopleAt(time,p);
-    renderer.draw({cam,rooms,people,cars:[],day:game.day,time,forceRender:true});
+    if(id==='apron')people.push(...renderer.world.venuePeopleAt(time,p));
+    renderer.draw({cam,player:p,rooms,people,cars:[],day:game.day,time,forceRender:true});
     const {width,height}=canvas;
     let image;
     if(gl){

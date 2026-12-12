@@ -1,3 +1,4 @@
+import {visitRamp,projectRamp} from './apron-models.js';
 import {assembleHarbor,visitInstruments} from './harbor-models.js';
 import {craftPose,craftPoint,deckMotion,isWatercraft} from './harbor-motion.js';
 import {actorFloor} from './walk-surfaces.js';
@@ -193,6 +194,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const castDetail=createCastDetail(true);
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
  const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
+ const airport=world.venues?.find(v=>v.ramp);
  const grove=canvasGrove();
  // Only fit the Blender templates in sight. Keep recently used levels
  // bounded even when a driver travels the whole regional map.
@@ -559,9 +561,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
   };
   const door=cam.streetClip;
   const clip=door?{x:door.x-.09*Math.sin(door.a),z:door.z+.09*Math.cos(door.a),nx:Math.sin(door.a),nz:-Math.cos(door.a)}:null;
-  function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1){
+  function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1,projected=null){
    if(clip){points=exteriorHalfSpace(points,clip);if(points.length<3)return}
-   let points3=points.map(cameraPoint);
+   let points3=projected||points.map(cameraPoint);
    if(points3.every(p=>p[2]<near)||points3.every(p=>p[0]<-p[2]*xlim)||points3.every(p=>p[0]>p[2]*xlim)||points3.every(p=>p[1]<-p[2]*ylim)||points3.every(p=>p[1]>p[2]*ylim))return;
    if(points3.some(p=>p[2]<near)){points3=nearClip(points3);if(points3.length<3)return}
    const xy=new Array(points3.length*2),iz=new Array(points3.length);let depth=0;
@@ -701,10 +703,24 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const [side,high,depth]=cameraPoint([x,y,z]);
    return depth+r>=near&&depth-r<=far&&Math.abs(side)<=Math.max(0,depth)*xlim+r*(1+xlim)&&Math.abs(high)<=Math.max(0,depth)*ylim+r*(1+ylim);
   };
+  const roomCover=frame.rooms?.length&&roomWalls(cam,null,w/h,frame.rooms);
+  function rampFace(pts,col,mat,screen,face){
+    if(!screen)return dynamic(pts,col,mat);
+    const a=screen[0];
+    if(a[2]<near&&screen.every(p=>p[2]<near)||
+       a[0]<-a[2]*xlim&&screen.every(p=>p[0]<-p[2]*xlim)||
+       a[0]>a[2]*xlim&&screen.every(p=>p[0]>p[2]*xlim))return;
+    const n=face.normal??=unit(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0])));
+    emit(pts,face.dye??=colorIndex(col),n,mat,a[2],2,false,0,1,screen);
+  }
+  if(airport)visitRamp(airport,camPos,frame,visible,true,
+    (part,level,angle)=>{
+      if(level&&part.contact)shadow(part.x,part.z,...part.contact,angle,.34,part.y);
+      projectRamp(part,level,angle,rampFace,clip?null:cameraPoint);
+    },roomCover);
   visitAirSupport(frame.airUnits,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat),visible);
   visitDashboard(frame,roadPose,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   visitInstruments(frame,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
-  const roomCover=frame.rooms?.length&&roomWalls(cam,null,w/h,frame.rooms);
   for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue,glazing);
   const riders=[];
   // Keep at most one colour and depth layer for the rigid fittings.
