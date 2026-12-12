@@ -137,10 +137,16 @@ function boulevardTree(g,o,lod){
     }
   }
 }
-function sidewalk(g,o,lod){
+function sidewalkPoint(o){
   const {x,z,dx,dz,length,y0,y1}=o,rx=-dz,rz=dx;
-  const pt=(t,side,h)=>[x+dx*(t-.5)*length+rx*side,y0+(y1-y0)*t+h,z+dz*(t-.5)*length+rz*side];
-  g.quad(pt(0,-1.17,.16),pt(0,1.17,.16),pt(1,1.17,.16),pt(1,-1.17,.16),'#c9c5b6');
+  return (t,side,h)=>[x+dx*(t-.5)*length+rx*side,y0+(y1-y0)*t+h,z+dz*(t-.5)*length+rz*side];
+}
+function sidewalkDeck(pt){
+  return [pt(0,-1.17,.16),pt(0,1.17,.16),pt(1,1.17,.16),pt(1,-1.17,.16)];
+}
+function sidewalk(g,o,lod){
+  const pt=sidewalkPoint(o),length=o.length;
+  g.quad(...sidewalkDeck(pt),'#c9c5b6');
   g.quad(pt(0,-1.17,-.05),pt(0,-1.17,.16),pt(1,-1.17,.16),pt(1,-1.17,-.05),'#a7a79f');
   if(lod)return;
   for(let d=1.9;d<length;d+=3.8){
@@ -307,8 +313,10 @@ export function installRoadside(mesh,world){
             });
             if(!clear)continue;
             const sx=dx*side,sz=dz*side;
-            place({kind:'sidewalk',x,z,dx:sx,dz:sz,length:slab+.02,
-              y0:height(x-sx*slab/2,z-sz*slab/2),y1:height(x+sx*slab/2,z+sz*slab/2)},0,0);
+            const panel={kind:'sidewalk',x,z,dx:sx,dz:sz,length:slab,
+              y0:height(x-sx*slab/2,z-sz*slab/2),y1:height(x+sx*slab/2,z+sz*slab/2)};
+            g.pave?.(...sidewalkDeck(sidewalkPoint(panel)));
+            place(panel,0,0);
           }
         }
         const freq=r.roadClass==='freeway'?66:39;

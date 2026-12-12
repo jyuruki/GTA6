@@ -16,7 +16,11 @@ function siteFrame(g,site,blocks,solids,lights){
   const post=(u,v,r,h)=>solids.push({...at(u,v),r,h});
   const quad=(A,B,C,D,col,m=0)=>g.quad(pt(...A),pt(...B),pt(...C),pt(...D),col,m);
   const tri=(A,B,C,col,m=0)=>g.tri(pt(...A),pt(...B),pt(...C),col,m);
-  const floor=(u,v,w,d,col,y=.085)=>quad([u-w/2,y,v-d/2],[u-w/2,y,v+d/2],[u+w/2,y,v+d/2],[u+w/2,y,v-d/2],col);
+  function floor(u,v,w,d,col,y=.085){
+    const corners=[[u-w/2,y,v-d/2],[u-w/2,y,v+d/2],[u+w/2,y,v+d/2],[u+w/2,y,v-d/2]];
+    quad(...corners,col);
+    if(w>=1.1&&d>=1.1)g.pave?.(...corners.map(p=>pt(...p)));
+  }
   function sign(u,y,v,text,w,h,bg,fg,size,side='east',glow=false){
     const left=-textWidth(text,size)/2;
     const p=(t,H)=>side==='east'?[u+.25,H,v-t]:side==='north'?[u-t,H,v-.25]:[u+t,H,v+.25];

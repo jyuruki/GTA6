@@ -35,6 +35,11 @@ export function buildStateStorySites(g,blocks,places,grid){
     }
     function floor(u,v,width,depth,color,y=.041){
       box(u,y-.024,v,width,.048,depth,color);
+      const corners=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([i,j])=>{
+        const p=at(u+i*width/2,v+j*depth/2);
+        return [p.x,y,p.z];
+      });
+      g.pave?.(...corners);
     }
     const mark={id,name,x,z,a:a+Math.PI/2,grid:grid(x,z)};
     const existing=places.find(q=>q.id===id);

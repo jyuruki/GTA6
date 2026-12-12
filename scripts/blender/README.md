@@ -229,3 +229,18 @@ respectively. The Canvas renderer switches sooner. A small overlap between
 the distance bands keeps a person near a boundary from changing shape on
 successive frames. The clothing tests compare samples on the printed
 panels with the same triangles the browser uses for the shirt.
+
+## Street encounters
+
+[Bayline Corners](../../art/Bayline-corners.blend) contains the eight activity sets. Inspect Pebble’s 18 bones and play frames 1–48 for a trot. The second, lower detail mesh is hidden in the working file. The two meshes share their joint layout. The motion sampler uses the same [two-segment leg solver](../../terrier-motion.js) as the game. Its stance interval cancels forward travel so the planted paws stay still. Each edition of the windblown prints has its own cut color planes.
+
+Run these commands from the repository root with Blender 4.3 and Node installed. Rebuild the block survey when roads, obstacles or public entrances change.
+
+```bash
+BLENDER_OUT="$PWD/art" blender --background --factory-startup --python-exit-code 1 -P scripts/blender/corners.py
+node scripts/encounter-spots.mjs
+npm run release:assets
+node --test tests/corner-encounters.mjs
+```
+
+The walking surface index takes the vertices of raised decks, sidewalks and public forecourts when the map loads. Both renderers query the upper surface under each actor and prop. Narrow stripes and expansion joints are excluded. Adjacent slabs meet at a shared edge so their top faces cannot fight for depth. Vehicle suspension still uses the road profile.

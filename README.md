@@ -75,6 +75,25 @@ Open **Pause → Journal → Neighbors** to review past advice, get directions f
 
 [How the original synthetic voices were made](scripts/speech/README.md)
 
+### Street encounters
+
+Look for a mint ring during free exploration. Walk up and press **E**, tap the named action or use the controller’s confirm button. Pick **I’ll help** to join. You can pass, walk away, or use **Pause → Journal → Street encounters** to leave an activity or find another lead. A perfect run pays double. The journal records completions, perfect runs, total tips and your fastest relay.
+
+| Encounter | What to do |
+| --- | --- |
+| Three whistles | Stand still near Pebble until he trusts you. Walk him back to Nina, pausing if he falls behind. |
+| Proof in the wind | Catch Niles’s three loose prints before the ink runs. |
+| On the one | Start Luz’s count and tap the center of six downbeats. A miss breaks the streak. |
+| The wrong handle | Match the ribbon on Arun’s claim slip. |
+| A string of stars | Turn on Sev’s colored lanterns in the order on the card. Each plays a different note. |
+| The block record | Sprint out and back through all six gates against Tess. |
+| Best side up | Pick up the cake, walk through the marked gaps and set it on Mia’s table. Running tilts the tray. |
+| Three for the board | Toss three beanbags at Gio’s ramp. A landing earns one point and a hole earns three. |
+
+![Mara kneels to meet Pebble on Ocean Beach Boulevard](docs/three-whistles.webp)
+
+The game chooses from 83 surveyed locations, checks for new obstacles, favors unfinished stories and avoids repeating recent hosts or blocks. Rain, wind, nighttime and proximity to the airport change the odds. A tracked lead stays available on the way there. Once you accept, stay within 112 meters of the host’s starting spot. Saving and reloading keeps your progress.
+
 ### Street fights
 
 Tap **Melee** to start a combo and tap again to queue the next move. Standing moves include jabs, crosses, hooks, body shots, shoves, uppercuts, tackles and front kicks. In reach of a grounded opponent the same button becomes **Stomp** and cycles between three animations. Hold **Guard** to block. The camera frames both people during a combo. Drag or use the right stick to look away.

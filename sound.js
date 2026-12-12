@@ -9,7 +9,7 @@ export function createSound(){
  function decode(name,bytes){
    // Decode 24 kHz voice banks at their native rate. Decoding the full
    // reel at 48 kHz would double memory and evict clips mid-conversation.
-   if(/^(street-|neighbor-|reply-)/.test(name)&&ac.sampleRate>24000){
+   if(/^(street-|neighbor-|reply-|corner-)/.test(name)&&ac.sampleRate>24000){
      try{
        const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
        if(Offline){
@@ -97,6 +97,20 @@ export function createSound(){
  }
  function effect(name){
   if(!ac||ac.state!=='running')return;const t=ac.currentTime;
+  if(name.startsWith('corner-')){
+    if(name==='corner-deep'){tone(127,t,.19,.19);tone(225,t,.092,.071);noise(t,.038,.14,750)}
+    else if(name==='corner-rim'){noise(t,.046,.11,2300);tone(422,t,.065,.077)}
+    else if(name==='corner-click'){tone(781,t,.054,.107,'triangle');noise(t,.02,.071,2450)}
+    else if(name==='corner-land'){tone(84,t,.112,.16);noise(t,.087,.12,520)}
+    else if(name==='corner-miss'){noise(t,.122,.092,260)}
+    else if(name==='corner-bark'){
+      for(const d of [0,.18]){noise(t+d,.078,.066,810);tone(370,t+d,.08,.055,'triangle');tone(310,t+d+.038,.086,.051,'triangle')}
+    }else if(name.startsWith('corner-note-')){
+      const freq=[329.63,440,554.37][Number(name.at(-1))];
+      tone(freq,t,.64,.116);tone(freq*2,t,.42,.04);tone(freq*3,t,.24,.033);
+    }
+    return;
+  }
   if(name==='bounce'){tone(104,t,.096,.105,'sine');noise(t,.038,.063,460);return}
   if(name==='pins'){
     for(let n=0;n<4;n++){noise(t+n*.022,.094,.127,1400+n*412);tone(253+n*63,t+n*.024,.078,.037,'triangle')}

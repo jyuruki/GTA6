@@ -86,6 +86,7 @@ export function installDistrictParking(g,world){
         const f={floor(u,v,w,d,color,level=.12){
           const pts=[[u-w/2,v-d/2],[u-w/2,v+d/2],[u+w/2,v+d/2],[u+w/2,v-d/2]]
             .map(([x,z])=>{const p=at(x,z);return [p.x,height(p.x,p.z)+level,p.z]});
+          if(w>=1.1&&d>=1.1)g.pave?.(...pts);
           if(g.quad)g.quad(...pts,color);else if(g.tri){g.tri(pts[0],pts[1],pts[2],color);g.tri(pts[0],pts[2],pts[3],color)}
         }};
         f.floor(0,0,11.1,6.45,'#747779',.108);

@@ -1,3 +1,4 @@
+import {actorFloor} from './walk-surfaces.js';
 import {createCastDetail} from './cast-detail.js';
 import {coastField} from './coast-field.js';
 import {flightMesh,flightJoints} from './flight-art.js';
@@ -6,6 +7,7 @@ import {visitTransitGroups,transitMesh} from './transit-art.js';
 import {assembleMotor} from './studio-motor.js';
 import {carSpec} from './motor-catalog.js';
 import {indexMesh,packMesh,stabilizeShadow,uploadBlocks} from './mesh-buffer.js';
+import {cornerMesh} from './corner-art.js';
 import {visitRecreationProp} from './recreation-art.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
 import {visitSkyTraffic} from './sky-traffic-art.js';
@@ -1505,6 +1507,11 @@ export function createRenderer(canvas,buildWorld){
     visitAirSupport(frame.airUnits,eye,triangle);
     visitSkyTraffic(frame.sky,eye,triangle);
     drawSportGuides(frame.sport,triangle);
+    for(const p of frame.items||[]){
+      if(p.type!=='corner-object'||!p.moving||!sphereVisible(planes,p.x,p.floor+p.y+.36,p.z,1.42))continue;
+      const range=(p.x-eye[0])**2+(p.z-eye[2])**2;
+      if(range<10000)cornerMesh(p,triangle,range>121);
+    }
     for(const p of frame.items||[])if(['recreation-ball','fishing-float'].includes(p.type)&&sphereVisible(planes,p.x,p.y,p.z,.3))visitRecreationProp(p,triangle);
     if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),triangle);
     for(const p of frame.fx||[]){
@@ -1514,7 +1521,7 @@ export function createRenderer(canvas,buildWorld){
     }
     for(const p of frame.people||[]){
       if(!p.blood?.marks?.length)continue;
-      const range=Math.hypot(p.x-eye[0],p.z-eye[2]),y=(p.seatFloor??(p.swimming?0:heightAt(p.x,p.z)))+actorElevation(p,frame.time||0);
+      const range=Math.hypot(p.x-eye[0],p.z-eye[2]),y=actorFloor(p,heightAt,world.walkHeightAt)+actorElevation(p,frame.time||0);
       if(range>29||!sphereVisible(planes,p.x,y+.9,p.z,1.5))continue;
       const mesh=actorGeometry(p,castDetail(p,range**2+(y+.9-eye[1])**2,frame.cam)),motion=actorMovement(p,frame.time||0);
       const a=p.a||0,co=Math.cos(a),si=Math.sin(a);
@@ -1647,7 +1654,7 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
     gl.uniform4f(u.uDoor,0,0,0,0);
     for(const p of [...(f.people||[]),...riders]){
-      const floor=p.seatFloor??(p.swimming?0:heightAt(p.x,p.z));
+      const floor=actorFloor(p,heightAt,world.walkHeightAt);
       if(!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
       const range2=(p.x-eye[0])**2+(p.z-eye[2])**2;
       if(range2>230*230)continue;
@@ -1660,7 +1667,7 @@ export function createRenderer(canvas,buildWorld){
       // Use their own plane so contact shadows remain under moving feet.
       const ground=p.groundY??floor,offset=floor+py-ground;
       if(markers&&p.seatFloor===undefined&&!p.swimming&&range2<625&&Math.abs(offset)<.8){
-        const shadeY=ground+(p.groundY==null?.082:.021);
+        const shadeY=ground+(p.groundY==null&&(!world.walkHeightAt||floor<=heightAt(p.x,p.z))?.082:.021);
         const fade=(1-ease(14,25,Math.sqrt(range2)))*(1-ease(.1,.82,Math.abs(offset)));
         effect(p.x,shadeY,p.z,.51,0,0,0,0,.4,shade,.30*fade,2);
         // Ground each foot at the animated sole, with less occlusion on lift.
@@ -1689,6 +1696,13 @@ export function createRenderer(canvas,buildWorld){
     function marker(p,isItem){
       if(!p||!Number.isFinite(p.x)||['recreation-ball','fishing-float'].includes(p.type))return;
       const floor=heightAt(p.x,p.z);
+      if(p.type==='corner-object'){
+        if(p.moving||!sphereVisible(planes,p.x,p.floor+p.y+.7,p.z,1.47))return;
+        const mesh=cached('corner/'+p.name+'/'+(p.tag||'')+'/'+Number(!!p.on),()=>{
+          const g=builder();cornerMesh(p,g.tri,false,true);return g;
+        });
+        gl.uniform4f(u.uModel,p.x,p.floor+p.y,p.z,p.a);drawMesh(shader,mesh);return;
+      }
       if(p.type==='matinee-screen'){
         if(!sphereVisible(planes,p.x,floor+6.1,p.z,7.6))return;
         const film=cached('matinee-screen:'+p.frame,()=>{

@@ -58,7 +58,11 @@ function localFrame(g,site,blocks,solids,lights){
     if(!d||!g.quad){g.tri(a,b,c,col,mat);if(d)g.tri(a,c,d,col,mat)}
     else g.quad(a,b,c,d,col,mat);
   }
-  const floor=(u,v,w,d,col,h=.092)=>face([[u-w/2,h,v-d/2],[u-w/2,h,v+d/2],[u+w/2,h,v+d/2],[u+w/2,h,v-d/2]],col);
+  function floor(u,v,w,d,col,h=.092){
+    const corners=[[u-w/2,h,v-d/2],[u-w/2,h,v+d/2],[u+w/2,h,v+d/2],[u+w/2,h,v-d/2]];
+    face(corners,col);
+    if(w>=1.1&&d>=1.1&&h<.25)g.pave?.(...corners.map(pt));
+  }
   const block=(u,v,w,d,h)=>blocks.push({...at(u,v,a),w,d,h});
   const pole=(u,v,r,h)=>solids.push({...at(u,v),r,h});
   const light=(u,y,v)=>{const p=at(u,v);lights.push({x:p.x,y,z:p.z})};

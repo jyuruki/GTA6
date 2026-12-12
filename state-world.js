@@ -1,3 +1,4 @@
+import {walkwayIndex} from './walk-surfaces.js';
 import {visibleSurfaces} from './terrain-surfaces.js';
 import {layRunway} from './runway-art.js';
 import {installAirports} from './flight-art.js';
@@ -90,7 +91,8 @@ function project(p,r) {
 }
 
 export function buildStateWorld(geometry) {
-  const g=geometry.quad?geometry:{...geometry,quad(a,b,c,d,col,mat){geometry.tri(a,b,c,col,mat);geometry.tri(a,c,d,col,mat);}};
+  const paths=walkwayIndex();
+  const g=geometry.quad?{...geometry,pave:paths.add}:{...geometry,pave:paths.add,quad(a,b,c,d,col,mat){geometry.tri(a,b,c,col,mat);geometry.tri(a,c,d,col,mat);}};
   const facades=new Map();
   let oceanHotel=null,venueSites=null,wilderness=null,storySites=null;
   const beachFurniture=[],blocks=[],solids=[],roads=[],roadCells=new Map(),buildingCells=new Map();
@@ -339,7 +341,11 @@ export function buildStateWorld(geometry) {
   }
   function strip(z0,z1,o1,o2,height,c){
     const a=beachPoint(z0,o1),b=beachPoint(z1,o1),c1=beachPoint(z1,o2),d=beachPoint(z0,o2);
-    if(a&&b&&c1&&d)quad([a.x,height,a.z],[b.x,height,b.z],[c1.x,height,c1.z],[d.x,height,d.z],c);
+    if(a&&b&&c1&&d){
+      const q=[[a.x,height,a.z],[b.x,height,b.z],[c1.x,height,c1.z],[d.x,height,d.z]];
+      quad(...q,c);
+      if(height>0)paths.add(...q);
+    }
   }
   function shoreWidth(z){
     const p=beachPoint(z);if(!p)return 0;
@@ -597,6 +603,7 @@ export function buildStateWorld(geometry) {
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
     bridgeSections,runways,landmarks,docks:harbors.docks,onPierPath:harbors.onPierPath,keyLento:harbors.keyLento,oceanHotel,siteLights:[...storySites.lights,...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
 
+  stateWorld.walkHeightAt=(x,z)=>paths.height(x,z,stateWorld.heightAt(x,z));
   installDistrictParking(g,stateWorld);
   installCityFrontages(stateWorld,(x,z,r)=>{
     if(wilderness.near(x,z,r)||airstripAt(x,z,r)||harbors.support(x,z)>0||harbors.onPierPath(x,z,r))return true;

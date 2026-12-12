@@ -49,3 +49,15 @@ check. It does not grade the acting.
 The first neighborhood set has 32 banks and 400 takes across eight voice
 styles. Both leads have their own reactions. Residents use six stock voice
 mixtures, with one job-specific pair for each of twelve occupations.
+
+## Street encounters
+
+The eight hosts each have five lines. Mara and Ellis each have eight replies. All 56 cues use the same local voice process as the neighborhood banks.
+
+```bash
+python scripts/speech/render.py scripts/speech/corners.mjs corner-takes.js \
+  --models /tmp/ld-weights --cache /tmp/ld-lines --threads 2
+python scripts/speech/audit.py scripts/speech/corners.mjs corner-takes.js
+npm run release:assets
+node --test tests/corner-encounters.mjs
+```

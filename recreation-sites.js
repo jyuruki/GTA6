@@ -39,6 +39,7 @@ function drawCourt(g,site,solids,lights){
   const line=(x,z,w,d)=>paint(x,z,w,d,.057,'#f2e6ca');
   box(0,.004,0,19,.045,32,'#418587');
   paint(0,0,15,28,.036,'#bc7055');
+  g.pave?.(at(-9.5,.036,-16),at(-9.5,.036,16),at(9.5,.036,16),at(9.5,.036,-16));
   for(const side of [-1,1]){
     paint(0,side*10.9,4.9,6.2,.045,'#35767e');
     line(side*7.5,0,.09,28);line(0,side*14,15,.09);line(side*2.45,side*10.9,.08,6.2);line(0,side*7.8,4.9,.08);

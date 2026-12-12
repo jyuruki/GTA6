@@ -1,3 +1,4 @@
+import cornerTakes from './corner-takes.js';
 import streetTakes from './neighborhood-takes.js';
 import {speechKey} from './neighborhood-script.js';
 import {storyTakes} from './story-voices.js';
@@ -138,7 +139,7 @@ const hotelTakes={
 };
 export function voicedLine(scene){
   if(scene.voiceBank){
-    const bank=streetTakes[scene.voiceBank],take=bank?.takes?.[speechKey(scene.text)];
+    const bank=streetTakes[scene.voiceBank]||cornerTakes[scene.voiceBank],take=bank?.takes?.[speechKey(scene.text)];
     return take?{clip:bank.clip,take}:null;
   }
   const opening=openingTakes[scene.text];

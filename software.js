@@ -1,3 +1,4 @@
+import {actorFloor} from './walk-surfaces.js';
 import {actorColor} from './human-appearance.js';
 import {createCastDetail} from './cast-detail.js';
 import {coastField,sampleCoast} from './coast-field.js';
@@ -7,6 +8,7 @@ import {projectTransit} from './transit-art.js';
 import {assembleMotor} from './studio-motor.js';
 import {carSpec} from './motor-catalog.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
+import {cornerMesh} from './corner-art.js';
 import {visitRecreationProp} from './recreation-art.js';
 import {cameraRight} from './look-controls.js';
 import {ferryFilm} from './matinee-screen.js';
@@ -751,7 +753,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    return depth+r>=near&&depth-r<=far&&Math.abs(side)<=Math.max(0,depth)*xlim+r*(1+xlim)&&Math.abs(high)<=Math.max(0,depth)*ylim+r*(1+ylim);
   },(a,b,c,color)=>dynamic([a,b,c],color),true);
   for(const p of [...(frame.people||[]),...riders]){
-   const y=(p.seatFloor??(p.swimming?0:heightAt(p.x,p.z)))+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
+   const y=actorFloor(p,heightAt,world.walkHeightAt)+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
    const a=p.a||0,co=Math.cos(a),si=Math.sin(a),range=Math.hypot(p.x-cam.x,p.z-cam.z);
    const detail=castDetail(p,range**2+(y+.9-cam.y)**2,cam);
    const mesh=cinematicActorGeometry(p,detail),motion=actorMovement(p,frame.time||0);
@@ -761,7 +763,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    };
    const transformed=mesh.vertices.map(worldPoint);
    if(range<29&&p.blood?.marks?.length)visitActorInjuries(p,mesh,worldPoint,(a,b,c,col)=>dynamic([a,b,c],col));
-   if(range<30&&!p.swimming&&p.seatFloor===undefined)shadow(p.x+.07,p.z+.05,.31,.41,a,.27,p.groundY);
+   if(range<30&&!p.swimming&&p.seatFloor===undefined)shadow(p.x+.07,p.z+.05,.31,.41,a,.27,p.groundY??(y>heightAt(p.x,p.z)&&!p.y?y:undefined));
    for(const f of mesh.faces){
     const points=f.ids.map(i=>transformed[i]);
     const normal=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
@@ -771,6 +773,12 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){
    if(!p)continue;
+   if(p.type==='corner-object'){
+     const c=cameraPoint([p.x,p.floor+p.y+.55,p.z]);
+     if(c[2]>-1.42&&c[2]<Math.min(far+4,85)&&Math.abs(c[0])<Math.max(0,c[2])*xlim+1.42)
+       cornerMesh(p,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat),c[2]>5);
+     continue;
+   }
    if(item&&['recreation-ball','fishing-float'].includes(p.type)){visitRecreationProp(p,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));continue;}
    const floor=p.indoor?p.y||0:heightAt(p.x,p.z),c=cameraPoint([p.x,floor+1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
    if(item&&(p.type==='matinee-screen'||p.type==='hotel-case'||p.type==='dispatch-box'||p.type?.startsWith('sample-')||isExposureSet(p))){

@@ -44,3 +44,25 @@
  #menu[data-page=neighbors] #menuItems>button{grid-column:auto}
  #menu[data-page=neighbors] #menuItems>.menuBack,#menu[data-page=neighbors] .neighbor-note{grid-column:1/-1}
 }
+
+#menu[data-page=corners] #menuItems{grid-template-columns:1fr}
+#cornerMeter{position:absolute;left:50%;transform:translateX(-50%);font:700 clamp(11px,1.15vw,15px)/1.2 system-ui,sans-serif;color:#fff5dc;text-transform:uppercase;letter-spacing:.1em;width:clamp(175px,31vw,354px);display:grid;gap:10px;text-align:center;pointer-events:none;background:#0a192be6;border-radius:11px;border:1px solid #fcf7ed38;padding:12px 16px 17px}
+#cornerMeter .timingTrack{display:block;position:relative;background:#607080;height:8px;border-radius:5px}
+#cornerZone{position:absolute;top:-3px;bottom:-3px;background:#ffd393;border-radius:4px}
+#cornerTick{position:absolute;display:block;top:-6px;bottom:-6px;border-radius:3px;transform:translateX(-50%);background:#6af2d8;outline:2px solid #19212e;width:5px;box-shadow:0 0 9px #0b151b70}
+#cornerMeter.warning #cornerTick{background:#ff805d}
+#hud.street-event #ammo,#hud.street-event #venueRadarMode{display:none}
+#hud.street-event #toast{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 177px)}
+#cornerMeter{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 74px)}
+@media(pointer:fine) and (min-width:850px){
+ #cornerMeter{bottom:calc(var(--pad) + 91px)}
+}
+@media(max-height:480px){
+ #cornerMeter{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 56px);width:31vw;font-size:10px;gap:8px;padding:8px 13px 11px}
+ #hud.street-event #toast{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 104px)}
+}
+@media(orientation:portrait){
+ #hud.street-event.onfoot #context{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 106px)}
+ #cornerMeter{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 173px);width:min(60vw,290px);left:auto;right:max(var(--pad),env(safe-area-inset-right));transform:none}
+ #hud.street-event #toast{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 245px)}
+}

@@ -76,6 +76,12 @@ export function actorGeometry(p,detail=true){
     let elbow=[s*(.246+fit),shoulderY-.292,shoulderZ+.013],hand=[s*(.235+fit),shoulderY-.534,shoulderZ-.032];
     if(pose==='talk'){
       if(s>0){elbow=[.30,shoulderY-.215,depth-.057];hand=[.23,shoulderY-.17,depth-.284]}
+    }else if(pose==='percussion'){
+      elbow=[s*.241,shoulderY-.286,-.06];hand=[s*.096,shoulderY-.469,-.353];
+    }else if(pose==='cake'){
+      elbow=[s*.246,shoulderY-.231,-.08];hand=[s*.161,shoulderY-.225,-.39];
+    }else if(pose==='underhand'&&s>0){
+      elbow=[.284,shoulderY-.275,-.035];hand=[.226,shoulderY-.509,-.165];
     }else if(pose==='readPass'){
       elbow=[s*.245,shoulderY-.229,-.02];hand=[s*.089,shoulderY-.140,-.259];
     }else if(pose==='dance'){
@@ -280,7 +286,10 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const listening=pose==='watch'?Math.max(0,Math.sin(time*2.6+offset))**4:0;
   const step=dance*Math.sin(phase*1.45);
   const torsoGait=gait*(braced?.18:1);
-  const rootPitch=fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
+  // Fold the thigh and shin equally so the shoes stay under the hips
+  // while the lead leans in to greet Pebble. Plant the soles after posing.
+  const pet=clamp(p.dogPat||0),fold=1.14*pet,leanIn=.75*pet;
+  const rootPitch=-leanIn+fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,.032*torsoGait*beat+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
     .019*gait*Math.cos(phase)+.016*settle+.063*step,-.079*step*step-.371*seated+seatFit-.68*fall-.22*crouch-.045*reach-weight-.017*gait*(1+Math.cos(phase*2))+.003*relaxed*breath+impact,0);
   joint(m,33,0,j[33],.008*breath-.041*accent+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn-.075*torsoGait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
@@ -295,11 +304,11 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
     const lift=Math.max(0,Math.cos(cycle+.28)),swing=gait*lift*lift;
     const contact=gait*Math.max(0,-Math.cos(cycle)),brace=Math.sin(Math.PI*fall);
     const bounce=dance*(.11+.27*Math.max(0,sign*step));
-    const thigh=.63*lowSeat+bounce+(.47+.10*run)*stride+.32*swing+.07*contact+.05*gait+swim*(.22+.24*Math.sin(cycle))+1.49*seated+.48*crouch+.37*fall+(down?.027*breath:0)+.67*weight+(melee?(side?.13:-.17)*jab:0)+exitStep*(sign===doorSide?.33:-.20);
-    const knee=.60*lowSeat-1.8*bounce-(.76+.43*run)*swing-.14*contact-.10*gait-swim*(.32+.30*Math.max(0,Math.sin(cycle+.5)))-1.63*seated-.99*crouch-fall*(side?.40:.63)-1.13*weight-exitStep*(sign===doorSide?.17:.42);
+    const thigh=fold+leanIn+.63*lowSeat+bounce+(.47+.10*run)*stride+.32*swing+.07*contact+.05*gait+swim*(.22+.24*Math.sin(cycle))+1.49*seated+.48*crouch+.37*fall+(down?.027*breath:0)+.67*weight+(melee?(side?.13:-.17)*jab:0)+exitStep*(sign===doorSide?.33:-.20);
+    const knee=-2*fold+.60*lowSeat-1.8*bounce-(.76+.43*run)*swing-.14*contact-.10*gait-swim*(.32+.30*Math.max(0,Math.sin(cycle+.5)))-1.63*seated-.99*crouch-fall*(side?.40:.63)-1.13*weight-exitStep*(sign===doorSide?.17:.42);
     joint(m,10+side,0,j[10+side],thigh,0,.42*lateral*gait*Math.sin(cycle)+sign*(.025*gait+fall*(side?.17:.28)+.04*seated+.26*exitStep*(sign===doorSide?1:.4)));
     joint(m,14+side,10+side,j[14+side],knee,0,0);
-    joint(m,34+side,14+side,j[34+side],-1.16*lowSeat+.8*bounce-(.39+.09*run)*stride+.31*swing+.07*contact+.05*gait+.12*seated,0,0);
+    joint(m,34+side,14+side,j[34+side],fold-1.16*lowSeat+.8*bounce-(.39+.09*run)*stride+.31*swing+.07*contact+.05*gait+.12*seated,0,0);
     let upper=-stride*(.46+.24*run),elbow=.035+run*.74+.28*Math.max(0,-stride),spread=.012*sign;
     upper+=.042*gait*Math.cos(cycle)-.094*relaxed+.025*relaxed*Math.sin(time*1.83+offset+side);
     elbow+=.15*relaxed+.08*gait*Math.max(0,-Math.sin(cycle-.38));
@@ -327,6 +336,16 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
     if(pose==='readPass'){upper+=.09*Math.sin(time*1.2);elbow+=.12+.076*Math.cos(time*1.2);spread+=sign*.018*beat}
     if(pose==='phone'&&side){elbow+=.075*Math.sin(time*1.5);spread+=.028*glance}
     if(pose==='sit'){upper+=.07*Math.sin(time*.92+side);elbow+=.09*Math.sin(time*.83+side*.4)}
+    if(pose==='percussion'){
+      const pulse=.5-.5*Math.cos((p.beat||0)+side*Math.PI);
+      const strike=p.drumHand?p.drumHand===sign?.095+.8*clamp(p.sinceHit*3.55):.63+.085*pulse:pulse;
+      upper=-.064+.18*strike;elbow=-.093+.65*strike*strike;spread=-sign*.016;
+    }
+    if(pose==='cake'){upper=.035+.012*beat;elbow=.07+.01*breath;spread=sign*.028}
+    if(pose==='underhand'&&side){
+      const release=clamp(p.throwT||0);
+      upper=-.22+1.58*Math.sin(Math.PI*release);elbow=.13+.29*Math.sin(Math.PI*release);
+    }
     if(pose==='carry'){upper*=.15;elbow=.055+.045*Math.cos(phase*2)}
     if(pose==='wave'&&side){spread+=.23*Math.sin(time*4.8);elbow+=.17*Math.sin(time*4.8-.65);}
     if(dance){upper+=.28*Math.sin(cycle);spread+=sign*.21*Math.sin(phase*1.13);elbow+=.27*(1+Math.cos(cycle*.64));}
@@ -382,6 +401,11 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
       upper=.64+.05*stride;spread=sign*1.06;inward=-.12*sign;elbow=.26;
     }
     if(panic){elbow+=.59;spread+=sign*.13;upper-=.26*stride;}
+    if(pet){
+      upper=upper*(1-pet)+pet*(side?1.27+.025*breath:.89);
+      elbow=elbow*(1-pet)+pet*(side?.17+.06*breath:.26);
+      spread=-sign*pet*(side?.24:.08);
+    }
     if(pose==='surrender'){
       const up=ramp(t,0,1);
       // Elbows open to the side and bent forearms rise beside the head.
@@ -395,7 +419,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   if((braced||carShot)&&!p.swimming)constrainWeaponRig(mesh,m,p,{load,recoil,aimPitch,carShot,seatTurn,carrying,longGun,launcher});
   // Plant the supporting shoe as the opposite knee lifts, including during
   // a kneel or recovery. The vehicle sets the seated footwell height itself.
-  if(dance||(walking&&!swim)||reach>1e-5||fall>1e-5||crouch>1e-5||weight||flinch){
+  if(pet||dance||(walking&&!swim)||reach>1e-5||fall>1e-5||crouch>1e-5||weight||flinch){
     plantFeet(mesh,m,walking?.024:.014,1-ramp(seated,0,.98));
   }
   return finishImpactPose(p,mesh,state,time);
