@@ -1,3 +1,4 @@
+import {installTransit,reserveTransit} from './transit-sites.js';
 import {coastalPalm} from './wilderness-plants.js';
 import {buildRecreationSites} from './recreation-sites.js';
 import {buildStateStorySites} from './state-story-sites.js';
@@ -553,6 +554,7 @@ export function buildStateWorld(geometry) {
   const fieldPlaces=buildFieldSites(g,{places,roads,blocks,solids,obstacles:[...blocks,...solids],terrain,landHeightAt,markSite,clearSite,
     grid:(x,z)=>atlasGrid(x/scaleX+310,z/scaleZ+425)});
   const recreation=buildRecreationSites(g,{places,roads,solids,obstacles:[...blocks,...solids],terrain,landHeightAt,markSite,clearSite,docks:harbors.docks});
+  const railTracks=reserveTransit(markSite);
   const scenery=createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ,mapCoverAt});
   const drawSceneryTile=(mesh,i,j,lod)=>{
     scenery.drawSceneryTile(mesh,i,j,lod);
@@ -579,9 +581,10 @@ export function buildStateWorld(geometry) {
     bridgeSections,runways,landmarks,docks:harbors.docks,onPierPath:harbors.onPierPath,keyLento:harbors.keyLento,oceanHotel,siteLights:[...storySites.lights,...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
 
   installDistrictParking(g,stateWorld);
-  return installCityFrontages(stateWorld,(x,z,r)=>{
+  installCityFrontages(stateWorld,(x,z,r)=>{
     if(wilderness.near(x,z,r)||airstripAt(x,z,r)||harbors.support(x,z)>0||harbors.onPierPath(x,z,r))return true;
     const beach=z>=beachZ0-r&&z<=beachZ1+r&&beachPoint(z);
     return beach&&x+r>beach.x-beach.half&&x-r<beach.x+185;
   },markSite);
+  return installTransit(g,stateWorld,railTracks);
 }

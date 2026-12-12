@@ -302,3 +302,53 @@
   .menuitems .familyTabs button{font-size:11px;min-height:32px}
   .menuitems .leaseDetails .lookBack{min-height:28px;padding:2px}
 }
+
+/* Bayline pocket timetable */
+#menu[data-page=transit] .sheet{width:min(590px,100%)}
+#menu[data-page=transit] .menuitems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#menu[data-page=transit] h2{font-size:clamp(25px,4.6vw,36px)}
+#menu[data-page=transit] .menuStatus{font-weight:700;color:#9ce9db;letter-spacing:.04em}
+.railPlan,.departurePanel,.boardDivider,.boardHint{grid-column:1/-1}
+.railPlan,.departurePanel{background:#121b26;border-radius:10px;padding:12px 16px}
+.departurePanel p,.boardDivider,.transferNote{margin:0 0 7px;text-transform:uppercase;color:#f7bd87;letter-spacing:.145em;font-size:11px;font-weight:750}
+.boardDivider,.transferNote{margin:10px 0 5px}
+.clockRow,.itinerary,.journeyTitle,.journeyDetails,.journeyKeys,.tripBadges,.tripTitle{display:flex;align-items:center;gap:8px}
+.clockRow,.itinerary{padding:6px 0;line-height:1.3;font-size:15px}
+.itinerary strong,.clockRow strong,.clockRow span:not(.routeBadge){flex:1}
+.clockRow+.clockRow{border-top:1px solid #ffffff12}
+.itinerary span:last-child,.clockRow small,.tripChoice small{color:#b6cbc9;font-size:13px;letter-spacing:0}
+.clockRow time,#rideClock{font-variant-numeric:tabular-nums;color:#9cf1da;font-weight:750}
+.clockRow.via{opacity:.78;font-size:13px}
+.routeBadge{display:inline-flex;align-items:center;justify-content:center;background:#d77056;width:24px;height:24px;color:#161922;border-radius:6px;font-weight:900;font-size:14px;flex-shrink:0}
+.routeBadge.rail{background:#80d7cc;border-radius:50%}
+#menu .menuitems .tripChoice{display:block;text-align:left;background:#ffffff0b;color:#fff7e7;min-height:64px;padding:10px 13px;text-transform:none;line-height:1.3;letter-spacing:0}
+#menu .menuitems .tripChoice:hover{background:#ffffff18}
+.tripTitle{justify-content:space-between;font-size:16px}
+.tripBadges{gap:3px}
+.tripBadges .routeBadge{height:18px;width:18px;font-size:11px}
+.tripChoice small{display:block;margin-top:3px;font-weight:500}
+.boardHint{font-size:14px;line-height:1.5;color:#d7d3cd;padding:8px}
+#rideHud{position:fixed;z-index:8;bottom:max(18px,env(safe-area-inset-bottom));left:50%;width:min(520px,94vw);transform:translateX(-50%);border-radius:16px;background:#121b26ee;border:1px solid #bacadb4f;color:#fff4de;padding:16px 19px;box-shadow:0 9px 40px #0006}
+.journeyTitle,.journeyDetails,.journeyKeys{justify-content:space-between}
+.journeyTitle{text-transform:uppercase;font-weight:760;letter-spacing:.11em;font-size:13px;color:#9cf1da}
+.journeyDetails{font-size:16px;margin-top:5px}
+.journeyDetails span{text-align:right;font-size:14px;color:#e4d7c0}
+.journeyTrack{background:#fff2;height:3px;margin:12px 0}
+#rideBar{height:100%;width:100%;background:#8ce2d1;transform-origin:0 0}
+.journeyKeys button{border:0;background:#ffffff13;border-radius:7px;font-size:14px;font-weight:700;color:#f1e7dd;min-height:38px;flex:1}
+#rideSkip{background:#f3dec0;color:#132435}
+@media(max-width:510px){
+ #menu[data-page=transit] .sheet{padding:14px}
+ #menu[data-page=transit] .menuitems{grid-template-columns:minmax(0,1fr)}
+ .departurePanel,.railPlan{padding:8px}
+ .clockRow,.itinerary{font-size:14px;gap:6px}
+ #rideHud{padding:12px 14px}
+ .journeyDetails{font-size:14px}
+}
+@media(max-height:460px) and (orientation:landscape){
+ #rideHud{bottom:8px;width:min(610px,95vw);padding:9px 14px;display:grid;grid-template-columns:1fr auto;column-gap:12px}
+ .journeyTitle,.journeyDetails,.journeyTrack{grid-column:1;font-size:12px}
+ .journeyTrack{margin:7px 0 0}
+ .journeyKeys{grid-column:2;grid-row:1/4}
+ .journeyKeys button{flex:auto;font-size:12px;padding:0 10px}
+}

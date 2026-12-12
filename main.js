@@ -1,3 +1,4 @@
+import {transitBoard,rideCamera,updateRide} from './transit-board.js';
 import {showMotorPool} from './motor-pool.js';
 import {showWardrobe} from './wardrobe.js';
 import {createWantedDisplay} from './wanted.js';
@@ -168,7 +169,26 @@ function openMap(){if(!active||game.status==='scene')return;returnTo=overlay==='
 function closeMap(){if(returnTo==='menu'){returnTo='';overlay='menu';menu();refresh()}else closeAll()}
 $('atlasFloor').onclick=()=>indoorHUD?.openPlan?.();
 $('atlasExit').onclick=()=>{closeAll();indoorHUD?.walkOutside()};
+let rideForward=false;
+function pinTransit(stop){
+ const place={...stop,id:'transit-'+stop.id,name:stop.name+' · Transit',kind:'transit'};
+ choosePin(stop.road,place);
+}
+function transitMenu(id){
+ transitBoard(game,{page,button,refresh,menu,free:freePlaySlot,
+   route(stop){pinTransit(stop);closeAll();info('Walk to the signed entrance at '+stop.name)},
+   start(){rideForward=false;cam=null;journalMarker=null;clearWaypoint();closeAll()}
+ },id);
+}
+$('ridePause').onclick=openMenu;
+$('rideView').onclick=()=>{rideForward=!rideForward;refresh()};
+$('rideSkip').onclick=()=>{game.transit.skip();refresh()};
 function gameEvent(name){
+ if(name==='open-transit'){pauseAction();transitMenu();return}
+ if(name==='transit-arrived'){
+   clearInput();cam=null;yaw=game.player.a;orbit=orbitPitch=0;routeAt=0;
+   audio.effect('checkpoint');refresh();return;
+ }
  if(name==='switch-away'&&game){
    enteringRoom=null;detachIndoor();
    gear?.save();
@@ -422,6 +442,7 @@ new ResizeObserver(()=>{if(overlay==='atlas')drawAtlas()}).observe(atlasCanvas);
 function selectAtlasPoint(x,y){
  const storyPin=maps.contactAt(x,y);if(storyPin){selectStoryPin(storyPin);return}
  const venue=maps.venueAt(x,y);if(venue){pinVenue(venue);return}
+ const stop=maps.transitAt(x,y);if(stop){pinTransit(stop);return}
  const trailId=maps.trailAt(x,y);
  if(trailId){const place=world.places.find(q=>q.id===trailId);choosePin(place,place);return}
  const place=maps.placeAt(x,y);if(place){choosePin(place,place);return}
@@ -579,6 +600,7 @@ async function goInside(kind,objective,resume=null){
 }
 function fieldJobAction(){const label=game.fieldJobs.label;return !gear.active&&!garage&&label===game.actionLabel?label:''}
 function interact(){if(game.boarding||game.surrendering||enteringRoom)return;if(indoorHUD){indoorHUD.interact();refresh();return}if(nearJournalMarker()){meetContact();return}
+ if(game.actionLabel==='Transit'){game.act('interact');return}
  if(fieldJobAction()){journalMarker=null;clearWaypoint();game.act('interact');routeAt=0;refresh();return}
  if(game.canMeetStory&&!gear.active&&!garage){journalMarker=null;clearWaypoint();game.act('mission');refresh();return}
  const interior=visiting();if(game.courier.active&&game.actionLabel===game.courier.label){game.act('interact');routeAt=0}else if(garageEligible())shop();else if(interior)approachRoom(...interior);else if(!game.actionLabel&&game.nearbyPerson())game.talk();else game.act('interact');refresh()}
@@ -808,7 +830,14 @@ function menu(){
  overlay='menu';backPage=null;$('menu').dataset.page='pause';const row=$('menuItems');row.replaceChildren();
  setText('menuTitle',game.status==='failed'?'Checkpoint':'Paused');setText('menuStatus',game.status==='failed'?game.toast:game.district+' · '+game.protagonist);
  if(game.status==='failed'){button(row,'Retry checkpoint',()=>{game.act('retry');closeAll();if(game.interior)void resumeBuilding()},'strong');return}
- button(row,'Resume',closeAll,'strong');button(row,'Map',openMap);button(row,'Journal',journal);button(row,'Wardrobe',()=>wardrobe(menu));button(row,'Car rental',motorPool);button(row,'Settings',settings);
+ button(row,'Resume',closeAll,'strong');
+ if(game.transit.active){
+   setText('menuStatus','To '+game.transit.journey.route.stop.name);
+   button(row,'Skip ride',()=>{game.transit.skip();closeAll()});refresh();return;
+ }
+ button(row,'Map',openMap);button(row,'Journal',journal);
+ if(game.transit.table.stops.length)button(row,'Transit',()=>transitMenu());
+ button(row,'Wardrobe',()=>wardrobe(menu));button(row,'Car rental',motorPool);button(row,'Settings',settings);
  button(row,freePlaySlot?'Return to campaign':'Free play',()=>{game.save();location.assign(freePlaySlot?'./?play=story':'./?mode=free')});refresh();
 }
 function journal(){
@@ -1002,6 +1031,12 @@ function goBack(){
  else openMenu();
 }
 window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){titleScreen();return}if(!active||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;
+ if(game.transit.active&&!overlay){
+   if(k==='escape')goBack();
+   if(k==='v')$('rideView').click();
+   if(k===' '||k==='e')$('rideSkip').click();
+   return;
+ }
  if(game.storyRadio){
    if(k==='arrowleft'||k==='a')useRadio('down');
    if(k==='arrowright'||k==='d')useRadio('up');
@@ -1068,6 +1103,11 @@ function pollController(now,dt){
  if(screen==='weapon'){weaponWheel.controller(pad);return}
  if(controllerUI.update(pad,dt,screen)||screen||!active||game.status!=='play')return;
  if(pad.pressed('menu')){openMenu();return}
+ if(game.transit.active){
+   if(pad.pressed('south'))$('rideSkip').click();
+   if(pad.pressed('north'))$('rideView').click();
+   return;
+ }
  if(pad.pressed('view')){openMap();return}
  if(pad.pressed('up')){quickActions();return}
  if(pad.pressed('down')){switchCharacter();return}
@@ -1095,6 +1135,13 @@ function pollController(now,dt){
 function refresh(){
  if(!game)return;const scenic=active&&!overlay&&game.status==='scene',play=active&&!overlay&&game.status==='play';
  visible('scene',scenic);visible('hud',play);visible('menu',!!overlay&&!['atlas','floorplan','arcade','photo','journal','directory','weapon'].includes(overlay));visible('cityDirectory',overlay==='directory');visible('watchJournal',overlay==='journal');visible('viewfinder',overlay==='photo');visible('atlas',overlay==='atlas');
+ const journey=game.transit.journey;
+ visible('rideHud',play&&!!journey);
+ if(play&&journey){
+   visible('hud',false);visible('episodeResult',false);
+   setText('rideView',rideForward?'Chase view':'Cab view');
+   updateRide(journey,setText,$('rideBar'));return;
+ }
  const radio=active&&!overlay&&game.status==='play'&&game.storyRadio;
  visible('fieldRadio',!!radio);
  if(radio){
@@ -1177,6 +1224,7 @@ function refresh(){
  $('ammo').disabled=!game.canFight||gear.owned.length<2;setText('ammo',foot||game.time-lastFire<2?gear.ammo:'');maps.drawMini(game,path,custom||null);
 }
 function camera(dt,scene){
+ if(game.transit.active)return rideCamera(game.transit.journey,rideForward);
  const p=game.player,v=Math.abs(p.speed),isCar=!!game.vehicle;
  const plane=game.vehicle?.style==='seaplane',land=world.heightAt&&!plane&&game.vehicle?.style!=='boat';
  const floor=(x,z)=>land?world.heightAt(x,z):plane?Math.max(0,game.vehicle.y||0):0;
@@ -1273,14 +1321,15 @@ function drawFrame(now){
   const input=game.storyRadio?{moveX:0,moveY:0,throttle:0}:sample();if(overlay==='photo'&&game.status==='play'){game.update(dt,{handbrake:true});if(game.status!=='play')closeAll()}
   if(!overlay&&game.status==='play'){
     const before={x:game.player.x,z:game.player.z};
-    if(indoorHUD){indoorHUD.update(dt,input);game.update(dt,{})}
+    if(game.transit.active)game.update(dt,{});
+    else if(indoorHUD){indoorHUD.update(dt,input);game.update(dt,{})}
     else if(!enteringRoom){game.update(dt,steerToDoor(input,dt));if(!game.boarding)crossedEntrance(before)}
     gear.tick(dt);
     const firing=held.has('shoot')||held.has('driveShoot')||keys.has(game.vehicle?'x':'f')||controllerFrame?.held(game.vehicle?'rb':'rt');
     if(firing&&!overlay&&game.canShoot&&gear.canRepeatFire&&game.time>=nextFireCheck){
       nextFireCheck=game.time+.04;combatAction('fire');
     }
-    const door=venueDoorGoal();
+    const door=pin?.place?.kind==='transit'?pin.place:venueDoorGoal();
     if(pin&&!game.autoDriving&&(dist(game.player,door||pin)<(door?1.2:5)||onSelectedTrail())){
       const name=pin.name;clearWaypoint(!door);info(hike?'Trailhead · '+hike.name:'Arrived · '+name);
     }
@@ -1313,6 +1362,15 @@ function drawFrame(now){
    }
    const goal=meetingGoal()||venueDoorGoal()||pin||hikeGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
    frame.airUnits=game.policeAir;frame.sky=game.sky;
+   frame.transit=game.transit.nearby(frame.cam);
+   frame.people.push(...game.transit.riders(frame.cam));
+   if(game.transit.active){
+     frame.people=frame.people.filter(p=>!p.lead);frame.target=null;frame.items=[];
+   }else if(pin?.place?.kind==='transit'&&!game.vehicle)frame.target=pin.place;
+   else if(!frame.target&&!game.vehicle&&!game.interior){
+     const stop=game.transit.nearest();
+     if(stop&&dist(stop,game.player)<28)frame.target={...stop,color:'#8be9d2'};
+   }
    frame.rooms=walkableWorld.visible(game,clock);
    if(game.interior){
      const here=frame.rooms.find(r=>(r.site.id||r.site)===game.interior.id&&(r.place.id||'entry')===game.interior.section);
@@ -1344,7 +1402,7 @@ function drawFrame(now){
 }
 function applySharedDestination(){
  const url=new URL(location.href),query=url.searchParams;
- if(!query.size)return;
+ if(!query.size||game.transit.active)return;
  const destination=query.get('place'),job=query.get('job'),photo=query.get('activity')==='stormwatch';
  const localOffer=game.fieldJobs.offers.find(offer=>offer.id===job);
  const trail=world.trails?.find(t=>t.id===query.get('trail'));

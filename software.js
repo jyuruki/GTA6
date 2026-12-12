@@ -1,3 +1,4 @@
+import {projectTransit} from './transit-art.js';
 import {assembleMotor} from './studio-motor.js';
 import {carSpec} from './motor-catalog.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
@@ -636,6 +637,12 @@ export function createSoftwareRenderer(canvas,buildWorld){
   visitAirSupport(frame.airUnits,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam},queue,glazing);
   const riders=[];
+  for(const v of frame.transit||[]){
+   const pc=cameraPoint([v.x,v.y,v.z]);
+   if(pc[2]<-7||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+7)continue;
+   if(v.kind==='bus'&&pc[2]<75)shadow(v.x,v.z,1.73,5.4,v.a,.33);
+   projectTransit(v,Math.hypot(cam.x-v.x,cam.z-v.z)<37,dynamic);
+  }
   for(const v of frame.cars||[]){
    const pose=roadPose(v),baseY=pose.height+(v.y||0);
    const pc=cameraPoint([v.x,baseY,v.z]);if(pc[2]<-8||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+6)continue;

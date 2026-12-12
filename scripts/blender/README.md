@@ -48,3 +48,24 @@ The car rental desk is on the pause menu. Use the arrows to browse each class,
 drag the model to rotate it, and choose a paint swatch. Stop near a road to take
 delivery. Free Play includes rentals. Campaign hire fees come out of the current
 driver's balance.
+
+## Transit
+
+[Bayline Transit](../../art/Bayline-transit.blend) contains the two vehicles,
+station lift and street shelter. Scrub frames 1–71 to preview the sliding doors.
+The two hidden collections contain the distant vehicle bodies.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/transit.py
+npm run release:assets
+node --test tests/transit.mjs
+```
+
+Choose **Transit** from the pause menu to find a stop and inspect departures.
+Walk to the pad at street level and use **Transit** to buy a through ticket.
+Free Play covers the fare. Campaign trips charge $4 for rail and $2 per bus
+line, once at the start. The board uses the game clock. A +1 time means the
+following day. Wait time before boarding and between connections is skipped.
+Use **V** to switch views and **Space** to finish the trip, or use the ride
+buttons. Controller players can use the upper face button for the view and
+the lower one to finish. Leaving the game mid-trip keeps the ticket.

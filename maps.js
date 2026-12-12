@@ -11,7 +11,7 @@ export function createMaps(world, mini, big){
     z0:Math.min(...t.points.map(p=>p.z)),z1:Math.max(...t.points.map(p=>p.z))
   }]));
   const fieldSites=world.fieldSites||[],venues=world.venues||[],venueIds=new Set(venues.map(v=>v.id));
-  let trailMarkers=[],atlasMarkers=[],placeMarkers=[],miniMarkers=[],radar=false,venueFilter='all';
+  let transitMarkers=[],trailMarkers=[],atlasMarkers=[],placeMarkers=[],miniMarkers=[],radar=false,venueFilter='all';
   let atlasContacts=[],miniContacts=[],storyLabels=[];
   const exitGroups=new Map();
   for(const r of roads){
@@ -183,6 +183,25 @@ export function createMaps(world, mini, big){
       }
       ctx.restore();
     }
+    if(wide)transitMarkers=[];
+    if(world.transitSites&&(streetMini||wide&&zoom>=2&&venueFilter==='all')){
+      ctx.save();
+      ctx.setLineDash([5,3]);
+      for(const path of world.railTracks)line(path.nodes,'#6ccbc6',wide?1.75:1.4);
+      ctx.setLineDash([]);
+      for(const stop of world.transitSites){
+        const x=px(stop.x),y=pz(stop.z);
+        if(x<0||x>w||y<0||y>h)continue;
+        const r=wide?8:6;
+        ctx.fillStyle=stop.rail?'#1f6867':'#a54e39';
+        ctx.strokeStyle='#fff3dc';ctx.lineWidth=1.4;
+        ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.fillStyle='#fff3dc';ctx.font='bold '+(r+2)+'px sans-serif';ctx.textAlign='center';
+        ctx.fillText(stop.rail?'R':'B',x,y+r*.43);
+        if(wide)transitMarkers.push({stop,x,y});
+      }
+      ctx.restore();
+    }
     if(wide)trailMarkers=[];
     if(world.trails&&(streetMini||wide&&(venueFilter==='trails'||venueFilter==='all'))){
       ctx.save();
@@ -318,6 +337,7 @@ export function createMaps(world, mini, big){
   }
   return {
     zoomBy,pan,pick,pinch,saveMiniScale,
+    transitAt:(x,y)=>transitMarkers.find(t=>Math.hypot(t.x-x,t.y-y)<10)?.stop,
     trailAt:(x,y)=>trailMarkers.find(t=>Math.hypot(t.x-x,t.y-y)<10)?.id,
     placeAt:(x,y)=>{
       let best=null,distance=8;

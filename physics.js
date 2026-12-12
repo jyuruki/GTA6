@@ -86,6 +86,24 @@ const circleTouches=(x,z,r,b)=>{
 
 export function createCollisionWorld(world){
   const cells=new Map(),cell=24,{bounds}=world;
+  // A coach follows its published path. Use a moving oriented box in the
+  // normal sweep, without adding a duplicate driveable car to the fleet.
+  const coaches=new Map();
+  function setCoaches(nearby){
+    for(const [id,c] of coaches)c.seen=false;
+    for(const v of nearby){
+      const key=v.id+'/'+v.start;
+      let box=coaches.get(key);
+      if(!box){box=rect(v.x,v.z,1.23,4.73,v.a);coaches.set(key,box)}
+      box.x=v.x;box.z=v.z;box.c=Math.cos(v.a);box.s=Math.sin(v.a);
+      box.seen=true;box.service=v;
+    }
+    for(const [id,c] of coaches)if(!c.seen)coaches.delete(id);
+  }
+  function coachAt(p,r){
+    for(const c of coaches.values())if(circleTouches(p.x,p.z,r,c))return true;
+    return false;
+  }
   function addStatic(raw){
     const b=raw.r?{x:raw.x,z:raw.z,r:raw.r}:rect(raw.x,raw.z,raw.w/2,raw.d/2,raw.a||0);
     if(raw.prop)b.prop=raw.prop;
@@ -112,6 +130,9 @@ export function createCollisionWorld(world){
     const out=new Set(),alt=v.style==='seaplane'?v.y||0:0;
     each(x0,z0,x1,z1,b=>{if(alt<=1.7||Number.isFinite(b.h)&&(b.baseY||0)+b.h+.2>=alt)out.add(b)});
     if(moveLoose&&alt<=1.7)world.roadProps?.nearby(x0,z0,x1,z1,b=>out.add(b.collider));
+    if(alt<3.4&&coaches.size)for(const box of coaches.values()){
+      if(box.x>=x0-5&&box.x<=x1+5&&box.z>=z0-5&&box.z<=z1+5)out.add(box);
+    }
     for(const other of vehicles){
       if(other===v||other===ignore||other.x<x0-6||other.x>x1+6||other.z<z0-6||other.z>z1+6)continue;
       if(other.style==='seaplane'||v.style==='seaplane'){
@@ -210,5 +231,5 @@ export function createCollisionWorld(world){
     const b=v.style==='seaplane'?rect(v.x,v.z,.78,3.65,v.a):hull(v);
     return circleTouches(p.x,p.z,r,b);
   }
-  return {hit,hitAtHeight,move,canPlace,touchesVehicle,addStatic};
+  return {hit,hitAtHeight,move,canPlace,touchesVehicle,addStatic,setCoaches,coachAt};
 }

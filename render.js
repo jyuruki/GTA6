@@ -1,3 +1,4 @@
+import {visitTransitGroups,transitMesh} from './transit-art.js';
 import {assembleMotor} from './studio-motor.js';
 import {carSpec} from './motor-catalog.js';
 import {indexMesh,packMesh,stabilizeShadow,uploadBlocks} from './mesh-buffer.js';
@@ -1472,6 +1473,19 @@ export function createRenderer(canvas,buildWorld){
     }
     foliage?.forEach(chunks=>{for(const chunk of chunks)if(boxVisible(planes,chunk))drawMesh(shader,chunk);});
     gl.uniform1i(u.uStatic,0);
+    for(const v of f.transit||[]){
+      if(!sphereVisible(planes,v.x,v.y+1.5,v.z,6.7))continue;
+      const detail=markers&&(v.x-eye[0])**2+(v.z-eye[2])**2<62*62;
+      if(markers&&v.kind==='bus'&&detail){
+        const c=Math.cos(v.a),s=Math.sin(v.a);
+        effect(v.x,v.y+.069,v.z,1.78*c,0,1.78*s,-5.47*s,0,5.47*c,shade,.50,2);
+      }
+      visitTransitGroups(v,detail,(name,group,dz)=>{
+        const model=cached('transit:'+name+group,()=>transitMesh(builder(),name,group));
+        gl.uniform4f(u.uModel,v.x-Math.sin(v.a)*dz,v.y,v.z+Math.cos(v.a)*dz,v.a);
+        drawMesh(shader,model);
+      });
+    }
     for(const v of f.cars||[]){
       const plane=v.style==='plane'||v.style==='seaplane', boat=v.style==='boat';
       const pose=roadPose(v),y=pose.height+(v.y||0)+(plane||boat?-.65+(v.y>1?0:.035*Math.sin((f.time||0)*1.65+v.x)):.012);
