@@ -3,7 +3,7 @@ import {wildlifeChannel} from './wildlife-motion.js';
 
 // Decode each Blender mesh once and reuse its bind coordinates and buffers.
 // Each rigid group has a single pivot in the same space as its parent.
-export function faunaRig(source){
+export function faunaRig(source,resolve=wildlifeChannel){
   const verts=[],tris=[],points=[];
   for(const {bone,vertices,faces} of studioMesh(source)){
     const offset=verts.length;
@@ -16,7 +16,7 @@ export function faunaRig(source){
       for(let i=2;i<ids.length;i++)tris.push([offset+ids[0],offset+ids[i-1],offset+ids[i],color]);
     }
   }
-  const joints=source.meta.rig.map(([o,parent,channel])=>({o,parent,move:wildlifeChannel(channel),m:new Float64Array(12)}));
+  const joints=source.meta.rig.map(([o,parent,channel])=>({o,parent,move:resolve(channel),m:new Float64Array(12)}));
   const feet=[];
   for(const [index,[,,channel]] of source.meta.rig.entries()){
     if(!['paw','waderLeg','rabbitBack','rabbitFront','lizardLeg','turtlePaddle','otterLeg','frogLeg'].includes(channel[0]))continue;
@@ -72,13 +72,23 @@ export function poseFauna(rig,animal,time,emit,smooth=false){
     const r=j.move(t,animal);transform(j.m,j.o[0],j.o[1],j.o[2],r[0],r[1],r[2]);
     if(j.parent>=0)compose(j.m,rig.joints[j.parent].m);
   }
-  for(let i=0;i<rig.verts.length;i++){
+  function position(i){
     const v=rig.verts[i];let [x,y,z]=v.p;
     if(v.b>=0){const m=rig.joints[v.b].m;const a=m[0]*x+m[1]*y+m[2]*z+m[3],b=m[4]*x+m[5]*y+m[6]*z+m[7];
       z=m[8]*x+m[9]*y+m[10]*z+m[11];x=a;y=b;}
     const xx=root[0]*x+root[1]*y+root[2]*z,yy=root[4]*x+root[5]*y+root[6]*z,zz=root[8]*x+root[9]*y+root[10]*z;
     const p=rig.points[i];p[0]=animal.x+scale*(xx*cy+zz*sy);p[1]=animal.y+scale*yy;p[2]=animal.z+scale*(zz*cy-xx*sy);
+  }
+  if(emit?.submitRig){
+    emit.submitRig(rig,animal,root,normals?.bind);
+    // Contact patches still need the world-space positions of the soles.
+    for(const sole of rig.feet)for(const i of sole)position(i);
+    return rig.tris.length;
+  }
+  for(let i=0;i<rig.verts.length;i++){
+    position(i);
     if(normals){
+      const v=rig.verts[i];
       let [u,w,d]=normals.bind[i];
       if(v.b>=0){
         const m=rig.joints[v.b].m;
@@ -90,12 +100,14 @@ export function poseFauna(rig,animal,time,emit,smooth=false){
       n[0]=nx*cy+nz*sy;n[1]=root[4]*u+root[5]*w+root[6]*d;n[2]=nz*cy-nx*sy;
     }
   }
+  if(!emit)return rig.points;
+  const mat=animal.surfaceMaterial||0;
   for(const [a,b,c,col] of rig.tris){
     if(normals){
       const {corners,current}=normals;
       corners[0]=current[a];corners[1]=current[b];corners[2]=current[c];
-      emit(rig.points[a],rig.points[b],rig.points[c],col,0,corners);
-    }else emit(rig.points[a],rig.points[b],rig.points[c],col);
+      emit(rig.points[a],rig.points[b],rig.points[c],col,mat,corners);
+    }else emit(rig.points[a],rig.points[b],rig.points[c],col,mat);
   }
   return rig.tris.length;
 }

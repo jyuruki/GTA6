@@ -22,7 +22,7 @@ import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects
 import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial,rotateDoor,seatedMotion,visibleFromSeat,visitDashboard} from './vehicle-cabin.js';
 import {exteriorHalfSpace} from './room-street.js';
-import {drawWildlife,wildlifeContacts} from './wildlife-draw.js';
+import {drawWildlife,wildlifeContacts,drawExhibits} from './wildlife-draw.js';
 import {captureRainRoofs,cloudCover,createWeatherEffects,skyFlash} from './weather-effects.js';
 import {createStormPanorama} from './storm-sky.js';
 import {suitcaseMesh} from './hotel-luggage.js';
@@ -484,6 +484,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if(mat===31)base=source.map(v=>v*.60);
    if(mat===22)base=source.map(v=>Math.min(255,v*1.55+13));
    if(mat===4)base=mix(base,source,.77);
+   if(mat===-32)base=source.map((v,i)=>v*([.64,.77,.844][i]+scatter*.299)+[1,7,12][i]);
    if(mat===29)base=mix(base,[255,233,186],Math.max(1-light,rain*.71));
    if(mat===30)base=mix(base,source.map(v=>v*.84),.78*(1-light));
    if(mat>=40)base=lensLit(mat,frame.simTime??frame.time??0)?source.map(v=>Math.min(255,v*1.23+5)):source.map(v=>17+v*.08);
@@ -707,8 +708,11 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   carCoverage=1;
-  drawWildlife(frame.wildlife,camPos,visible,(a,b,c,color)=>dynamic([a,b,c],color),true,
-   wildlifeContacts(world.landHeightAt||heightAt,(x,y,z,u,v,a,opacity)=>shadow(x,z,u*.78,v*.78,a,opacity*.62)));
+  const animalShadow=wildlifeContacts(world.landHeightAt||heightAt,
+   (x,y,z,u,v,a,opacity,animal)=>shadow(x,z,u*.78,v*.78,a,opacity*.62,animal.floor));
+  const animalFace=(a,b,c,color,mat)=>dynamic([a,b,c],color,mat);
+  drawWildlife(frame.wildlife,camPos,visible,animalFace,true,animalShadow);
+  drawExhibits(frame.rooms,camPos,visible,animalFace,true,animalShadow);
   for(const p of [...(frame.people||[]),...riders]){
    if(cam.helm&&p.carrier?.pilot)continue;
    const y=actorFloor(p,heightAt,world.walkHeightAt)+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;

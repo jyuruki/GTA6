@@ -20,7 +20,8 @@ import {visitPoliceRound} from './police-fire.js';
 import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects.js';
 import {dispatchBoxMesh} from './courier.js';
 import {cabinDimensions,seatedActors,glassMaterial,seatedMotion,visibleFromSeat,visitDashboard} from './vehicle-cabin.js';
-import {drawWildlife,wildlifeContacts} from './wildlife-draw.js';
+import {createWildlifeBatch} from './wildlife-gpu.js';
+import {drawWildlife,wildlifeContacts,drawExhibits} from './wildlife-draw.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
 import {isExposureSet,exposureMesh} from './exposure-scenery.js';
@@ -273,7 +274,7 @@ function builder(tiled=false,scenery=false) {
 const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;
-uniform mat4 uView,uSunMat;uniform vec4 uModel;
+uniform mat4 uView,uSunMat;uniform vec4 uModel;uniform float uAnimal;
 uniform vec2 uBreeze;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[16];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;uniform vec4 uColumn;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
 void main(){
@@ -333,7 +334,7 @@ void main(){
   mat2 spin=mat2(cos(uModel.w),sin(uModel.w),-sin(uModel.w),cos(uModel.w));
   p.xz=spin*p.xz;n.xz=spin*n.xz;p+=uModel.xyz;
  }
- vPos=p;vNorm=n;vColor=aColor;vMat=aMat;vShadow=uSunMat*vec4(p,1.);gl_Position=uView*vec4(p-uOrigin,1.);
+ vPos=p;vNorm=n;vColor=aColor;vMat=uAnimal!=0.?uAnimal:aMat;vShadow=uSunMat*vec4(p,1.);gl_Position=uView*vec4(p-uOrigin,1.);
  // Separate layered road paint by a few depth units, independent of grade.
  if(abs(aMat-27.)<.1)gl_Position.z-=gl_Position.w*.00000048;
  // At altitude a centimetre of vertical separation can be smaller than one
@@ -450,6 +451,21 @@ void main(){
      skyFill+=vec3(.045,.029,.016)+rim*(.09+.21*uLight)*sunColor;
    }
    c=vColor*(skyFill+sunColor*diff*vis*(.12+.66*uLight))+vec3(.014,.021,.033)*(1.-uLight);
+   if(vMat< -31.5){
+     // Water-column illumination. Soft refracted bands live in tank space,
+     // with a cool overhead source that stays on after sunset.
+     vec2 p=(vPos.xz+vPos.y*vec2(.29,.039))*.147;
+     vec2 flow=vec2(.024,-.013)*uTime;
+     vec2 a=texture2D(uSurface,p+flow,.65).rg-.5;
+     vec2 b=texture2D(uSurface,p*1.52-flow.yx,.65).gb-.5;
+     float wave=1.-smoothstep(.012,.126,abs(a.x+b.x*.65));
+     float up=clamp(.46+.54*n.y,0.,1.);
+     float rim=pow(1.-clamp(dot(-ray,n),0.,1.),2.);
+     float glint=pow(max(0.,dot(reflect(ray,n),vec3(.307,.931,.19))),31.);
+     vec3 caustic=vec3(.109,.19,.219)*wave*up*(1.-smoothstep(10.,27.,dist));
+     c=vColor*(vec3(.526,.711,.779)+up*vec3(.452,.411,.346)+caustic);
+     c+=vec3(.066,.185,.232)*rim+vec3(.34,.501,.54)*glint+vec3(.006,.033,.052);
+   }
    bool paint=abs(vMat-1.)<.1||abs(vMat-34.)<.1||abs(vMat-24.)<.1;
    if(paint||abs(vMat-2.)<.1){
     float fres=pow(1.-max(0.,dot(n,-ray)),3.);
@@ -1200,6 +1216,7 @@ export function createRenderer(canvas,buildWorld){
   // Batch the world-space triangles for wildlife, impact spray and wound overlays.
   // All the blood geometry shares the same upload and draw as moving wildlife.
   let movingVertices=new Float32Array(0),movingMesh=null,gpuBytes=0;
+  const animalBatch=createWildlifeBatch(gl,{storeMesh,drawMesh,releaseModel,rgb});
   const contactShadows=wildlifeContacts(world.landHeightAt||heightAt,(x,y,z,u,v,a,alpha,animal)=>{
     const c=Math.cos(a),s=Math.sin(a);
     effect(x,y+.026,z,c*u,Math.tan(animal.roll||0)*u,s*u,-s*v,-Math.tan(animal.pitch||0)*v,c*v,
@@ -1231,6 +1248,8 @@ export function createRenderer(canvas,buildWorld){
       if(range<10000)cornerMesh(p,triangle,range>121);
     }
     for(const p of frame.items||[])if(['recreation-ball','fishing-float'].includes(p.type)&&sphereVisible(planes,p.x,p.y,p.z,.3))visitRecreationProp(p,triangle);
+    animalBatch.begin();triangle.submitRig=animalBatch.submit;
+    drawExhibits(frame.rooms,eye,visible,triangle,false,contactShadows);
     if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,visible,triangle,false,contactShadows);
     for(const p of frame.fx||[]){
       if(p.type==='police-round')visitPoliceRound(p,heightAt,triangle);
@@ -1287,6 +1306,7 @@ export function createRenderer(canvas,buildWorld){
     foliage?.forEach(({chunks})=>{for(const chunk of chunks)if(boxVisible(planes,chunk)&&!obscured(chunk))drawMesh(shader,chunk);});
     if(grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     gl.uniform1i(u.uStatic,0);
+    animalBatch.draw(shader);
     if(f.sport){
       // Reuse one indexed pin for a whole rack. Tilt, then lean, then yaw,
       // in the same order as the fallback renderer's visitSportItems().
@@ -1605,7 +1625,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    foliage?.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();
+    foliage?.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();

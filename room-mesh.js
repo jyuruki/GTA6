@@ -74,7 +74,7 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
     const groups=new Map(),glass={},display={};
     for(const face of [...room.scene.walls,...room.scene.faces]){
       const rgba=roomColor(face.col).rgba,key=face.tex||(rgba[3]<1?glass:face.display?display:null);
-      if(!groups.has(key))groups.set(key,{fixed:key===display,tex:face.tex,transparent:rgba[3]<1,data:[],vertices:[],colors:[]});
+      if(!groups.has(key))groups.set(key,{fixed:key===display||room.scene.fixedGeometry&&!face.tex,tex:face.tex,transparent:rgba[3]<1,data:[],vertices:[],colors:[]});
       const g=groups.get(key);
       if(face.changingColor)g.colors.push({face,first:g.vertices.length,count:(face.pts.length-2)*3});
       for(let j=1;j<face.pts.length-1;j++)for(const i of [0,j,j+1]){
@@ -142,6 +142,7 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
           gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,uploadArt(g));
           if(g.mips)gl.generateMipmap(gl.TEXTURE_2D);
         }
+        if(room.scene.fixedGeometry)continue;
         let dirty=false;
         for(const run of g.colors)if(run.css!==run.face.col){
           run.css=run.face.col;const rgba=roomColor(run.css).rgba;

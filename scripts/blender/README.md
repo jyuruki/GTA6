@@ -327,3 +327,17 @@ node --test tests/natural-history.mjs tests/wilderness-fauna.mjs
 ```
 
 The browser loads `studio-field-portraits.js` when a wild animal comes within 38 metres. Until then the two smaller meshes cover the full distance range. At most two close-ups and five detailed animals in total are drawn per WebGL frame. Canvas draws up to one close-up and three detailed animals. Visibility is checked before assigning detail. All tiers use the same live gait phase. Only the near meshes receive separate contact shadows beneath the feet.
+
+## Sundown Wildlife Park and the Vice City Oceanarium
+
+[Bayline Exhibits](../../art/Bayline-exhibits.blend) contains 27 original animal rigs for the six walkable areas. The gallery parent scales each specimen to fit a common viewing grid. Its child mesh coordinates and the exported joint pivots are in metres. Play frames 1–49 at 12 fps to preview the walk, swim, stroke or feeding motion. The flight garden also reuses the monarch and zebra longwing from the field collection.
+
+Run from the project root with Node on Blender’s PATH. Blender calls `nature/aquaria.mjs` to sample `exhibit-motion.js` for the rig actions. Set `DATA_ONLY=1` to export meshes without rebuilding the rig file.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/nature/showcase.py
+npm run release:assets
+node --test tests/exhibit-rigs.mjs tests/wildlife-campus.mjs tests/wildlife-venues.mjs tests/natural-history.mjs
+```
+
+The game streams the regular and distant meshes with the venue and requests close-ups when approaching an exhibit. WebGL reuses indexed geometry between individuals. A model with over 16 rigid groups uses multiple sets of joint matrices so WebGL 1 can draw it with the same shader as the cast. The CPU renderer and the WebGL shadow pass use the same hierarchy. Live rooms keep animated geometry out of the permanent scenery buffers. If a room needs its own moving vertices or changing colours, leave `fixedGeometry` off or separate that geometry into its own actor.
