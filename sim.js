@@ -474,7 +474,7 @@ export function createGame(world, callbacks={}) {
       const {edge,d}=nearestRoad;
       return !building&&edge&&d<=edge.w/2+5?edge.streetName||'':'';
     },
-    get heat(){return Math.ceil(heatMeter);},get heatEscape(){return police.escape;},
+    get heat(){return Math.ceil(heatMeter);},get heatEscape(){return police.escape;},get reportedRide(){return police.reportedRide},
     get sky(){return sky.scene},get policeAir(){return police.aircraft},get specialResponse(){return police.special},get policeAssigned(){return police.assigned;},get wantedState(){return police.phase;},get custodyProgress(){return police.custody},
     get canSurrender(){return canFight()&&police.canSurrender(player)},
     get surrendering(){return police.surrenderTime>=0},get lastBooking(){return lastBooking},
@@ -1370,7 +1370,7 @@ export function createGame(world, callbacks={}) {
     if(next>heatMeter)signal('wanted');
     heatMeter=next;
     const venue=building&&world.venues?.find(v=>v.id===building.id);
-    police.report(venue?.door||player,heatMeter);
+    police.report(venue?.door||player,heatMeter,activeCar);
   }
   function crime(severity=1){if(crimeDelay>0)return;crimeDelay=3.5;setHeat(Math.min(5,Math.ceil(heatMeter)+severity));}
   function bookPlayer(){

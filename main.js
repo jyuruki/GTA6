@@ -1,3 +1,4 @@
+import {createWantedDisplay} from './wanted.js';
 import {freePlaySlot,initializeWorldProgress,openProgressStorage,progressKeys,clearWorldProgress,readResetStamp,resetStampKey} from './save-slots.js';
 import {createCampaignCinema} from './campaign-cinema.js';
 import {bindMapGestures} from './map-gestures.js';
@@ -28,6 +29,7 @@ import {createGamepadUI} from './gamepad-ui.js';
 import {createWeaponWheel} from './weapon-wheel.js';
 
 const $=id=>document.getElementById(id);
+const updateWanted=createWantedDisplay($('heat'));
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const dir=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
@@ -1143,9 +1145,7 @@ function refresh(){
  }
  if(game.interior&&indoorHUD){setText('missionTitle',game.interior.name);message=indoorHUD.description}
  setText('objective',cue?'Press the action button when the requested card appears.':message);setText('region',game.streetName||game.district);setText('cash','$'+Math.round(game.cash).toLocaleString());setText('leadName',game.protagonist);$('protag').disabled=!game.canSwitchCharacter;$('protag').setAttribute('aria-label','Switch to '+game.otherProtagonist);
- const air=game.policeAir.filter(u=>['launch','enroute','orbit'].includes(u.phase)).length;
- const support=game.heat>=4?[game.specialResponse?'SWAT':'',air?'AIR '+air:''].filter(Boolean).join(' · '):'';
- setText('heat',game.heat?'★'.repeat(game.heat)+(game.custodyProgress>0?' · Arrest '+Math.round(game.custodyProgress*100)+'%':game.wantedState==='PURSUIT'?'':' · '+game.wantedState)+(support?' · '+support:''):'');$('health').style.width=clamp(game.health,0,100)+'%';
+ updateWanted(game);$('health').style.width=clamp(game.health,0,100)+'%';
  setText('speed',Math.round(game.speedKmh*.621371));setText('carname',game.vehicleLabel+(game.fuel!==null?' · '+game.fuel+'% fuel':''));
  const room=!game.interior&&visiting(),pump=!game.interior&&pumpSite();visible('pumpFuel',!!pump);if(pump)setText('pumpFuel',game.fuel<100?'Fill tank · $'+game.city.price('fuel',pump):'Tank full');$('pumpFuel').disabled=game.fuel===100;const action=game.interior?(indoorHUD?.action||''):fieldJobAction()||(game.courier.active&&game.actionLabel===game.courier.label?game.courier.label:'')||(nearJournalMarker()?journalMarker.label:'')||(game.canMeetStory&&!gear.active&&!garage?'Meet '+game.storyContact.name:'')||(garageEligible()?'Talk to Joey':room?(typeof room[0]==='object'?'Enter '+venueNames[room[0].type].toLowerCase():room[0]==='hotel'?'Enter hotel lobby':room[0]==='marina'?'Enter marina office':room[0]==='club'?'Enter club':apartmentLocked()?'Check apartment door':'Enter apartment'):game.actionLabel||(game.nearbyPerson()?'Talk':''));setText('action',action||'Interact');visible('action',!!action&&!game.boarding&&!game.surrendering&&!game.recoveringFromImpact);
  const alternate=indoorHUD?.alternate,dispatcher=!game.interior&&atDispatch(),resident=!game.interior&&game.nearbyPerson();visible('talk',!!alternate||!!dispatcher||!!resident&&!!action&&action!=='Talk'&&!game.surrendering);if(alternate)setText('talk',alternate);else if(dispatcher)setText('talk','Dispatch');else if(resident)setText('talk','Talk · '+resident.name.split(' ')[0]);

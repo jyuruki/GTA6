@@ -199,3 +199,34 @@
 #skipScene{z-index:3;top:max(0px,calc((var(--matte) - 44px)/2),env(safe-area-inset-top))}
 #scene.campaign-film #next:active,#skipScene:active{background:#ffffff24}
 @media (orientation:portrait){#scene.campaign-film #line{max-width:90vw}#scene.campaign-film{--matte:clamp(48px,9vh,80px)}}
+
+/* The game status remains legible over white sand, dark shopfronts and sky. */
+#heat {
+  --star:clamp(21px,2.5vw,28px);
+  display:grid;gap:4px;max-width:calc(5 * var(--star) + 31px);
+  margin:3px 0;padding:7px 9px;color:#fff5e3;
+  background:linear-gradient(116deg,#141727ed,#141420d6);
+  border:1px solid #fff3;border-radius:9px;
+  box-shadow:0 3px 12px #0004;font:bold 11px/1.1 ui-monospace,monospace;
+  letter-spacing:.04em;
+}
+.wantedStars,.wantedMeta {display:flex;align-items:center;justify-content:space-between;gap:3px}
+.wantedStars i {
+  width:var(--star);height:var(--star);background:#626173;
+  clip-path:polygon(50% 1%,64% 33%,99% 36%,72% 60%,80% 96%,50% 77%,20% 96%,28% 60%,1% 36%,36% 33%);
+}
+.wantedStars .lit {background:linear-gradient(#fffcd5 4%,#ffd66d 52%,#ffaf42)}
+.wantedSupport {font-size:9px;color:#ffb3a6;letter-spacing:0}
+.wantedRide {font:600 11px/1.2 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffdd9b;letter-spacing:0}
+.wantedMeter {height:4px;border-radius:3px;overflow:hidden;background:#ffffff36}
+.wantedMeter i {display:block;height:100%;background:currentColor;transform-origin:left}
+#heat[data-phase=SEARCH] {color:#94f4dc}
+#heat[data-phase=BOOKING] {color:#ffab9c}
+@media(max-height:510px) {
+  #heat {--star:19px;position:absolute;top:100%;right:0;gap:3px;padding:5px 7px;font-size:10px}
+  .wantedSupport {font-size:8px}
+  .wantedRide {font-size:10px}
+}
+@media(max-width:520px) and (orientation:portrait) {
+  #heat {--star:20px;gap:3px;font-size:10px;padding:6px}
+}

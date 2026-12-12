@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
 <meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-5.0">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=99449b5d8bc4">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=2032bc71e7aa">
 <link rel="stylesheet" href="./story-interface.css?v=81194540db63">
 <link rel="stylesheet" href="./gamepad-ui.css?v=db05f389c26f">
 <link rel="stylesheet" href="./weapon-wheel.css?v=f3470a7e6fbe">
@@ -22,7 +22,10 @@
 <section id="hud" hidden aria-label="Game controls">
 <div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div><button id="pumpFuel" class="driveButton" hidden>Fill tank</button><button id="hotelOffer" class="driveButton" hidden>Track hotel job</button><button id="marinaOffer" class="driveButton" hidden>Track marina job</button><button id="dockFishing" class="driveButton" hidden>Gone Fishing · Cast off</button><button id="hudAutoDrive" class="driveButton" hidden>Auto-drive</button></div></div>
 <div class="hudtop"><button id="fieldCamera" class="iconbtn" aria-label="Open Storm Watch camera" title="Storm Watch camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="mapBtn" class="iconbtn" aria-label="Open map"></button><button id="pauseBtn" class="iconbtn" aria-label="Pause"></button></div>
-<div class="status"><button id="protag" class="switchLead" aria-label="Switch character"><span id="leadName"></span><span aria-hidden="true">⇄</span></button><span id="cash"></span><button id="ammo" aria-label="Choose weapon" type="button"></button><span id="heat" aria-label="Wanted level"></span><button id="surrender" class="driveButton" hidden>Surrender</button><span class="hp"><i id="health"></i></span></div>
+<div class="status"><button id="protag" class="switchLead" aria-label="Switch character"><span id="leadName"></span><span aria-hidden="true">⇄</span></button><span id="cash"></span><button id="ammo" aria-label="Choose weapon" type="button"></button><span id="heat" role="img" aria-label="Wanted level" hidden>
+<span class="wantedStars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+<span class="wantedMeta"><b class="wantedPhase"></b><small class="wantedSupport"></small></span>
+<span class="wantedRide"></span><span class="wantedMeter" hidden><i></i></span></span><button id="surrender" class="driveButton" hidden>Surrender</button><span class="hp"><i id="health"></i></span></div>
 <button id="miniBtn" aria-label="Open road map"><canvas id="mini"></canvas><span id="region"></span></button>
 <div id="speedo"><b id="speed">0</b><span id="speedUnit">MPH</span><small id="carname"></small></div>
 <div id="context"><button id="talk" class="control ctx" hidden>Talk</button><button id="action" class="control ctx"></button><button id="driveShoot" class="control ctx" hidden>Shoot</button><button id="aux" class="control small" aria-label="Sound horn"></button></div>
@@ -130,7 +133,7 @@
     "./legacy-sites.js": "./legacy-sites.js?v=3d150cf7fa48",
     "./loadout.js": "./loadout.js?v=2626e4b2a9ca",
     "./look-controls.js": "./look-controls.js?v=2f09fd297426",
-    "./main.js": "./main.js?v=a6146bbf53d3",
+    "./main.js": "./main.js?v=c4f9ffb4b9b4",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=bc3b47b166de",
@@ -148,7 +151,7 @@
     "./photo-route.js": "./photo-route.js?v=98c74aa1f468",
     "./physics.js": "./physics.js?v=4983b661a748",
     "./police-air.js": "./police-air.js?v=ef3a8529dd52",
-    "./police-dispatch.js": "./police-dispatch.js?v=26caedb9f900",
+    "./police-dispatch.js": "./police-dispatch.js?v=42c6ebd480fc",
     "./police-fire.js": "./police-fire.js?v=77cb85d522b2",
     "./police-search.js": "./police-search.js?v=181380184f8c",
     "./police-tactics.js": "./police-tactics.js?v=673d4d95851a",
@@ -173,7 +176,7 @@
     "./save-slots.js": "./save-slots.js?v=7b5342598e08",
     "./service-livery.js": "./service-livery.js?v=c2c01e6a30ad",
     "./show-cues.js": "./show-cues.js?v=1043770d7988",
-    "./sim.js": "./sim.js?v=80fc4d98513f",
+    "./sim.js": "./sim.js?v=1d86025120d1",
     "./sky-rockets.js": "./sky-rockets.js?v=efa79a50eab2",
     "./sky-traffic-art.js": "./sky-traffic-art.js?v=457c13029299",
     "./software.js": "./software.js?v=bc80b7a30918",
@@ -223,6 +226,7 @@
     "./venue-symbols.js": "./venue-symbols.js?v=acc0567485d1",
     "./venue-visit.js": "./venue-visit.js?v=bad2307e912f",
     "./walkable-world.js": "./walkable-world.js?v=587417480efa",
+    "./wanted.js": "./wanted.js?v=7b0ead9eb055",
     "./weapon-wheel.js": "./weapon-wheel.js?v=4063c769f631",
     "./weather-audio.js": "./weather-audio.js?v=561607bbb5e7",
     "./weather-effects.js": "./weather-effects.js?v=e831bb8f4863",
@@ -252,4 +256,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=a6146bbf53d3"></script></body></html>
+<script type="module" src="./main.js?v=c4f9ffb4b9b4"></script></body></html>
