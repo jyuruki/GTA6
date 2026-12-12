@@ -1,3 +1,4 @@
+import {coastField,sampleCoast} from './coast-field.js';
 import {projectFlight} from './flight-art.js';
 import {drawSportScene} from './sport-art.js';
 import {projectTransit} from './transit-art.js';
@@ -243,6 +244,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const tile=makeBuilder();world.drawSceneryTile(tile,x,z,lod);return tile.tiles;
  },()=>{},2);
  const atlas=groundTexture(stage,world),pavementLighting=createPavementLighting();
+ const coast=world.coastMask?coastField(world.coastMask,world.bounds,1024):null;
  const heightAt=world.heightAt||(()=>0),roadPose=createRoadPose(world);
  const visitWeather=createWeatherEffects(world,lampBroken,vehicleDamageProfile,nearbyRoofs);
  const particleColors=new Map(),softStamps=new Map();
@@ -450,7 +452,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   for(let row=minRow;row<gh;row++){
    const ny=(.5-(row+.5)/gh)*ylim*2,ry=forward[1]+up[1]*ny;
-   const t=(-.04-cam.y)/Math.min(-.00001,ry),fog=clamp(Math.floor((t-25)/(32-15*rain)),0,11),base=fog*sharp,start=row*gw;
+   const t=(-.04-cam.y)/Math.min(-.00001,ry),fog=clamp(Math.floor((t-25)/((frame.flight?32+Math.min(1,frame.flight.y/370)*125:32)*(1-.47*rain))),0,11),base=fog*sharp,start=row*gw;
    const current=localAtlas&&t<localReach?localAtlas:atlas;
    const {indices:ti,types,w:tw,h:th,s:sc,sea}=current,texScale=8/sc;
    const dx=t*right[0]*scalePer*sc,dz=t*right[2]*scalePer*sc;
@@ -474,7 +476,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
      }
     }
     const mat=types[idx];
-    if(mat===3||nearTexture>0&&mat){
+    if(mat===3||nearTexture>0&&mat||frame.flight&&mat===9){
      const tx=xx*texScale+current.x*8,tz=zz*texScale+current.z*8;
      let offset=0;
      if(mat===3){
@@ -486,6 +488,15 @@ export function createSoftwareRenderer(canvas,buildWorld){
      else if(mat===9||mat===16)offset=(sampleTile(tx,tz,1)-128)*.16*nearTexture;
      else if(mat===17)offset=((sampleTile(tx,tz,0)-128)*.048-(12*Math.max(0,1-Math.min(Math.abs(tx-22*Math.round(tx/22)),Math.abs(tz-22*Math.round(tz/22))))))*nearTexture;
      let r=(packedColor&255)+offset,g=(packedColor>>8&255)+offset,b=(packedColor>>16&255)+offset;
+     if(mat===3&&coast){
+      const depth=sampleCoast(coast,tx*.125,tz*.125)-128;
+      const bar=clamp(1-depth/23,0,1),deep=clamp((depth-13)/98,0,1);
+      const scale=(.42+.57*lighting.light)*(1-fog*.069);
+      r+=scale*(bar*34-deep*53-12);g+=scale*(bar*48-deep*62+12);b+=scale*(bar*26-deep*31+14);
+     }else if(mat===9&&frame.flight){
+      const greens=(sampleTile(tx*.026,tz*.026,0)-128)*.33;
+      r+=greens-7;g+=greens;b+=greens-5;
+     }
      if(mat===8&&wet>.01){
       const patch=sampleTile(tx*.125,tz*.125,1)/255;
       const puddle=clamp((patch-.31)*2.25,0,1);

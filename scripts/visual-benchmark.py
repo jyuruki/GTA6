@@ -1,4 +1,4 @@
-"""Compare a 960 x 540 street view across checkouts. Requires Python Playwright."""
+"""Compare a street or coastal camera across checkouts. Requires Python Playwright."""
 
 import argparse
 import functools
@@ -18,11 +18,13 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 # Use a fresh page and the public renderer API. A stationary clock isolates
 # camera movement from weather, traffic, and day/night transitions.
-MEASURE = """async ([disableMultiDraw,stationary]) => {
+MEASURE = """async ([disableMultiDraw,stationary,view]) => {
   const {createRenderer} = await import('/render.js');
   const {buildStateWorld} = await import('/state-world.js');
   const canvas = document.createElement('canvas');
-  canvas.style.cssText = 'width:960px;height:540px';
+  const coast=view!=='street';
+  const width=coast?800:960,height=coast?450:540;
+  canvas.style.cssText = 'width:'+width+'px;height:'+height+'px';
   document.body.replaceChildren(canvas);
   const gl = canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:true});
   if (!gl) throw Error('WebGL 1 is unavailable');
@@ -47,6 +49,12 @@ MEASURE = """async ([disableMultiDraw,stationary]) => {
     triangles += count/3;
     draw(mode,start,count);
   };
+  const drawIndexed=gl.drawElements.bind(gl);
+  gl.drawElements=(mode,count,...rest)=>{
+    calls++;
+    triangles+=count/3;
+    drawIndexed(mode,count,...rest);
+  };
   const multi = gl.getExtension('WEBGL_multi_draw');
   if (multi) {
     const submit = multi.multiDrawArraysWEBGL.bind(multi);
@@ -60,27 +68,34 @@ MEASURE = """async ([disableMultiDraw,stationary]) => {
   const initialBufferBytes = bytes, initialBufferUploads = uploads;
   const {x,z,a} = renderer.world.spawn;
   const y = renderer.world.heightAt(x,z), co = Math.cos(a), si = Math.sin(a);
-  const box = stationary ? [0,0,960,540] : [380,113,200,132];
+  let plane;
+  if(view==='wetlands'){
+    const {flightCamera}=await import('/flight-board.js'),{flightPath}=await import('/flight-path.js');
+    plane=flightCamera({unit:flightPath(renderer.world.runways).pose(75),seat:'8C'},0);
+  }
+  const box=stationary?[0,0,width,height]:view==='wetlands'?[167,14,323,168]:
+    view==='mile-zero'?[225,174,378,89]:[380,113,200,132];
   const samples = [], pixels = new Uint8Array(box[2]*box[3]*4);
   let previous, totalChange=0, largeChanges=0, channels=0, maxChange=0;
   // Feed a steady 60 Hz clock during the hold so the diagnostic readback
   // itself cannot trip the game's automatic resolution scaling.
   const now = performance.now.bind(performance);
   let tick=0;
-  if (stationary) performance.now=()=>tick;
+  if (stationary||coast) performance.now=()=>tick;
   try {
     // At two new tiles per frame the radius-four stream needs 25 frames.
     for (let i=stationary?-30:0;i<12;i++) {
-      const dx=stationary?0:i*.002;
+      const dx=stationary?0:i*(coast?.006:.002);
       tick+=1000/60;
-      const cam = {
+      const cam = plane?{...plane,x:plane.x+dx,tx:plane.tx+dx}:coast?
+       {x:-2960+dx,y:180,z:8520,tx:-3530+dx,ty:20,tz:7630,fov:55}:{
         x:x+dx*co-4*si,y:y+1.5,z:z+dx*si+4*co,
         tx:x+dx*co+7*si,ty:y+1,tz:z+dx*si-7*co,fov:54
       };
       calls=triangles=0;
       const start=now();
-      renderer.draw({cam,time:2.2,day:.51,people:[],cars:[]});
-      if (canvas.width!==960 || canvas.height!==540) throw Error('Resolution changed');
+      renderer.draw({cam,time:coast?75:2.2,day:coast?.645:.51,people:[],cars:[],reducedMotion:coast});
+      if (canvas.width!==width || canvas.height!==height) throw Error('Resolution changed');
       if (i<0) continue;
       // WebGL has its origin at bottom left. Sample the whole stationary
       // view or the same moving asphalt patch with a strip of lane paint.
@@ -105,12 +120,12 @@ MEASURE = """async ([disableMultiDraw,stationary]) => {
     }
     if (!calls || !triangles || (!stationary && !totalChange)) throw Error('No visible motion');
     samples.sort((a,b)=>a-b);
-    return {stationary, initialBufferBytes, initialBufferUploads,
+    return {stationary,view,initialBufferBytes, initialBufferUploads,
       finalDrawCalls:calls, finalTriangles:triangles,
       meanChannelChange:totalChange/channels, fractionOver12:largeChanges/channels, maxChange,
       medianDrawAndReadbackMs:samples[4]};
   } finally {
-    if (stationary) delete performance.now;
+    if (stationary||coast) delete performance.now;
     renderer.dispose();
   }
 }"""
@@ -120,6 +135,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkout", type=pathlib.Path, nargs="?",
                         default=pathlib.Path(__file__).resolve().parents[1])
+    parser.add_argument("--view", choices=["street","wetlands","mile-zero"], default="street",
+                        help="coastal views require a checkout containing the Coast Air routes")
     parser.add_argument("--no-multi-draw", action="store_true")
     parser.add_argument("--stationary", action="store_true",
                         help="compare full frames after 30 frames of scenery loading")
@@ -134,7 +151,7 @@ def main():
                                              args=["--enable-unsafe-swiftshader"])
                 page = browser.new_page(viewport={"width": 960, "height": 540})
                 page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
-                options = [args.no_multi_draw, args.stationary]
+                options = [args.no_multi_draw, args.stationary, args.view]
                 result = page.evaluate(MEASURE, options)
                 print(json.dumps(result, indent=2))
                 browser.close()

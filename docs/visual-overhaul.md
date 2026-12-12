@@ -38,3 +38,40 @@ The buffers hold positions at full precision and pack normals, colours and mater
 The pavement sample includes part of a stripe. Real movement and texture detail both affect its result. The separate stationary test holds the camera still and compares entire frames once the scenery has loaded. In the reference run all twelve stationary frames matched.
 
 Initial allocations exclude textures, framebuffers and later uploads. API counts depend on browser extension support, visibility and whether the frame updates the shadow map. In this run the median time to draw and read back pixels was 723 ms for the original and 673 ms for the updated renderer. This timing includes a synchronous readback on a software GPU and varied between runs. Physical iOS and Android frame rates, thermal behaviour and flicker across the rest of the map remain unverified.
+
+## Coastal terrain and camera motion
+
+The coast uses the same wet and dry cells as the boat and foot physics. The
+renderer filters a 579 × 980, single-channel distance field (567,420 bytes)
+to show shoals, channels and deeper water. On land, a scanline pass splits
+the surveyed polygons at intersections and emits the top surface. Removing
+hidden layers and joining uninterrupted edges eliminates 18,978 triangles.
+Runway markings share edges with the asphalt. A small depth offset separates
+road shoulders from pavement without changing physical heights.
+
+The following results compare commit `1824152` and the terrain change in
+desktop Chromium using SwiftShader. The benchmark holds time and weather
+fixed, moves each 800 × 450 camera laterally 6 mm per frame for twelve frames
+and compares the same portion of the landscape. Differences include ordinary
+motion and changes at object edges. Lower values indicate less variation in
+these views. The measurements do not imply a gameplay frame rate.
+
+| Camera and metric | Before | After |
+| --- | ---: | ---: |
+| Wetlands, mean absolute RGB channel change (0–255) | 1.941 | 0.017 |
+| Wetlands, channel changes over 12 | 0.524% | 0.0035% |
+| Wetlands, final submitted triangles | 19,832 | 15,923 |
+| Mile Zero, mean absolute RGB channel change (0–255) | 5.028 | 0.065 |
+| Mile Zero, channel changes over 12 | 17.426% | 0.218% |
+| Mile Zero, final submitted triangles | 14,859 | 11,564 |
+| Initial GPU buffer allocation, excluding textures | 45,102,744 B | 43,964,064 B |
+
+The stationary Mile Zero run held every channel constant over twelve complete
+frames following a thirty-frame warmup. Run either view against a previous
+checkout with the optional checkout path.
+
+```bash
+python3 scripts/visual-benchmark.py --view wetlands
+python3 scripts/visual-benchmark.py --view mile-zero
+python3 scripts/visual-benchmark.py --view mile-zero --stationary
+```

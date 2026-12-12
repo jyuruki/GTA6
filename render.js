@@ -1,3 +1,4 @@
+import {coastField} from './coast-field.js';
 import {flightMesh,flightJoints} from './flight-art.js';
 import {drawSportGuides,equipment} from './sport-art.js';
 import {visitTransitGroups,transitMesh} from './transit-art.js';
@@ -70,7 +71,7 @@ function ortho(r,depth) {return new Float32Array([1/r,0,0,0,0,1/r,0,0,0,0,-2/dep
 
 const glazing=new Set(['#507883','#4d7081','#416d81','#67678a','#487981','#537980','#687994','#517e89','#698394','#726e89','#557c91','#6a8585','#415872','#364b5d','#9dbabc','#69939c','#648496','#455666']);
 const asphalt=new Set(['#545767','#6a716b','#a58e74','#737985']);
-const terrain=new Set(['#718865','#9ba784','#efcda1','#dac09b','#8ba480','#95a782','#b2aa9c','#9faaa0','#bba89b','#bcada5','#cfba9d']);
+const terrain=new Set(['#647d58','#7a9272','#bcad7d','#c6b782','#aab17a','#bab279','#aab582','#c3b786','#718865','#9ba784','#efcda1','#dac09b','#8ba480','#95a782','#b2aa9c','#9faaa0','#bba89b','#bcada5','#cfba9d']);
 const glow=new Set(['#ffe5be','#ffe5b4','#ffe1ad','#ffc3b8','#ffbbc6','#ef8ca3','#ffe0b1','#fed3c1','#8cb9a1','#fce0a8']);
 // One repeating, mipmapped material atlas supplies the same small-scale detail to both renderers.
 // Coordinates cover sixteen metres. Each channel stores a different surface at the same scale.
@@ -106,6 +107,7 @@ export function createSurfaceTexture() {
 }
 export function surfaceMaterial(col,tag=0){
   if(tag===36||tag===37)return tag;
+  if(col==='#a89e84')return 5;
   if(tag===2||glazing.has(col))return 14;
   if(col==='#599989'||col==='#749990'||col==='#439da1')return 3;
   if(asphalt.has(col)||col==='#565967')return 8;
@@ -320,6 +322,15 @@ void main(){
  vPos=p;vNorm=n;vColor=aColor;vMat=aMat;vShadow=uSunMat*vec4(p,1.);gl_Position=uView*vec4(p-uOrigin,1.);
  // Separate layered road paint by a few depth units, independent of grade.
  if(abs(aMat-27.)<.1)gl_Position.z-=gl_Position.w*.00000048;
+ // At altitude a centimetre of vertical separation can be smaller than one
+ // depth value. Move the background layers back in clip space, preserving
+ // actual world heights, silhouettes, the shadow map and all actor depths.
+ if(uStatic&&gl_Position.w>1.){
+   float bias=abs(aMat-5.)<.1?1.:0.;
+   if((abs(aMat-9.)<.1||abs(aMat-16.)<.1)&&p.y<-.03)bias=2.;
+   if(abs(aMat-3.)<.1&&p.y<-.5)bias=3.;
+   gl_Position.z+=gl_Position.w*bias*.00000095;
+ }
 }`;
 const depthFrag=`precision highp float;void main(){float d=gl_FragCoord.z;vec3 e=fract(d*vec3(1.,255.,65025.));e.xy-=e.yz/255.;gl_FragColor=vec4(e,1.);}`;
 const lightCode=`
@@ -339,7 +350,7 @@ vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,u
 const mainFrag=`
 precision highp float;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
-uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface;
+uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
 float shadow(vec3 n){
@@ -378,9 +389,24 @@ void main(){
    float nearSea=1.-smoothstep(22.,92.,dist);
    vec2 chop=texture2D(uSurface,wind*vec2(.20,.49)+vec2(.12*cap,.07*swell)+vec2(drift.x,-drift.y*2.1),.35).gb-.5;
    chop*=nearSea*(1.+uWeather.y*.38);
+   float waveWeight=1.-smoothstep(50.,310.,dist);
+   cap*=waveWeight;
+   swell*=mix(.18,1.,waveWeight);
    vec3 wn=normalize(vec3(.20*swell+.12*cap+.21*chop.x,1.,.10*swell-.19*cap+.23*chop.y));
    float fres=pow(1.-clamp(dot(-ray,wn),0.,1.),3.);
    vec3 base=mix(vColor*.57,vec3(.014,.389,.466),.55)*(.46+.56*uLight);
+   if(uChart.x>0.){
+     // Use the same shoreline as the float and walking tests. The gradual
+     // offshore colour shift survives distant views where wavelets fade.
+     float sea=texture2D(uCoast,w*uChart.xy+uChart.zw).r;
+     vec2 tide=texture2D(uSurface,w*.00138+drift*.002,.62).rg-.5;
+     float deep=smoothstep(.509,.97,sea+tide.y*.15);
+     float bar=1.-smoothstep(.508,.602,sea+.033*tide.x+.012*cap);
+     vec3 lagoon=mix(vec3(.055,.61,.63),vec3(.028,.273,.411),deep);
+     lagoon=mix(lagoon,vec3(.40,.763,.678),bar*.88);
+     base=mix(base,lagoon*(.35+.67*uLight),.92);
+     base*=1.+tide.x*.30+tide.y*.14;
+   }
    vec3 refl=reflect(ray,wn);
    vec3 sky=mix(horizon(),zenith(),clamp(refl.y*1.8,0.,1.));
    c=mix(base,sky,.11+fres*.76);
@@ -429,6 +455,32 @@ void main(){
     vec3 sampleA=texture2D(uSurface,uv,.45).rgb;
     float close=1.-smoothstep(45.,130.,dist);
     float textureVal=sampleA.r-.5;
+    if(uChart.x>0.&&vMat>8.5&&vMat<16.5){
+      // Stable metre-scale patches, plus coastal scrub seen from aircraft.
+      vec3 cover=texture2D(uSurface,vPos.xz*.00241,.7).rgb-.5;
+      float shore=texture2D(uCoast,vPos.xz*uChart.xy+uChart.zw).r;
+      float distanceFade=smoothstep(70.,290.,dist);
+      if(vMat<9.5){
+        float edge=smoothstep(.425,.515,shore+cover.g*.03);
+        float grove=smoothstep(-.085,.12,cover.r+.58*cover.g);
+        vec3 vegetation=mix(vec3(.66,.83,.74),vec3(1.03,1.08,.91),grove);
+        vegetation=mix(vegetation,vec3(1.25,1.09,.89),edge*.6);
+        c*=mix(vec3(1.),vegetation,.36+.59*distanceFade);
+        // The old reserve overlays were surveyed in rectangular cells.
+        // Blend forest, marsh and grassy margins into one canopy at height.
+        float canopy=distanceFade*smoothstep(75.,365.,uEye.y);
+        if(canopy>.001){
+          vec3 wetland=vec3(.357,.519,.318)*(1.+.38*grove+.25*edge);
+          vec3 coverLight=skyFill+sunColor*diff*vis*(.12+.66*uLight);
+          float forest=1.-smoothstep(.41,.61,vColor.r);
+          c=mix(c,wetland*coverLight,canopy*forest*.92);
+        }
+        c*=1.+cover.r*.32+cover.b*.14;
+      }else{
+        float damp=smoothstep(.456,.515,shore+cover.r*.021);
+        c*=1.+.12*cover.r-.28*damp;
+      }
+    }
     if(vMat>15.5&&vMat<16.5)textureVal=(sampleA.g-.5)*.82;
     if(vMat>8.5&&vMat<9.5)textureVal=(sampleA.g-.5)*.50+(sampleA.r-.5)*.40;
     if(vMat>16.5){
@@ -1296,6 +1348,18 @@ export function createRenderer(canvas,buildWorld){
   const wheelPose=createWheelAnimation(),trails=createVehicleTrails(world.heightAt),trailBuffer=gl.createBuffer(),trailVertices=new Float32Array(132*2*6*10);
   allBuffers.push(trailBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,trailBuffer);
   gl.bufferData(gl.ARRAY_BUFFER,trailVertices.byteLength,gl.DYNAMIC_DRAW);
+  const coast=gl.createTexture(),chart=world.coastMask?
+    coastField(world.coastMask,world.bounds,Math.min(1024,gl.getParameter(gl.MAX_TEXTURE_SIZE))):
+    {width:1,height:1,field:new Uint8Array([255]),transform:[0,0,0,0]};
+  const chartUV=chart.transform;
+  gl.bindTexture(gl.TEXTURE_2D,coast);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,chart.width,chart.height,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,chart.field);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   const surface=gl.createTexture(),materialTile=createSurfaceTexture();
   gl.bindTexture(gl.TEXTURE_2D,surface);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,materialTile.size,materialTile.size,0,gl.RGBA,gl.UNSIGNED_BYTE,materialTile.data);
@@ -1738,6 +1802,7 @@ export function createRenderer(canvas,buildWorld){
       const side=(rightLamp-left)*.72,brightness=clamp(1.-light+.19*dusk+rain*.78,0,1)*(left+rightLamp)*.5;
       gl.uniform4f(u.uHead,playerCar.x+side*Math.cos(angle),playerCar.z+side*Math.sin(angle),angle,brightness);
     }else gl.uniform4f(u.uHead,0,0,0,0);
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,coast);gl.uniform1i(u.uCoast,2);gl.uniform4fv(u.uChart,chartUV);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadowSize,shadowSize);gl.uniform1f(u.uShadows,shadows?1:0);
     effectSize=0;drawObjects(street,planes,f,eye,true,background);
@@ -1788,7 +1853,7 @@ export function createRenderer(canvas,buildWorld){
     damagedModels.clear();
     for(const model of modelCache.values())releaseModel(model);
     modelCache.clear();
-    allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
+    allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
   return {world,draw,dispose,mode:'WebGL'};
 }

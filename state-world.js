@@ -1,3 +1,4 @@
+import {visibleSurfaces} from './terrain-surfaces.js';
 import {layRunway} from './runway-art.js';
 import {installAirports} from './flight-art.js';
 import {installTransit,reserveTransit} from './transit-sites.js';
@@ -100,9 +101,14 @@ export function buildStateWorld(geometry) {
     quad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],color);
   }
   if(g.water)g.water(0,-.62,0,26000,32000,'#439da1');else sheet(0,-.62,0,26000,32000,'#439da1');
-  for(const [contours,id,height,color] of [[landContours,1,-.045,'#718865'],[northLandContours,1,-.046,'#718865'],[cityContours,2,-.034,'#9ba784'],[northCityContours,2,-.034,'#9ba784'],[sandContours,3,-.024,'#efcda1']]){
+  const groundLayers=[
+    {rings:landContours,id:1,color:'#718865'},{rings:northLandContours,id:1,color:'#718865'},
+    {rings:cityContours,id:2,color:'#9ba784'},{rings:northCityContours,id:2,color:'#9ba784'},
+    {rings:sandContours,id:3,color:'#efcda1'}
+  ];
+  // Keep the existing survey raster independent of visual triangulation.
+  for(const {rings:contours,id} of groundLayers){
     ribbons(contours,(a,b,l0,l1,r0,r1)=>{
-      quad([wx(l0),height,wz(a)],[wx(l1),height,wz(b)],[wx(r1),height,wz(b)],[wx(r0),height,wz(a)],color);
       for(let row=Math.max(0,Math.ceil((a-mapNorth)/pixelStep-.5));row<Math.min(mapHeight,Math.ceil((b-mapNorth)/pixelStep-.5));row++){
         const f=(mapNorth+(row+.5)*pixelStep-a)/(b-a);
         const x0=Math.max(0,Math.ceil(((l0+(l1-l0)*f)-21)/pixelStep-.5));
@@ -117,6 +123,14 @@ export function buildStateWorld(geometry) {
   }
   const relief=createStateRelief(chartBounds,scaleX,scaleZ,terrain,g,roadChains);
   const landHeightAt=relief.heightAt;
+  const flatLayers=new Map();
+  function plot(color,l,t,r,b){
+    if(!flatLayers.has(color)){
+      const layer={color,rings:[]};
+      flatLayers.set(color,layer);groundLayers.push(layer);
+    }
+    flatLayers.get(color).rings.push([l*4,t*4,l*4,b*4,r*4,b*4,r*4,t*4]);
+  }
   // Rectangular farm parcels follow the section-line roads. Leave green
   // headlands and drainage easements visible between neighbouring fields.
   for(let v=-12;v<109;v+=6)for(let u=153;u<378;u+=8){
@@ -124,7 +138,7 @@ export function buildStateWorld(geometry) {
     if(!corners.every(([a,b])=>northFieldAt(a,b)&&terrain(wx(a),wz(b))==='grass'))continue;
     const section=(u-153)/8+(v+12)/6;
     const tint=['#aab17a','#bab279','#aab582','#c3b786'][section%4];
-    quad(...corners.map(([a,b])=>[wx(a),-.021,wz(b)]),tint);
+    plot(tint,u+.3,v+.25,u+7.7,v+5.75);
   }
   // Lay coloured forest floor, peat and fields only inside the registered
   // grass footprint, preserving the thin channel and shore boundaries.
@@ -136,12 +150,19 @@ export function buildStateWorld(geometry) {
       if(cover!==previous||u>=474){
         if(first!==null){
           const color=previous==='forest'?'#647d58':previous==='marsh'?'#7a9272':v%12===1?'#c6b782':'#bcad7d';
-          relief.drape([[wx(first),-.014,wz(v)],[wx(first),-.014,wz(v+4)],[wx(u),-.014,wz(v+4)],[wx(u),-.014,wz(v)]],color);
+          relief.drape([[wx(first),-.014,wz(v)],[wx(first),-.014,wz(v+4)],[wx(u),-.014,wz(v+4)],[wx(u),-.014,wz(v)]],color,landHeightAt,()=>plot(color,first,v,u,v+4));
         }
         first=cover?u:null;previous=cover;
       }
     }
   }
+  visibleSurfaces(groundLayers,({color},a,b,l0,l1,r0,r1)=>{
+    const lo=[wx(l0),-.038,wz(a)],li=[wx(l1),-.038,wz(b)];
+    const hi=[wx(r1),-.038,wz(b)],ho=[wx(r0),-.038,wz(a)];
+    if(r0-l0<1e-8)g.tri(lo,li,hi,color);
+    else if(r1-l1<1e-8)g.tri(lo,hi,ho,color);
+    else quad(lo,li,hi,ho,color);
+  });
   function occupy(grid,v,minX,minZ,maxX,maxZ){
     for(let x=Math.floor(minX/cell);x<=Math.floor(maxX/cell);x++){
       for(let z=Math.floor(minZ/cell);z<=Math.floor(maxZ/cell);z++){
@@ -559,7 +580,7 @@ export function buildStateWorld(geometry) {
     const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
     places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
   }
-  const stateWorld=installRoadside(g,{kind:'state',beachFurniture,storyDoors:storySites.doors,transferBay:storySites.transferBay,
+  const stateWorld=installRoadside(g,{kind:'state',coastMask:{data:groundRaster,width:mapWidth,height:mapHeight},beachFurniture,storyDoors:storySites.doors,transferBay:storySites.transferBay,
     tackleBay:venueSites.venues.find(site=>site.id==='tackle').serviceBay,venues:venueSites.venues,fieldSites:fieldPlaces.sites,recreationSites:recreation.sites,
     venueReserved:(x,z,r)=>storySites.reserved(x,z,r)||venueSites.reserved(x,z,r)||fieldPlaces.reserved(x,z,r)||recreation.reserved(x,z,r),
     venuePeopleAt:(t,p)=>venueSites.peopleAt(t,p).concat(fieldPlaces.peopleAt(t,p)),hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,

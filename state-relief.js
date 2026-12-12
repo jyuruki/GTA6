@@ -108,7 +108,7 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
     }
     return out;
   }
-  function drape(points,color,base=heightAt){
+  function drape(points,color,base=heightAt,flat=null){
     const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]);
     const il=Math.floor((Math.min(...xs)-x0)/spacing),ir=Math.floor((Math.max(...xs)-x0)/spacing);
     const jl=Math.floor((Math.min(...zs)-z0)/spacing),jr=Math.floor((Math.max(...zs)-z0)/spacing);
@@ -123,7 +123,7 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
         if(raised)tri(p[0],p[n],p[n+1],color,0);else g.tri(p[0],p[n],p[n+1],color);
       }
     }
-    if(!raised){emit(points);return;}
+    if(!raised){if(flat)flat();else emit(points);return;}
     for(let j=jl;j<=jr;j++)for(let i=il;i<=ir;i++){
       const left=wx(i),top=wz(j);
       let poly=points;
