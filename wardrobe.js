@@ -4,14 +4,18 @@ import {outfits,outfitFor} from './studio-actor.js';
 // Draw only when the player changes an outfit or rotates the preview. A small
 // CPU depth buffer works with the Canvas fallback and needs no second GL context.
 export function portrait(canvas,person,angle){
-  const ctx=canvas.getContext('2d'),width=canvas.width,height=canvas.height;
   const mesh=actorGeometry(person,true),motion=actorMovement(person,1.3,mesh);
+  const points=mesh.vertices.map(v=>articulatePoint(v,motion));
+  drawPreview(canvas,points,mesh.faces,angle,canvas.height/1.98,canvas.height*.97,.037);
+}
+
+export function drawPreview(canvas,vertices,faces,angle,scale,base,pitch){
+  const ctx=canvas.getContext('2d'),width=canvas.width,height=canvas.height;
   const im=ctx.createImageData(width,height),zBuffer=new Float32Array(width*height).fill(Infinity);
-  const scale=height/1.98,s=Math.sin(angle),c=Math.cos(angle);
-  const points=mesh.vertices.map(v=>{
-    const [x,y,z]=articulatePoint(v,motion);
+  const s=Math.sin(angle),c=Math.cos(angle),sn=Math.sin(pitch),cs=Math.cos(pitch);
+  const points=vertices.map(([x,y,z])=>{
     const d=s*x+c*z;
-    return [width/2+scale*(s*z-c*x),height*.97-scale*(y+d*.037),d-.037*y];
+    return [width/2+scale*(s*z-c*x),base-scale*(cs*y+sn*d),d*cs-sn*y];
   });
   const colors=new Map();
   function shade(color,light){
@@ -23,7 +27,7 @@ export function portrait(canvas,person,angle){
     }
     return colors.get(key);
   }
-  for(const f of mesh.faces){
+  for(const f of faces){
     const a=points[f.ids[0]];
     for(let i=1;i+1<f.ids.length;i++){
       const b=points[f.ids[i]],d=points[f.ids[i+1]];

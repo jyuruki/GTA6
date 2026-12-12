@@ -1,3 +1,5 @@
+import {assembleMotor} from './studio-motor.js';
+import {carSpec} from './motor-catalog.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
 import {visitRecreationProp} from './recreation-art.js';
 import {cameraRight} from './look-controls.js';
@@ -149,6 +151,11 @@ function distantVehicle(car,crush){
  const face=(points,col,bodywork=true)=>faces.push({
   pts:crush&&bodywork?points.map(p=>deformVehiclePoint(p,crush)):points,col
  });
+ const spec=!car.livery&&!crush&&carSpec(car);
+ if(spec){
+  assembleMotor({tri:(a,b,c,col)=>face([a,b,c],col)},spec,body,'far');
+  return faces;
+ }
  const lerpPoint=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
  const block=(u,v,w,sx,sy,sz,col)=>{
   const p=(i,j,k)=>[u+i*sx*.5,v+j*sy*.5,w+k*sz*.5];
@@ -271,8 +278,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
  }
  const near=.24,queue=[],glazing=[],timeNow=()=>performance.now(),vehicles=new Map(),damagedVehicles=new WeakMap();
- function detailedVehicle(style,color,crush,livery){
-  const raw=getSoftwareVehicleGeometry(style,color||'#ab7972',crush,livery),vertices=[],faces=[],ids=new Map();
+ function detailedVehicle(style,color,crush,livery,model){
+  const raw=getSoftwareVehicleGeometry(style,color||'#ab7972',crush,livery,model),vertices=[],faces=[],ids=new Map();
   const vertex=(i,prop)=>{
    const key=[raw[i],raw[i+1],raw[i+2],prop].join(',');
    if(!ids.has(key)){ids.set(key,vertices.length);vertices.push([raw[i],raw[i+1],raw[i+2],prop]);}return ids.get(key);
@@ -284,7 +291,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   return {faces,vertices};
  }
  function vehicleModel(car,detailed){
-  const key=car.style+car.color+(car.livery||'');
+  const key=car.style+car.color+(car.livery||'')+'/'+(car.model||'');
   const crush=car.crush?.some(v=>v>0)&&!['boat','plane','seaplane'].includes(car.style)?vehicleDamageProfile(car):null;
   let entry;
   if(crush){
@@ -296,9 +303,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }else{
    damagedVehicles.delete(car);
    entry=vehicles.get(key);
-   if(!entry){entry={};vehicles.set(key,entry)}
+   if(!entry){
+    // Keep colour/model variants bounded across long journeys and rental swaps.
+    if(vehicles.size>=72)vehicles.delete(vehicles.keys().next().value);
+    entry={};vehicles.set(key,entry);
+   }
   }
-  if(detailed)return entry.near||(entry.near=detailedVehicle(car.style,car.color,crush,car.livery));
+  if(detailed)return entry.near||(entry.near=detailedVehicle(car.style,car.color,crush,car.livery,car.model));
   return entry.far||(entry.far=distantVehicle(car,crush));
  }
  const cloudLayer=docCanvas(768,144),cloudCtx=cloudLayer.getContext('2d');

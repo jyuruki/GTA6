@@ -28,3 +28,23 @@ concave faces and encodes indexed triangles and quads with positions rounded to
 Z up. The renderer uses Y up and a forward direction along negative Z. The cast
 builder exports in bind pose before attaching the preview animation. Both game
 renderers then use the same joint transforms and the same clothes.
+
+## Road vehicles
+
+[Bayline Motors](../../art/Bayline-motors.blend) holds 13 assembled body types
+and a hidden collection with the wheel designs, aero pieces and low-detail
+versions. The 32 combinations, tuning values and fees live in
+`motor-catalog.js`. Existing service liveries keep their specialized bodies.
+The visible wheels in the Blender file are instances of the same modules used
+by the game. Road vehicles use the game's original seat and tyre centres.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/motors.py
+npm run release:assets
+node --test tests/motor-catalog.mjs
+```
+
+The car rental desk is on the pause menu. Use the arrows to browse each class,
+drag the model to rotate it, and choose a paint swatch. Stop near a road to take
+delivery. Free Play includes rentals. Campaign hire fees come out of the current
+driver's balance.

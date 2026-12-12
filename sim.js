@@ -17,7 +17,8 @@ import {createStreetCombat,isGrounded} from './street-combat.js';
 import {createSkyTraffic} from './sky-rockets.js';
 import {weapons} from './armory.js';
 import {createPoliceDispatch} from './police-dispatch.js';
-import {handling,pavedTopSpeed,wheelbase} from './vehicle-handling.js';
+import {carSpec,seriesFor,motorCatalog,availableColors} from './motor-catalog.js';
+import {handling,roadStats,pavedTopSpeed,wheelbase} from './vehicle-handling.js';
 import {beginBoarding,animateBoarding,beginPassage,animatePassage} from './vehicle-boarding.js';
 import {hasSeatedDriver,isRoadVehicle,cabinDimensions,driverIdentity,localToStreet} from './vehicle-cabin.js';
 import {createVehicleDestruction,EXPLOSION_WEAR} from './vehicle-destruction.js';
@@ -296,7 +297,9 @@ export function createGame(world, callbacks={}) {
   function load(){try{return JSON.parse(globalThis.localStorage?.getItem(progressSaveKey)||'null');}catch{return null;}}
   saved=load();
   const validSave=()=>saved?.v===3 && Number.isFinite(saved.x)&&Number.isFinite(saved.z);
-  const car=(style,p,a,color)=>({id:++serial,x:p.x,z:p.z,a,color:color||choice(palette),style,speed:0,occupied:false,damaged:0,braking:false,driver:null});
+  const hiredDriver=p=>['Lucia','Jason'].includes(p?.hiredBy)?p.hiredBy:undefined;
+  const car=(style,p,a,color)=>({id:++serial,x:p.x,z:p.z,a,color:color||choice(palette),style,
+    model:carSpec({style,model:p.model})?.name||seriesFor(style),hiredBy:hiredDriver(p),speed:0,occupied:false,damaged:0,braking:false,driver:null});
   // Water and air routes use charted coordinates independently of the road GPS.
   const fishingSteps=[
     {x:-112,z:311,name:'First airdrop',text:'Follow Donnie’s plane and slow by the first floating package.'},
@@ -466,6 +469,8 @@ export function createGame(world, callbacks={}) {
     get storyTrail(){const id=step()?.trail;return id&&world.trails?.find(t=>t.id===id)},syncInterior,leaveInterior,
     player,cars:fleet,people:[],fx,get items(){const props=packageDrop?films.concat(packageDrop):marina.active?marina.items:valet.active?valet.items:films;return props.concat(courier.items(player),fieldJobs.items(player,s.time),showScenery(),recreation.items());},status:'ready',health:100,cash:180,day:lastDay,time:0,elapsedSeconds:0,
     get city(){return city},
+    rentVehicle,rentalIssue,
+    rentalCost(name){return callbacks.freePlay?0:motorCatalog.find(m=>m.name===name)?.fee},
     outfit(lead=crew){return wardrobe[lead]},
     wear(id){
       if(outfitFor(id).id!==id||!['play','pause'].includes(s.status)||boardingCar)return false;
@@ -515,7 +520,7 @@ export function createGame(world, callbacks={}) {
     get storyAlternates(){const other=alternateStop();return other?[other]:[]},
     get storyCue(){return readCue(step(),cueBoard)},get storyRadio(){return radioDial},get lastStoryResult(){return lastStoryResult},
     get nextMission(){return campaigns[story]?.title||'';},get target(){return target;},get targetName(){return targetName;},get route(){return route;},
-    get vehicleLabel(){return activeCar?names[activeCar.style]:(world.ground(player.x,player.z)==='water'?'Swimming':'On foot');},
+    get vehicleLabel(){return activeCar?labelFor(activeCar):(world.ground(player.x,player.z)==='water'?'Swimming':'On foot');},
     get scene(){return s.status==='scene'?{speaker:lines[lineIndex][0],text:lines[lineIndex][1],title:currentSceneTitle,direction:sceneDirection,episode:sceneDirection?.episode,beat:sceneDirection?.beat,placeId:sceneDirection?.place,index:lineIndex+1,count:lines.length}:null;},
     get actionLabel(){return currentAction;},get toast(){return eventMessage;},get remainingTime(){return Math.max(0,Math.ceil(timer));},get cargo(){return missionOn&&step()?.mode==='fragile'?Math.round(cargo):null;},
     get canContinue(){return !!validSave();},get courier(){return courier},get fieldJobs(){return fieldJobs},get sideActive(){return fieldJobs.active||courier.active||!!side||marina.active||valet.active;},get canStartFishing(){return !courier.active&&canStartFishing()},get fishingDone(){return fishingComplete;},get fishingActive(){return fishing();},get fishingProgress(){return fishing()?side.phase:-1;},get routeMode(){if(valet.active)return valet.direct?'direct':'road';return fishing()||marina.active&&!marina.roadApproach?'direct':'road';},get safehouse(){return fishingComplete?fishingHome():null;},get vehicleHealth(){return activeCar?Math.round((1-activeCar.damaged)*100):null;},
@@ -654,10 +659,11 @@ export function createGame(world, callbacks={}) {
       setPlayer(p,p.a||0);makePartner();refreshPeople();refreshContext();
     }
   });
+  function labelFor(v){return !v.livery&&carSpec(v)?.name||names[v.style]}
   function restoreParkedRoadCar(data){
     if(!['coupe','sedan','sport','van','suv','taxi','police'].includes(data?.style)||!Number.isFinite(data.x)||!Number.isFinite(data.z))return null;
     const existing=fleet.find(c=>!c.driver&&c.style===data.style&&c.color===data.color&&distance(c,data)<.7);
-    if(existing)return existing;
+    if(existing){existing.model=carSpec(data)?.name||seriesFor(data.style);return existing}
     const v=car(data.style,data,data.a||0,data.color);restoreVehicleDamage(v,data);v.fuel=fuelLevel(data);
     if(!spatial.canPlace(v,fleet,'land')){
       const spot=arrivalOnRoad(data,v);if(!spot)return null;Object.assign(v,spot);
@@ -861,6 +867,7 @@ export function createGame(world, callbacks={}) {
     const v=car(choice(['coupe','sedan','taxi','suv','van','sport']),q,a);
     if((regional||parked)&&!spatial.canPlace(v,fleet,'land'))return;
     v.ambient=true;
+    v.model=seriesFor(v.style,(v.id*13)^(Math.floor(v.x)+Math.imul(47,Math.floor(v.z))));
     if(parked)v.waitingDriver=true;
     if(!parked){v.driver='traffic';v.nav={from,to,edge:e,t:t*e.length,laneIndex,lateralOffset:lane};v.cruise=(e.roadClass==='freeway'?15:8)+rand()*6;v.speed=v.cruise;}
     fleet.push(v);
@@ -1151,7 +1158,7 @@ export function createGame(world, callbacks={}) {
         feet=0;mapTimer=0;refreshPeople();signal('exit');notify('On foot · '+crew,1.4);
       }else{
         sit(v);signal('enter');
-        if(b.transfer){setHeat(0);completeStep()}else notify(names[v.style],1.5);
+        if(b.transfer){setHeat(0);completeStep()}else notify(labelFor(v),1.5);
       }
       if(valet.active)chooseTarget();refreshContext();save();return;
     }
@@ -1176,7 +1183,7 @@ export function createGame(world, callbacks={}) {
     if(!done)return;
     if(b.deadDriver){b.driver.incapacitated=true;b.driver.health=0;b.driver.down=true;delete b.driver.recovery;delete v.deadDriver;}
     releasePedestrian(b.driver,true);delete v.boarding;boardingCar=null;
-    sit(v);if(valet.active)chooseTarget();refreshContext();signal('enter');notify(names[v.style],1.5);save();
+    sit(v);if(valet.active)chooseTarget();refreshContext();signal('enter');notify(labelFor(v),1.5);save();
   }
   function citizens(dt){
     streetCast.tick(dt,streetCombat);
@@ -1258,7 +1265,7 @@ export function createGame(world, callbacks={}) {
     return Math.round(45+(routeLength()+routeLength(delivery))/8);
   }
   function bodySnapshot(v){
-    return {parkingBayId:v?.parkingBayId,livery:v?.livery,fuel:roadFuel(v)?fuelLevel(v):undefined,damage:v?.damaged||0,crush:v?.crush?.slice()||null,panelDepths:v?.panelDepths?.slice()||null,destroyed:!!v?.destroyed,deadDriver:v?.deadDriver||null};
+    return {model:v?.model,hiredBy:v?.hiredBy,parkingBayId:v?.parkingBayId,livery:v?.livery,fuel:roadFuel(v)?fuelLevel(v):undefined,damage:v?.damaged||0,crush:v?.crush?.slice()||null,panelDepths:v?.panelDepths?.slice()||null,destroyed:!!v?.destroyed,deadDriver:v?.deadDriver||null};
   }
   function parkedSnapshot(){
     if(activeCar||!parkedCar)return null;
@@ -1513,7 +1520,7 @@ export function createGame(world, callbacks={}) {
   }
   function tickCar(dt,input) {
     if(activeCar.style==='seaplane'){fly(dt,input);return;}
-    const v=activeCar,stats=handling[v.style]||handling.sedan;
+    const v=activeCar,stats=roadStats(v);
     if(v.destroyed){s.health=0;return;}
     const powered=!regional||!roadFuel(v)||fuelLevel(v)>0;
     const boat=v.style==='boat',throttle=powered?clamp(+input.throttle||0,0,1):0,brake=clamp(+input.brake||0,0,1);
@@ -2047,7 +2054,7 @@ export function createGame(world, callbacks={}) {
     }
     sit(v);if(valet.active)chooseTarget();refreshContext();signal('enter');
     if(boardTransfer){setHeat(0);completeStep();}
-    else notify(names[v.style],1.5);
+    else notify(labelFor(v),1.5);
     save();
   }
   function otherLead(){return crew==='Lucia'?'Jason':'Lucia'}
@@ -2063,7 +2070,7 @@ export function createGame(world, callbacks={}) {
     if(!standby)return null;
     const pos=crewTogether?player:standby.vehicleRef||standby;
     return {name:standby.name,...point(pos),place:crewTogether?s.district:standby.interior?.name||placeAt(pos),
-      vehicle:crewTogether?(activeCar?names[activeCar.style]:null):(standby.vehicleRef?names[standby.vehicleRef.style]:null)};
+      vehicle:crewTogether?(activeCar?labelFor(activeCar):null):(standby.vehicleRef?labelFor(standby.vehicleRef):null)};
   }
   function streetActor(record){
     return {...point(record),a:record.a,lead:record.name,color:crewColors[record.name],walk:0,
@@ -2205,6 +2212,33 @@ export function createGame(world, callbacks={}) {
     }
     notify('Playing as '+crew,2);save();
   }
+  function rentalIssue(){
+    if(!['pause','play'].includes(s.status)||missionOn||side||marina.active||valet.active||courier.active||fieldJobs.active||recreation.active||callbacks.storyAvailable?.()===false)return 'Finish the current activity first.';
+    if(heatMeter||s.surrendering||boardingCar||footPerson?.duel?.rig)return 'Delivery unavailable right now.';
+    if(building||!graph.edges.length||graph.nearestEdge(player).d>20||activeCar&&!isRoadVehicle(activeCar))return 'Move outside near a street for delivery.';
+    if(Math.abs(player.speed)>.5||roadTrip)return 'Stop near the curb to take delivery.';
+    return '';
+  }
+  function rentVehicle(name,color){
+    const spec=motorCatalog.find(v=>v.name===name);
+    if(!spec||!availableColors.some(entry=>entry[1]===color))return {error:'Choose a model and paint.'};
+    const issue=rentalIssue();
+    if(issue)return {error:issue};
+    const fee=s.rentalCost(name);
+    if(s.cash<fee)return {error:'Not enough cash for this rental.'};
+    const previous=[activeCar,parkedCar].find(c=>c?.hiredBy===crew);
+    const v=car(spec.style,{...player,model:name},player.a,color);
+    const spot=arrivalOnRoad(player,v,previous||v);
+    if(!spot||distance(spot,player)>34)return {error:'No space for delivery. Try a quieter street.'};
+    // Only return this driver's previous hire. Never remove a personal car
+    // or a vehicle held by the other lead.
+    if(previous&&fleet.includes(previous)&&!previous.inactiveLead&&!previous.driver)fleet.splice(fleet.indexOf(previous),1);
+    if(activeCar&&activeCar!==previous)activeCar.abandoned=true;
+    Object.assign(v,spot,{fuel:1,hiredBy:crew});
+    fleet.push(v);sit(v);s.cash-=fee;chooseTarget();refreshContext();save();
+    notify(spec.name+' · '+(fee?'$'+fee:'Free Play'),2.6);
+    return {model:name,fee};
+  }
   function arrivalOnRoad(dest,vehicle,ignore=vehicle){
     const closest=graph.nearestEdge(dest);
     if(!closest.edge)return null;
@@ -2273,6 +2307,7 @@ export function createGame(world, callbacks={}) {
       if(current?.style===style){v=current;v.x=p.x;v.z=p.z;v.a=p.a||0;}
       else{v=car(style,p,p.a||0,cp?.color||'#b52a42');fleet.push(v);}
       if(cp?.color)v.color=cp.color;
+      v.model=carSpec(cp)?.name||seriesFor(style);v.hiredBy=hiredDriver(cp);
       restoreVehicleDamage(v,cp);v.fuel=fuelLevel(cp);
       if(style!=='boat'&&style!=='seaplane'&&!spatial.canPlace(v,fleet)){
         const pos=arrivalOnRoad(v,v);if(pos)Object.assign(v,pos);
@@ -2289,6 +2324,7 @@ export function createGame(world, callbacks={}) {
         const v=[parkedCar,current].find(c=>c?.style===parked.style&&fleet.includes(c)) ||
           car(parked.style,parked,parked.a||0,parked.color);
         Object.assign(v,point(parked),{a:parked.a||0,color:parked.color||v.color,occupied:false,driver:null,speed:0});
+        v.model=carSpec(parked)?.name||seriesFor(parked.style);v.hiredBy=hiredDriver(parked);
         restoreVehicleDamage(v,parked);v.fuel=fuelLevel(parked);
         if(!spatial.canPlace(v,fleet)){
           const spot=arrivalOnRoad(v,v);

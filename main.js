@@ -1,3 +1,4 @@
+import {showMotorPool} from './motor-pool.js';
 import {showWardrobe} from './wardrobe.js';
 import {createWantedDisplay} from './wanted.js';
 import {freePlaySlot,initializeWorldProgress,openProgressStorage,progressKeys,clearWorldProgress,readResetStamp,resetStampKey} from './save-slots.js';
@@ -807,7 +808,7 @@ function menu(){
  overlay='menu';backPage=null;$('menu').dataset.page='pause';const row=$('menuItems');row.replaceChildren();
  setText('menuTitle',game.status==='failed'?'Checkpoint':'Paused');setText('menuStatus',game.status==='failed'?game.toast:game.district+' · '+game.protagonist);
  if(game.status==='failed'){button(row,'Retry checkpoint',()=>{game.act('retry');closeAll();if(game.interior)void resumeBuilding()},'strong');return}
- button(row,'Resume',closeAll,'strong');button(row,'Map',openMap);button(row,'Journal',journal);button(row,'Wardrobe',()=>wardrobe(menu));button(row,'Settings',settings);
+ button(row,'Resume',closeAll,'strong');button(row,'Map',openMap);button(row,'Journal',journal);button(row,'Wardrobe',()=>wardrobe(menu));button(row,'Car rental',motorPool);button(row,'Settings',settings);
  button(row,freePlaySlot?'Return to campaign':'Free play',()=>{game.save();location.assign(freePlaySlot?'./?play=story':'./?mode=free')});refresh();
 }
 function journal(){
@@ -818,6 +819,12 @@ function journal(){
  if(watch&&!fallback)button(row,'Photo album',()=>{albumFromPause=true;watch.journal()});
  if(game.availableEpisodes.length)button(row,'Story',showLog);
  button(row,'Player',playerPage);finishPage(row,menu);
+}
+function motorPool(){
+ const row=page('Car rental',game.freePlaySlot?'Free Play · No rental fee':'Balance · $'+Math.floor(game.cash),menu);
+ $('menu').dataset.page='rental';
+ showMotorPool(row,game,button,menu,()=>{cam=null;routeAt=0;closeAll()});
+ refresh();
 }
 function wardrobe(back){
  const row=page('Wardrobe',game.protagonist,back);

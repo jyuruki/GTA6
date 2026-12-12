@@ -1,3 +1,5 @@
+import {assembleMotor} from './studio-motor.js';
+import {carSpec} from './motor-catalog.js';
 import {indexMesh,packMesh,stabilizeShadow,uploadBlocks} from './mesh-buffer.js';
 import {visitRecreationProp} from './recreation-art.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
@@ -1364,12 +1366,23 @@ export function createRenderer(canvas,buildWorld){
     }
     return {vertices,solidCount:solid/10,count:raw.length/10};
   }
+  const farVehicles=new WeakSet();
   function vehicleModel(v,range){
-    const key='v:'+v.style+v.color+(v.livery||'');
+    const key='v:'+v.style+v.color+(v.livery||'')+'/'+(v.model||'');
     const d=vehicleDamageProfile(v);
     const damage=hasPanelDamage(d)&&!['boat','plane','seaplane'].includes(v.style);
+    const spec=!v.livery&&carSpec(v);
+    // Use different boundaries in each direction so traffic on the threshold
+    // cannot oscillate between full and reduced geometry every frame.
+    if(spec&&!damage&&!v.occupied&&!v.boarding&&range>(farVehicles.has(v)?45:52)){
+      farVehicles.add(v);
+      const lod=cached('distance:'+spec.shell+v.color,()=>assembleMotor(builder(),spec,v.color,'far'));
+      lod.solidCount=lod.count;lod.distant=true;
+      return lod;
+    }
+    farVehicles.delete(v);
     if(range>80&&!damage&&!v.livery&&!v.occupied&&!v.boarding&&['sedan','sport','coupe','suv','van'].includes(v.style)){
-      const lod=cached('far:'+key,()=>makeVehicle(v.style,v.color||'#9c6f69',null,null,true));
+      const lod=cached('far:'+v.style+v.color,()=>makeVehicle(v.style,v.color||'#9c6f69',null,null,true));
       lod.solidCount=lod.count;
       return lod;
     }
@@ -1380,7 +1393,7 @@ export function createRenderer(canvas,buildWorld){
     }
     entry.lastFrame=frameNum;
     if(entry.key!==key||(damage&&d.some((n,i)=>n!==entry.crush[i]))){
-      const data=glazingLast(getSoftwareVehicleGeometry(v.style,v.color||'#9c6f69',damage?d:null,v.livery));
+      const data=glazingLast(getSoftwareVehicleGeometry(v.style,v.color||'#9c6f69',damage?d:null,v.livery,v.model));
       storeMesh(entry,data.vertices,!damage,damage);
       entry.packed=true;entry.count=data.count;entry.solidCount=data.solidCount;entry.key=key;entry.crush=damage?d.slice():null;
     }
@@ -1478,7 +1491,7 @@ export function createRenderer(canvas,buildWorld){
       const m=vehicleModel(v,range),door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||v.officerOnFoot?.doorAngle||v.passengerOnFoot?.doorAngle||0;
       gl.uniform4f(u.uDoor,door.hingeX,door.hingeZ,angle,v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||v.passengerOnFoot?.rightDoorAngle||0);
       if(u.uDispatch)gl.uniform1f(u.uDispatch,(v.emergencyLights||(v.driver==='police'&&v.policeDuty==='response'))?1:0);
-      if(markers&&range<75&&!plane&&!boat)riders.push(...seatedActors(v,eye,pose,wheelPose(v,f.time||0)[1]/.52,f.simTime));
+      if(markers&&range<75&&!m.distant&&!plane&&!boat)riders.push(...seatedActors(v,eye,pose,wheelPose(v,f.time||0)[1]/.52,f.simTime));
       if(markers&&m.count>m.solidCount)glazing.push({v,m,pose,y,door,angle,range});
       if(markers&&range<55&&!plane&&!boat){
         const a=v.a||0,co=Math.cos(a),si=Math.sin(a);
@@ -1730,8 +1743,9 @@ export function createRenderer(canvas,buildWorld){
 }
 
 // Reuse the authored vehicle mesh on browsers without a GPU canvas.
-export function getSoftwareVehicleGeometry(style,color,crush,livery){
-  const mesh=makeVehicle(style,color,crush,livery);
+export function getSoftwareVehicleGeometry(style,color,crush,livery,model){
+  const spec=!livery&&carSpec({style,model});
+  const mesh=spec?assembleMotor(builder(),spec,color):makeVehicle(style,color,crush,livery);
   if(hasPanelDamage(crush)&&style!=='boat'&&style!=='plane'&&style!=='seaplane')
     damageVehicleMesh(mesh,style,crush);
   return mesh.map.values().next().value.v;
