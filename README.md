@@ -10,6 +10,8 @@ A mobile browser driving game set in a fan recreation of Leonida. Open the link 
 
 Watch people talk near Ocean Beach, drive at sunset, or walk into the Palm Court lobby to see the new character animation, vehicle finishes and lighting. Along the coast, look for flexing bird wings, dolphins breaking the surface and wind moving the palms. The game keeps its original procedural art style and supports both WebGL and Canvas.
 
+Open **Pause → Wardrobe** to fit Mara or Ellis. Pick a complete look, or mix the top, bottoms, shoes and glasses. Drag the preview to turn, use **Detail** to inspect the fabric, then choose **Wear outfit**. Each lead keeps a separate selection in the current save.
+
 ## World and gameplay overhaul
 
 The new overhaul adds steadier two-handed weapon animations, larger zoo and Oceanarium campuses, walk-in street shops, coordinated police searches, layered explosions, and off-camera cleanup. Open **Pause → Journal → Home & recreation** for basketball, fishing, workouts and the Bayside safehouse.

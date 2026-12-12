@@ -19,7 +19,8 @@ CHECK = """async () => {
   const {companyCast}=await import('/company-cast.js');
   const {seatedActors}=await import('/vehicle-cabin.js');
   const {motorCatalog}=await import('/motor-catalog.js');
-  const {outfits}=await import('/studio-actor.js');
+  const {outfits,fitPatterns}=await import('/clothes.js');
+  if(!await fitPatterns())throw Error('Missing wardrobe library');
   const gl=document.createElement('canvas').getContext('webgl2');
   if(!gl)throw Error('Transform feedback requires WebGL 2');
   const program=gl.createProgram();

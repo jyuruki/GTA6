@@ -209,6 +209,20 @@ a curb and a staircase at three speeds. They check coverage at the vertices
 of each shoe. A short edge falling between samples can still intersect the
 sole. Boarding steps on transit vehicles have separate authored marks.
 
+### Fitting room
+
+Choose **Pause → Wardrobe** for 16 complete looks. The four clothing
+categories offer 16 tops, 16 bottoms, 16 pairs of shoes and four eyewear
+settings. You can mix them into 16,384 combinations per lead. The original
+six IDs still work in existing saves. **Wear outfit** confirms the change.
+**Back** discards it.
+
+The second collection loads on the first visit or when a saved look needs
+it. Its 58 Blender exports come to 495 KB before compression and about
+150 KB with gzip. The preview keeps one posed model outside the street's
+character cache. The fitting room draws into a 2D canvas on selection,
+rotation and resize. It needs no second WebGL context.
+
 ### Clothing through a bend
 
 The two leads, street cast and recurring cast now share two-bone skinning at
@@ -219,7 +233,7 @@ same rotation. Jacket panels follow the triangles beneath them, including
 the curved chest pockets. The packed vertex remains 20 bytes.
 
 For a direct comparison, run the [fabric checks](../scripts/blender/README.md#inspecting-the-fabric).
-Here are the measurements for the six-look wardrobe and 26 characters
+Here are the measurements for 16 complete looks and 26 characters
 with Blender 4.3.2 and Chromium 156 on Linux.
 
 | Comparison | Samples | Largest measured difference |
@@ -228,14 +242,15 @@ with Blender 4.3.2 and Chromium 156 on Linux.
 | Saved residents, same frames | 423,504 vertices | 0.0834 mm |
 | Saved recurring cast, same frames | 851,972 vertices | 0.0850 mm |
 | Saved drivers, frames 1–97 | 266,168 vertices | 0.0811 mm |
-| WebGL to Canvas, ANGLE OpenGL | 603,554 vertices | 0.00038 mm per coordinate |
-| WebGL to Canvas, SwiftShader | 603,554 vertices | 0.00038 mm per coordinate |
+| Saved fitting room, frame 1 and frames 12–44 | 545,292 vertices | 0.0841 mm |
+| WebGL to Canvas, ANGLE OpenGL | 919,750 vertices | 0.00038 mm per coordinate |
+| WebGL to Canvas, SwiftShader | 919,750 vertices | 0.00038 mm per coordinate |
 
-The Blender comparisons use 3D distance across 1,663,772 sampled
+The Blender comparisons use 3D distance across 2,209,064 sampled
 positions. They include the weighted fabric and hand seams as well as
 the eyes, lids, brows and speech controls. In both browser runs the largest
 difference in a rotated unit normal was below 0.00000022 on each axis.
-The browser check uses 36 looks with ten poses, including a full sprint,
+The browser check uses 56 looks with ten poses, including a full sprint,
 a seat, a wave and a layup. The two leads also drive with articulated hands. The distant models keep rigid joints.
 These checks cover joint continuity and the numerical match between
 renderers. Deeply folded cloth can still intersect itself or another layer.

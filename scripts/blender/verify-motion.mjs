@@ -9,7 +9,7 @@ import {skinChild} from '../../actor-skin.js';
 import {actorGeometry,articulatePoint} from '../../actor-model.js';
 
 const kind=process.argv[2];
-const source={cast:'motion',residents:'lineup',company:'company'}[kind];
+const source={cast:'motion',residents:'lineup',company:'company',tailor:'outfit-poses'}[kind];
 const samples=kind==='keys'?performance().cast.map(({name,lead,frames})=>({
   person:{lead},look:{face:name},frames
 })):kind==='drivers'?steeringSamples(JSON.parse(readFileSync(0,'utf8'))):JSON.parse(execFileSync(process.execPath,[fileURLToPath(new URL('./'+source+'.mjs',import.meta.url))],

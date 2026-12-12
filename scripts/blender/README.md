@@ -31,6 +31,27 @@ Z up. The renderer uses Y up and a forward direction along negative Z. The cast
 builder exports in bind pose before attaching the preview animation. Both game
 renderers then use the same joint transforms and the same clothes.
 
+### Fitting a custom outfit
+
+[Bayline Tailor](../../art/Bayline-tailor.blend) contains ten dressed rigs.
+The two rows show both bodies in the rain shell, dinner jacket, basketball
+jersey, guayabera and roll neck. Each has its own trousers or shorts, shoes
+and optional glasses. Play frames 12–44 to see the seams flex.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/tailor.py
+blender -b art/Bayline-tailor.blend --python-exit-code 1 -P scripts/blender/verify_motion.py
+npm run release:assets
+node --test tests/wardrobe.mjs tests/skin-weights.mjs
+```
+
+Change the shapes in [patterns.py](patterns.py) and the colour combinations
+in [clothes.js](../../clothes.js). The builder exports the collection in bind
+pose before sampling the game poses in [outfit-poses.mjs](outfit-poses.mjs).
+Set `PATTERNS_ONLY=1` for a quick export while adjusting the cut. The
+finished build includes two detail levels for fabric and footwear.
+The distant rig leaves off the three small spectacle frames.
+
 ### Inspecting the fabric
 
 The high-detail rigs and the middle-distance street models carry the
@@ -69,7 +90,7 @@ includes rounding of exported coordinates. The last uses Playwright and
 Chromium with WebGL 2 transform feedback to inspect the WebGL 1 calculation.
 
 ```sh
-for model in cast residents company drivers keys
+for model in cast residents company drivers keys tailor
 do
     blender -b "art/Bayline-$model.blend" -t 4 --python-exit-code 1 -P scripts/blender/verify_motion.py || exit 1
 done
@@ -346,8 +367,9 @@ node --test tests/blender-cast.mjs tests/blender-residents.mjs tests/human-anima
 The cast and resident builders bake a short-range lighting pass onto each
 detailed mesh. Inspect **Ambient visibility** in the mesh attributes.
 The exporter stores two values per byte. In WebGL this darkens the vertex
-colours once at upload. The software renderer and wardrobe preview use an
-average for each face. The runtime still computes directional lighting and
+colours once at upload. The software street renderer uses an average for each
+face. The fitting room interpolates the light at each corner under a key
+light and cooler fill. The runtime still computes directional lighting and
 moving shadows independently.
 
 The renderer uses the most detailed residents within about 6 m on foot

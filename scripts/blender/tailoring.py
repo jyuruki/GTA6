@@ -13,7 +13,7 @@ def dress(model,narrow,low):
         arms(model,narrow,low,s)
 
 
-def torso(model,narrow,low,layers=None):
+def torso(model,narrow,low,layers=None,*,pattern=None):
     part=model.part('Canvas • lining, waist and shoulders',33)
     n=10 if low else 24
     fit=.894 if narrow else 1.06
@@ -33,6 +33,8 @@ def torso(model,narrow,low,layers=None):
         (1.454,shoulder*.846,.099,.103,.009),
         (1.475,shoulder*.600,.076,.088,.009),
         (1.485,.076,.068,.076,.009)]
+    if pattern:
+        rows=pattern(rows,narrow)
     if low:
         rows=[rows[k] for k in (0,4,8,10,13)]
     rings=[]

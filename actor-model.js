@@ -4,7 +4,8 @@ import {handFrames,animateHands} from './hand-motion.js';
 import {order,parents,jointIndex,skinPoint,skinChild} from './actor-skin.js';
 import {fitStride,stridePose} from './locomotion.js';
 import {fitDriver} from './driving-pose.js';
-import {castKey,appendCast,outfitFor,limb} from './studio-actor.js';
+import {drawingOutfit} from './clothes.js';
+import {castKey,appendCast,limb} from './studio-actor.js';
 import {applyVehicleRagdoll} from './vehicle-ragdoll.js';
 import {fitResident,residentIdentity,residentStyle} from './resident-style.js';
 import {appearanceVariant} from './human-appearance.js';
@@ -35,10 +36,10 @@ const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const unit=a=>{const l=Math.hypot(...a)||1;return a.map(n=>n/l)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function actorKey(p,detail=true){
-  const identity=castKey(p.lead)?p.lead+'/'+outfitFor(p.outfit).id:residentIdentity(p);
+  const identity=castKey(p.lead)?p.lead+'/'+drawingOutfit(p.outfit).id:residentIdentity(p);
   return [identity,p.scale||1,meshPose(p),armedPoses.has(p.pose)?p.weapon||'sidearm':'',p.headDestroyed?'headless':'',detail==='mid'?2:detail?1:0].join('/');
 }
-export function actorGeometry(p,detail=true){
+export function actorGeometry(p,detail=true,retain=true){
   const key=actorKey(p,detail);
   // Reuse the current cast. Limit retained poses as visits to new districts
   // introduce different outfits and extras.
@@ -208,6 +209,7 @@ export function actorGeometry(p,detail=true){
   const contactDepth=(studio?.1165:.11895)-(slim?.002:0)+
     (costume?.build[0]||0)*(pose==='sit'?.084:.003)+.021*((costume?.build[1]||1)-1);
   const result={vertices,faces,contactDepth,roadGrip:pose==='roadGrip',closedHand:pose==='fists',handFrames:handFrames(pivots),skinned:vertices.some(v=>v[4]<-32),headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
+  if(!retain)return result;
   if(geometry.size>=128)geometry.delete(geometry.keys().next().value);
   geometry.set(key,result);
   return result;

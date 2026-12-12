@@ -1,0 +1,139 @@
+// Stable short IDs are also used by existing two-lead saves.
+const classics=[
+  {id:'coast',name:'Harbour jacket',layer:'jacket',colors:{}},
+  {id:'court',name:'Court whites',layer:'tee',colors:{coat:'#ece4ce',hem:'#307777',stripe:'#de7034',pants:'#31444b',wash:'#3c5458',seam:'#242b38',shoe:'#dedacf'}},
+  {id:'surf',name:'Reef tee',layer:'tee',colors:{coat:'#4b9996',hem:'#24545a',stripe:'#ffcb77',pants:'#d3b486',wash:'#dfbf8d',seam:'#a78466',shoe:'#364457'}},
+  {id:'berry',name:'Cranberry club',layer:'jacket',colors:{coat:'#9f3c52',panel:'#d3ac80',hem:'#692f46',stripe:'#eeaf5a',tee:'#f0d7bb',pants:'#374049',wash:'#525764',shoe:'#382b35'}},
+  {id:'night',name:'Night shift',layer:'jacket',colors:{coat:'#333742',panel:'#747786',hem:'#242630',stripe:'#7cd8c5',tee:'#a5b6b3',pants:'#34353c',wash:'#494950',seam:'#252629',shoe:'#3a3a43'}},
+  {id:'mango',name:'Mango sunset',layer:'tee',colors:{coat:'#e18b42',hem:'#9f4b2e',stripe:'#eece8b',pants:'#496378',wash:'#688597',seam:'#2e4150',shoe:'#fff3d0'}}
+];
+
+const names=[
+  ['Harbour jacket','Indigo jeans','Original court'],
+  ['Court tee','Slate jeans','Stone court'],
+  ['Reef tee','Sand jeans','Graphite court'],
+  ['Cranberry jacket','Steel jeans','Cocoa court'],
+  ['Night jacket','Ink jeans','Night court'],
+  ['Mango tee','Washed jeans','Chalk court']
+];
+const frames=['none','Round','Pilot','Shades'];
+export const glasses=[
+  {id:'none',name:'No glasses',color:'#bba48d'},
+  {id:'Round',name:'Wire frames',color:'#bd8565'},
+  {id:'Pilot',name:'Gold aviators',color:'#eac478'},
+  {id:'Shades',name:'Smoke shades',color:'#3b455b'}
+];
+
+const definitions=[
+  // The coat palette includes the visible lining, facings and trim.
+  // A separate palette per zone lets shoes keep their own accent colours.
+  ['squall','Storm warning','Shell','Saffron shell','de6b2d 273e4a 26495a f3d379 ece8d4',
+    'Track','Coastal joggers','25405a 3c6376 172d39 efaa4b','Boot','Honey boots','a46432 734730 4e3020 ddaa68 eac899','none'],
+  ['linen','Check in','Blazer','Pearl blazer','eed8ad c9a77f dcc198 3e6869 fbf2d8',
+    'Slacks','Pearl slacks','e4cda8 c4aa84 855c38 f5d791','Brogue','Cognac brogues','814631 643220 3f2c27 b57444 392d25','Pilot'],
+  ['home','Home court','Hoops','Bay teal jersey','1b7071 0f484d e8a352 faf2d4 f6e7c9',
+    'Shorts','Bay teal shorts','17686f f6b35e efe2bb 1f4446','Trainer','Home high-tops','eee5cb e3b064 f1e1bf 1d7974 eed9aa','none'],
+  ['breeze','Café terrace','Camp','Mint guayabera','83beb1 478682 9ccbc1 eedcb4 eee4cb',
+    'Chinos','Cream chinos','e6d6b3 cfaa7e 5c4137 80473a','Slip','Woven loafers','ae6539 8f452d e6cf98 743722 f3dfb1','Round'],
+  ['dock','Night ferry','Knit','Navy roll neck','243757 455d81 d5c5a8 c66045 ddc7ad',
+    'Chinos','Tobacco chinos','a96840 845033 382e2d 715c42','Boot','Charcoal boots','4a4342 312e31 302b2e c78841 b19b88','none'],
+  ['gala','After hours','Blazer','Midnight blazer','202535 131824 323749 bb4c4c ece2ce',
+    'Slacks','Midnight slacks','272d40 33374a 191d29 282538','Brogue','Patent brogues','242029 332d36 161620 413844 231f28','Round'],
+  ['trail','Lookout','Shell','Moss shell','456445 1d3931 233e35 ecc367 d6bb87',
+    'Track','Clay joggers','865647 c48d59 553c37 e2b878','Boot','Trail boots','705039 543b33 4a3830 a97746 f2c057','Shades'],
+  ['away','Away game','Hoops','Flamingo jersey','af4156 532b45 f2a05c fdebd0 fcedce',
+    'Shorts','Flamingo shorts','af4156 f59c53 682940 f4dfc7','Trainer','Away high-tops','aa4450 602f44 f2e2bd f09462 f7e6cf','none'],
+  ['havana','Sunset supper','Camp','Coral guayabera','c65248 76353c d5765f f0c08c f9edce',
+    'Chinos','Sage chinos','667967 576959 5f4334 496457','Slip','Canvas loafers','d4bf93 b9a47f e4d5be 4c6a5f f1e3cb','Shades'],
+  ['pine','Salt air','Knit','Alpine roll neck','30554e 1e4441 dba74b ecd6aa e4d1b2',
+    'Track','Fog joggers','939896 d8d5c1 465557 f5d8a3','Trainer','Forest high-tops','436650 2c5149 b8b997 e0a441 fcf0d7','none']
+];
+
+const tint=(keys,list)=>{
+  const rgb=list.split(' ');
+  return Object.fromEntries(keys.split(' ').map((slot,i)=>[slot,'#'+rgb[i]]));
+};
+const items=[
+  ...classics.map(({id,name,layer,colors},i)=>({id,name,
+    top:{name:names[i][0],cut:layer,colors},bottom:{name:names[i][1],cut:null,colors},
+    shoes:{name:names[i][2],cut:null,colors},frames:'none'})),
+  ...definitions.map(([id,name,cut,title,upper,leg,label,bottom,foot,shoe,lower,eyes])=>({
+    id,name,frames:eyes,
+    top:{name:title,cut,colors:tint('coat hem panel stripe tee',upper)},
+    bottom:{name:label,cut:leg,colors:tint('pants wash seam band',bottom)},
+    shoes:{name:shoe,cut:foot,colors:tint('shoe toe sole foxing lace',lower)}
+  }))
+];
+const pieces=new Map(items.map(p=>[p.id,p]));
+const current=new Map();
+const same=(top,bottom,shoes,eyes)=>top===bottom&&bottom===shoes&&top.frames===eyes;
+function assemble(top,bottom,shoes,eyes){
+  const matching=same(top,bottom,shoes,eyes);
+  const id=matching?top.id:[top.id,bottom.id,shoes.id,eyes].join('~');
+  if(current.has(id))return current.get(id);
+  const layer=top.top.cut;
+  const custom=layer!=='jacket'&&layer!=='tee';
+  const parts={top:top.id,bottom:bottom.id,shoes:shoes.id,eyes};
+  const result={id,parts,name:matching?top.name:'Custom outfit',layer,
+    top:custom?layer:null,bottom:bottom.bottom.cut,shoe:shoes.shoes.cut,eyes:eyes==='none'?null:eyes,
+    colors:top.top.colors,trousers:bottom.bottom.colors,footwear:shoes.shoes.colors,
+    patterns:!!(custom||bottom.bottom.cut||shoes.shoes.cut||eyes!=='none')};
+  if(current.size>=128)current.delete(current.keys().next().value);
+  current.set(id,result);
+  return result;
+}
+export const outfits=items.map(item=>assemble(item,item,item,item.frames));
+const presets=new Map(outfits.map(o=>[o.id,o]));
+export const clothesBySlot=Object.fromEntries(['top','bottom','shoes'].map(slot=>[
+  slot,items.map(p=>({id:p.id,...p[slot]}))
+]));
+
+export function outfitFor(id){
+  if(!id)return outfits[0];
+  if(presets.has(id))return presets.get(id);
+  if(current.has(id))return current.get(id);
+  if(typeof id!=='string'||id.length>48)return outfits[0];
+  const fields=id.split('~');
+  if(fields.length!==4||!frames.includes(fields[3]))return outfits[0];
+  const [top,bottom,shoes]=fields.map(k=>pieces.get(k));
+  return top&&bottom&&shoes?assemble(top,bottom,shoes,fields[3]):outfits[0];
+}
+
+export function changeItem(id,slot,value){
+  const p={...outfitFor(id).parts,[slot]:value};
+  return outfitFor([p.top,p.bottom,p.shoes,p.eyes].join('~'));
+}
+
+export let patternLibrary=null;
+let pending=null,attempts=0;
+function collection(){
+  if(attempts++===0)return import('./studio-patterns.js');
+  // Browsers remember a rejected module URL. Retry the same local asset
+  // with a fresh URL, preserving the build version from the import map.
+  const name='./studio-patterns.js';
+  const url=new URL(import.meta.resolve?.(name)||name,import.meta.url);
+  url.searchParams.set('retry',String(attempts));
+  return import(url.href);
+}
+export function fitPatterns(){
+  if(patternLibrary)return Promise.resolve(true);
+  if(!pending){
+    pending=collection().then(data=>{
+      patternLibrary=data.default;
+      return true;
+    }).catch(()=>false).finally(()=>{pending=null});
+  }
+  return pending;
+}
+
+// The browser requests the second collection on the first fitting or
+// when a character from an existing save needs it. Use a complete body
+// while it loads. Its distinct key keeps the two GPU cache entries apart.
+let tried=false;
+export function drawingOutfit(id){
+  const look=outfitFor(id);
+  if(!look.patterns||patternLibrary)return look;
+  if(!tried){tried=true;void fitPatterns()}
+  return outfits[0];
+}
+if(typeof document==='undefined'&&!await fitPatterns())throw new Error('Missing clothing collection');

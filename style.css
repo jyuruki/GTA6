@@ -231,39 +231,107 @@
   #heat {--star:20px;gap:3px;font-size:10px;padding:6px}
 }
 
-#menu[data-page=wardrobe] .sheet{position:relative;width:min(580px,100%)}
-#menu[data-page=wardrobe] .menuitems{grid-template-columns:42% 1fr;gap:12px}
-#menu[data-page=wardrobe] .menuStatus{color:var(--aqua)}
+#menu[data-page=wardrobe] .sheet{
+  position:relative;width:min(802px,100%);height:min(658px,100%);padding:20px 23px;
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;
+}
+#menu[data-page=wardrobe] .sheetTop{position:absolute;right:18px;top:15px}
+#menu[data-page=wardrobe] .kicker{display:none}
+#menu[data-page=wardrobe] h2{margin:0;font-size:35px;line-height:1.08}
+#menu[data-page=wardrobe] .menuStatus{color:var(--aqua);margin:6px 0 15px}
+#menu[data-page=wardrobe] .menuitems{
+  flex:1;min-height:0;grid-template-columns:39% minmax(0,1fr);grid-template-rows:auto 1fr auto;
+  gap:12px 18px;grid-template-areas:'model tabs' 'model pieces' 'model wear';
+}
 .fitting {
-  position:relative;display:grid;place-items:center;min-width:0;min-height:260px;
-  background:radial-gradient(ellipse at 50% 40%,#656775,#343846 80%);
-  border:1px solid #ffffff1a;border-radius:12px;overflow:hidden;
+  grid-area:model;position:relative;min-width:0;padding:5px 0 54px;min-height:0;
+  display:flex;flex-direction:column;justify-content:center;
+  background:radial-gradient(ellipse at 50% 38%,#73727b,#333946 82%);
+  border:1px solid #ffffff26;border-radius:13px;overflow:hidden;
 }
-.fitting:before {content:'';position:absolute;bottom:3%;left:18%;width:64%;height:5%;background:radial-gradient(ellipse,#0b0b1999,transparent 70%)}
-.fitting canvas {position:absolute;max-width:100%;height:100%;object-fit:contain;cursor:grab;touch-action:none}
+.fitting:before {content:'';position:absolute;bottom:9%;left:13%;width:74%;height:10%;background:radial-gradient(ellipse,#0b0b19a8,transparent 70%)}
+.fitting.detail:before{display:none}
+.fitting canvas {position:relative;min-height:0;min-width:0;width:100%;height:100%;object-fit:contain;cursor:grab;touch-action:none}
 .fitting canvas:active {cursor:grabbing}
-.menuitems .fitting .spin{position:absolute;bottom:8px;left:6px;padding:0;width:34px;min-height:34px;font-size:21px;text-align:center;border-radius:99px;background:#161723cc}
-.menuitems .fitting .spin:last-child{left:auto;right:6px}
-.lookList{display:grid;gap:5px}
-.menuitems .lookList button{display:flex;align-items:center;gap:10px;font-size:14px;line-height:1.2;min-height:39px}
-.lookList i{display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;border:1px solid #fff6}
-.lookList [aria-pressed=true]{border-color:var(--aqua);color:var(--aqua);background:#203941}
-.lookList .strong,.lookList .lookBack{justify-content:center}
-.lookList .lookBack{background:transparent;border:0}
-@media(max-height:520px) and (min-width:510px){
-  #menu[data-page=wardrobe] .sheet{width:min(680px,100%);padding:12px 16px}
-  #menu[data-page=wardrobe] .menuitems{grid-template-columns:29% 1fr}
-  #menu[data-page=wardrobe] .sheetTop{position:absolute;right:18px;top:4px}
-  #menu[data-page=wardrobe] .kicker{display:none}
-  #menu[data-page=wardrobe] h2{margin:0 0 6px;font-size:24px;display:inline-block}
-  #menu[data-page=wardrobe] .menuStatus{display:inline;margin:0 0 0 10px}
-  .lookList{grid-template-columns:1fr 1fr;gap:6px}
-  .fitting{min-height:clamp(190px,65vh,300px)}
+.fitting.waiting canvas {opacity:.3}
+.lookSpin {position:absolute;bottom:9px;left:0;right:0;display:flex;justify-content:space-evenly;gap:3px;align-items:center}
+.menuitems .lookSpin button{padding:0;min-height:36px;text-align:center;border-radius:99px;background:#161723d6}
+.menuitems .lookSpin .spin{width:36px;font-size:23px;line-height:.9}
+.menuitems .lookSpin .lookZoom{padding:0 13px;font-size:13px}
+.lookTabs{grid-area:tabs;display:flex;gap:2px;background:#0f111c85;padding:4px;border-radius:10px}
+.menuitems .lookTabs button{
+  flex:1;min-height:36px;min-width:0;font-size:13px;padding:4px;border:0;text-align:center;
+  background:transparent;color:#e1d5ce;
 }
-@media(max-width:420px){
-  #menu[data-page=wardrobe] .sheet{padding:12px}
-  #menu[data-page=wardrobe] .menuitems{gap:7px}
-  .menuitems .lookList button{font-size:13px;gap:6px;padding:8px}
+.menuitems .lookTabs [aria-pressed=true]{background:var(--aqua);color:#132526}
+.lookList{
+  grid-area:pieces;position:relative;min-height:0;display:grid;align-content:start;
+  grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(44px,1fr);
+  gap:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#eee3cf42 transparent;
+}
+.menuitems .lookList button{position:relative;display:flex;align-items:center;gap:10px;font-size:14px;padding:5px 10px;line-height:1.12;min-height:0}
+.lookList i{display:inline-block;flex:none;width:23px;height:23px;border-radius:50%;border:1px solid #fff5;box-shadow:0 2px 4px #0004}
+.menuitems .lookList [aria-pressed=true]{border-color:var(--aqua);color:var(--aqua);background:#203941}
+.menuitems .lookList button:hover:not(:disabled){border-color:#f2e5cfad}
+.lookList.optician canvas{
+  width:33px;max-width:100%;flex:none;border-radius:5px;
+  background:radial-gradient(ellipse,#ecd9b9,#c1a386);
+}
+.lookList.optician [data-item=none] canvas{background:transparent}
+@media(min-width:568px){
+  .lookList.optician{grid-auto-rows:minmax(66px,1fr)}
+  .menuitems .lookList.optician button{flex-direction:column;justify-content:center;gap:5px}
+  .lookList.optician canvas{width:78%;height:54%;min-height:0;object-fit:contain}
+}
+@media(max-width:354px){
+  .lookList.optician canvas{width:24px}
+  .menuitems .lookSpin .lookZoom{font-size:10px}
+  .menuitems .lookList.optician button{font-size:12px}
+}
+.lookActions{grid-area:wear;display:flex;gap:8px}
+.menuitems .lookActions button{flex:1;text-align:center}
+.menuitems .lookActions .strong{flex:2}
+.menuitems .lookActions .lookBack{background:transparent}
+@media(max-width:729px){
+  #menu[data-page=wardrobe] .sheet{padding:15px}
+  #menu[data-page=wardrobe] .menuitems{grid-template-columns:33% minmax(0,1fr);gap:9px}
+  .menuitems .lookList button{font-size:13px;gap:6px;padding:5px 7px}
+  .lookList i{width:17px;height:17px}
+  .menuitems .lookTabs button{font-size:12px;min-height:34px}
+}
+@media(max-width:567px){
+  #menu[data-page=wardrobe] .sheet{padding:12px;height:min(716px,100%)}
+  #menu[data-page=wardrobe] .sheetTop{top:9px;right:11px}
+  #menu[data-page=wardrobe] .menuitems{
+    grid-template-columns:48% minmax(0,1fr);grid-template-areas:'tabs tabs' 'model pieces' 'wear wear';gap:9px;
+  }
+  #menu[data-page=wardrobe] h2{font-size:28px}
+  #menu[data-page=wardrobe] .menuStatus{margin:4px 0 11px;font-size:12px}
+  .lookList{grid-template-columns:minmax(0,1fr);grid-auto-rows:46px}
+  .menuitems .lookTabs button{min-height:36px;padding:2px;font-size:clamp(11px,3.2vw,13px)}
+  .menuitems .lookSpin .lookZoom{padding:0 4px;font-size:11px;white-space:nowrap}
+  .menuitems .lookSpin .spin{width:32px}
+  .menuitems .lookSpin button{min-height:32px}
+  .fitting:before{bottom:calc(50% - 36vw)}
+}
+@media(max-height:530px){
+  #menu[data-page=wardrobe] .sheet{width:min(768px,100%);padding:9px 12px}
+  #menu[data-page=wardrobe] .sheetTop{top:4px;right:10px}
+  #menu[data-page=wardrobe] h2{font-size:23px;margin:1px 0 11px}
+  #menu[data-page=wardrobe] .menuStatus{position:absolute;top:12px;left:132px;font-size:11px;margin:0}
+  #menu[data-page=wardrobe] .menuitems{grid-template-columns:30% minmax(0,1fr);gap:6px 10px}
+  .menuitems .lookTabs button{min-height:29px}
+  .lookList{grid-auto-rows:38px;gap:5px}
+  .fitting{padding:0 0 40px}
+  .fitting:before{bottom:15%}
+  .lookSpin{bottom:4px}
+  .menuitems .lookSpin button{min-height:31px}
+  .menuitems .lookSpin .spin{width:31px;font-size:20px}
+  .menuitems .lookSpin .lookZoom{padding:0 4px;font-size:11px;white-space:nowrap}
+  .menuitems .lookActions button{padding:5px;min-height:34px}
+}
+@media(max-height:530px) and (max-width:567px){
+  #menu[data-page=wardrobe] .menuitems{grid-template-columns:44% minmax(0,1fr)}
 }
 
 #menu[data-page=rental] .sheet{width:min(810px,100%);position:relative}
