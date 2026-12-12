@@ -1,0 +1,40 @@
+# Leonida Drive visual overhaul
+
+[Watch the 16-second preview](visual-preview.mp4) · [Run the visual checks](../README.md#visual-regression-checks)
+
+The preview was captured before the final distant lane-marking and buffer upload changes. It uses staged cameras and the game's WebGL renderer. It advances in fixed steps at 30 frames per second and has no audio. Its playback speed is independent of the hardware used to render it. The game loads no preview media during play.
+
+![In-game view down Ocean Beach Boulevard at sunset, with the driving HUD visible](visual-street.webp)
+
+The screenshot shows Free play in desktop Chromium with the controls visible. The preview uses the same renderer with the HUD hidden.
+
+## Where to look
+
+| Scene | What changed |
+| --- | --- |
+| Ocean Beach on foot | The shared human rig has shaped faces, hair, hands, clothing and shoes. Walks and runs transfer weight to the supporting foot. Listeners glance and nod, speakers gesture, blink and move their lower lips. |
+| Driving at dusk | The car body, rims, window seals, lights and reflections have more detail at close range. Seated poses account for the height of the cabin. Boats rock gently on the water. |
+| Palm Court and other interiors | WebGL bakes light from room fixtures and shadows from obstacle footprints into a small map when it loads a room. Large artwork uses filtered mipmaps where supported. |
+| City blocks | Façade details, window reflections, moving palm fronds and local contact shadows add depth to the street. The sun shadow grid snaps to texels to reduce shimmer during small camera movements. |
+| Trails and shoreline | All 48 wild species use joint-aware smooth shading up close in WebGL. The two renderers share the updated leg, wing, fin and tail motion. Crests and ripples respond to wind and nearby swimmers in WebGL. |
+
+The changes apply across shared models, materials and animation systems. Individual story scenes and many unique props keep their existing designs. Canvas uses simpler lighting and lower detail to keep the game playable without WebGL.
+
+## Street benchmark
+
+The reference run uses Chromium 156 with SwiftShader at 960 × 540. It compares the start of Ocean Beach on `b9572e3` with the updated renderer. The moving test holds the game clock steady and moves the camera sideways by 2 mm between frames. It excludes traffic and pedestrians. See [the benchmark script](../scripts/visual-benchmark.py) for the camera, sampling window and counters.
+
+| Metric | Original | Updated | Updated without multi-draw |
+| --- | ---: | ---: | ---: |
+| Initial WebGL buffer bytes | 75,413,784 | 40,274,424 | 40,274,424 |
+| Initial WebGL buffer uploads | 1,691 | 41 | 41 |
+| Draw API calls in the sampled frame | 233 | 25 | 78 |
+| Triangles submitted in the sampled frame | 181,555 | 142,901 | 142,901 |
+| Mean absolute change per RGB channel on the pavement, 0–255 | 0.13338 | 0.10302 | 0.10302 |
+| Channel changes greater than 12 | 0.1296% | 0.1216% | 0.1216% |
+
+The buffers hold positions at full precision and pack normals, colours and material identifiers. Adjacent visible chunks share submissions. Far lane markings fade into the asphalt before the renderer stops submitting them. Scenery tiles keep their current model until the replacement is ready.
+
+The pavement sample includes part of a stripe. Real movement and texture detail both affect its result. The separate stationary test holds the camera still and compares entire frames once the scenery has loaded. In the reference run all twelve stationary frames matched.
+
+Initial allocations exclude textures, framebuffers and later uploads. API counts depend on browser extension support, visibility and whether the frame updates the shadow map. In this run the median time to draw and read back pixels was 723 ms for the original and 673 ms for the updated renderer. This timing includes a synchronous readback on a software GPU and varied between runs. Physical iOS and Android frame rates, thermal behaviour and flicker across the rest of the map remain unverified.

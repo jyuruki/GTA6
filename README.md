@@ -4,6 +4,12 @@
 
 A mobile browser driving game set in a fan recreation of Leonida. Open the link in Safari on iPhone, Chrome on Android or a desktop browser. Play with touch, a keyboard or a standard game controller. The game supports WebGL and a software 3D renderer. On iPhone, turn the phone sideways for a wider view.
 
+## Visual overhaul
+
+[Watch the in-engine preview](docs/visual-preview.mp4) · [Read the rendering notes and measurements](docs/visual-overhaul.md)
+
+Watch people talk near Ocean Beach, drive at sunset, or walk into the Palm Court lobby to see the new character animation, vehicle finishes and lighting. Along the coast, look for flexing bird wings, dolphins breaking the surface and wind moving the palms. The game keeps its original procedural art style and supports both WebGL and Canvas.
+
 ## World and gameplay overhaul
 
 The new overhaul adds steadier two-handed weapon animations, larger zoo and Oceanarium campuses, walk-in street shops, coordinated police searches, layered explosions, and off-camera cleanup. Open **Pause → Journal → Home & recreation** for basketball, fishing, workouts and the Bayside safehouse.
@@ -284,6 +290,6 @@ python3 scripts/visual-benchmark.py /path/to/another/checkout
 
 The moving test captures twelve frames at a fixed time of day. The camera moves sideways by 2 mm between frames. Each frame samples the same 200 × 132 pixel area of asphalt and lane paint at 960 × 540. Compare the mean absolute RGB channel change and fraction of channel changes greater than 12 on the same browser and machine. Motion and visible texture both affect these numbers. Inspect the pavement and lane lines as well.
 
-With `--stationary`, the benchmark renders 30 frames to allow time for scenery loading. It then checks every RGB value across twelve full frames at the same camera position and game time. The renderer receives a simulated 60 Hz clock to keep the resolution fixed. A maximum channel change of zero means the held scene was identical throughout that sample.
+With `--stationary`, the benchmark renders 30 frames to allow time for scenery loading. It then checks every RGB value across twelve full frames at the same camera position and game time. The renderer receives a simulated 60 Hz clock to keep the resolution fixed. A maximum channel change of zero means the held scene was identical throughout that sample. The command exits with a failure if any RGB value changes.
 
-Initial buffer bytes count WebGL buffer allocations during renderer creation. Textures, later scenery uploads and render targets are excluded. Draw calls count API submissions in the final frame, including the shadow pass when it runs. The timing includes a synchronous pixel readback and depends on browser and GPU load.
+Initial buffer bytes count WebGL buffer allocations during renderer creation. The upload count includes only buffer calls carrying data. Textures, later scenery uploads and render targets are excluded. Draw calls count API submissions in the final frame, including the shadow pass when it runs. The timing includes a synchronous pixel readback and depends on browser and GPU load.
