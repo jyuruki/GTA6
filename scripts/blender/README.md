@@ -31,17 +31,26 @@ renderers then use the same joint transforms and the same clothes.
 
 ## Road vehicles
 
-[Bayline Motors](../../art/Bayline-motors.blend) holds 13 assembled body types
-and a hidden collection with the wheel designs, aero pieces and low-detail
-versions. The 32 combinations, tuning values and fees live in
-`motor-catalog.js`. Existing service liveries keep their specialized bodies.
+[Bayline Motors](../../art/Bayline-motors.blend) holds 19 rental body types,
+the Relay cab chassis and a separate row of five service vehicles. The hidden
+library stores wheels, aero pieces, dashboard instruments, service lettering
+and distance models. The 48 rental combinations, tuning values and fees live
+in `motor-catalog.js`. Both renderers use the same mesh for each vehicle.
+
+`motors.py` builds the base shells and doors. `coachwork.py` supplies the open
+tops, fairings, inlays, camper roof, spare, service packages and display.
+The steering column socket is measured in metres from the driver's rig origin.
+The hand solver, steering animation and dashboard camera share this position.
+The phone and desktop games use the same mph conversion for the dashboard
+and HUD. The two pointers and seven-segment display draw only in the cab.
+
 The visible wheels in the Blender file are instances of the same modules used
 by the game. Road vehicles use the game's original seat and tyre centres.
 
 ```sh
 BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/motors.py
 npm run release:assets
-node --test tests/motor-catalog.mjs
+node --test tests/motor-catalog.mjs tests/dashboard.mjs tests/harbor.mjs tests/damage-render.mjs
 ```
 
 The car rental desk is on the pause menu. Use the arrows to browse each class,

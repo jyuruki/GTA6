@@ -260,6 +260,10 @@ Leonida has more than 3,900 collision-enabled street-front buildings, including 
 
 Pedestrians, venue visitors and vehicle occupants share an articulated human model. Up close, the models have shaped jaws and noses, layered hair, cuffs, hands and clothing folds. Their appearance follows their identity across a change of pose. [View the character models](docs/human-models.webp). Watch the different arm and knee movements as someone walks, sprints, swims or rises from the ground. Through a road car’s windows you can see the driver at the wheel and your companion in the passenger seat when they ride with you.
 
+**Pause → Car rental** offers 48 models in five classes, including the open Fiore and Duval, the Fronda sports cars, the Calusa wagon, the Mesa 4×4 and the Cabana camper. Drag the preview to rotate it, choose the paint and take delivery beside a road. Free Play waives the fee.
+
+Press **C** in a car to cycle through chase, hood, high chase and driver’s seat. Touch players can choose **Pause → Settings → Camera**. The wheel turns with the driver’s hands. The left dial shows speed, the right dial shows the fuel level, and the centre display gives your speed in mph.
+
 Approach an occupied car on foot and tap **Enter**. The vehicle slows, your character moves to the driver’s door, pulls the driver out and gets behind the wheel. The displaced driver falls, gets up and moves off. [Watch the in-game takeover](docs/vehicle-takeover.mp4).
 
 Ellis and Mara start free roam in different places. Switching hands control to the other character at their own location. Each keeps their vehicle, health, wallet, ammunition and wanted case across switches and reloads. In shared story scenes they can travel together. When you park and exit, everyone riding along reaches for their own door, swings their legs out and stands beside the car. The animation checks for space beside the car. The latch sound was created with ElevenLabs Sound Effects through fal. [Watch the in-game exit and re-entry](docs/vehicle-doors.mp4).

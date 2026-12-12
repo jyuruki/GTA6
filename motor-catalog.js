@@ -32,7 +32,23 @@ const entries=[
   ['Courier 250','van','Courier','none','Five',28,6.2,1.45,12],
   ['Courier Highline','van','Courier','rails','Petal',27,6.1,1.41,13],
   ['Vista Shuttle','van','Vista','none','Split',30,6.8,1.46,15],
-  ['Vista Weekender','van','Vista','basket','Five',29,6.5,1.43,17]
+  ['Vista Weekender','van','Vista','basket','Five',29,6.5,1.43,17],
+  ['Fiore Barchetta','sport','Fiore','none','Petal',49,10.7,2.00,63],
+  ['Fiore Strada','sport','Fiore','lip','Split',46,10.3,1.94,52],
+  ['Fiore Corsa','sport','Fiore','fin','Turbine',53,11.7,2.03,72],
+  ['Fronda V10','sport','Fronda','lip','Turbine',51,11.2,1.96,67],
+  ['Fronda Circuit','sport','Fronda','wing','Split',55,12.3,2.05,80],
+  ['Fronda Sette','sport','Fronda','none','Five',48,10.9,1.94,61],
+  ['Duval 67','coupe','Duval','none','Five',32,7.3,1.59,16],
+  ['Duval V8','coupe','Duval','lip','Petal',38,8.9,1.64,26],
+  ['Duval Sprint','coupe','Duval','fin','Split',41,9.1,1.71,33],
+  ['Calusa Wagon','sedan','Calusa','none','Petal',30,6.9,1.63,15],
+  ['Calusa Trail','sedan','Calusa','rails','Five',32,7.3,1.62,17],
+  ['Calusa Coast','sedan','Calusa','basket','Split',31,7.1,1.64,18],
+  ['Mesa Ridge','suv','Mesa','basket','Five',28,7.7,1.53,20],
+  ['Mesa V6','suv','Mesa','none','Petal',32,8.2,1.56,24],
+  ['Cabana West','van','Cabana','none','Petal',25,5.7,1.42,17],
+  ['Cabana Hi-Fi','van','Cabana','none','Split',28,6.7,1.48,21]
 ];
 export const motorCatalog=entries.map(([name,style,shell,trim,rim,speed,power,steer,fee])=>
   ({name,style,shell,trim,rim,handling:[speed,power,steer],fee}));
@@ -49,6 +65,20 @@ export function carSpec(v){
 export function seriesFor(style,seed=0){
   const models=byClass.get(style);
   return models?.[Math.abs(seed|0)%models.length];
+}
+// Livery is a body and trim option. Keep it separate from carSpec, which
+// only accepts saved, rentable models with a matching handling class.
+const service={
+  taxi:{style:'sedan',shell:'Palm',rim:'Five',equipment:'taxi',paint:'#f7b338'},
+  police:{style:'sedan',shell:'Ocean',rim:'Five',equipment:'patrol',paint:'#25374a'},
+  ambulance:{style:'van',shell:'Relay',rim:'Five',equipment:'ambulance',paint:'#eee9db'},
+  parcel:{style:'van',shell:'Relay',rim:'Five',equipment:'parcel',paint:'#bd966d'},
+  swat:{style:'van',shell:'Relay',rim:'Five',equipment:'swat',paint:'#35464d'}
+};
+export function roadSpec(v){
+  if(v.style==='police'||v.style==='taxi')return service[v.style];
+  if(v.style==='van'&&Object.hasOwn(service,v.livery)&&service[v.livery].style==='van')return service[v.livery];
+  return carSpec(v)||byName.get(seriesFor(v.style))||byName.get('Palm sedan');
 }
 export const availableColors=[
   ['Coral','#c34246'],['Citrus','#f1ad38'],['Glacier','#d7e3de'],['Graphite','#384352'],

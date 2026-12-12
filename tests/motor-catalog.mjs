@@ -10,8 +10,8 @@ const road={roads:[{x1:0,z1:-180,x2:0,z2:180,w:12}],bounds:{minX:-190,maxX:190,m
 const color=availableColors[1][1];
 
 test('each fleet model has real geometry, a matching cabin class and a reduced traffic model',()=>{
-  assert.equal(new Set(motorCatalog.map(v=>v.name)).size,32);
-  assert.equal(new Set(motorCatalog.map(v=>v.shell)).size,13);
+  assert.equal(new Set(motorCatalog.map(v=>v.name)).size,48);
+  assert.equal(new Set(motorCatalog.map(v=>v.shell)).size,19);
   for(const def of motorCatalog){
     const v={style:def.style,model:def.name};
     assert.equal(carSpec(v),def);
@@ -60,7 +60,7 @@ test('rentals check funds, preserve the original car and restore name, paint and
   assert.equal(game.vehicleLabel,'Alloy E4');
 });
 
-test('Free Play allows all 32 deliveries without leaking vehicles or taking cash',()=>{
+test('Free Play allows all 48 deliveries without leaking vehicles or taking cash',()=>{
   const g=createGame(road,{freePlay:true});
   try{
     g.start('free');

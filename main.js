@@ -1,5 +1,6 @@
 import {displayName} from './crew-names.js';
 import {helmCamera} from './harbor-motion.js';
+import {driverCamera} from './vehicle-cabin.js';
 import {stageCorner} from './corner-art.js';
 import {cornerJournal,drawCornerMeter} from './corner-ui.js';
 import {neighborScene,neighborJournal,stageNeighbor} from './neighborhood-ui.js';
@@ -994,9 +995,20 @@ function playerPage(){
  if(game.fuel!==null&&game.fuel<=1)button(row,'Call roadside assistance',()=>{if(game.emergencyFuel()){closeAll();info('Reserve tank filled to 12%.')}});
  finishPage(row,journal);
 }
+const roadViews=['Chase','Hood','High chase','Driver seat'];
+function drivingViewName(){
+ const water=game.vehicle?.style==='boat'||game.vehicle?.style==='seaplane';
+ return water&&(camMode===1||camMode===3)?'Cockpit':roadViews[camMode];
+}
+function changeDrivingView(){
+ const water=game.vehicle?.style==='boat'||game.vehicle?.style==='seaplane';
+ camMode=water?((camMode===3?1:camMode)+1)%3:(camMode+1)%roadViews.length;
+ cam=null;
+ return drivingViewName();
+}
 function settings(){
  const row=page('Settings','',menu);
- if(!fallback)button(row,'Camera · '+['Chase','Hood','High chase'][camMode],()=>{camMode=(camMode+1)%3;cam=null;settings()});
+ if(!fallback)button(row,'Camera · '+drivingViewName(),()=>{changeDrivingView();settings()});
  button(row,'Horizontal look · '+(lookReversed()?'Reversed':'Standard'),()=>{setLookReversed(!lookReversed());settings()});
  button(row,'Radio · '+audio.station,()=>{audio.cycle();settings()});
  button(row,'Sound · '+(audio.muted?'Off':'On'),()=>{audio.toggle();settings()});
@@ -1179,6 +1191,7 @@ window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){tit
    return;
  }
  if(overlay)return;
+ if(!fallback&&game.status==='play'&&game.vehicle&&k==='c'){info(changeDrivingView(),1.6);return}
  if(game.autoDriving&&['a','d','s','w','arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)){game.stopAutoDrive('Manual driving');localNoticeUntil=0;routeAt=0;refresh()}
  if(game.status==='scene'){
    if(game.scene?.neighbor&&neighborUI.key(e,k))return;
@@ -1426,10 +1439,15 @@ function camera(dt,scene){
    const moving=clamp((v-.6)/2,0,1);
    orbit-=dir(0,orbit)*(1-Math.exp(-dt*2.6*moving));orbitPitch*=Math.exp(-dt*2*moving);
  }
- if(!scene&&camMode===1&&(plane||game.vehicle?.style==='boat')){
+ if(!scene&&(camMode===1||camMode===3)&&(plane||game.vehicle?.style==='boat')){
    cam=helmCamera(game.vehicle,{time:clock,reducedMotion:motionPreference.matches},orbit,innerWidth/innerHeight);
    return aimWithPitch(cam,orbitPitch);
  }
+ if(!scene&&camMode===3&&isCar){
+   cam=driverCamera(game.vehicle,world,{reducedMotion:motionPreference.matches},orbit,innerWidth/innerHeight);
+   return aimWithPitch(cam,orbitPitch);
+ }
+ if(cam?.driverView||cam?.helm)cam=null;
  let a=yaw+orbit,back=isCar?(camMode===2?12:7.7)+Math.min(v*.07,2.7):5.1,height=isCar?(camMode===2?7.4:3.3):2.5,lead=isCar?4.2:1.1,ty=isCar?1.0:1.2;
  if(scene){const i=game.scene?.index||1;a=p.a+(i%2?-.97:2.32)+Math.sin(sceneClock*.25)*.15;back=(isCar?6.6:3.6)+Math.min(1.4,sceneClock*.08);height=i%2?2.2:1.65;lead=0;ty=isCar?.9:1.1}
  else if(camMode===1&&isCar){back=-1.26;lead=13;height=1.42;ty=1.15;a=p.a+orbit}

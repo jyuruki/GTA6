@@ -6,6 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from math import sin,cos,pi,sqrt,exp
 import bpy
 from mathutils import Vector
+from coachwork import OPEN, instruments, coachwork, fleet_models, fleet_instances, studio_floor
 from studio import TAU,Model,section,blend,xyz,material,clear,export
 
 # Class, nose height, belt, roof, front & back roof edges, rear glass foot,
@@ -23,7 +24,14 @@ SPECS={
     'Reef':('suv',.898,1.04,1.80,-.77,1.38,1.99,.80,.048,0,'#755669'),
     'Truck':('suv',1.008,1.096,1.895,-.86,.66,.78,.86,.052,4,'#9c5648'),
     'Courier':('van',.89,1.075,2.06,-1.04,2.08,2.28,.914,.021,4,'#d5d2c1'),
-    'Vista':('van',.82,1.063,2.00,-.95,2.01,2.255,.883,.025,3,'#9bb3ae')
+    'Vista':('van',.82,1.063,2.00,-.95,2.01,2.255,.883,.025,3,'#9bb3ae'),
+    'Fiore':('sport',.591,.866,1.337,-.385,.36,1.142,.703,.119,2,'#c94d36'),
+    'Fronda':('sport',.54,.846,1.328,-.613,.37,1.195,.691,.137,1,'#c8d449'),
+    'Duval':('coupe',.753,.943,1.402,-.325,.531,1.317,.792,.049,2,'#1e787f'),
+    'Calusa':('sedan',.77,.967,1.548,-.43,1.68,2.105,.725,.072,2,'#ac8a52'),
+    'Mesa':('suv',1.006,1.087,1.932,-.972,1.63,1.914,.884,.016,2,'#d59032'),
+    'Cabana':('van',.944,1.111,2.083,-1.129,2.051,2.30,.897,.027,2,'#b1dcc1'),
+    'Relay':('van',.953,1.088,2.091,-1.112,.208,.357,.893,.026,4,'#eee9db')
 }
 PALETTE=dict(paint='#99443b',shade='#76302c',light='#d75f52',carbon='#252c36',black='#151b23',
     seal='#202630',graphite='#363f47',grid='#434f56',inlet='#11181f',chrome='#b9c2c9',
@@ -31,7 +39,7 @@ PALETTE=dict(paint='#99443b',shade='#76302c',light='#d75f52',carbon='#252c36',bl
     interior='#292c30',seat='#70574d',emboss='#996b52',stitch='#cc9c77',glass='#466477',tint='#304b5b',
     mirror='#779197',led='#fcefd5',red='#ed3441',wine='#781d2a',reverse='#e3d7bb',amber='#f3a334')
 # Numeric tags are consumed by both rendering paths.
-TAG=dict(paint=1,door=34,glass=38,movingGlass=39,tyre=23,rim=24,led=4,brake=19)
+TAG=dict(paint=1,door=34,glass=38,movingGlass=39,tyre=23,rim=24,led=4,brake=19,indicator=31,wheel=21)
 
 
 def stripe(part,a,b,width,color,axis,towards):
@@ -165,6 +173,7 @@ def build_shell(model,spec):
     cabin(model,panel,skirt,glass,door_pane,doors,front,rake,last,back,w,belt,top,roof,style,end)
     fascia(model,panel,skirt,head,tail,half,w,nose,rear,family,style)
     fascia_trim(model,panel,skirt,head,tail,half,w,nose,rear,family,style)
+    coachwork(model,spec,panel,skirt,head,tail)
     for part in (panel,skirt,doors,glass,door_pane,head,tail):
         obj=part.build()
         if part in (panel,skirt,head,tail):
@@ -175,6 +184,8 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
     tall=style in ('suv','van')
     sport=style in ('sport','coupe')
     sill=w*.85
+    convertible=model.key in OPEN
+    solid=model.key in ('Relay','Courier')
     def rail(v,z,high):
         return (v*(roof if high else sill),(top+.066*(1-v*v) if high else belt+.027+.020*(1-v*v)),z)
     strips=[-1,-.86,-.61,-.31,0,.31,.61,.86,1]
@@ -182,7 +193,11 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
         wind=[rail(u,front,False),rail(v,front,False),rail(v,rake,True),rail(u,rake,True)]
         glass.face(wind,'glass',(0,.5,-1))
         rear=[rail(u,back,False),rail(v,back,False),rail(v,last,True),rail(u,last,True)]
-        (body if model.key=='Courier' else glass).face(rear,'paint' if model.key=='Courier' else 'tint',(0,.3,1))
+        if not convertible:
+            (body if solid else glass).face(rear,'paint' if solid else 'tint',(0,.3,1))
+        else:
+            body.pipe([wind[3],wind[2]],.028,'chrome' if model.key=='Duval' else 'carbon',6,False)
+            continue
         def roof_arc(t,z):
             x,y,d=rail(t,rake+(last-rake)*z,True)
             return (x,y+.024*sin(pi*z),d)
@@ -192,8 +207,13 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
         a,b=rail(s,front,False),rail(s,rake,True)
         c,d=rail(s,last,True),rail(s,back,False)
         e,f=rail(s,end,False),rail(s,.14,True)
+        if convertible:
+            body.pipe([a,b],.035,'chrome' if model.key=='Duval' else 'paint',8)
+            door.pipe([a,e],.019,'seal',8)
+            body.pipe([e,d],.022,'seal',8)
+            moving.face([a,b,blend(f,e,.69),e],'glass',(s,0,0))
+            continue
         moving.face([a,b,f,e],'glass',(s,0,0))
-        solid=model.key=='Courier'
         (body if solid else glass).face([e,f,c,d],'paint' if solid else 'tint',(s,0,0))
         if not solid and back>2.13:
             dark.pipe([rail(s,1.28,False),rail(s,1.31,True)],.034,'seal',6)
@@ -206,6 +226,9 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
                       'paint',(s,.32,0))
         if model.key=='Truck':
             dark.box((0 if s==1 else s*.775,.893,1.545),(1.58,.13,1.55) if s==1 else (.058,.345,1.47),'carbon')
+    if convertible:
+        dark.box((0,belt-.079,back-.14),(1.74,.263,.31),'interior')
+        dark.box((0,belt+.045,back-.119),(1.73,.034,.257),'seat')
     if model.key=='Truck':
         dark.box((.775,.893,1.545),(.058,.345,1.47),'carbon')
         for i in range(-4,5):
@@ -219,7 +242,7 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
     dashboard.box((0,belt-.121,front+.150),(w*1.56,.237,.390),'interior')
     dashboard.box((0,belt-.104,front+.367),(w*1.54,.033,.055),'metal')
     dashboard.box((0,belt-.048,front+.389),(.311,.187,.034),'black')
-    dashboard.box((0,belt-.041,front+.408),(.279,.159,.01),'glass')
+    dashboard.box((0,belt-.041,front+.408),(.279,.159,.01),'seal')
     dashboard.box((0,y+.497,.085),(.225,.205,1.35),'interior')
     for s in [-1,1]:
         for rows,col in [
@@ -230,14 +253,33 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
         for j in [-1,1]:
             dashboard.pipe([(s*x+j*.20,.473+y,.120+z),(s*x+j*.18,.786+y,.154+z),(s*x+j*.13,.94+y,.227+z)],
                            [.034,.036,.018],'emboss',7)
-        if not sport and model.key!='Truck':
+        if not sport and model.key not in ('Truck','Relay'):
             dashboard.box((s*x,y+.682,1.039),(.655,.47,.22),'seat')
             dashboard.box((s*x,y+.943,1.078),(.283,.175,.123),'emboss')
-    wheel=[(-x+.17*cos(i*TAU/16),belt+.155*sin(i*TAU/16),z-.469-.059*sin(i*TAU/16)) for i in range(17)]
-    dashboard.pipe(wheel,.019,'black',6,False,axis=(0,0,1))
-    for i in [0,8,12]:
-        dashboard.pipe([wheel[i],(-x,belt,z-.46)],.022,'metal',5)
-    dashboard.box((-x,belt,z-.46),(.157,.096,.055),'black')
+    steering=model.part('Steering wheel • tilt axis',21,'inside')
+    # Two high-belt coupes have a telescopic column. Publish the same
+    # socket used by the grip solver and both renderers in local metres.
+    reach=-.432 if model.key in ('Duval','Lark') else -.469
+    model.meta['reach']=reach
+    pivot=z+reach
+    dashboard.pipe([(-x,belt-.076,front+.317),(-x,belt,pivot)],.039,'graphite',9)
+    wheel=[(-x+.17*cos(i*TAU/24),belt+.158879*sin(i*TAU/24),pivot-.060477*sin(i*TAU/24)) for i in range(25)]
+    steering.pipe(wheel,.019,'black',6,False,axis=(0,0,1))
+    for i in [0,12,18]:
+        steering.pipe([wheel[i],(-x,belt,pivot)],.022,'metal',5)
+    steering.box((-x,belt,pivot),(.157,.096,.055),'black')
+    steering.box((-x,belt,pivot+.034),(.067,.029,.008),'metal')
+    steering.build()
+    # Recessed dials. The pointers and speed readout use the Meter collection.
+    dashboard.box((-x,belt+.001,front+.328),(.427,.101,.145),'interior')
+    for u in [-.087,.087]:
+        hub=-x+u
+        for rad,depth,slot in [(.078,.394,'metal'),(.070,.402,'black')]:
+            dashboard.pipe([(hub,belt,front+depth-.005),(hub,belt,front+depth)],rad,slot,14,axis=(0,1,0))
+        for j in range(7):
+            a=-.59+j*.72
+            stripe(dashboard,[hub+.054*cos(a),belt+.054*sin(a),front+.405],
+                [hub+.065*cos(a),belt+.065*sin(a),front+.405],.006,'led',(-sin(a),cos(a),0),(0,0,1))
     dashboard.build()
 
 
@@ -364,7 +406,7 @@ def fascia_trim(model,body,dark,head,tail,half,w,nose,rear,family,style):
     symbols={'B':(0,1,2,3,4,5,6),'A':(0,1,2,4,5,6),'Y':(1,2,3,5,6),
         '1':(2,5),'2':(0,2,3,4,6),'3':(0,2,3,5,6),'4':(1,2,3,5),'5':(0,1,3,5,6),
         '6':(0,1,3,4,5,6),'7':(0,2,5),'8':(0,1,2,3,4,5,6),'9':(0,1,2,3,5,6),'0':(0,1,2,4,5,6)}
-    text='BAY'+str(102+53*list(SPECS).index(model.key))
+    text='BAY'+str(102+53*list(SPECS).index(model.key))[-3:]
     for i,ch in enumerate(text):
         x=(i-2.5)*.057+(-.011 if i<3 else .011)
         v=rear-.214
@@ -534,14 +576,21 @@ def build_lod(model,spec):
         b=(s*roof,top+.035,rake)
         c=(s*roof,top+.035,last)
         d=(s*w*.848,belt+.012,back)
-        glass.face([a,b,c,d],'tint',(s,0,0))
+        convertible=model.key[:-2] in OPEN
+        solid=model.key[:-2] in ('Relay','Courier')
+        if not convertible:
+            (p if solid else glass).face([a,b,c,d],'paint' if solid else 'tint',(s,0,0))
         def other(pt):
             return (-pt[0],pt[1],pt[2])
         if s==1:
             glass.face([a,b,other(b),other(a)],'glass',(0,0,-1))
-            glass.face([c,d,other(d),other(c)],'tint',(0,0,1))
-            p.face([b,c,other(c),other(b)],'paint',(0,1,0))
-        for q,r in [(a,b),(d,c)]:
+            if not convertible:
+                (p if solid else glass).face([c,d,other(d),other(c)],'paint' if solid else 'tint',(0,0,1))
+                p.face([b,c,other(c),other(b)],'paint',(0,1,0))
+            else:
+                p.face([a,d,other(d),other(a)],'interior',(0,1,0))
+                p.box((0,belt+.147,.35),(1.33,.237,.146),'seat')
+        for q,r in ([(a,b)] if convertible else [(a,b),(d,c)]):
             stripe(p,q,r,.067,'paint',(0,0,1),(s,.6,0))
         y=belt-.152
         rear.face([(s*.36,y,half+.017),(s*.824,y,half+.017),(s*.824,y+.076,half+.017),(s*.36,y+.076,half+.017)],'red',(0,0,1))
@@ -551,6 +600,7 @@ def build_lod(model,spec):
         for z in [-half*.59,half*.58]:
             tyre.pipe([(s*(w-.20),radius+.022,z),(s*(w+.064),radius+.022,z)],radius,'rubber',10,axis=(0,1,0))
             rim.face([(s*(w+.07),radius+.022+.665*radius*sin(i*TAU/10),z+.665*radius*cos(i*TAU/10)) for i in range(10)],'metal',(s,0,0))
+    coachwork(model,spec,p,p,head,rear,True)
     for part in [p,glass,rear,head,tyre,rim]:
         part.build()
 
@@ -571,21 +621,26 @@ def build():
     options={m.key:m for m in models}
     for i,(key,spec) in enumerate(SPECS.items()):
         tone='#'+''.join(f'{int(int(spec[-1][j:j+2],16)*.8):02x}' for j in (1,3,5))
-        model=Model(key,((i%4-1.5)*3.53,0,(i//4-1)*6.24),dict(PALETTE,paint=spec[-1],shade=tone))
+        model=Model(key,((i%5-2)*3.61,0,(i//5-1.5)*6.27),dict(PALETTE,paint=spec[-1],shade=tone))
         _,_,belt,top,rake,last,_,_,_,_,_=spec
-        model.meta={'belt':belt,'roof':top,'mid':round(.5*(rake+last),3)}
+        model.meta={'belt':belt,'front':-1.38 if spec[0] in ('van','suv') else -1.13,'roof':top,'mid':round(.5*(rake+last),3)}
         build_shell(model,spec)
         models.append(model)
     for key,spec in SPECS.items():
         model=Model(key+'Lo',(0,0,0),dict(PALETTE,paint=spec[-1]),library)
         build_lod(model,spec)
         models.append(model)
+    models.append(instruments(PALETTE,library))
+    models+=fleet_models(PALETTE,library)
     export(models,'studio-motors.js')
+    options={m.key:m for m in models}
     for i,(key,spec) in enumerate(SPECS.items()):
         wheel=['Turbine','Split','Petal','Five'][i%4]
-        addon=['fin','wing','lip',None,'fin',None,'lip','rails','basket','rails','rack',None,'basket'][i]
-        assemble(models[11+i],options[wheel],options.get(addon),spec)
+        addon=['fin','wing','lip',None,'fin',None,'lip','rails','basket','rails','rack',None,'basket',None,'fin',None,'rails','basket',None,None][i]
+        assemble(options[key],options[wheel],options.get(addon),spec)
+    fleet_instances(options)
     library.hide_render=library.hide_viewport=True
+    studio_floor()
     scene=bpy.context.scene
     for area in bpy.context.screen.areas if bpy.context.screen else []:
         if area.type!='VIEW_3D':
@@ -595,8 +650,8 @@ def build():
         v.shading.light='STUDIO'
         v.shading.show_cavity=True
         v.overlay.show_overlays=False
-        v.region_3d.view_location=xyz((0,.62,2.18))
-        v.region_3d.view_distance=30
+        v.region_3d.view_location=xyz((0,.62,2.4))
+        v.region_3d.view_distance=33
         v.region_3d.view_rotation=Vector(xyz((-.46,-.83,.89))).to_track_quat('-Z','Y')
     out=Path(os.getenv('BLENDER_OUT','/tmp'))
     out.mkdir(parents=True,exist_ok=True)
