@@ -13,7 +13,7 @@ export function roomActor(g,role,x,z,y,yaw,color,pose,detail=true,route=null,sca
   function place(t){
     const at=route?.(t),facing=at?.a??yaw,co=Math.cos(facing)*scale,si=Math.sin(facing)*scale;
     const ox=at?.x??x,oz=at?.z??z;
-    person.walk=at?.walk||0;
+    person.walk=at?.walk||0;person.speed=at?.speed;
     const motion=actorMovement(person,t,mesh);
     for(let i=0;i<pts.length;i++){
       const [u,h,v]=articulatePoint(mesh.vertices[i],motion),p=pts[i];

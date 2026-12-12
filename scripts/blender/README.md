@@ -281,7 +281,26 @@ The journal and the two markets also show which ingredients are still missing.
 
 ```bash
 BLENDER_OUT="$PWD/art" blender -b --python-exit-code 1 -P scripts/blender/aviation.py
+BLENDER_OUT="$PWD/art" blender -b --python-exit-code 1 -P scripts/blender/terminal.py
 ```
+
+[Bayline-terminal.blend](../../art/Bayline-terminal.blend) is an editable
+gate set with an eight-second camera move. The scene starts in the lounge
+and finishes on the LC 482 desk. Repeated chairs, armrests and lamps
+share mesh data. Each stand, seat or bag has a placement parent. The
+standing suitcase has two sliding rails and a separate grip.
+
+[terminal_detail.py](terminal_detail.py) builds the rounded shells and
+hardware. Layers 0, 1 and 2 hold the outer form, trim and small fittings.
+The actor, street and hotel use the same compressed luggage library.
+The full terminal library loads with the six airport halls. The game
+sets a keyboard target in [desk-work.js](../../desk-work.js) and drives
+both wrists from the height and depth of the key bed. Adjust those
+measurements together with the Blender reader if moving its keyboard.
+
+Use `PARTS_ONLY=1` with the second command to rebuild the JavaScript
+meshes alone. The scripts use one game metre per Blender metre and
+convert a point (x, y, z) to (x, −z, y) for the editor.
 
 [Bayline-aviation.blend](../../art/Bayline-aviation.blend) contains the Tern 30,
 a simpler parked aircraft and the covered Mile Zero ticket counter. The lower

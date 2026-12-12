@@ -85,7 +85,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   const scenes=new Map();
   function buildSection(id){
     if(!scenes.has(id)){
-      const room=bridge?.building.section(id).scene||byId.get(id).build(geometry(false),atlas,venue);
+      const room=bridge?.building.section(id).scene||byId.get(id).build(geometry(false,false,true),atlas,venue);
       scenes.set(id,room);
     }
     return scenes.get(id);

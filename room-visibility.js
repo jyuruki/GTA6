@@ -28,7 +28,7 @@ export function inFrustum(bounds,planes){
   return true;
 }
 
-const indoorPoses=new Set(['wave','sit','watch','idle','walk','talk','luggage','readPass']);
+const indoorPoses=new Set(['wave','sit','watch','idle','walk','talk','counter','luggage','readPass']);
 export function hiddenResident(cover,p,y){
   if(!cover||!p.indoorSite||!indoorPoses.has(p.pose)||p.scale>1.12||p.cinemaProp)return false;
   const h=y+(p.y||0);

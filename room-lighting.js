@@ -15,7 +15,7 @@ export function bakeRoomLighting(scene){
       fn(x0+(j+.5)*dx,z0+(i+.5)*dz,(i*size+j)*4);
   };
   const lights=new Set();
-  for(const face of scene.faces){
+  for(const face of scene.lamps?[...scene.lamps,...scene.faces]:scene.faces){
     if(!face.emit||face.tex||!face.col.startsWith('#'))continue;
     const [x,y,z]=face.ctr;
     if(y<.75)continue;
@@ -36,7 +36,12 @@ export function bakeRoomLighting(scene){
     if(![b.l,b.r,b.n,b.s].every(Number.isFinite))continue;
     const penumbra=.48;
     visit(b.l-penumbra,b.r+penumbra,b.n-penumbra,b.s+penumbra,(x,z,k)=>{
-      const gap=Math.hypot(Math.max(0,b.l-x,x-b.r),Math.max(0,b.n-z,z-b.s));
+      let gap=Math.hypot(Math.max(0,b.l-x,x-b.r),Math.max(0,b.n-z,z-b.s));
+      if(b.ellipse){
+        const u=(b.r-b.l)*.5,v=(b.s-b.n)*.5;
+        const r=Math.hypot((x-b.l-u)/u,(z-b.n-v)/v);
+        gap=Math.max(0,(r-1)*Math.min(u,v));
+      }
       const t=Math.max(0,1-gap/penumbra);
       rgba[k+3]=Math.max(rgba[k+3],t*t*(3-2*t)*255);
     });

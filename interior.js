@@ -62,7 +62,7 @@ function scenery(){
   });
 }
 
-function geometry(club,live=false){
+function geometry(club,live=false,preview=false){
   const faces=[],walls=[],obstacles=[],nodes=[],panels=[];
   function face(pts,col,opt={}){
     const ctr=pts[0].map((n,i)=>pts.reduce((s,p)=>s+p[i],0)/pts.length);
@@ -112,7 +112,7 @@ function geometry(club,live=false){
     }
   }
   function node(x,z,y,kind,label){nodes.push({x,z,y,kind,label});}
-  return {liveActors:live?[]:null,faces,walls,panels,obstacles,nodes,box,block,wall,floor,tube,face,plaque,plant,node};
+  return {preview,liveActors:live?[]:null,faces,walls,panels,obstacles,nodes,box,block,wall,floor,tube,face,plaque,plant,node};
 }
 
 function clubScene(live=false){

@@ -10,7 +10,7 @@ import {applyVehicleRagdoll} from './vehicle-ragdoll.js';
 import {fitResident,residentIdentity,residentStyle} from './resident-style.js';
 import {appearanceVariant} from './human-appearance.js';
 import {combatChannelCount,combatPoseNames,combatRotations} from './human-combat-motion.js';
-import {suitcaseMesh} from './hotel-luggage.js';
+import {suitcaseMesh,passMesh} from './hotel-luggage.js';
 // One lightweight rig supplies both renderers. Meshes are built once per outfit,
 // pose and detail level; walking, gestures and neck turns are animated at draw time.
 const TAU=2*Math.PI, geometry=new Map();
@@ -30,7 +30,7 @@ function meshPose(p){
   // The walk, standing and seated ride use the same rest mesh. Only the
   // joint matrices change. Switching between them need not upload a body.
   const pose=poseOf(p);
-  return pose==='walk'||pose==='watch'?'idle':pose;
+  return pose==='walk'||pose==='watch'||pose==='counter'?'idle':pose;
 }
 const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const unit=a=>{const l=Math.hypot(...a)||1;return a.map(n=>n/l)};
@@ -100,8 +100,6 @@ export function actorGeometry(p,detail=true,retain=true){
       elbow=[s*.246,shoulderY-.231,-.08];hand=[s*.161,shoulderY-.225,-.39];
     }else if(pose==='underhand'&&s>0){
       elbow=[.284,shoulderY-.275,-.035];hand=[.226,shoulderY-.509,-.165];
-    }else if(pose==='readPass'){
-      elbow=[s*.245,shoulderY-.229,-.02];hand=[s*.089,shoulderY-.140,-.259];
     }else if(pose==='dance'){
       elbow=[s*.36,shoulderY-.12,depth-.05];hand=[s*.43,shoulderY+(s>0?.18:-.02),depth-.18];
     }else if(pose==='phone'&&s>0){
@@ -145,18 +143,6 @@ export function actorGeometry(p,detail=true,retain=true){
     if(s>0&&pose==='phone'){box(hand[0]-.016,hand[1]+.021,hand[2]-.017,.02,.138,.076,'#242d37',fore)}
     if(s<0&&pose==='fish'){tube(hand,add(hand,[.12,.94,-1.36]),.018,.007,'#75513a',fore);tube(add(hand,[.12,.94,-1.36]),add(hand,[.11,-.17,-1.64]),.004,.004,'#c3cfb9',fore,3)}
   }
-  if(pose==='luggage'){
-    const caseFaces=suitcaseMesh(seed%2?'#718e8d':'#aa7456',true);
-    const co=.9523,si=.3052;
-    for(const f of caseFaces)
-      face(f.points.map(([x,y,z])=>[x+.332,Math.max(.012,y*co+z*si),.415+z*co-y*si]),f.color);
-  }
-  if(pose==='readPass'){
-    const x=.089,y=shoulderY-.127,z=-.267;
-    box(x,y,z,.16,.078,.012,'#f2e7cf',17);
-    box(x-.061,y,z-.009,.026,.078,.01,'#b77755',17);
-    for(let i=0;i<4;i++)box(x+.034+i*.008,y-.012,z-.013,.004,.032,.006,'#4b5957',17);
-  }
   if(pose==='carryCase'){
     box(.24,shoulderY-.69,-.04,.18,.26,.36,'#4b665c',17);
     box(.24,shoulderY-.56,-.04,.07,.04,.18,'#343f3e',17);
@@ -192,6 +178,12 @@ export function actorGeometry(p,detail=true,retain=true){
     }
     fit(hands.left,16);
     if(!reach)fit(hands.right,17);
+  }
+  if(pose==='readPass')for(const f of passMesh(detail===true))face(f.points,f.color,36);
+  if(pose==='luggage'){
+    // Keep a rigid shell in its local frame, independent of body shape.
+    for(const f of suitcaseMesh(seed%2?'#718e8d':'#aa7456',true,detail===true))
+      face(f.points,f.color,36);
   }
   const soles=vertices.filter(v=>(v[3]===34||v[3]===35)&&v[1]<.041);
   if(p.scale&&p.scale!==1){
@@ -337,14 +329,15 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const legFold=settling?1.366+height*.786-(p.lead?.055:0):1.49;
   const descent=settling?(1-Math.cos(seated*legFold))/(1-Math.cos(legFold)):seated;
   const lean=settling?.226*seated:pose==='sit'?.157:ride||exit&&p.passenger?.081*seated:0;
-  const tip=lean+(settling?.21*Math.sin(seated*Math.PI):0);
+  const typing=pose==='counter',working=typing?1-clamp(p.actionT||0):0;
+  const tip=lean+(typing?.065+.063*working:0)+(settling?.21*Math.sin(seated*Math.PI):0);
   const rootPitch=-leanIn+fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,twist+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
     shift+.016*settle+.063*step,-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight+rise+.003*relaxed*breath+impact,0);
   joint(m,33,0,j[33],-tip-(acting?.lean||0)+.008*breath-.041*accent+seatLean*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
   const focus=p.eyeContact;
-  const gaze=focus ? .7*focus.yaw+.052*glance : (pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
-  joint(m,32,33,j[32],(acting?.nod||0)+(focus?.pitch||0)*.78+.62*lean+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'&&!acting||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
+  const gaze=pose==='readPass'?.03*glance:typing?-.183*working+.034*glance+.68*(focus?.yaw||0):focus ? .7*focus.yaw+.052*glance : (pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
+  joint(m,32,33,j[32],(acting?.nod||0)-(pose==='readPass'?.38+.052*breath:0)-working*(.272+.074*Math.sin(time*1.471+offset))+(focus?.pitch||0)*.78+.62*lean+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'&&!acting||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
     .25*seatTurn+(steps?-.69*(twist+counter):0)+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),(acting?.tilt||0)+.023*glance-.07*fall+.012*settle);
   for(let side=0;side<2;side++){
     const sign=side===0?-1:1,cycle=phase+side*Math.PI;
@@ -395,7 +388,12 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       elbow+=side?.16*(1+Math.sin(time*1.95))-.19*accent:.13*accent;
       spread+=side?.18*accent:-.07*accent;
     }
-    if(pose==='readPass'){upper+=.09*Math.sin(time*1.2);elbow+=.12+.076*Math.cos(time*1.2);spread+=sign*.018*beat}
+    if(pose==='luggage'&&side){
+      upper=.021-.041*stride;
+      elbow=.017+.019*stride;
+      spread=.143+.008*beat;
+    }
+    if(pose==='readPass'){upper=.09;elbow=.35;spread=sign*.16}
     if(pose==='phone'&&side){elbow+=.075*Math.sin(time*1.5);spread+=.028*glance}
     if(pose==='sit'){upper+=.07*Math.sin(time*.92+side);elbow+=.09*Math.sin(time*.83+side*.4)}
     if(pose==='percussion'){
@@ -423,7 +421,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       spread+=exitStep*sign*(sign===doorSide?.45:.20)+sign*.58*handle;
       elbow-=.32*handle;
     }
-    let inward=0;
+    let inward=pose==='luggage'&&side?-.019:0;
     const mark=acting?.arms[side];
     if(mark){
       const weight=mark.power*(1-.48*gait);

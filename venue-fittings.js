@@ -146,7 +146,7 @@ export function venueFittings(g,atlas,style){
     finish(bounds,spawn,visitOrder){
       const rank=new Map(visitOrder?.map((zone,i)=>[zone,i]));
       const tour=g.nodes.slice().sort((a,b)=>(rank.get(a.zone)??Infinity)-(rank.get(b.zone)??Infinity));
-      return {...g,club:false,bounds,spawn,tour,panorama,animate(t,p){for(const f of anim)f(t,p)}};
+      return {...g,club:false,bounds,spawn,tour,panorama,animate(t,p,game){for(const f of anim)f(t,p,game)}};
     }};
 }
 export {lit,shell,sand,wood,walnut,white,tau};

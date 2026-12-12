@@ -420,3 +420,47 @@ the largest red channel change between sign frames fell from 223 to
 34. At 55 × 22 the tile peak fell from 31 to 2. This test includes actual
 movement and only covers two surfaces. Filtering adds CPU work and
 does not remove all aliasing on distant geometry.
+
+### Coast Air terminal
+
+The [terminal scene](../art/Bayline-terminal.blend) supplies the structural
+and trim meshes. Shared templates retain panel normals, sharp seams and
+the Blender contact bake. The six rooms place 309 fixtures and props.
+The packed corners and indices occupy 3,240,358 bytes in all six rooms
+together, excluding textures and the existing shell. The game loads
+the rooms near the player. Each moving case keeps its own rigid transform
+and requires no new mesh upload when it turns.
+
+Run the following checks from the repository root with Chromium, Python
+and Playwright installed. The first uses desktop ANGLE when DISPLAY is
+set. The second exercises the game's canvas rasterizer.
+
+```bash
+python scripts/terminal-stability.py
+python scripts/terminal-stability.py --software
+node --test tests/terminal-art.mjs tests/airport.mjs
+```
+
+The checks compare 29 views with and without room group visibility and
+indoor wall rejection. Cameras include both directions through the
+transfer tunnel, a ticket held in two hands, a keyboard, an operating
+carousel and an open doorway. Chromium on Linux produced identical
+RGBA hashes for every pair on each backend.
+
+| Backend | Pixels compared | Changed views |
+| --- | ---: | ---: |
+| ANGLE OpenGL | 15,451,200 | 0 |
+| Canvas | 10,892,284 | 0 |
+
+WebGL submitted 1,047,497 triangles over 1,483 draw calls with these
+checks enabled. The reference submitted 3,412,217 triangles over
+4,582 calls. These totals include people and the world outside.
+The test compares two views of the **same** furnished airport. It
+measures geometry work and visibility. The new furniture and artwork
+still cost time to draw, particularly on the software renderer.
+
+The contact tests cover eight resident builds, including 1,440
+suitcase poses and 864 two-handed ticket poses. The clearance test
+projects each moving leg into the rigid case's local frame. It uses
+a box around the whole shell, including its rounded edges. The clock
+test also checks the boarding window and the next flight past midnight.

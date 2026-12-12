@@ -1,6 +1,8 @@
 // The hand and two rows of knuckles follow a local frame. Measure it in
 // the fitted mesh so a talking or seated actor can use the same gesture.
 import {gripSocket,steeringTarget} from './driving-pose.js';
+import {reader} from './desk-work.js';
+import {caseGrip} from './hotel-luggage.js';
 import {jointIndex} from './actor-skin.js';
 
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -85,9 +87,9 @@ export function lapFrame(mesh,m,side,scale=1){
   return {x,y,z,wrist,center,normal};
 }
 
-function restHand(mesh,m,side,t,scale){
+function reachHand(mesh,m,side,t,scale,target=lapFrame(mesh,m,side,scale)){
   const s=side*2-1,j=mesh.pivots,hand=39+side,fore=16+side,arm=12+side;
-  const base=mesh.handFrames[side],target=lapFrame(mesh,m,side,scale);
+  const base=mesh.handFrames[side];
   const shoulder=point(m,33,j[arm]),elbow=point(m,arm,j[fore]),wrist=point(m,fore,j[hand]);
   const guide=add(mix(wrist,target.wrist,t),[s*.058,.066,-.022],scale*Math.sin(t*Math.PI));
   const a=length(sub(j[arm],j[fore])),b=length(sub(j[fore],j[hand]));
@@ -137,6 +139,58 @@ function wheelHand(mesh,m,p,side){
 }
 
 const relaxed=new Set(['idle','walk','watch','wave','talk','dance','ride','sit']);
+// The grip sits inside the curl of the four fingers. The rigid case tilts
+// about the forward wheel axle, leaving both tyres on the terminal floor.
+function pullCase(mesh,m,scale){
+  const at=point(m,40,mesh.pivots[42]);
+  const frame=mesh.handFrames[1];
+  const grip=add(at,vector(m,40,frame.x),-.016*scale);
+  const h=caseGrip[1]-.041,d=caseGrip[2]+.088;
+  const cosine=(grip[1]/scale-.044)/Math.hypot(h,d);
+  const theta=Math.atan2(d,h)+Math.acos(Math.max(.45,Math.min(1,cosine)));
+  const co=Math.cos(theta),si=Math.sin(theta);
+  const right=vector(m,40,frame.z);
+  const yaw=Math.max(-.24,Math.min(.24,Math.atan2(right[2],right[0])));
+  const a=Math.cos(yaw),b=Math.sin(yaw);
+  const axes={x:[a,0,b],y:[b*si,co,-a*si],z:[-b*co,si,a*co]};
+  orient(m,36,{x:axisX,y:[0,1,0],z:[0,0,1]},axes,caseGrip.map(v=>v*scale),grip);
+}
+
+// Hold the paper by its two short edges. The plane follows the chest
+// through a stride. Solve each wrist from the first row of knuckles.
+function readPass(mesh,m,side,time,offset,scale){
+  const j=mesh.pivots,base=mesh.handFrames[side],s=side?1:-1;
+  const angle=.686+.082*Math.sin(1.24*time+offset),co=Math.cos(angle),si=Math.sin(angle);
+  const across=vector(m,33,axisX),up=vector(m,33,[0,co,-si]),facing=vector(m,33,[0,si,co]);
+  const pose=point(m,33,[.014*scale*Math.sin(time*.68+offset),j[32][1]-.281*scale,
+    (-.354+.014*Math.cos(time*.91+offset))*scale]);
+  if(!side)orient(m,36,{x:axisX,y:[0,1,0],z:[0,0,1]},
+    {x:across,y:up,z:facing},[0,0,0],pose);
+  const pinch=add(add(add(pose,across,s*.101*scale),up,-.014*scale),facing,-.014*scale);
+  const y=unit(add(add([0,0,0],across,s),add([0,0,0],up,-.25)));
+  const x=add([0,0,0],facing,-s),z=cross(x,y);
+  const delta=sub(j[39+side],j[41+side]);
+  const wrist=add(add(add(pinch,x,dot(delta,base.x)),y,dot(delta,base.y)),z,dot(delta,base.z));
+  reachHand(mesh,m,side,1,scale,{x,y,wrist});
+}
+
+// Departures, boarding and retail staff use the same low-profile keyboard.
+// Work in the operator's frame, looking along -Z, with palms facing down.
+function typeAtDesk(p,mesh,m,side,time,offset){
+  const phase=time+offset,sign=side*2-1;
+  const active=1-smooth(p.actionT||0);
+  const travel=phase*(1.925+side*.12)+.827*side;
+  const pause=smooth((Math.cos(phase*1.467)-.61)/.34);
+  const beat=phase*19.2+2.067*side+.51*Math.sin(phase*3.75);
+  const strike=active*(1-pause)*Math.max(0,Math.sin(beat))**2;
+  const centre=reader.agentX-reader.keyX+sign*(.081+.029*Math.cos(travel));
+  const row=reader.agentZ-reader.keyZ+.016*Math.sin(2*travel)+.031*(1-active);
+  const y=unit([sign*.18,.04,1]),x=unit(reject([0,sign,0],y));
+  const wrist=[centre+.024*sign,reader.keyHeight+.066+.048*mesh.stature+.009*(1-active)-.009*strike,row+.122];
+  reachHand(mesh,m,side,1,p.scale||1,{x,y,wrist});
+  return .178+.187*strike;
+}
+
 export function animateHands(p,mesh,state,time,offset){
   const m=state.matrices,j=mesh.pivots,pose=p.pose||'idle';
   const leaving=pose==='unboard'&&p.passenger;
@@ -153,8 +207,17 @@ export function animateHands(p,mesh,state,time,offset){
     const mark=p.acting?.arms[side];
     const expressive=side&&(pose==='talk'&&!p.acting||pose==='wave');
     const gesture=expressive?Math.sin(time*(pose==='wave'?6.8:4.1)+offset):0;
-    if(pose==='drive'&&p.rim?.road)wheelHand(mesh,m,p,side);
-    else if(rest)restHand(mesh,m,side,rest,p.scale||1);
+    const pulling=pose==='luggage'&&side;
+    let keyCurl=0;
+    if(pose==='readPass'){readPass(mesh,m,side,time,offset,p.scale||1);keyCurl=.114}
+    else if(pose==='counter')keyCurl=typeAtDesk(p,mesh,m,side,time,offset);
+    else if(pulling){
+      hinge(m,fore,fore,j[fore],unit(sub(j[fore],j[hand])),.951);
+      hinge(m,hand,fore,j[hand],base.y,.62);
+      pullCase(mesh,m,p.scale||1);
+    }
+    else if(pose==='drive'&&p.rim?.road)wheelHand(mesh,m,p,side);
+    else if(rest)reachHand(mesh,m,side,rest,p.scale||1);
     else{
       const angle=acting*(expressive?.18*gesture:.035*breath+.057*run);
       const turn=mark?-s*mark.roll*mark.power:0;
@@ -167,8 +230,8 @@ export function animateHands(p,mesh,state,time,offset){
       if(turn)hinge(m,hand,hand,j[hand],base.y,.24*turn);
     }
     const extension=mark?mark.power*Math.min(1,.36+.63*mark.roll):0;
-    const curl=mesh.closedHand?1.28:rest*.014+acting*(1-rest)*(expressive?.085+.071*gesture:
-      (.202+.075*breath)*(1-.91*extension)+run*(.551+.080*Math.sin(p.walk||0)));
+    const curl=keyCurl||(pulling?1.19:mesh.closedHand?1.28:rest*.014+acting*(1-rest)*(expressive?.085+.071*gesture:
+      (.202+.075*breath)*(1-.91*extension)+run*(.551+.080*Math.sin(p.walk||0))));
     hinge(m,41+side,hand,j[41+side],base.z,-s*curl);
     hinge(m,43+side,41+side,j[43+side],base.z,-s*curl*1.14);
     hinge(m,45+side,hand,j[45+side],base.y,s*(expressive&&acting?-.125+.08*gesture:curl*.34-.524*rest-.146*extension));
