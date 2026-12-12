@@ -30,7 +30,11 @@ def factory():
     SC.render.engine='CYCLES'
     SC.cycles.samples=10
     SC.cycles.use_denoising=True
-    SC.cycles.denoiser='OPENIMAGEDENOISE'
+    try:
+        SC.cycles.denoiser='OPENIMAGEDENOISE'
+    except TypeError:
+        # Some distributions ship a CPU-only Cycles build without OIDN.
+        SC.cycles.use_denoising=False
     SC.cycles.use_adaptive_sampling=False
     SC.cycles.max_bounces=3
     SC.cycles.diffuse_bounces=2

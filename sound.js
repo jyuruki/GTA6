@@ -42,6 +42,12 @@ export function createSound(){
    return voiceShape(buffer.getChannelData(0),buffer.sampleRate,
      ac.currentTime-voiceStart,voiceOffset,voiceEnd-voiceStart);
  }
+ function voiceClock(){
+   if(voiceLoading)return {seconds:0,duration:1};
+   if(!voiced)return null;
+   const duration=voiceEnd-voiceStart-voiceOffset;
+   return {seconds:Math.max(0,Math.min(duration,ac.currentTime-voiceStart-voiceOffset)),duration};
+ }
  async function speak(name,take){
    if(!ac||ac.state!=='running'||mute)return false;
    stopVoice();const id=voiceId;voiceLoading=true;
@@ -180,7 +186,7 @@ export function createSound(){
    else{const base=/eagle|osprey/i.test(caller.name)?1880:2380;tone(base,t,.085,gain);tone(base*1.24,t+.08,.07,gain*.82);tone(base*1.08,t+.23,.12,gain*.86);}
  }
  const notes=[[0,4,7,11,9,7,4,2,0,7,12,14,11,7,4,2],[0,0,7,3,0,10,7,5,0,3,7,12,10,7,3,5],[0,7,10,14,12,10,7,3,5,12,15,19,15,12,10,7]];
- return {unlock,effect,speak,stopVoice,get voiceShape(){return mouth()},get voiceLevel(){return mouth()?.open??null},wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause();field?.stop();transitAudio?.release()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause();transitAudio?.release()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
+ return {unlock,effect,speak,stopVoice,get voiceClock(){return voiceClock()},get voiceShape(){return mouth()},get voiceLevel(){return mouth()?.open??null},wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause();field?.stop();transitAudio?.release()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause();transitAudio?.release()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
  cycle(){unlock();radio=(radio+1)%4;step=0;next=0;try{localStorage.setItem('ld-radio',radio)}catch{}},horn(){unlock();if(!ac)return;tone(255,ac.currentTime,.22,.13,'sawtooth');tone(321,ac.currentTime,.25,.085,'triangle')},
  update(game,throttle,region){if(!ac||ac.state!=='running')return;const now=ac.currentTime,driving=!!game.vehicle&&game.status==='play'&&!document.hidden,flight=!!game.airline?.active&&game.status==='play'&&!document.hidden;
  const riding=game.transit?.active;

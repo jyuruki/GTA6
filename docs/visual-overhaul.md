@@ -261,6 +261,35 @@ covers its pupil and that the upper lip stays in place as the lower one
 opens. The [audio tests](../tests/voice-motion.mjs) cover sample rates,
 silence and the boundary between adjacent takes in one recording.
 
+### The opening scene
+
+The [Spare Keys print](../art/Bayline-keys.blend) plays the two leads’
+first conversation in a Blender version of Ocean Boulevard. The game
+keeps the same walking, listening, eye and arm motion on the live street
+with the player’s current clothes. Mara opens both palms on the question.
+Ellis’s glance leads his hand up the street on the answer. In other
+conversations the speaker varies the timing and choice of hand. Scenes
+that use handheld props keep their dedicated grip.
+
+The [pose tests](../tests/dialogue-performance.mjs) check wrist continuity
+across the speaking turns and all 10,930 signed vertex codes for distinct
+joint, material and weight combinations. Reopening the saved scene in
+Blender 4.3.2 gave 1,120,704 samples at the cloth, hands and facial
+controls. The largest 3D difference from the game was 0.08220 mm.
+
+In WebGL the face, hair, eye and metal surfaces now use different amounts
+of sky reflection and fill. The extra light fades between 8 and 21 metres.
+The surface group travels with each triangle corner, so the neighbouring
+fabrics at a shared elbow do not inherit each other’s reflectivity.
+
+To isolate drift from camera travel, run
+`python scripts/coach-stability.py --portraits`. It locks a talking pose
+and a lens 0.524 m away at two times of day, with sunlight diffused by
+cloud. Both people and camera translate together, in 23 increments per
+case. The comparison covered 2,881,440 pixels per backend, with no change
+in the central 180 × 174 crop on ANGLE OpenGL or SwiftShader. This does
+not test moving shadows, occlusion by passers-by or the whole map.
+
 ### Seated passengers and gestures
 
 As a passenger sits down, both elbows move out and the palms turn onto the

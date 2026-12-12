@@ -17,6 +17,18 @@ def verify():
     scene = bpy.context.scene
     turns = list(scene['wheel_turns']) if kind == 'drivers' else None
     frames = range(1, len(turns)+1) if turns else [1, *range(12, 45)]
+    if kind == 'keys':
+        assert (scene.render.fps, scene.frame_end) == (24, 312)
+        audio = scene.sequence_editor.sequences[0]
+        assert audio.sound.packed_file.size > 2000000
+        assert audio.frame_final_duration == scene.frame_end
+        print('Spare Keys | packed audio', audio.sound.packed_file.size, 'bytes')
+        cameras = sorted((m.frame, m.camera) for m in scene.timeline_markers if m.camera)
+        assert [at for at, _ in cameras] == [1, 58, 142, 205]
+        for at, camera in cameras:
+            scene.frame_set(at)
+            assert scene.camera == camera, (at, camera.name, scene.camera.name)
+        frames = range(1, scene.frame_end+1)
     actors = json.loads(subprocess.check_output(
         ['node', str(module), kind], input=json.dumps(turns) if turns else None, text=True))
     rigs = {o.name.split(' • ')[0]: o for o in scene.objects if o.type == 'ARMATURE'}

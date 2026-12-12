@@ -14,7 +14,8 @@ from playwright.sync_api import sync_playwright
 CHECK = """async () => {
   const {actorGeometry,actorMovement,articulatePoint,actorMaterial}=await import('/actor-model.js');
   const {packMesh}=await import('/mesh-buffer.js');
-  const {skinShader,skinPalette,order,jointFloats}=await import('/actor-skin.js');
+  const {actorJointShader,weightedTag}=await import('/actor-light.js');
+  const {skinPalette,order,jointFloats}=await import('/actor-skin.js');
   const {companyCast}=await import('/company-cast.js');
   const {seatedActors}=await import('/vehicle-cabin.js');
   const {motorCatalog}=await import('/motor-catalog.js');
@@ -35,23 +36,18 @@ CHECK = """async () => {
     in float aMat;
     uniform mat4 uJoint[${order.length}];
     out vec3 position,surface;
+    out float finish;
     void main(){
       vec3 p=aPos,n=aNorm;
       float material=aMat;
-      if(aMat< -32.5){
-        ${skinShader}
-      }else{
-        mat4 joint=uJoint[int(-aMat-.5)];
-        p=(joint*vec4(p,1.)).xyz;
-        n=mat3(joint)*n;
-      }
-      position=p;surface=n;gl_Position=vec4(p,1.);
+      ${actorJointShader}
+      position=p;surface=n;finish=material;gl_Position=vec4(p,1.);
     }`);
   compile(gl.FRAGMENT_SHADER,`#version 300 es
     precision highp float;
     out vec4 colour;
     void main(){colour=vec4(1.);}`);
-  gl.transformFeedbackVaryings(program,['position','surface'],gl.INTERLEAVED_ATTRIBS);
+  gl.transformFeedbackVaryings(program,['position','surface','finish'],gl.INTERLEAVED_ATTRIBS);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
@@ -91,11 +87,12 @@ CHECK = """async () => {
       if(!verts.length)throw Error('No blended vertices on '+mesh.key);
       const raw=[];
       for(const [i,v] of verts.entries()){
-        raw.push(v[0],v[1],v[2],+(i%3===0),+(i%3===1),+(i%3===2),1,1,1,v[4]??actorMaterial(v[3]));
+        const rigid=actorMaterial(v[3],i%5);
+        raw.push(v[0],v[1],v[2],+(i%3===0),+(i%3===1),+(i%3===2),1,1,1,v[4]<-32?weightedTag(v[4],rigid):rigid);
       }
       gl.bufferData(gl.ARRAY_BUFFER,packMesh(raw),gl.STREAM_DRAW);
       gl.uniformMatrix4fv(joints,false,skinPalette(state.matrices,palette));
-      const values=new Float32Array(verts.length*6);
+      const values=new Float32Array(verts.length*7);
       gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,target);
       gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,values.byteLength,gl.STREAM_READ);
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,target);
@@ -107,11 +104,14 @@ CHECK = """async () => {
       if(gl.getError())throw Error('GPU error '+mesh.key);
       for(let i=0;i<verts.length;i++){
         const v=verts[i],p=articulatePoint(v,state);
+        const group=i%5;
+        const expect=group||v[4]<-32?-27-group:actorMaterial(v[3]);
+        if(values[i*7+6]!==expect)throw Error('Material changed at '+mesh.key+' '+i);
         const point=v.slice();point[i%3]+=1;
         const tip=articulatePoint(point,state);
         for(let k=0;k<3;k++){
-          peak=Math.max(peak,Math.abs(p[k]-values[i*6+k]));
-          light=Math.max(light,Math.abs(tip[k]-p[k]-values[i*6+3+k]));
+          peak=Math.max(peak,Math.abs(p[k]-values[i*7+k]));
+          light=Math.max(light,Math.abs(tip[k]-p[k]-values[i*7+3+k]));
         }
       }
       points+=verts.length;draws++;

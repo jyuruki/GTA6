@@ -28,7 +28,8 @@ import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
 import {isExposureSet,exposureMesh} from './exposure-scenery.js';
 import {cinematicActorGeometry} from './cinematic-props.js';
-import {skinPalette,skinShader,jointFloats,order as actorJoints} from './actor-skin.js';
+import {actorJointShader,portraitLightShader,weightedTag} from './actor-light.js';
+import {skinPalette,jointFloats,order as actorJoints} from './actor-skin.js';
 import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articulatePoint} from './actor-model.js';
 import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
@@ -239,7 +240,7 @@ function builder(tiled=false,scenery=false) {
     let corner=0;
     for(const p of [a,b,c]){
       const lightNormal=cornerNormals?cornerNormals[corner]:n,k=contact?contact[corner]:1;
-      part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],co[0]*k,co[1]*k,co[2]*k,tag<0&&p[4]<-32?p[4]:tag);
+      part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],co[0]*k,co[1]*k,co[2]*k,tag<0&&p[4]<-32?weightedTag(p[4],tag):tag);
       corner++;
       for(let i=0;i<3;i++){part.min[i]=Math.min(part.min[i],p[i]);part.max[i]=Math.max(part.max[i],p[i]);}
     }
@@ -313,12 +314,7 @@ void main(){
    p.yz+=up*(q.x*sn+(cs-1.)*h);p.x=uColumn.x+q.x*cs-h*sn;
    n.yz+=up*(n.x*sn+(cs-1.)*k);n.x=n.x*cs-k*sn;
   }
-  if(aMat< -32.5){
-   ${skinShader}
-  }else if(aMat<-.5){
-   mat4 joint=uJoint[int(-aMat-.5)];
-   p=(joint*vec4(p,1.)).xyz;n=mat3(joint)*n;
-  }
+  ${actorJointShader}
   if(aMat>19.5&&aMat<20.5){
    mat2 blade=mat2(cos(uFlight.z),sin(uFlight.z),-sin(uFlight.z),cos(uFlight.z));
    p.xy=blade*(p.xy-vec2(0.,2.16))+vec2(0.,2.16);n.xy=blade*n.xy;
@@ -468,6 +464,7 @@ void main(){
      skyFill+=vec3(.045,.029,.016)+rim*(.09+.21*uLight)*sunColor;
    }
    c=vColor*(skyFill+sunColor*diff*vis*(.12+.66*uLight))+vec3(.014,.021,.033)*(1.-uLight);
+   ${portraitLightShader}
    if(vMat< -31.5){
      // Water-column illumination. Soft refracted bands live in tank space,
      // with a cool overhead source that stays on after sunset.
@@ -993,7 +990,7 @@ function makePerson(p,detail) {
     });
     const ambient=mesh.occlusion&&f.ids.map(id=>1-.024*(mesh.occlusion[id]||0));
     for(let i=1;i+1<points.length;i++)
-      g.tri(points[0],points[i],points[i+1],f.color,actorMaterial(f.bone),normal,
+      g.tri(points[0],points[i],points[i+1],f.color,actorMaterial(f.bone,f.finish),normal,
         [corners[0],corners[i],corners[i+1]],ambient&&[ambient[0],ambient[i],ambient[i+1]]);
   }
   return g;

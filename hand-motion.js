@@ -150,18 +150,27 @@ export function animateHands(p,mesh,state,time,offset){
   for(let side=0;side<2;side++){
     const s=2*side-1,hand=39+side,fore=16+side,base=mesh.handFrames[side];
     const phase=time*1.49+offset+side*.81,breath=Math.sin(phase);
-    const expressive=side&&(pose==='talk'||pose==='wave');
+    const mark=p.acting?.arms[side];
+    const expressive=side&&(pose==='talk'&&!p.acting||pose==='wave');
     const gesture=expressive?Math.sin(time*(pose==='wave'?6.8:4.1)+offset):0;
     if(pose==='drive'&&p.rim?.road)wheelHand(mesh,m,p,side);
     else if(rest)restHand(mesh,m,side,rest,p.scale||1);
     else{
       const angle=acting*(expressive?.18*gesture:.035*breath+.057*run);
-      hinge(m,hand,fore,j[hand],base.x,angle);
+      const turn=mark?-s*mark.roll*mark.power:0;
+      if(turn){
+        // Share rotation along the forearm and wrist, with the hinge axis
+        // through the elbow and the wrist centre so the joint stays fixed.
+        hinge(m,fore,fore,j[fore],unit(sub(j[fore],j[hand])),.76*turn);
+      }
+      hinge(m,hand,fore,j[hand],base.x,angle+(mark?.power||0)*.117);
+      if(turn)hinge(m,hand,hand,j[hand],base.y,.24*turn);
     }
+    const extension=mark?mark.power*Math.min(1,.36+.63*mark.roll):0;
     const curl=mesh.closedHand?1.28:rest*.014+acting*(1-rest)*(expressive?.085+.071*gesture:
-      .202+.075*breath+run*(.551+.080*Math.sin(p.walk||0)));
+      (.202+.075*breath)*(1-.91*extension)+run*(.551+.080*Math.sin(p.walk||0)));
     hinge(m,41+side,hand,j[41+side],base.z,-s*curl);
     hinge(m,43+side,41+side,j[43+side],base.z,-s*curl*1.14);
-    hinge(m,45+side,hand,j[45+side],base.y,s*(expressive&&acting?-.125+.08*gesture:curl*.34-.524*rest));
+    hinge(m,45+side,hand,j[45+side],base.y,s*(expressive&&acting?-.125+.08*gesture:curl*.34-.524*rest-.146*extension));
   }
 }

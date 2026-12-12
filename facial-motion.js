@@ -48,7 +48,7 @@ export function facePerformance(p,time,offset){
   const speech=Math.min(1,Math.max(0,level));
   const emphasis=Number.isFinite(p.emphasis)?clamp(p.emphasis,1):
     attention?Math.max(0,Math.sin(t*3.56+.43*Math.sin(1.7*t)))**3:0;
-  const brow=.00053*Math.sin(t*2.35)+emphasis*(speaking?.0042:.0031)+
+  const brow=.0034*(p.acting?.brow||0)+.00053*Math.sin(t*2.35)+emphasis*(speaking?.0042:.0031)+
     .001*speech+.0007*(p.pose==='wave')-.00093*blink-(driving?.00067:0);
   const tilt=(attention?.025:.009)*Math.sin(2.26*t-.5);
   return {yaw,pitch,brow,tilt,speech,blink};

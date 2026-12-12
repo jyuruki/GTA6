@@ -51,9 +51,9 @@ and uploads the first 16 for rigid silhouettes and distant crowds.
 
 Blender's armature modifier uses **Preserve Volume**. The same two-bone
 dual quaternion blend runs in both game renderers. The WebGL shader
-stores a pair of joint indices and a weight in the existing signed short
-material field, and uses the last row of each affine matrix for a relative
-rotation. The regular transformation matrices stay available for walking,
+uses the signed short material field for a joint, a surface group and
+a seven-bit weight. The palette determines the parent joint. The last row
+of each affine matrix stores a relative rotation. The regular transformation matrices stay available for walking,
 hand contact, and vehicle seats. Far meshes still use rigid joints.
 
 The facial controls use the same armature. [groom.py](groom.py) fits the
@@ -69,14 +69,46 @@ includes rounding of exported coordinates. The last uses Playwright and
 Chromium with WebGL 2 transform feedback to inspect the WebGL 1 calculation.
 
 ```sh
-for model in cast residents company drivers
+for model in cast residents company drivers keys
 do
     blender -b "art/Bayline-$model.blend" -t 4 --python-exit-code 1 -P scripts/blender/verify_motion.py || exit 1
 done
-node --test tests/skin-weights.mjs tests/hand-motion.mjs tests/facial-motion.mjs tests/voice-motion.mjs
+node --test tests/skin-weights.mjs tests/hand-motion.mjs tests/facial-motion.mjs tests/voice-motion.mjs tests/dialogue-performance.mjs
 python scripts/skin-check.py
 python scripts/skin-check.py --swiftshader
 ```
+
+### Spare Keys
+
+Open [the four-camera scene](../../art/Bayline-keys.blend) and press Play.
+The first 13 seconds are a separate edit of the exchange outside Palm Court.
+The Blender file contains the street, two armatures, moving vehicles, a
+stereo mix and camera markers at frames 1, 58, 142 and 205. Its lighting
+and lenses are for Cycles. The campaign uses the player's live world,
+vehicle and clothing, and remains skippable.
+
+[The performance sampler](spare_keys.mjs) reads the same story lines,
+recorded takes, timing curves, skeletons, walking motion and eye targets as
+the game. The Blender file has one key per frame at 24 fps. The rig check
+above evaluates both actors on every frame. In this test the animated
+positions are relative to each actor. The browser test uses transform
+feedback to check the surface group as well as positions and normals.
+
+Build with Blender 4.3, Node, FFmpeg, Liberation fonts, and a Python
+installation with NumPy and SciPy. Set `PYTHON` or `FILM_FONT` to override
+the defaults. To render the print use the Blender 4.3 `bpy` Python package
+with OpenImageDenoise. The last command encodes the rendered frames,
+sound and English captions using FFmpeg.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 3 --python-exit-code 1 -P scripts/blender/spare_keys.py
+python scripts/blender/picture/opening.py /tmp/bayline-opening --threads 3
+python scripts/blender/picture/opening.py /tmp/bayline-opening --encode
+```
+
+The renderer reuses complete frames after an interruption. Use a fresh
+directory after a change to the source file. To work on the mix alone,
+run `python scripts/music/spare_keys.py /tmp`.
 
 ## Road vehicles
 

@@ -1,3 +1,4 @@
+import {rigidTag} from './actor-light.js';
 import {animateFace} from './facial-motion.js';
 import {handFrames,animateHands} from './hand-motion.js';
 import {order,parents,jointIndex,skinPoint,skinChild} from './actor-skin.js';
@@ -21,6 +22,7 @@ const fearPoses=new Set(['cower','startled','panicRun']);
 function meshPose(p){
   if(p.pose==='drive'&&(p.rim||p.carrier))return p.rim?.road?'roadGrip':'driverGrip';
   if(p.cinemaProp&&p.pose==='watch')return 'talk';
+  if(p.acting&&p.pose==='talk'&&!p.cinemaProp)return 'idle';
   if(armedPoses.has(p.pose))return 'armed';
   if(fists.has(p.pose))return 'fists';
   if(fearPoses.has(p.pose)||actionPoses.has(p.pose))return 'idle';
@@ -213,7 +215,7 @@ export function actorGeometry(p,detail=true){
 // The software renderer, indoor scenes and WebGL use the same small palette of
 // joint transforms. Fitted fabrics can follow two adjacent joints while
 // shoes and insert props stay rigidly attached to their own sockets.
-export const actorMaterial=bone=>-1-jointIndex[bone];
+export const actorMaterial=(bone,finish=0)=>rigidTag(jointIndex[bone],finish);
 const motions=new WeakMap();
 const clamp=n=>Math.max(0,Math.min(1,n));
 function ramp(t,a,b){const u=clamp((t-a)/(b-a));return u*u*(3-2*u)}
@@ -318,8 +320,9 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const twist=steps?(.087+.057*steps.jog)*steps.twist:.032*gait*(braced?.18:1)*beat;
   const shift=steps?steps.weight:.019*gait*Math.cos(phase);
   const rise=steps?steps.rise:-.017*gait*(1+Math.cos(phase*2));
-  const accent=pose==='talk'?Math.max(0,Math.sin(phase*1.27))**3:0;
-  const listening=pose==='watch'?Math.max(0,Math.sin(time*2.6+offset))**4:0;
+  const acting=p.acting;
+  const accent=pose==='talk'&&!acting?Math.max(0,Math.sin(phase*1.27))**3:0;
+  const listening=pose==='watch'&&!acting?Math.max(0,Math.sin(time*2.6+offset))**4:0;
   const step=dance*Math.sin(phase*1.45);
   const counter=steps?-twist*(1.72+.19*steps.jog):-.075*gait*(braced?.18:1)*beat;
   // Fold the thigh and shin equally so the shoes stay under the hips
@@ -336,11 +339,11 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const rootPitch=-leanIn+fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,twist+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
     shift+.016*settle+.063*step,-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight+rise+.003*relaxed*breath+impact,0);
-  joint(m,33,0,j[33],-tip+.008*breath-.041*accent+seatLean*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
+  joint(m,33,0,j[33],-tip-(acting?.lean||0)+.008*breath-.041*accent+seatLean*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
   const focus=p.eyeContact;
   const gaze=focus ? .7*focus.yaw+.052*glance : (pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
-  joint(m,32,33,j[32],(focus?.pitch||0)*.78+.62*lean+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
-    .25*seatTurn+(steps?-.69*(twist+counter):0)+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall+.012*settle);
+  joint(m,32,33,j[32],(acting?.nod||0)+(focus?.pitch||0)*.78+.62*lean+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'&&!acting||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
+    .25*seatTurn+(steps?-.69*(twist+counter):0)+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),(acting?.tilt||0)+.023*glance-.07*fall+.012*settle);
   for(let side=0;side<2;side++){
     const sign=side===0?-1:1,cycle=phase+side*Math.PI;
     const lateral=aiming?Math.sin(p.strideAngle||0):0;
@@ -385,7 +388,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       elbow=crawl?.17+1.04*recovery+.33*Math.max(0,Math.sin(cycle-.37)):.47+.45*Math.sin(cycle+.41);
       spread=sign*(crawl?.18+.64*recovery:.63+.19*Math.sin(cycle));
     }
-    if(pose==='talk'){
+    if(pose==='talk'&&!acting){
       upper+=side?.12*beat+.15*accent:-.06*beat;
       elbow+=side?.16*(1+Math.sin(time*1.95))-.19*accent:.13*accent;
       spread+=side?.18*accent:-.07*accent;
@@ -419,6 +422,14 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       elbow-=.32*handle;
     }
     let inward=0;
+    const mark=acting?.arms[side];
+    if(mark){
+      const weight=mark.power*(1-.48*gait);
+      upper+=mark.reach*weight;
+      spread+=sign*mark.spread*weight;
+      elbow+=mark.bend*weight;
+      inward=-sign*mark.cross*weight;
+    }
     if(melee||guard||hit){
       upper+=side?.72:.82;elbow+=side?1.42:1.27;spread+=sign*(.15+.26*flinch);
       if(side){upper+=.92*jab-.46*windup;elbow-=1.31*jab+.12*windup;inward=-.30*jab}

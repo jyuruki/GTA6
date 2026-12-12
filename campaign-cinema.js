@@ -1,6 +1,6 @@
 // All shot positions, including the remote end of a phone call, are locations
 // in the running world. The director only edits the frame passed to the renderer.
-import {eyeContact} from './facial-motion.js';
+import {eyeContact,eyeHeight} from './facial-motion.js';
 import {stridePhase} from './locomotion.js';
 import {actorMovement,articulatePoint} from './actor-model.js';
 import {isExposureSet} from './exposure-scenery.js';
@@ -42,7 +42,12 @@ const blend=(a,b,t)=>({x:mix(a.x,b.x,t),z:mix(a.z,b.z,t)});
 
 export function lineDuration(scene,voiceDuration=0){
   const words=scene.text.trim().split(/\s+/).length;
-  return Math.max(3.3,Math.min(12,.85+words/2.55),Number(voiceDuration)||0)+(scene.index===1?.8:.35);
+  if(voiceDuration>0){
+    // Keep a reading floor for captions without a long dead beat after
+    // a quick exchange. Late audio starts extend this in the game loop.
+    return Math.max(2.8,Math.min(12,.55+words/3.55),voiceDuration+(scene.index===1?.63:.42));
+  }
+  return Math.max(3.3,Math.min(12,.85+words/2.55))+(scene.index===1?.8:.35);
 }
 
 function actorsInShot(names){
@@ -186,16 +191,31 @@ export function createCampaignCinema(world,clip){
     }else{
       // Camera and reverse both stay on this side of the line of action.
       // A little of the listener's shoulder locates the answer in the scene.
-      const group=first&&scene.count>1&&others.length>0&&beat==='intro'&&!phone;
+      const group=first&&scene.count>1&&others.length>0&&beat==='intro'&&!phone&&elapsed<2.45;
       const sign=(speaker.x-set.origin.x)*-set.nz+(speaker.z-set.origin.z)*set.nx>0?1:-1;
-      focus=group?blend(speaker,listener,.38):blend(speaker,listener||speaker,.045);
-      const reach=(group?(portrait?4.30:2.85):1.83)-.11*dolly;
-      eye={x:focus.x+set.nx*reach+set.nz*sign*.87,z:focus.z+set.nz*reach-set.nx*sign*.87};
-      height=group?1.55:1.66;aimHeight=group?1.22:1.49;fov=group?48:42;
+      if(group){
+        focus=blend(speaker,listener,.46);
+        const reach=(portrait?4.30:2.85)-.11*dolly;
+        eye={x:focus.x+set.nx*reach+set.nz*sign*.71,z:focus.z+set.nz*reach-set.nx*sign*.71};
+        height=1.51;aimHeight=1.26;fov=portrait?52:42;
+      }else{
+        const shoulder=listener&&others.length===1&&!phone&&!set.room;
+        focus=blend(speaker,listener||speaker,portrait?.037:shoulder?.133:.067);
+        const reach=(shoulder?1.09:1.47)-.085*dolly;
+        const across=sign*(shoulder?1.69:.947);
+        eye={x:focus.x+set.nx*reach+set.nz*across,z:focus.z+set.nz*reach-set.nx*across};
+        const level=eyeHeight(speaker);
+        height=level+.028;aimHeight=level-(portrait?.157:.104);
+        fov=shoulder?(portrait?38:28):portrait?45:37;
+      }
     }
     const target={...focus,y:set.floor(focus)+aimHeight};
     const cam=clipEye(target,{...eye,y:set.floor(eye)+height},clip,world);
-    frame.cam={...cam,tx:target.x,ty:target.y,tz:target.z,fov};
+    // A wall can shorten the camera arm. Open the lens to preserve the
+    // visible height of the person after clipping in a narrow location.
+    const ratio=distance(eye,target)/Math.max(.1,distance(cam,target));
+    if(ratio>1.005&&!wide&&!insert)fov=Math.min(76,Math.atan(Math.tan(fov*Math.PI/360)*ratio)*360/Math.PI);
+    frame.cam={...cam,tx:target.x,ty:target.y,tz:target.z,fov,optics:fov<32};
     if(!wide){
       const dx=target.x-cam.x,dz=target.z-cam.z,len=Math.hypot(dx,dz)||1;
       // Keep a passing extra from covering a face or hand on the reverse.

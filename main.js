@@ -34,6 +34,7 @@ import {createGame} from './sim.js';
 import {createMaps,createAerial} from './maps.js';
 import {bindVenueMapControls} from './venue-map-controls.js';
 import {createSound} from './sound.js';
+import {directPerformance} from './dialogue-performance.js';
 import {voicedLine,companyVoice} from './dialogue-audio.js';
 import {stageValetScene,walkingDirection} from './hotel-presentation.js';
 import {coastalRegion} from './coastal-audio.js';
@@ -1626,12 +1627,14 @@ function drawFrame(now){
    }
    stageCorner(frame,game,world,sc,innerWidth/innerHeight);
    if(sc){
-     const voice=audio.voiceShape;
+     const voice=audio.voiceShape,timing=audio.voiceClock;
+     const duration=timing?.duration||sceneDuration||Math.max(3.3,(sc.text||'').length/14);
      frame.people=frame.people.map(p=>{
        const speaking=sc.neighbor?p.speaking:p.cinemaName===sc.speaker||p.lead===sc.speaker;
-       if(!p.lead&&!speaking)return p;
+       if(!p.lead&&!speaking&&!p.eyeContact)return p;
        const actor={...p};
        if(p.lead)actor.outfit=game.outfit(p.lead);
+       directPerformance(actor,sc,timing?.seconds??sceneClock,duration);
        if(speaking&&voice){
          actor.lips=voice.open;
          actor.lipRound=voice.round;

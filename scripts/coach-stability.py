@@ -1,4 +1,4 @@
-"""Check pixel stability inside a moving train, bus or road vehicle.
+"""Check pixel stability in vehicles and on moving character close-ups.
 
 Use Playwright and a local Chromium. Lock the camera to a lit surface,
 translate it with the vehicle, turn through a curve, and read the central
@@ -15,10 +15,11 @@ import shutil
 import threading
 from playwright.sync_api import sync_playwright
 
-CHECK = """async (road) => {
+CHECK = """async ([road,face]) => {
   const {createRenderer}=await import('/render.js'),{buildStateWorld}=await import('/state-world.js');
   const canvas=document.createElement('canvas');
-  const [width,height,x0,y0,w,h]=road?[736,414,260,0,330,166]:[460,260,45,40,370,180];
+  const [width,height,x0,y0,w,h]=face?[482,380,151,103,180,174]:
+    road?[736,414,260,0,330,166]:[460,260,45,40,370,180];
   canvas.style.cssText='width:'+width+'px;height:'+height+'px;';
   document.body.replaceChildren(canvas);
   const gl=canvas.getContext('webgl',{alpha:false,preserveDrawingBuffer:true,antialias:true});
@@ -27,14 +28,23 @@ CHECK = """async (road) => {
   const {driverCamera}=await import('/vehicle-cabin.js');
   const {motorCatalog}=await import('/motor-catalog.js');
   // Keep the road plane level so all chassis motion in the crop is known.
-  const r=createRenderer(canvas,road?stage=>({...buildStateWorld(stage),heightAt:()=>0}):buildStateWorld);
-  const cases=road?['Fiore','Mesa']:['rail','bus'];
+  const r=createRenderer(canvas,road||face?stage=>({...buildStateWorld(stage),heightAt:()=>0,walkHeightAt:()=>0}):buildStateWorld);
+  const cases=face?['Lucia','Jason']:road?['Fiore','Mesa']:['rail','bus'];
   const v={x:0,z:0,a:0,kind:'rail',y:54,open:0};
   const pixels=w*h;
   function shot(index,variant,kind){
     const x=7250.1275+6.569*index,z=5637.8981-index*4.311;
     Object.assign(v,{x,z,y:54+index*.026});
-    if(road){
+    if(face){
+      // A talking head, under two skies. A short lens distance keeps all
+      // the background out of the central crop. The fixed time is important
+      // because the brow and the head keep moving even with the jaw at rest.
+      const y=v.y;
+      Object.assign(v,{a:0,lead:kind,pose:'talk',lips:.76,lipRound:.44,emphasis:.71,
+        eyeContact:{yaw:.016,pitch:0,distance:1.18}});
+      const cam={x,y:y+1.634,z:z-.524,tx:x,ty:y+1.634,tz:z,optics:true,fov:23};
+      r.draw({cam,day:variant?.735:.21,weather:{cloud:1},time:1.994,people:[v],cars:[]});
+    }else if(road){
       const model=motorCatalog.find(m=>m.shell===kind);
       Object.assign(v,{a:.781,fuel:.59,speed:28,occupied:true,crewLead:'Lucia',color:'#278184',
         style:model.style,model:model.name,roll:variant?.027:0,bodyPitch:variant?.031:0});
@@ -71,7 +81,7 @@ CHECK = """async (road) => {
         sum+=d;peak=Math.max(peak,d);samples++;
       }
     }
-    const surface=road?(variant?'tilted':'level'):(variant?'ceiling':'floor');
+    const surface=face?(variant?'dusk':'night'):road?(variant?'tilted':'level'):(variant?'ceiling':'floor');
     results.push({kind,surface,peak,above,samples,mean:sum/samples});
   }
   return results;
@@ -86,7 +96,9 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--swiftshader", action="store_true", help="Use software Vulkan even with DISPLAY")
-    cli.add_argument("--dashboard", action="store_true", help="Track the wheel, hands and gauges on two chassis")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--portraits", action="store_true", help="Move both lead portraits and a fixed lens across the map")
+    mode.add_argument("--dashboard", action="store_true", help="Track the wheel, hands and gauges on two chassis")
     args = cli.parse_args()
     desktop = bool(os.getenv("DISPLAY")) and not args.swiftshader
     root = pathlib.Path(__file__).resolve().parents[1]
@@ -99,11 +111,11 @@ def main():
                 browser = pw.chromium.launch(executable_path=shutil.which("chromium"), headless=not desktop, args=options)
                 page = browser.new_page(viewport={"width": 744, "height": 422})
                 page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
-                results = page.evaluate(CHECK, args.dashboard)
+                results = page.evaluate(CHECK, [args.dashboard, args.portraits])
                 browser.close()
                 print(json.dumps(results, indent=2))
                 if any(result["peak"] > 1 for result in results):
-                    raise SystemExit("Interior colour drift exceeded one code value")
+                    raise SystemExit("Surface colour drift exceeded one code value")
         finally:
             server.shutdown()
 

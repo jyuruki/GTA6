@@ -88,13 +88,14 @@ export function fitBlend(a,b){
 // material in the ordinary actor range for the fragment lighting pass.
 export const skinShader=`
     float code=-aMat-16.;
-    float pair=floor(code/128.);
+    float pair=floor(code/128.)-32.;
     float t=fract(code/128.);
-    float parent=mod(pair,16.),child=floor(pair/16.);
-    if(pair>=240.){
-      child=parent+16.;
-      parent+=parent<2.?11.:parent<6.?14.:10.;
-    }
+    float child=mod(pair,32.);
+    // The parent is fixed by the palette. Recover it here so all corners
+    // can carry a material even when a bend spans two different fabrics.
+    float parent=child<5.?0.:child<7.?child-2.:child<11.?1.:
+      child<13.?child-2.:child<16.?2.:child<18.?child-5.:
+      child<22.?child-2.:child-6.;
     mat4 A=uJoint[int(parent)],B=uJoint[int(child)];
     vec4 q=vec4(B[0].w,B[1].w,B[2].w,B[3].w);
     float s=t*(1.-t),d=1./(1.+2.*s*(q.w-1.));
@@ -104,5 +105,5 @@ export const skinShader=`
     p=base+k*offset+r*cross(q.xyz,offset);
     base=mat3(A)*n;offset=mat3(B)*n-base;
     n=base+k*offset+r*cross(q.xyz,offset);
-    material=-1.-mix(parent,child,t);
+    material=-27.-floor(pair/32.);
 `;

@@ -1,3 +1,4 @@
+import {actorFinish} from './actor-light.js';
 import {skinTag,fitBlend,parents,jointIndex} from './actor-skin.js';
 import company from './studio-company.js';
 import residents from './studio-residents.js';
@@ -114,13 +115,13 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
           if(part.occlusion)occlusion[id]=part.occlusion[i];
           return id;
         });
-        for(const {slot,ids} of part.faces)faces.push({ids:ids.map(i=>slots[i]),color:colors[slot]||slot,bone});
+        for(const {slot,ids} of part.faces)faces.push({ids:ids.map(i=>slots[i]),color:colors[slot]||slot,bone,finish:actorFinish(slot)});
         continue;
       }
       const start=vertices.length,transform=change[bone];
       if(part.occlusion)for(let i=0;i<part.vertices.length;i++)occlusion[start+i]=part.occlusion[i];
       for(const v of part.vertices)vertices.push([...transform(fit?fit(v):v),bone]);
-      for(const {slot,ids} of part.faces)faces.push({ids:ids.map(i=>start+i),color:colors[slot]||slot,bone});
+      for(const {slot,ids} of part.faces)faces.push({ids:ids.map(i=>start+i),color:colors[slot]||slot,bone,finish:actorFinish(slot)});
     }
   }
   const suffix=detail==='mid'?'Md':detail?'':'Lo';
