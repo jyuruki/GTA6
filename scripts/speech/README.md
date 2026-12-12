@@ -64,7 +64,7 @@ node --test tests/corner-encounters.mjs
 
 ## Company recordings
 
-The recurring cast uses one audio bank per performer. [The script plan](company.mjs) collects all story subtitles, alternate choices and meetings, as well as the two possible lead performances of each shared waterfront job. The game resolves a take by the exact combination of speaker and subtitle. `Keys FM` and the desk scenes share that lookup.
+The recurring cast uses one audio bank per performer. The 22-episode build includes 200 performances in 19 banks, including the two versions of *Next Thursday*. The music and field recordings in *Room Tone* come from [the score generator](../music/supper.py). [The script plan](company.mjs) collects all story subtitles, alternate choices and meetings, as well as the two possible lead performances of each shared waterfront job. The game resolves a take by the exact combination of speaker and subtitle. `Keys FM` and the desk scenes share that lookup.
 
 ```bash
 python scripts/speech/render.py scripts/speech/company.mjs company-takes.js \

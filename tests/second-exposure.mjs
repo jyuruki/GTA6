@@ -28,7 +28,7 @@ for(const regional of [false,true])test((regional?'state':'city')+' plays every 
     store.set(key,JSON.stringify({v:3,...w.spawn,crew:'Lucia',style:'sport',health:100,cash:100,story:base,firstEdition:choices.edition}));
     let g=createGame(w);g.resume();
     function reload(){g.save();g.destroy();g=createGame(w);g.resume()}
-    for(const ep of all.slice(base)){
+    for(const ep of all.slice(base,base+6)){
       const contact=g.storyContact;assert.equal(contact.title,ep.title);out(g);walk(g,contact);
       assert.equal(g.missionActive,false);assert.equal(g.canMeetStory,true);g.act('interact');assert.equal(g.scene.title,ep.title);
       g.act('next');reload();assert.equal(g.scene.index,2);g.act('skip');
@@ -94,6 +94,6 @@ for(const regional of [false,true])test((regional?'state':'city')+' plays every 
       if(ep.key==='floatingpalace'){assert.equal(g.items.find(isExposureSet).frame,4,'finished exhibit stays open in free play')}
       t.diagnostic(ep.title+' ('+(alternate?'B':'A')+'), '+(routeMeters/1000).toFixed(1)+' km on connected roads');
     }
-    assert.equal(g.storyContact,null);assert.equal(g.completed,base+6);g.reset();assert.equal(store.get(key),undefined);g.destroy();
+    assert.equal(g.storyContact.title,'Paper Transfer');assert.equal(g.completed,base+6);g.reset();assert.equal(store.get(key),undefined);g.destroy();
   }
 });

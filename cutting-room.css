@@ -1,0 +1,105 @@
+/* A pocket contact sheet with the same four cuts as Mae's projection. */
+#cuttingRoom{
+  position:absolute;inset:0;z-index:80;color:#fff2d7;display:grid;
+  place-items:center;isolation:isolate;overflow:auto;overscroll-behavior:contain;
+  padding:max(14px,env(safe-area-inset-top)) max(15px,env(safe-area-inset-right))
+          max(14px,env(safe-area-inset-bottom)) max(15px,env(safe-area-inset-left));
+  background:radial-gradient(100% 150% at 84% 4%,#365a59b5 0%,transparent 63%),#0d1821ea;
+  touch-action:pan-y
+}
+#cuttingRoom[hidden],#cuttingRoom [hidden]{display:none!important}
+.cutPanel{box-sizing:border-box;width:min(795px,100%);margin:auto;min-width:0;display:grid;gap:clamp(12px,2.03vh,24px);
+  padding:clamp(16px,3.7vw,32px);border:1px solid #ffe9c331;border-radius:17px;
+  background:linear-gradient(151deg,#253837,#142728 58%,#15252a);
+  box-shadow:0 22px 68px #0006}
+.cutPanel h2,.cutPanel h3,.cutPanel p,.cutPanel dl,.cutPanel dd{margin:0;overflow-wrap:break-word}
+.cutPanel h2,.cutPanel h3{font:italic bold clamp(27px,5.3vw,46px)/1.04 Georgia,serif;letter-spacing:-.035em;color:#fff1cc}
+.cutPanel h3{font-size:clamp(23px,4vw,31px)}
+.cutHead,.cutButtons,.printButtons{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.cutHead{justify-content:space-between;align-items:start;flex-wrap:nowrap}
+.cutOverline{font:800 clamp(10px,1.75vw,12px)/1.42 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase;color:#f9a894}
+.cutHead h2{margin-top:6px}
+.cutBody,.cutNote,.cutCast{font-size:clamp(13px,2vw,16px);line-height:1.4;color:#e0e7d9}
+.cutNote{background:#fff3d313;color:#ffe2a8;border-left:3px solid #eaa56b;padding:10px 15px;border-radius:2px 8px 8px 2px}
+.cutButtons{justify-content:flex-start}
+#cuttingRoom button{border:1px solid #fff2ce33;line-height:1.25;font-weight:720;border-radius:8px;
+  background:#ffeed81c;min-height:44px;padding:9px 17px;color:#fff5de;cursor:pointer;
+  text-align:center;touch-action:manipulation;font-size:14px}
+#cuttingRoom button.primary{background:#f7a991;color:#1d2524;border-color:#ffc8ab}
+#cuttingRoom button:is(:active,[aria-pressed=true]){background:#fcd594;color:#142728;border-color:#ffeca3}
+#cuttingRoom button:disabled{opacity:.42;cursor:default}
+#cuttingRoom button:focus-visible,#cuttingRoom button.padFocus{outline:3px solid var(--aqua);outline-offset:3px}
+#cuttingRoom button.cutBack{padding:8px 12px;min-height:38px;background:#0002;color:#f5e6c8}
+.cutRecipe,.cutClosing{display:grid;grid-template-columns:1fr 1.24fr;gap:clamp(13px,3.8vw,32px);align-items:center}
+.cutDish{display:grid;place-items:center;align-self:stretch;border-radius:13px;min-height:150px;
+  background:radial-gradient(ellipse at 50% 48%,#57756b 6%,#314743 75%),#253736}
+.cutDish canvas.foodImage{display:block;width:min(100%,336px);height:auto;filter:drop-shadow(2px 12px 12px #0006)}
+.cutInstructions,.cutBill{display:grid;gap:15px}
+.cutGauge{margin:3px 7px;position:relative;height:21px;background:#142126;border:1px solid #91b9a67f;border-radius:6px}
+.cutBand,.cutNeedle{position:absolute;top:0;bottom:0;background:#efb656}
+.cutNeedle{width:5px;top:-6px;bottom:-6px;transform:translateX(-50%);border-radius:6px;background:#fffcef;box-shadow:0 0 0 2px #142226}
+.cutStep{font-size:14px;color:#92e4c8}
+.cutRating{font-size:29px;color:#fbc673;letter-spacing:.13em}
+.cutRolls,.cutStrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#cuttingRoom button.cutRoll{padding:6px 6px 10px;display:grid;gap:7px;position:relative;grid-template-rows:auto 1fr;align-items:center}
+.cutFrame{position:relative;padding:9px 0;background:linear-gradient(#142324,#142324) padding-box;border-radius:3px;overflow:hidden}
+.cutFrame:before,.cutFrame:after{content:'';position:absolute;left:4%;right:4%;top:2px;height:4px;
+  background:repeating-linear-gradient(to right,#dbc78e 0 6px,transparent 6px 12px)}
+.cutFrame:after{top:auto;bottom:2px}
+.cutFrame img,.cutBill img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.cutBill img{border-radius:10px}
+.cutCode,.cutSlot small{min-width:23px;display:grid;place-items:center;background:#172333;color:#ffe3a5;
+  font:800 13px/1 ui-monospace,monospace;border-radius:4px;padding:5px}
+.cutCode{position:absolute;left:10px;top:19px}
+[aria-pressed=true] .cutCode{color:#172333;background:#fdd595}
+.cutMark{position:absolute;right:12%;top:25%;width:7px;height:7px;border-radius:50%;background:white;box-shadow:10px 0 0 0 white}
+.cutName{font-size:clamp(12px,1.65vw,15px)}
+.cutSlot{font-size:13px;display:flex;align-items:center;gap:8px;padding:5px 7px;background:#0a161b66;min-height:40px;border-radius:5px}
+.cutSlot small{background:transparent;border:1px dashed #fdd49677}
+.cutCast{font-size:clamp(12px,2.2vw,15px)}
+.cutCast dt{color:#f5b78f;font-weight:780}
+.cutCast dt:not(:first-of-type){margin-top:10px}
+.cutCast dd{color:#f4ecdb}
+#cuttingRoom[data-view=picture]{padding:0;grid-template-rows:minmax(0,1fr) auto;background:#080d11;overflow:hidden}
+.printTheater{width:100%;height:100%;min-height:0;min-width:0;position:relative}
+.firstPrint{width:100%;height:100%;object-fit:contain;margin:auto;display:block;background:#080d11}
+.printLoading{position:absolute;top:6%;left:5%;padding:7px 12px;color:#fff2dd;font-size:13px;
+  border-radius:5px;background:#080d11d9;font-weight:650}
+.printCaptions{position:absolute;bottom:4.6%;left:50%;transform:translateX(-50%);width:fit-content;
+  max-width:min(92%,660px);background:#070b11db;padding:7px 14px;
+  border-radius:5px;text-align:center;font-size:clamp(13px,1.8vw,20px);font-weight:650;line-height:1.4;margin:0}
+.printTransport{width:min(840px,100%);padding:7px max(10px,env(safe-area-inset-right)) max(13px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));box-sizing:border-box}
+.printStatus{display:flex;align-items:center;gap:14px;margin-bottom:10px;font:600 12px/1 ui-monospace,monospace;color:#f0e8d6}
+.printStatus progress{height:6px;flex:1;width:auto;min-width:0;accent-color:#f8a684}
+.printButtons .exit{margin-left:auto}
+@media(max-width:560px){
+  .cutRecipe,.cutClosing{grid-template-columns:1fr}
+  .cutDish{min-height:0;background:transparent}
+  .cutDish canvas.foodImage{max-width:205px;max-height:25vh;object-fit:contain}
+  .cutRolls,.cutStrip{grid-template-columns:1fr 1fr;gap:6px}
+  .cutSlot{min-height:31px}.cutHead h2{font-size:26px}
+  .cutPanel{padding:14px;gap:12px}.cutInstructions,.cutBill{gap:9px}
+  .cutBill img{max-height:18vh;object-position:50% 28%}
+  .printButtons{justify-content:center;gap:6px}
+  #cuttingRoom .printButtons button{padding:7px 10px;font-size:13px}
+  .printButtons .exit{margin-left:0}
+  #cuttingRoom .cutButtons button{padding:8px 12px}
+  .cutName{font-size:12px}.cutNote{padding:6px 10px}
+}
+@media(orientation:landscape) and (max-height:530px){
+  #cuttingRoom{padding-top:max(7px,env(safe-area-inset-top));padding-bottom:max(7px,env(safe-area-inset-bottom))}
+  .cutPanel{padding:9px 16px;gap:6px}
+  .cutHead h2,.cutPanel h3{font-size:23px;margin:0}
+  .cutBody,.cutNote,.cutStep,.cutCast{font-size:12px;line-height:1.25}
+  .cutInstructions,.cutBill{gap:8px}
+  .cutNote{padding:4px 8px}.cutOverline{font-size:10px}
+  .cutDish canvas.foodImage{max-width:235px}
+  .cutSlot{min-height:29px;padding:2px 4px;font-size:11px;gap:5px}
+  .cutFrame img{max-height:18vh}
+  .cutRolls,.cutStrip{gap:6px}
+  #cuttingRoom button.cutRoll{padding:3px 3px 5px;gap:3px}
+  .cutCast dt:not(:first-of-type){margin-top:6px}
+  #cuttingRoom button{padding:7px 12px;min-height:38px;font-size:13px}
+  .printTransport{padding-top:4px;padding-bottom:max(7px,env(safe-area-inset-bottom))}
+  .printStatus{margin-bottom:6px}
+}

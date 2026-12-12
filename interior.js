@@ -1,6 +1,6 @@
 import {marketProp} from './market-art.js';
 import {doorCorners,doorDepth,frontDoorWall} from './room-street.js';
-import {legacyPlacement,roomReach,storyRoomMarks} from './legacy-sites.js';
+import {legacyPlacement,roomReach,storyRoomMarks,kitchenStation} from './legacy-sites.js';
 import {routeToNode,openFloor} from './venue-routes.js';
 import {roomActor} from './room-actor.js';
 import {buildHotelLobby} from './hotel-lobby.js';
@@ -250,7 +250,7 @@ function apartmentScene(live){
   B(1.83,1.65,5.37,1.22,.80,.06,'#806b55');B(1.83,1.65,5.32,1.08,.66,.025,'#d5bd90');
   for(let j=0;j<3;j++)B(1.52+j*.31,1.65,5.29,.23,.44,.016,['#9cbcb0','#d8a275','#bcaac2'][j]);
   node(storyRoomMarks.apartment.x,storyRoomMarks.apartment.z,1.65,'goal','Pick up keys');node(-1.33,3.73,1.25,'music','Play a record');
-  node(2.55,3.22,1.20,'sleep','Sleep six hours');node(4.88,.80,1.30,'meal','Use kitchen');
+  node(2.55,3.22,1.20,'sleep','Sleep six hours');node(kitchenStation.x,kitchenStation.z,1.30,'meal','Use kitchen');
   node(1.83,4.55,1.65,'outing','Plan a day out');
   return {...g,club:false,spawn:{x:.09,z:4.7,a:.18},bounds:[-6.57,6.57,-7.72,5.20],panorama:scenery(),animate(t){for(const spin of blades)spin(t)}};
 }
@@ -422,12 +422,17 @@ export function enterInterior(kind,onClose,options={}){
   let closed=false,departing=null,chatting=false,reply='',song=0,tone=null,mute=false,saveIn=8;
   try{mute=localStorage.getItem('ld-muted')==='1'}catch{}
   const storyRoom=club||kind==='apartment',meeting=()=>storyRoom&&options.storyMeeting();
-  const objective=()=>hotel?'Meet Inez at the front desk':marina?'Find Nora at the counter':club?'Meet Sol':'Collect the keys';
+  const objective=()=>hotel?'Meet Inez at the front desk':marina?'Find Nora at the counter':club?'Meet Sol':options.roomTask?.()||'Collect the keys';
   const headingOut=()=>storyRoom&&!meeting()&&options.onMission();
+  const stove=kind==='apartment'&&scene.nodes.find(n=>n.kind==='meal');
+  const cooking=()=>stove&&meeting()&&options.cookingAtHome?.();
+  const isTask=n=>!!n&&(n===goal&&meeting()||n===stove&&cooking());
+  const marker=()=>headingOut()?entry:cooking()?stove:goal;
   function action(){
     if(departing)return '';
     if(reply)return reply;
     const node=nearest(scene,p);
+    if(isTask(node)&&options.roomTask?.())return options.roomTask();
     if(node?.kind==='goal'&&storyRoom&&!meeting()){
       if(headingOut())return 'Walk to the front door';
       return club?'Talk to Sol':options.canRest()?'Rest at home':'Check the key tray';
@@ -491,12 +496,12 @@ export function enterInterior(kind,onClose,options={}){
       if(!onJob)options.speak?.('Nora',words);
       return;
     }
+    if(isTask(n)){sync();options.completeMeeting();return}
     if(kind==='apartment'&&['sleep','meal','outing'].includes(n?.kind)){
       if(!options.canRest()){announce('Finish your current job before settling in at home.');return}
       if(n.kind==='outing')options.activities?.();else options.homeAction?.(n.kind);return;
     }
     if(n?.kind==='goal'){
-      if(meeting()){sync();options.completeMeeting();return}
       if(headingOut()){close(false);return}
       if(club)announce('Sol · Enjoy the music.');
       else if(options.canRest())options.rest();
@@ -532,7 +537,13 @@ export function enterInterior(kind,onClose,options={}){
   save();window.addEventListener('pagehide',save);
   return {update,interact,interrupt,walkOutside:()=>close(false),detach(persist=true){if(persist)save();finishClose(false,true)},
     get action(){return action()},
-    get marker(){return headingOut()?entry:goal},
+    get marker(){return marker()},
+    get guide(){
+      if(storyRoom&&!meeting()&&!headingOut())return '';
+      if(isTask(nearest(scene,p)))return '';
+      const m=marker(),meters=Math.round(Math.hypot(m.x-p.x,m.z-p.z));
+      return meters>1?(m===entry?'Front door':m===stove?'Stove':'At the marker')+' · '+meters+' m':'';
+    },
     get description(){return departing?'Walking to the street entrance':headingOut()?'Return to the street when you’re ready.':storyRoom&&!meeting()?(club?'Jack of Hearts · Dance floor':'Bayside Apartment'):objective()},
     get alternate(){return marina&&options.canFish&&!departing&&!chatting&&nearest(scene,p)?.kind==='goal'?'Meet Cal · Gone Fishing':''},
     useAlternate(){close('goneFishing')}};

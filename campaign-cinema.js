@@ -1,6 +1,7 @@
 // All shot positions, including the remote end of a phone call, are locations
 // in the running world. The director only edits the frame passed to the renderer.
 import {actorMovement,articulatePoint} from './actor-model.js';
+import {isExposureSet} from './exposure-scenery.js';
 import {openFloor} from './venue-routes.js';
 import {storyContactActor} from './story-contacts.js';
 
@@ -22,7 +23,14 @@ const actions={
   'The Last Picture Show':{intro:'reel',meeting:'reel',outro:'reel'},
   'Carbon Copy':{intro:'paper',outro:'letter'},
   'The Floating Palace':{intro:'paper',meeting:'letter',outro:'letter'},
-  'Return Address':{intro:'letter',outro:'letter'}
+  'Return Address':{intro:'letter',outro:'letter'},
+  'Paper Transfer':{intro:'ticket',meeting:'ticket',outro:'tin'},
+  'One Pot':{intro:'paper',meeting:'bowl',outro:'reel'},
+  'The Work Print':{intro:'reel',meeting:'print',outro:'reel'},
+  'Room Tone':{intro:'recorder',meeting:'recorder',outro:'tape'},
+  'House Call':{intro:'key',outro:'ticket'},
+  'The Seventeenth Chair':{intro:'ticket',meeting:'reel'},
+  'Next Thursday':{intro:'recorder',meeting:'ticket',outro:'key'}
 };
 const facing=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -152,7 +160,7 @@ export function createCampaignCinema(world,clip){
     if(set.car)frame.cars=frame.cars.map(c=>c===set.car?{...c,driver:null,occupied:false,
       inactiveLead:null,waitingDriver:false,boarding:null}:c);
     frame.target=null;
-    frame.items=(frame.items||[]).filter(item=>item.type==='gala-screen'||item.type==='palace-windows');
+    frame.items=(frame.items||[]).filter(isExposureSet);
     const first=scene.index===1;
     const wide=first&&!set.room&&!caller&&elapsed<(beat==='intro'?1.52:1.05);
     const insert=holder&&first&&!wide&&elapsed<(set.room?1.45:2.85);

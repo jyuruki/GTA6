@@ -1,3 +1,4 @@
+import {createFieldMonitor} from './field-audio.js';
 import {createAudioClipCache} from './audio-clip-cache.js';
 import {createDoorFoley} from './vehicle-foley.js';
 import {venueAmbience} from './venue-ambience.js';
@@ -5,11 +6,11 @@ import {createWeatherAudio} from './weather-audio.js';
 import {playCoast} from './coastal-audio.js';
 const stations=['Radio off','Keys FM','Vice Pulse','Gulf Nights'];
 export function createSound(){
- let speechDecoder=null;
+ let speechDecoder=null,field=null;
  function decode(name,bytes){
    // Decode 24 kHz voice banks at their native rate. Decoding the full
    // reel at 48 kHz would double memory and evict clips mid-conversation.
-   if(/^(street-|neighbor-|reply-|corner-)/.test(name)&&ac.sampleRate>24000){
+   if(/^(street-|neighbor-|reply-|corner-|company-)/.test(name)&&ac.sampleRate>24000){
      try{
        const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
        if(Offline){
@@ -67,6 +68,7 @@ export function createSound(){
   if(!ac){ac=new Audio();master=ac.createGain();master.gain.value=mute?0:.42;master.connect(ac.destination);
    dialogueBus=ac.createDynamicsCompressor();dialogueBus.threshold.value=-20;dialogueBus.knee.value=14;dialogueBus.ratio.value=2.4;dialogueBus.attack.value=.008;dialogueBus.release.value=.18;dialogueBus.connect(master);
    blastBus=ac.createDynamicsCompressor();blastBus.threshold.value=-12;blastBus.knee.value=8;blastBus.ratio.value=6;blastBus.attack.value=.003;blastBus.release.value=.25;blastBus.connect(master);
+   field=createFieldMonitor(ac,dialogueBus,voices);
    weatherAudio=createWeatherAudio(ac,master);doorFoley=createDoorFoley(ac,master);
    engine=ac.createOscillator();engine.type='sawtooth';const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=192;bass=ac.createGain();bass.gain.value=.0001;engine.connect(filter);filter.connect(bass);bass.connect(master);engine.start();
    siren=ac.createOscillator();siren.type='triangle';sirenVolume=ac.createGain();sirenVolume.gain.value=.0001;siren.connect(sirenVolume);sirenVolume.connect(master);siren.start();
@@ -180,9 +182,10 @@ export function createSound(){
    else{const base=/eagle|osprey/i.test(caller.name)?1880:2380;tone(base,t,.085,gain);tone(base*1.24,t+.08,.07,gain*.82);tone(base*1.08,t+.23,.12,gain*.86);}
  }
  const notes=[[0,4,7,11,9,7,4,2,0,7,12,14,11,7,4,2],[0,0,7,3,0,10,7,5,0,3,7,12,10,7,3,5],[0,7,10,14,12,10,7,3,5,12,15,19,15,12,10,7]];
- return {unlock,effect,speak,stopVoice,get voiceLevel(){return mouthLevel()},wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
+ return {unlock,effect,speak,stopVoice,get voiceLevel(){return mouthLevel()},wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause();field?.stop()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
  cycle(){unlock();radio=(radio+1)%4;step=0;next=0;try{localStorage.setItem('ld-radio',radio)}catch{}},horn(){unlock();if(!ac)return;tone(255,ac.currentTime,.22,.13,'sawtooth');tone(321,ac.currentTime,.25,.085,'triangle')},
  update(game,throttle,region){if(!ac||ac.state!=='running')return;const now=ac.currentTime,driving=!!game.vehicle&&game.status==='play'&&!document.hidden,flight=!!game.airline?.active&&game.status==='play'&&!document.hidden;
+ field.update(!mute&&!document.hidden&&game.status==='play'?game.recording:null);
  const s=Math.abs(game.player.speed)||0,air=game.vehicle?.style==='seaplane',boat=game.vehicle?.style==='boat';
  if(!mute&&!document.hidden&&(game.status==='play'||game.status==='scene')){
    weatherAudio.update(game.weather,flight||!!game.vehicle&&!boat,driving&&!boat&&!air&&game.vehicle.style!=='plane'?s:0);

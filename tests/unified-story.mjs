@@ -51,7 +51,7 @@ test('one Leonida campaign opens inside its surveyed venues, unlocks free play, 
     assert.ok(parked,'the car is outside '+kind);board(parked);
   }
   game.start();assert.equal(game.scene.title,'Spare Keys');
-  assert.equal(game.availableEpisodes.length,15);assert.equal(game.fieldJobs.offers.length,3);
+  assert.equal(game.availableEpisodes.length,22);assert.equal(game.fieldJobs.offers.length,3);
   assert.equal(game.items.filter(p=>p.type==='film').length,8);
   assert.ok(game.serviceVehicle('#833445'));skip();
   indoor('club','meeting');indoor('apartment','outro');

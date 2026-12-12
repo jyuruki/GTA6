@@ -18,7 +18,7 @@ The new overhaul adds steadier two-handed weapon animations, larger zoo and Ocea
 
 ## Where to start
 
-Choose **Start campaign** to join Mara and Ellis at Ocean Beach. All fifteen story episodes take place on the same 124.93 km² map. In *Spare Keys*, drive to Jack of Hearts, walk inside to meet Sol, then pick up your apartment keys at Bayside. *Night Freight* starts with Rafe’s call. After its payout, you can keep driving, return to the apartment, take a side job or meet the next story contact. All campaign chapters and the time spent exploring between episodes use your campaign save.
+Choose **Start campaign** to join Mara and Ellis at Ocean Beach. All 22 story episodes take place on the same 124.93 km² map. In *Spare Keys*, drive to Jack of Hearts, walk inside to meet Sol, then pick up your apartment keys at Bayside. *Night Freight* starts with Rafe’s call. After its payout, you can keep driving, return to the apartment, take a side job or meet the next story contact. All campaign chapters and the time spent exploring between episodes use your campaign save.
 
 Choose **Free play** on the title or pause menu to start directly at Ocean Beach with side jobs, both characters and eight weapons. Free play saves its own position, wallet, vehicles and inventory. **Pause → Return to campaign** restores your campaign checkpoint. [Open Free play](https://jyuruki.github.io/GTA6/?mode=free)
 
@@ -50,9 +50,23 @@ Use **Map** to set a waypoint, **Journal → Story** to find your next contact, 
 | The Floating Palace | Move the exhibit before the water rises. Choose who will keep it, transport the painted windows and call the installation cues. |
 | Return Address | Consult the exhibit’s new custodian and deliver an unsent letter to the last supper stop. |
 
-At a cue board, start the sequence and press the action button when the displayed card matches the requested card. A missed card comes around again. During a feature episode, the map shows both crew or destination choices. Take the marked truck back to the road if you park it for an on-foot objective. The two feature episodes save at each stage. [See the gala projection cues](docs/second-exposure.webp) · [Campaign continuity and future chapters](docs/campaign-continuity.md)
+**Supper Service** starts at the Vice Beach bus stop after *Return Address*. A save at the old ending continues here. Bring the ticket to Birdie to find out why somebody carved a chair into the apartment key.
 
-The in-engine cutscenes have voiced dialogue, subtitles, camera cuts and close-ups of the objects the crew exchanges. **Next** advances one line. **Skip scene** returns control or continues into the next opening episode. The episode log records completed missions and the finale outcome. The two opening lines use newly rendered Eleven v4 stock voices, shipped as local audio. The remaining dialogue keeps its existing recordings, including Kokoro speech. [View a campaign scene](docs/story-campaign.webp)
+| Episode | What you do |
+| --- | --- |
+| Paper Transfer | Take Birdie’s free transfer to Bayside via North Point. Find Cleo and open the tin upstairs. |
+| One Pot | Collect donated provisions and make rice and beans at the kitchen island or stove. Time three steps or ask Cleo for help. |
+| The Work Print | Find Mae’s notes and place four rolls in order on Adrian’s editing bench. |
+| Room Tone | Record the ticket punch, an ensemble and the evening street. Listen for your takes in the picture. |
+| House Call | Choose a courtyard cinema or a traveling show. Drive the equipment to your chosen site. |
+| The Seventeenth Chair | Help thread the projector, call the show and find a seat for the last guest. |
+| Next Thursday | Leave a dedication on air and return home to close the story. |
+
+The editing bench accepts touch, controller input or **A–D** for the rolls and **Backspace** to undo. During the screening, press **Space** to pause, **←** to rewind ten seconds, **C** for scene descriptions and **M** for sound. Close the projector with **Esc** to return later at the same point. The 62-second picture has two original scores. Your gala lineup determines which plays. Open **Journal → Story** after the premiere to watch again, or after the last episode to revisit the closing credits. Both endings leave the world open.
+
+At a cue board, start the sequence and press the action button when the displayed card matches the requested card. A missed card comes around again. During a feature episode, the map shows both crew or destination choices. Take the marked truck back to the road if you park it for an on-foot objective. The two feature episodes save at each stage. [See the gala projection cues](docs/second-exposure.webp) · [Campaign continuity and ending choices](docs/campaign-continuity.md)
+
+The in-engine cutscenes have voiced dialogue, subtitles, camera cuts and close-ups of the objects the crew exchanges. **Next** advances one line. **Skip scene** returns control or continues into the next opening episode. The episode log records completed missions and the finale outcome. The current story uses 200 local, synthesized performances, including both versions of the ending. [View a campaign scene](docs/story-campaign.webp)
 
 Choose **New game** from the campaign title screen or under **Pause → Settings** to restart the active save. Resetting Free play leaves campaign checkpoints intact. Sound and control preferences apply across both saves.
 

@@ -45,6 +45,12 @@ export function cookBand(recipe,index){
   const size=.156-.02*index;
   return [center-size,center+size];
 }
+export function cookHit(recipe,index,dial){
+  if(dial!==null&&(!Number.isFinite(dial)||dial<0||dial>1))return null;
+  const [lo,hi]=cookBand(recipe,index);
+  return dial===null?1:dial>=lo&&dial<=hi?2:dial>=lo-.16&&dial<=hi+.16?1:0;
+}
+export const mealStars=results=>stars(results.reduce((a,b)=>a+b,0));
 export const dialAt=(elapsed,index)=>1-Math.abs(1-(elapsed/(1560-110*index))%2);
 
 function inventory(data,limit){
@@ -156,13 +162,12 @@ export function createKitchen(game,record,save){
   function step(index,dial){
     const d=data(),b=d.batch;
     if(!b||index!==b.results.length)return null;
-    if(dial!==null&&(!Number.isFinite(dial)||dial<0||dial>1))return null;
-    const [lo,hi]=cookBand(cookbook[b.id],index);
-    const hit=dial===null?1:dial>=lo&&dial<=hi?2:dial>=lo-.16&&dial<=hi+.16?1:0;
+    const hit=cookHit(cookbook[b.id],index,dial);
+    if(hit===null)return null;
     b.results.push(hit);
     let meal=null;
     if(b.results.length===3){
-      meal={id:b.id,stars:stars(b.results.reduce((a,b)=>a+b,0))};
+      meal={id:b.id,stars:mealStars(b.results)};
       d.meals.push(meal);d.cooked++;d.batch=null;
       d.best[meal.id]=Math.max(meal.stars,d.best[meal.id]||0);
     }

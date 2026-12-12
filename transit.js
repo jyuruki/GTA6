@@ -171,8 +171,8 @@ export function createTransit(world,graph,state,ctx){
   function here(){
     return table.stops.find(p=>gap(state.player,p)<=3.25)||null;
   }
-  function issue(from){
-    if(journey||!['play','pause'].includes(state.status)||!ctx.available())return 'Finish your current activity first.';
+  function issue(from,to){
+    if(journey||!['play','pause'].includes(state.status)||!ctx.available(from,to))return 'Finish your current activity first.';
     if(state.vehicle)return 'Park and walk to the stop.';
     if(here()?.id!==from)return 'Walk to the marked stop to board.';
     return '';
@@ -200,11 +200,11 @@ export function createTransit(world,graph,state,ctx){
     Object.assign(state.player,{x:unit.x,z:unit.z,a:unit.a,speed:unit.speed});
   }
   function buy(from,to){
-    const reason=issue(from);
+    const reason=issue(from,to);
     if(reason)return {error:reason};
     const booked=now(),route=table.routes(from,booked).find(r=>r.stop.id===to);
     if(!route)return {error:'No connecting service.'};
-    const paid=ctx.free?0:route.price;
+    const paid=ctx.free||ctx.pass?.(from,to)?0:route.price;
     if(state.cash<paid)return {error:'Not enough cash for that trip.'};
     state.cash-=paid;
     journey={booked,route,clock:booked,paid,from:table.lookup.get(from)};
@@ -230,7 +230,7 @@ export function createTransit(world,graph,state,ctx){
     trips=Number.isSafeInteger(data?.trips)&&data.trips>=0?data.trips:0;
     last=table.lookup.has(data?.last)?data.last:null;
     const t=data?.ticket;
-    if(!t||issue(t.from)||!Number.isFinite(t.booked)||t.booked<0||t.booked>=dayLength||!Number.isFinite(t.clock)||t.clock<t.booked)return;
+    if(!t||issue(t.from,t.to)||!Number.isFinite(t.booked)||t.booked<0||t.booked>=dayLength||!Number.isFinite(t.clock)||t.clock<t.booked)return;
     const route=table.routes(t.from,t.booked).find(r=>r.stop.id===t.to);
     if(!route||t.clock>=route.arrival)return;
     journey={route,from:table.lookup.get(t.from),clock:t.clock,booked:t.booked,paid:t.paid===route.price?t.paid:0};

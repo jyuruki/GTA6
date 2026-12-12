@@ -16,8 +16,12 @@ export function locateStoryContact(world, spatial, place, spec) {
   const heightAt = world.heightAt || (() => 0);
   const ground = world.terrain || world.ground;
   const clear = (x, z) => ground(x, z) !== 'water' && !spatial.hit({x,z}, .48);
+  // Some large parcels have their map pin deep inside the lot. Include the
+  // access road used by the bus stop, but still survey from the original pin.
+  const stop=world.transitSites?.find(stop=>stop.id===place.id);
+  const reach=stop?Math.max(110,Math.hypot(stop.x-place.x,stop.z-place.z)+1):110;
   const roads = world.roads.map(road => closestOnRoad(road, place))
-    .filter(edge => edge && edge.gap < 110)
+    .filter(edge => edge && edge.gap < reach)
     .sort((a,b) => a.gap - b.gap);
   let best = null, bestDistance = Infinity;
   for (const {road, length, ux, uz, along, gap} of roads) {
@@ -51,10 +55,12 @@ export function locateStoryContact(world, spatial, place, spec) {
 }
 
 const cast = new WeakMap();
-const missionProps = {lastbroadcast:'recorder', borrowedtime:'key', morningedition:'paper', lastlight:'camera',bentcorner:'print',houselights:'paper',pictureshow:'reel',carboncopy:'paper',floatingpalace:'paper',returnaddress:'letter'};
+const missionProps = {lastbroadcast:'recorder', borrowedtime:'key', morningedition:'paper', lastlight:'camera',bentcorner:'print',houselights:'paper',pictureshow:'reel',carboncopy:'paper',floatingpalace:'paper',returnaddress:'letter',
+  papertransfer:'ticket',onepot:'tin',workprint:'reel',roomtone:'recorder',housecall:'key',seventeenth:'ticket',thursday:'tape'};
 const wardrobe = {
   'Sol': ['performer','phone'], Rafe:['owner','watch'], Alma:['performer','readPass'],
-  Inez:['concierge','phone'], Rosa:['owner','readPass'], 'Captain Ward':['deckhand','watch'],Nell:['performer','readPass'],June:['deckhand','watch']
+  Inez:['concierge','phone'], Rosa:['owner','readPass'], 'Captain Ward':['deckhand','watch'],Nell:['performer','readPass'],June:['deckhand','watch'],
+  Birdie:['resident','readPass'],Adrian:['resident','readPass'],Cleo:['owner','watch']
 };
 export function storyContactActor(contact, player, time = 0) {
   if (!contact) return null;

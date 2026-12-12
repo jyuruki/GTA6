@@ -293,6 +293,14 @@ Remove a frame from the output directory to render it again when `RESUME` is set
 
 The [score](../music/supper.py) generates both the dock chorus and junior orchestra mixes. It uses modal synthesis, bowed strings, filtered noise and vocal formants, without recordings of individual singers. The same ticket punch, ensemble parts and street sounds are available in a separate field recorder bank. With NumPy, SciPy and FFmpeg installed, run `python scripts/music/supper.py`.
 
+After rendering all four sets and both mixes, encode the silent print and the ten fallback images with FFmpeg. The optional `--release` file uses a second, higher bitrate encode with two selectable audio tracks and English scene descriptions. The game itself streams the applicable mix alongside the video.
+
+```sh
+python scripts/blender/picture/encode.py "$FILM_OUT" --release /tmp/Supper-Service.mp4
+npm run release:assets
+node --test tests/first-print.mjs tests/field-audio.mjs tests/supper-service.mjs
+```
+
 ## Harbor craft
 
 [Bayline Harbor](../../art/Bayline-harbor.blend) contains the Gull 18 launch, Skipper floatplane, Pipit helicopter, landing disc and analog gauge. Each craft has a hidden low-detail collection ending in `Lo`. Play frames 1–120 in Blender to check the spindles. At runtime, the boat and aircraft share their bank, pitch, waterline and window transform with the crew. The pilot camera and animated instruments can be seen by cycling the camera from the marina launch or floatplane at Key Lento.

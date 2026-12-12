@@ -1,3 +1,4 @@
+import {supperStories} from './supper-stories.js';
 import {exposureStories} from './exposure-stories.js';
 
 const viceStories = [
@@ -103,7 +104,7 @@ function describe(story,details,chapter){
 const opening=viceStories.map((episode,i)=>describe(episode,localContacts[i],i<2?'First nights':'City stories'));
 const editions=pressStories.map(e=>({...e,kind:'Original episode',chapter:'On the air',streetStaging:true}));
 export function campaignForWorld(regional,places){
-  const episodes=[...opening,...editions,...exposureStories];
+  const episodes=[...opening,...editions,...exposureStories,...supperStories];
   if(!regional)return episodes;
   // Reduced physics-test maps lack the physical stops needed to play the story.
   if(!['hearts','bayside','rialto','motel','cypresssquare','juniperpier','packinghouse','gellhornquay'].every(id=>places.has(id)))return [];
@@ -113,6 +114,7 @@ export function campaignForWorld(regional,places){
 // decision does not require changing the save format or the loader.
 export function restoreStoryChoices(campaigns,saved,firstEdition){
   const choices={};
+  if([1,2,3].includes(saved?.supper))choices.supper=saved.supper;
   const edition=saved?.edition||firstEdition;
   if(['pier','farm'].includes(edition))choices.edition=edition;
   for(const episode of campaigns)for(const st of episode.steps){
@@ -126,6 +128,7 @@ export function storyStep(episode,index,regional,firstEdition,choices={}){
   let step=episode?.steps[index];
   if(!step)return null;
   if(step.when&&choices[step.when.key]===step.when.value)step=step.when.step;
+  if(!regional&&step.city)step=step.city;
   if(step.farmFirst&&firstEdition==='farm')step=step.farmFirst;
   if(regional&&(step.stateId||step.stateAlternateId))return {...step,id:step.stateId||step.id,alternateId:step.stateAlternateId||step.alternateId,trail:step.stateTrail,text:step.stateText||step.text};
   return step;

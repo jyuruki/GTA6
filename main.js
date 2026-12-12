@@ -1,3 +1,4 @@
+import {createCuttingRoom} from './cutting-room.js';
 import {displayName} from './crew-names.js';
 import {helmCamera} from './harbor-motion.js';
 import {driverCamera} from './vehicle-cabin.js';
@@ -210,7 +211,19 @@ function speakLine(speaker,text){
  const line=companyVoice(speaker,text);
  if(line)return audio.speak(line.clip,line.take);
 }
+let returnToJournal=false;
+const cuttingRoom=createCuttingRoom($('cuttingRoom'),audio,()=>{
+ routeAt=0;cam=null;clearInput();
+ if(returnToJournal)showLog();
+ else closeAll();
+});
+function openCuttingRoom(mode,fromLog=false){
+ returnToJournal=fromLog;
+ clearInput();audio.pauseWeather?.();audio.stopVoice();
+ overlay='cutting';cuttingRoom.open(game,mode);refresh();
+}
 function gameEvent(name){
+ if(name==='open-table'){openCuttingRoom();return}
  if(name==='corner-start'){
    clearInput();cam=null;journalMarker=null;clearWaypoint();orbit=orbitPitch=0;
    const site=game.encounters.current.site;
@@ -252,10 +265,11 @@ function gameEvent(name){
    const result=game.lastStoryResult;
    resultUntil=clock+6;
    const openedFreePlay=game.completed===2;
-   setText('resultLabel',openedFreePlay?'FREE PLAY UNLOCKED':'MISSION PASSED');
+   setText('resultLabel',game.storyFinished?'STORY COMPLETE':openedFreePlay?'FREE PLAY UNLOCKED':'MISSION PASSED');
    setText('resultName',result.title);
    setText('resultDetail',['+$'+result.reward,openedFreePlay?'Find the next contact on your map.':result.outcome].filter(Boolean).join(' · '));
  }
+ if(name==='story-complete'&&game?.storyFinished)openCuttingRoom('credits');
  if(name==='checkpoint'&&pin?.place?.kind==='storyChoice')clearWaypoint();
  if(name==='reward'){localNoticeUntil=0;radioDue=Math.max(radioDue,clock+8)}
  if(name!=='auto-arrived'){audio.effect(name);return;}
@@ -532,7 +546,7 @@ function visiting(crossing=false){
  if(game.vehicle||game.recoveringFromImpact)return null;
  const venue=localVenue();if(venue&&dist(game.player,venue.threshold)<3.5)return [venue,false];
  if(game.actionLabel==='Meet Sol'&&storyMeeting('club'))return ['club',true];
- if(game.actionLabel==='Take keys'&&storyMeeting('apartment'))return ['apartment',true];
+ if(game.actionLabel===game.roomTask&&storyMeeting('apartment'))return ['apartment',true];
  if(game.valetAtHotel&&(!game.valetActive||game.valetPhase===0||!game.actionLabel))return ['hotel',true];
  if(!game.fishingActive&&!game.valetActive&&game.marinaAtOffice)return ['marina',true];
  if(crossing||!game.actionLabel){
@@ -630,7 +644,7 @@ async function goInside(kind,objective,resume=null){
        return;
      }
      if(done&&kind==='marina'&&available){fishingTracked=false;clearWaypoint();game.marinaOfficeVisit();routeAt=0;refresh()}
-   },{world,bridge,resume,objective,storyMeeting:()=>storyMeeting(kind),onMission:()=>game.missionActive,
+   },{world,bridge,resume,objective,storyMeeting:()=>storyMeeting(kind),roomTask:()=>game.roomTask,cookingAtHome:()=>game.cookingAtHome,onMission:()=>game.missionActive,
      completeMeeting(){game.act('interact');routeAt=0;refresh()},
      rest(){game.health=100;game.save();info('Rested at Bayside · progress saved')},
      activities(){pauseAction();recreationMenu()},
@@ -1059,6 +1073,8 @@ function showLog(){
  const episodes=game.availableEpisodes;
  const row=page('Story',game.completed+' of '+episodes.length+' episodes complete',journal);
  if(game.storyContact&&!gear.active&&!garage)button(row,'Meet '+game.storyContact.name+' · '+game.storyContact.title,storyLead,'strong');
+ if(game.filmUnlocked)button(row,'Replay Supper Service',()=>openCuttingRoom('picture',true),'strong');
+ if(game.storyFinished)button(row,'Closing credits',()=>openCuttingRoom('credits',true));
  const chapters=new Map();
  for(const ep of episodes){
    const name=ep.chapter||'Episodes';
@@ -1096,13 +1112,13 @@ function restart(){
  let storage;
  try{storage=window.localStorage;void storage.length}catch{setText('menuStatus','Saved games are unavailable in this browser.');return}
  try{clearWorldProgress(storage)}catch{setText('menuStatus','The browser could not reset this save.');return}
- restarting=true;active=false;enteringRoom=null;doorApproach=null;
+ restarting=true;active=false;cuttingRoom.stop();enteringRoom=null;doorApproach=null;
  clearInput();audio.stopVoice();detachIndoor(false);game.destroy(true);
  location.replace(freePlaySlot?'./?mode=free':'./?play=story');
 }
 function discardOldSession(){
  if(restarting||readResetStamp()===openedStamp)return;
- restarting=true;active=false;enteringRoom=null;audio.stopVoice();detachIndoor(false);game?.destroy(true);
+ restarting=true;active=false;cuttingRoom.stop();enteringRoom=null;audio.stopVoice();detachIndoor(false);game?.destroy(true);
  location.replace('./');
 }
 window.addEventListener('storage',event=>{if(event.key===resetStampKey())discardOldSession()});
@@ -1150,6 +1166,7 @@ $('freePlay').onclick=()=>location.assign('./?mode=free');
 $('hotelOffer').onclick=trackHotel;
 $('marinaOffer').onclick=trackMarina;$('dockFishing').onclick=joinFishing;
 function goBack(){
+ if(overlay==='cutting'){cuttingRoom.back();return}
  if(overlay==='weapon'){closeWeaponWheel();return}
  if(overlay==='sub'&&backPage){backPage();return}
  if(!active){titleScreen();return}
@@ -1166,6 +1183,7 @@ function goBack(){
  else openMenu();
 }
 window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){titleScreen();return}if(!active||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;
+ if(overlay==='cutting'){cuttingRoom.key(e,k);return}
  if(overlay==='sub'&&k===' '&&$('menu').dataset.page==='food'){$('menu').querySelector('[data-cook]')?.click();return}
  if(game.sports.active&&!overlay){
    if(k==='escape')goBack();else sportControls.key(k,true);
@@ -1206,7 +1224,8 @@ document.addEventListener('visibilitychange',()=>{
  if(active){
    audio.pauseWeather?.();audio.stopVoice();
    if(overlay==='photo')watch.journal(watch.nearest?.id);
-   game.save?.();if(game.status==='play')openMenu();clearInput();
+   if(overlay==='cutting')cuttingRoom.hold();
+   game.save?.();if(game.status==='play'&&overlay!=='cutting')openMenu();clearInput();
  }
  controller.reset();
 });
@@ -1281,7 +1300,7 @@ function pollController(now,dt){
 }
 function refresh(){
  if(!game)return;const scenic=active&&!overlay&&game.status==='scene',play=active&&!overlay&&game.status==='play';
- visible('scene',scenic);visible('hud',play);visible('menu',!!overlay&&!['atlas','floorplan','arcade','photo','journal','directory','weapon'].includes(overlay));visible('cityDirectory',overlay==='directory');visible('watchJournal',overlay==='journal');visible('viewfinder',overlay==='photo');visible('atlas',overlay==='atlas');
+ visible('scene',scenic);visible('hud',play);visible('menu',!!overlay&&!['atlas','floorplan','arcade','photo','journal','directory','weapon','cutting'].includes(overlay));visible('cityDirectory',overlay==='directory');visible('watchJournal',overlay==='journal');visible('viewfinder',overlay==='photo');visible('atlas',overlay==='atlas');
  visible('sportHud',play&&game.sports.active);
  if(play&&game.sports.active){
    visible('hud',false);visible('episodeResult',false);visible('rideHud',false);
@@ -1408,7 +1427,7 @@ function refresh(){
    playing?'WASD Move   E '+(event.label||'Interact')+'   Shift Run   Esc Pause':foot?'WASD Move   E Interact   Q Melee   Z Weapon   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD Drive   E Interact   F Horn   X Shoot   V Switch   M Map');
  setText('toast',performance.now()<localNoticeUntil?localNotice:game.toast||'');
  const target=playing?null:custom||game.target;if(routeAt<=clock){path=travelPath(target);routeAt=clock+(foot&&hike&&target===hikeGoal() ? .14 : .55)}
- setText('navStep',cue?'':game.autoDriving&&game.autoDriveStatus?game.autoDriveStatus:target?navigation():'');
+ setText('navStep',cue?'':game.interior?.legacy?indoorHUD?.guide||'':game.autoDriving&&game.autoDriveStatus?game.autoDriveStatus:target?navigation():'');
  $('ammo').disabled=!game.canFight||gear.owned.length<2;setText('ammo',foot||game.time-lastFire<2?gear.ammo:'');maps.drawMini(game,path,custom||null);
 }
 function camera(dt,scene){
@@ -1515,6 +1534,10 @@ function drawFrame(now){
  const frameSeconds=tLast?Math.max(0,(now-tLast)/1000):1/60;
  const dt=Math.min(.145,frameSeconds);tLast=now;clock+=dt;
  if(game&&!restarting)pollController(now,dt);
+ if(game&&active&&!document.hidden&&overlay==='cutting'){
+   cuttingRoom.tick(frameSeconds);audio.update({status:'pause',player:{speed:0}},0);
+   nextFrame(drawFrame);return;
+ }
  if(game&&active&&!document.hidden){
   const input=game.storyRadio?{moveX:0,moveY:0,throttle:0}:sample();if(overlay==='photo'&&game.status==='play'){game.update(dt,{handbrake:true});if(game.status!=='play')closeAll()}
   if(!overlay&&game.status==='play'){

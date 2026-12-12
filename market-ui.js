@@ -7,7 +7,7 @@ function tag(root,type,cls='',text=''){
   const item=document.createElement(type);
   item.className=cls;item.textContent=text;root.append(item);return item;
 }
-function preview(root,name){
+export function preview(root,name){
   const dish=/^(dish|pan|prep)-/.test(name);
   const out=tag(root,'canvas','foodImage');
   out.setAttribute('aria-hidden','true');

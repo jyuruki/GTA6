@@ -1,26 +1,30 @@
 # Campaign continuity
 
-This document contains spoilers. The opening and the three chapters through *Second Exposure* are playable. The later acts below are an outline for future releases.
+This document contains spoilers. The 22 playable episodes run from *Spare Keys* through *Next Thursday*. This page includes both endings.
 
 ## The story so far
 
-Lucia and Jason arrived in Vice City needing a key and somebody who would take their call. Dre’Quan and Boobie gave them the first. In the jobs that followed, the crew kept coming back to people who were easy to overlook. Alma had a station without a signal. Ellis had a photograph of a coast that was disappearing. Inez had a van that could put the harbor on air. Rosa had two bundles of papers and time to make one group of people’s morning.
+When Mara tells her mother she and Ellis have a place in Vice City, the keys are still on the counter at Bayside. Sol and Cleo help them move in. In the jobs that followed, the crew kept coming back to people who were easy to overlook. Alma had a station without a signal. The crew found a photograph of a coast that was disappearing. Inez had a van that could put the harbor on air. Rosa had two bundles of papers and time to make one group of people’s morning.
 
 The radio recording brings a picture back to Rosa with a fourth window drawn on it. The artist is Nell, who once projected silent films on a barge while her sister June worked the lights from the bank. Their film was commissioned for a gala. The cut being celebrated omits the people who held up the boat. Putting back that minute makes an old wage record legible, and getting the painted windows off the river saves the unsent letter inside their frame. The letter reveals that one print went upriver in seventeen pieces. A family at each kitchen kept a night of film. The first envelope went to Birdie.
 
-Jason’s reason to stay is the people who show up to do the work. Lucia keeps noticing who gets to decide what counts as the record. They agree to find Birdie for different reasons. Keep that disagreement alive when the crew starts receiving offers for the collection.
+Birdie punches one more ticket for Bayside. Cleo has a tin with the same mark as the key. Seventeen families kept a piece of the print, and Adrian has assembled the pieces into four rolls. An unexpected reflection reveals who was behind the camera. Alma turned the handle while her mother Mae finally sat down. The crew gives Alma the good chair at the premiere so she can watch the only surviving moving picture of her mother.
 
-## What a returning player brings
+## Decisions that carry forward
 
-| Decision already in the game | Where it is felt |
+| Decision | Where it shows up |
 | --- | --- |
-| The newspaper went first to the farm stand or the pier crew. | The first source of the marked photograph in *The Bent Corner*. |
-| The junior orchestra or the dock chorus played the gala. | The equipment and pickup for the performance, its closing conversation and the holder of the wage record in *Carbon Copy*. |
-| The hill archive or the waterfront co-op received the painted windows. | The delivery and installation, the custodian at the end of *The Floating Palace*, and the guest book the crew consults in *Return Address*. |
+| Send the first newspaper delivery to the farm stand or the pier. | The source of the marked photograph in *The Bent Corner* and the donated provisions in *One Pot*. |
+| Choose the junior orchestra or the dock chorus for the gala. | The holder of the wage record in *Carbon Copy*, the recording location in *Room Tone* and the music heard at every screening. |
+| Give the painted windows to the hill archive or the waterfront co-op. | The guest book in *Return Address* and the keeper of Mae’s cutting list in *The Work Print*. |
+| Prepare supper at Bayside. | The closing cards record the rating. Every result feeds the crew. |
+| Bring the projector to Cleo or to Birdie. | The equipment delivery, cue board, projection site, last family conversation and persistent location of the cinema. |
 
-The statewide campaign starts with the club meeting at Jack of Hearts and the key handoff inside Bayside Apartments. The opening pair, the move into free play, the radio and film chapters, and all optional work now happen on the same road network. Use these physical addresses and the player's saved choices when returning to a location in later acts.
+At home, the first call to Mara’s mother finally gets an answer. She has a front-row ticket and a bigger pot. In one ending they can watch from the apartment window. In the other they have to set an alarm for the tour. The credits and journal keep the player’s decisions. The world remains playable after this scene.
 
-## Future act outline
+## Earlier development notes
+
+The following ideas predate *Supper Service*. They are background material for possible future stories outside the completed campaign. The ticket and the first screening became part of the playable final chapter.
 
 The long-range writing target is roughly 200–240 authored story missions. Only episodes in the in-game journal are playable. New acts can ship in small chapters, each with a local resolution and one reason to call a returning contact. The seventeen kitchens are a network of people with conflicting interests. The crew does not need to fetch seventeen identical reels.
 

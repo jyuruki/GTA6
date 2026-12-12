@@ -84,7 +84,7 @@ test('public names keep their legacy save slots and every current recording uses
     }
     assert.ok(Math.abs(end-bytes.length/8000)<.17);
   }
-  assert.ok(n>=124);
+  assert.ok(n>=200);
   for(const ep of campaignForWorld(false,new Map())){
     const cues=[ep.intro,ep.outro,ep.alternateEnding?.dialogue,ep.farmOutro,
       ...ep.steps.flatMap(st=>[st.talk,st.when?.step.talk])];
