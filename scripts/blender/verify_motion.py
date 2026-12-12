@@ -8,7 +8,7 @@ from mathutils.kdtree import KDTree
 from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from studio import xyz
-from fabric import INFLUENCE
+from fabric import INFLUENCE, next_joint
 
 
 def verify():
@@ -41,7 +41,7 @@ def verify():
                 w = layer.data[v.index].value
                 if not w:
                     continue
-                child = ob['joint'] + (4 if w > 0 else 0)
+                child = next_joint(ob['joint']) if w > 0 else ob['joint']
                 _, i, distance = trees[child].find(v.co)
                 assert distance < .00015, (name, ob.name, v.index, distance)
                 assert len(v.groups) == 2 and sum(g.weight for g in v.groups) == 1

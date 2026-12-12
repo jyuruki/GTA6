@@ -3,8 +3,9 @@ import bpy
 from mathutils import Matrix
 from studio import xyz
 from fabric import attach
+from hands import wrist_bones
 
-ORDER=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,37,38]
+ORDER=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,37,38,39,40,41,42,43,44,45,46]
 SPACE=Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
 
 
@@ -27,6 +28,7 @@ def skeleton(model,frames,narrow=None,fit=None):
         bones[34+j]=('Shoe'+side,14+j,ankle,(s*.123,.062,-.144))
         bones[12+j]=('Upper arm'+side,33,shoulder,elbow)
         bones[16+j]=('Forearm'+side,12+j,elbow,wrist)
+        wrist_bones(bones,j,side,wrist)
     data=bpy.data.armatures.new(model.key+' • skeleton')
     obj=bpy.data.objects.new(model.key+' • pose controls',data)
     model.collection.objects.link(obj)

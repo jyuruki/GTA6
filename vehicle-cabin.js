@@ -98,7 +98,7 @@ export function seatedMotion(actor,pose){
   return {matrices:out};
 }
 const groundCache=new WeakMap();
-export const visibleFromSeat=bone=>bone===12||bone===13||bone===16||bone===17;
+export const visibleFromSeat=bone=>bone===12||bone===13||bone===16||bone===17||bone>=39&&bone<=46;
 
 export function visitDashboard(frame,roadPose,triangle){
   if(!frame.cam.driverView)return;

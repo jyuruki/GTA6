@@ -1,4 +1,5 @@
-import {order,parents,jointIndex,skinPoint} from './actor-skin.js';
+import {handFrames,animateHands} from './hand-motion.js';
+import {order,parents,jointIndex,skinPoint,skinChild} from './actor-skin.js';
 import {fitStride,stridePose} from './locomotion.js';
 import {fitDriver} from './driving-pose.js';
 import {castKey,appendCast,outfitFor,limb} from './studio-actor.js';
@@ -168,19 +169,21 @@ export function actorGeometry(p,detail=true){
   if(costume){
     const fit=(v,bone)=>fitResident(v,bone,base,costume.build);
     const elbow=pivots[17].slice();
-    for(const id in pivots)fit(pivots[id],Number(id));
+    const rightHand=id=>id>=40&&id<=46&&!(id%2);
+    for(const id in pivots)if(!rightHand(id)||pose!=='talk')fit(pivots[id],Number(id));
     // The insert prop has a fixed mark. Refit the forearm from the new
     // elbow to that mark instead of stretching the letter or the camera.
     const reach=pose==='talk'?limb(elbow,hands.right,pivots[17],hands.right):null;
+    if(reach)for(const id of [40,42,44,46])pivots[id]=reach(pivots[id]);
     for(let i=0;i<vertices.length;i++){
       const v=vertices[i];
-      if(reach&&v[4]<-16&&order[(-16-v[4])>>11]===17){
+      if(reach&&v[4]<-32&&skinChild(v[4])===17){
         // Blend the right elbow as well when a speaking character holds
         // a prop. In this pose the forearm ends at a fixed camera mark.
         const q=reach(v),t=((-16-v[4])&127)/128;
         fit(v,v[3]);
         for(let k=0;k<3;k++)v[k]+=(q[k]-v[k])*t;
-      }else if(reach&&v[3]===17)vertices[i]=[...reach(v),...v.slice(3)];
+      }else if(reach&&(v[3]===17||rightHand(v[3])))vertices[i]=[...reach(v),...v.slice(3)];
       else fit(v,v[3]);
     }
     fit(hands.left,16);
@@ -197,7 +200,11 @@ export function actorGeometry(p,detail=true){
   const support=right.map((v,i)=>v+socket[i]);
   if(p.scale&&p.scale!==1)for(const pt of [...Object.values(hands),support])for(let i=0;i<3;i++)pt[i]*=p.scale;
   const stature=(costume?.build[0]||0)*(p.scale||1);
-  const result={vertices,faces,skinned:vertices.some(v=>v[4]<-16),headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
+  // The street pattern has a slightly deeper seat. A pre-fitted chair
+  // also stretches the thigh along the actor's vertical scale.
+  const contactDepth=(studio?.1165:.11895)-(slim?.002:0)+
+    (costume?.build[0]||0)*(pose==='sit'?.084:.003)+.021*((costume?.build[1]||1)-1);
+  const result={vertices,faces,contactDepth,closedHand:pose==='fists',handFrames:handFrames(pivots),skinned:vertices.some(v=>v[4]<-32),headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
   if(geometry.size>=128)geometry.delete(geometry.keys().next().value);
   geometry.set(key,result);
   return result;
@@ -231,7 +238,11 @@ export function actorElevation(p,time){
 }
 export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   let state=motions.get(p);
-  if(!state){state={matrices:new Float32Array(order.length*16)};motions.set(p,state)}
+  if(!state){
+    const matrices=new Float32Array(order.length*16);
+    state={matrices,body:matrices.subarray(0,16*16)};
+    motions.set(p,state);
+  }
   state.planted=false;
   let pose=poseOf(p),t=clamp(p.actionT||0);
   if(p.fallen>0&&!actionPoses.has(pose)){
@@ -318,13 +329,14 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   // Longer legs require less extension below the knee at the same seat height.
   const legFold=settling?1.366+height*.786-(p.lead?.055:0):1.49;
   const descent=settling?(1-Math.cos(seated*legFold))/(1-Math.cos(legFold)):seated;
-  const tip=settling?.21*Math.sin(seated*Math.PI):0;
+  const lean=settling?.226*seated:pose==='sit'?.157:ride||exit&&p.passenger?.081*seated:0;
+  const tip=lean+(settling?.21*Math.sin(seated*Math.PI):0);
   const rootPitch=-leanIn+fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,twist+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
     shift+.016*settle+.063*step,-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight+rise+.003*relaxed*breath+impact,0);
   joint(m,33,0,j[33],-tip+.008*breath-.041*accent+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
   const gaze=(pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
-  joint(m,32,33,j[32],.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
+  joint(m,32,33,j[32],.62*lean+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
     .25*seatTurn+(steps?-.69*(twist+counter):0)+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall+.012*settle);
   for(let side=0;side<2;side++){
     const sign=side===0?-1:1,cycle=phase+side*Math.PI;
@@ -534,6 +546,7 @@ function finishImpactPose(p,mesh,state,time){
   const scale=p.scale||1;
   joint(state.matrices,37,32,mesh.pivots[37],0,0,0,0,.019*scale*(1-blink),.026*scale*(1-blink));
   joint(state.matrices,38,32,mesh.pivots[38],-speech,0,0);
+  animateHands(p,mesh,state,time,offset);
   return state;
 }
 // Solve both legs against authored footholds. Lower the common pelvis
@@ -584,7 +597,7 @@ function plantFeet(mesh,m,height,weight=1){
   for(let i=13;i<m.length;i+=16)m[i]+=correction;
 }
 export function articulatePoint(v,m){
-  if(v[4]<-16)return skinPoint(v,m.matrices);
+  if(v[4]<-32)return skinPoint(v,m.matrices);
   const j=jointIndex[v[3]]*16,a=m.matrices,x=v[0],y=v[1],z=v[2];
   return [a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12],
     a[j+1]*x+a[j+5]*y+a[j+9]*z+a[j+13],a[j+2]*x+a[j+6]*y+a[j+10]*z+a[j+14]];

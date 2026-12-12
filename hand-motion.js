@@ -1,0 +1,135 @@
+// The hand and two rows of knuckles follow a local frame. Measure it in
+// the fitted mesh so a talking or seated actor can use the same gesture.
+import {jointIndex} from './actor-skin.js';
+
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const add=(a,b,t=1)=>[a[0]+b[0]*t,a[1]+b[1]*t,a[2]+b[2]*t];
+const mix=(a,b,t)=>add(a,sub(b,a),t);
+const length=v=>Math.hypot(...v);
+const unit=v=>{const n=length(v)||1;return [v[0]/n,v[1]/n,v[2]/n]};
+const reject=(v,axis)=>add(v,axis,-dot(v,axis));
+const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+const axisX=[1,0,0];
+
+export function handFrames(joints){
+  return [0,1].map(i=>{
+    const p=joints[39+i],k=joints[41+i],f=joints[43+i],thumb=joints[45+i];
+    const y=unit(sub(k,f));
+    // These two rays point to opposite sides of the wrist centre. Their
+    // weighted sum lies on the plane of the middle finger and thumb.
+    const z=unit(reject(add(sub(p,thumb),sub(p,k),1.5),y));
+    const x=cross(y,z);
+    return {x,y,z};
+  });
+}
+
+function vector(m,bone,v){
+  const i=jointIndex[bone]*16,x=v[0],y=v[1],z=v[2];
+  return [m[i]*x+m[i+4]*y+m[i+8]*z,
+          m[i+1]*x+m[i+5]*y+m[i+9]*z,
+          m[i+2]*x+m[i+6]*y+m[i+10]*z];
+}
+function point(m,bone,v){
+  const i=jointIndex[bone]*16,u=vector(m,bone,v);
+  u[0]+=m[i+12];u[1]+=m[i+13];u[2]+=m[i+14];
+  return u;
+}
+
+function orient(m,bone,source,dest,p,q){
+  // Convert a pair of orthonormal bases to a rigid joint matrix.
+  const i=jointIndex[bone]*16;
+  for(let r=0;r<3;r++){
+    for(let c=0;c<3;c++){
+      m[i+4*c+r]=dest.x[r]*source.x[c]+dest.y[r]*source.y[c]+dest.z[r]*source.z[c];
+    }
+    m[i+12+r]=q[r]-m[i+r]*p[0]-m[i+4+r]*p[1]-m[i+8+r]*p[2];
+  }
+  m[i+3]=m[i+7]=m[i+11]=0;m[i+15]=1;
+}
+
+function hinge(m,bone,parent,origin,axis,angle){
+  const src=jointIndex[parent]*16,dst=jointIndex[bone]*16;
+  if(!angle){m.copyWithin(dst,src,src+16);return}
+  const x=axis[0],y=axis[1],z=axis[2],c=Math.cos(angle),s=Math.sin(angle),k=1-c;
+  for(let r=0;r<3;r++){
+    const a=m[src+r],b=m[src+4+r],d=m[src+8+r];
+    const u=a*(c+k*x*x)+b*(k*x*y+s*z)+d*(k*x*z-s*y);
+    const v=a*(k*x*y-s*z)+b*(c+k*y*y)+d*(k*y*z+s*x);
+    const w=a*(k*x*z+s*y)+b*(k*y*z-s*x)+d*(c+k*z*z);
+    m[dst+r]=u;m[dst+r+4]=v;m[dst+r+8]=w;
+    m[dst+r+12]=m[src+r+12]+(a-u)*origin[0]+(b-v)*origin[1]+(d-w)*origin[2];
+  }
+  m[dst+3]=m[dst+7]=m[dst+11]=0;m[dst+15]=1;
+}
+
+function segment(m,bone,from,to,lo,hi,up,roll){
+  const y0=unit(sub(from,to)),x0=unit(reject(axisX,y0));
+  const y=unit(sub(lo,hi)),x=unit(reject(mix(vector(m,bone,x0),up,roll),y));
+  orient(m,bone,{x:x0,y:y0,z:cross(x0,y0)},{x,y,z:cross(x,y)},from,lo);
+}
+
+// Point the fingers along the thigh and the palm into the denim. The
+// passenger sits higher on rail and bus benches than in a sports coupe.
+export function lapFrame(mesh,m,side,scale=1){
+  const j=mesh.pivots,s=side*2-1;
+  const hip=point(m,10+side,j[10+side]),knee=point(m,14+side,j[14+side]);
+  const forward=unit(sub(knee,hip)),normal=unit([0,-forward[2],forward[1]]);
+  const y=unit(add(add([0,0,0],forward,-1),add([s*.184,0,0],normal,-.030)));
+  const x=unit(reject([normal[0]*s,normal[1]*s,normal[2]*s],y));
+  const z=cross(x,y);
+  const center=add(add(mix(hip,knee,.642+s*.024),normal,mesh.contactDepth*scale),axisX,s*.018*scale);
+  const wrist=add(add(add(center,x,-.004*s*scale),y,.056*scale),z,.007*scale);
+  return {x,y,z,wrist,center,normal};
+}
+
+function restHand(mesh,m,side,t,scale){
+  const s=side*2-1,j=mesh.pivots,hand=39+side,fore=16+side,arm=12+side;
+  const base=mesh.handFrames[side],target=lapFrame(mesh,m,side,scale);
+  const shoulder=point(m,33,j[arm]),elbow=point(m,arm,j[fore]),wrist=point(m,fore,j[hand]);
+  const guide=add(mix(wrist,target.wrist,t),[s*.058,.066,-.022],scale*Math.sin(t*Math.PI));
+  const a=length(sub(j[arm],j[fore])),b=length(sub(j[fore],j[hand]));
+  const aim=sub(guide,shoulder),axis=unit(aim);
+  const distance=Math.min(a+b-.00004,Math.max(Math.abs(a-b)+.00004,length(aim)));
+  const along=(a*a-b*b+distance*distance)/(2*distance);
+  const pole=mix(sub(elbow,shoulder),[s*.185,-.372,.123],t);
+  const bend=unit(reject(pole,axis)),height=Math.sqrt(Math.max(0,a*a-along*along));
+  const hinge=add(add(shoulder,axis,along),bend,height),end=add(shoulder,axis,distance);
+  const y=unit(mix(vector(m,fore,base.y),target.y,t));
+  const x=unit(reject(mix(vector(m,fore,base.x),target.x,t),y));
+  // Share pronation across the radius and wrist. Let both elbows leave
+  // the torso as the hands travel over the outside of the knees.
+  segment(m,arm,j[arm],j[fore],shoulder,hinge,axisX,0);
+  segment(m,fore,j[fore],j[hand],hinge,end,target.x,.72*t);
+  orient(m,hand,base,{x,y,z:cross(x,y)},j[hand],end);
+}
+
+const relaxed=new Set(['idle','walk','watch','wave','talk','dance','ride','sit']);
+export function animateHands(p,mesh,state,time,offset){
+  const m=state.matrices,j=mesh.pivots,pose=p.pose||'idle';
+  const leaving=pose==='unboard'&&p.passenger;
+  const t=p.actionT||0;
+  const transition=pose==='board'||pose==='collapse'?1-smooth(t/.32):
+    pose==='unboard'||pose==='rise'?smooth((t-.68)/.32):0;
+  const acting=p.duel?.rig||p.fallen||p.cinemaProp||p.carryParcel?0:relaxed.has(pose)?1:transition;
+  const rest=pose==='ride'?smooth(((p.sitProgress??1)-.18)/.82):pose==='sit'?1:
+    leaving?1-smooth((p.actionT||0)/.34):0;
+  const run=pose==='walk'?smooth((Math.abs(p.speed||0)-1.9)/4.8):0;
+  for(let side=0;side<2;side++){
+    const s=2*side-1,hand=39+side,fore=16+side,base=mesh.handFrames[side];
+    const phase=time*1.49+offset+side*.81,breath=Math.sin(phase);
+    const expressive=side&&(pose==='talk'||pose==='wave');
+    const gesture=expressive?Math.sin(time*(pose==='wave'?6.8:4.1)+offset):0;
+    if(rest)restHand(mesh,m,side,rest,p.scale||1);
+    else{
+      const angle=acting*(expressive?.18*gesture:.035*breath+.057*run);
+      hinge(m,hand,fore,j[hand],base.x,angle);
+    }
+    const curl=mesh.closedHand?1.28:rest*.014+acting*(1-rest)*(expressive?.085+.071*gesture:
+      .202+.075*breath+run*(.551+.080*Math.sin(p.walk||0)));
+    hinge(m,41+side,hand,j[41+side],base.z,-s*curl);
+    hinge(m,43+side,41+side,j[43+side],base.z,-s*curl*1.14);
+    hinge(m,45+side,hand,j[45+side],base.y,s*(expressive&&acting?-.125+.08*gesture:curl*.34-.524*rest));
+  }
+}

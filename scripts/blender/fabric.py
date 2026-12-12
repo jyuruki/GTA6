@@ -83,6 +83,14 @@ def sleeve_weights(obj, shoulder, elbow, wrist, upper):
     return weight_layer(obj, field)
 
 
+def next_joint(joint):
+    if joint in (16, 17):
+        return joint+23
+    if joint in (41, 42):
+        return joint+2
+    return joint+4
+
+
 def attach(part, rig, bones):
     """Use Blender's preserve-volume modifier on the same weighted vertices."""
     joint = part['joint']
@@ -96,7 +104,7 @@ def attach(part, rig, bones):
             w = field.data[v.index].value
             if not w:
                 continue
-            other = parent if w < 0 else joint+4
+            other = parent if w < 0 else next_joint(joint)
             if other not in groups:
                 groups[other] = part.vertex_groups.new(name=bones[other][0])
             main.add([v.index], 1-abs(w), 'REPLACE')

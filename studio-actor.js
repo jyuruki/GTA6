@@ -43,7 +43,7 @@ export function limb(a,b,lo,hi){
 export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,vertices,faces,occlusion}){
   const narrow=key?key==='Mara':costume.slim;
   const look=key?outfitFor(p.outfit):costume;
-  const fingers=pose==='driverGrip'||pose==='fists'||pose==='armed'?'closed':'open';
+  const fingers=pose==='driverGrip'||!detail&&pose==='fists'||pose==='armed'?'closed':'open';
   const change={
     0:([x,y,z])=>[x,y+base,z],
     33:([x,y,z])=>[x,y+base,z+depth*Math.min(1,Math.max(0,(y-.96)/.47))],
@@ -59,13 +59,28 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     change[14+j]=limb(knee,ankle,pivots[14+j],pivots[34+j]);
     change[34+j]=([x,y,z])=>[x,y,z+pivots[34+j][2]-.015];
     change[12+j]=limb(shoulder,elbow,pivots[12+j],pivots[16+j]);
-    change[16+j]=limb(elbow,wrist,pivots[16+j],hands[j?'right':'left']);
+    const socket=hands[j?'right':'left'],forearm=change[16+j]=limb(elbow,wrist,pivots[16+j],socket);
+    // A prop may stretch the forearm in a fitted pose. The hand itself
+    // follows the same rotation but keeps its authored size.
+    const r=forearm.rotation;
+    const hand=point=>{
+      const [x,y,z]=sub(point,wrist);
+      return socket.map((v,i)=>v+x*r[i]+y*r[4+i]+z*r[8+i]);
+    };
+    hand.rotation=r;
+    for(let id=39+j;id<=46;id+=2)change[id]=hand;
+    const marker=(x,y,z)=>hand([wrist[0]+s*x,wrist[1]-y,wrist[2]+z]);
+    pivots[39+j]=marker(0,0,0);
+    pivots[41+j]=marker(.004,.075,-.008);
+    pivots[43+j]=marker(.004,.109,-.008);
+    pivots[45+j]=marker(-.006,.027,-.019);
   }
   const bends={},seams=new Map();
   function skin(part,i){
     const source=part.vertices[i],w=part.weights[i],id=part.bone;
     if(!w)return [...change[id](source),id];
-    const child=w<0?id:id+4,parent=parents[jointIndex[child]];
+    const child=w<0?id:id===16||id===17?id+23:id===41||id===42?id+2:id+4;
+    const parent=parents[jointIndex[child]];
     const t=w<0?128+w:w,tag=skinTag(parent,child,t);
     const transform=bends[child]??(bends[child]=fitBlend(change[parent],change[child]));
     return [...transform(source,t/128),id,tag];

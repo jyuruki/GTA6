@@ -2,7 +2,7 @@
 // Return joint weights and positions in metres in actor-local coordinates.
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {order} from '../../actor-skin.js';
+import {skinChild} from '../../actor-skin.js';
 import {actorGeometry,articulatePoint} from '../../actor-model.js';
 
 const kind=process.argv[2];
@@ -15,8 +15,8 @@ const actors=kind==='cast'?[
 ]:samples;
 const checks={};
 for(const {person,look,frames} of actors){
-  const mesh=actorGeometry(person,true),points=mesh.vertices.filter(v=>v[4]<-16);
-  const rest=points.map(v=>[...v.slice(0,3),order[(-16-v[4])>>11]]);
+  const mesh=actorGeometry(person,true),points=mesh.vertices.filter(v=>v[4]<-32);
+  const rest=points.map(v=>[...v.slice(0,3),skinChild(v[4])]);
   const motion=frames.map(matrices=>points.map(v=>articulatePoint(v,{matrices})));
   checks[look.face]={rest,motion};
 }

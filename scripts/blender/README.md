@@ -3,8 +3,9 @@
 Open [the cast file](../../art/Bayline-cast.blend) in Blender 4.3 or later. The two
 original models are named Mara and Ellis. The save format still uses the game's
 original slot IDs. The Outliner holds a rig for each model. The knees,
-elbows, hips and shoulders have weighted vertex groups. The fingers,
-shoes and facial details each follow a single joint. Frame 1 is an idle pose. Scrub frames 12–44
+elbows, hips, shoulders, wrists, knuckles, fingertips and thumbs have
+weighted vertex groups. The shoes and facial details each follow a single
+joint. Frame 1 is an idle pose. Scrub frames 12–44
 for one cycle of the game's walking motion. Each model's alternate tee, open or
 flexed fingers and distance mesh have their own objects or collections.
 
@@ -40,6 +41,14 @@ half the influence of each bone. During export each weight takes one
 signed byte. The game joins the two copies of the ring in its bind pose,
 including for the sleeve alternatives.
 
+The full hand on each side uses [four controls](hands.py). The palm blends
+with the forearm across the wrist. One hinge curls the four fingers, another
+rolls their tips, and the thumb turns separately. The fitted hand model
+keeps its length even when the arm is fitted to a prop. The middle distance
+replaces the fingers with a simpler palm. The far versions keep the hand
+on the forearm. The WebGL vertex program uses 24 matrices for a close-up
+and uploads the first 16 for rigid silhouettes and distant crowds.
+
 Blender's armature modifier uses **Preserve Volume**. The same two-bone
 dual quaternion blend runs in both game renderers. The WebGL shader
 stores a pair of joint indices and a weight in the existing signed short
@@ -58,7 +67,7 @@ for model in cast residents company
 do
     blender -b "art/Bayline-$model.blend" -t 4 --python-exit-code 1 -P scripts/blender/verify_motion.py || exit 1
 done
-node --test tests/skin-weights.mjs
+node --test tests/skin-weights.mjs tests/hand-motion.mjs
 python scripts/skin-check.py
 python scripts/skin-check.py --swiftshader
 ```

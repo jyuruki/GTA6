@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 CHECK = """async () => {
   const {actorGeometry,actorMovement,articulatePoint}=await import('/actor-model.js');
   const {packMesh}=await import('/mesh-buffer.js');
-  const {skinShader,skinPalette}=await import('/actor-skin.js');
+  const {skinShader,skinPalette,order,jointFloats}=await import('/actor-skin.js');
   const {companyCast}=await import('/company-cast.js');
   const {outfits}=await import('/studio-actor.js');
   const gl=document.createElement('canvas').getContext('webgl2');
@@ -31,7 +31,7 @@ CHECK = """async () => {
     precision highp float;
     in vec3 aPos,aNorm;
     in float aMat;
-    uniform mat4 uJoint[16];
+    uniform mat4 uJoint[${order.length}];
     out vec3 position,surface;
     void main(){
       vec3 p=aPos,n=aNorm;
@@ -47,7 +47,7 @@ CHECK = """async () => {
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const joints=gl.getUniformLocation(program,'uJoint[0]'),palette=new Float32Array(256);
+  const joints=gl.getUniformLocation(program,'uJoint[0]'),palette=new Float32Array(jointFloats);
   const source=gl.createBuffer(),target=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,source);
   function field(name,count,type,normal,offset){
@@ -72,7 +72,7 @@ CHECK = """async () => {
     ]){
       const person={...actor,pose,speed,walk,actionT:.58,sitProgress:1};
       const mesh=actorGeometry(person,detail),state=actorMovement(person,1.87,mesh);
-      const verts=mesh.vertices.filter(v=>v[4]<-16);
+      const verts=mesh.vertices.filter(v=>v[4]<-32);
       if(!verts.length)throw Error('No blended vertices on '+mesh.key);
       const raw=[];
       for(const [i,v] of verts.entries()){

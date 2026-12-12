@@ -263,15 +263,15 @@ def simple_arms(model,narrow,level,s):
     if mid:
         rings=sleeve([(0,.052),(.18,.055),(.34,.052),(.90,.03),(1.04,.028)],False)
         p.loft(rings,lambda k,i:'sleeve' if k<2 else 'skin',False)
+        sleeve_weights(p.build(),top,elbow,wrist,False)
+        p=model.part('Street • relaxed palm',39+(s>0))
         x,y,z=wrist
         p.loft([section(x,y+h,z-.007,w,d,6) for h,w,d in
                 [(-.142,.011,.02),(-.102,.019,.039),(-.051,.024,.044),(.006,.023,.029)]],'skin')
         p.pipe([(x,y-.04,z-.03),(x-.015*s,y-.084,z-.055)],[.016,.009],'skin',5)
     else:
         form(p,elbow,wrist,[(-.05,.047),(.91,.03),(1.34,.037),(1.57,.020)],['skin']*3,5)
-    obj=p.build()
-    if mid:
-        sleeve_weights(obj,top,elbow,wrist,False)
+    p.build()
 
 
 def body(model,narrow,level):

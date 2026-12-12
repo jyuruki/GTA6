@@ -27,7 +27,7 @@ import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
 import {isExposureSet,exposureMesh} from './exposure-scenery.js';
 import {cinematicActorGeometry} from './cinematic-props.js';
-import {skinPalette,skinShader} from './actor-skin.js';
+import {skinPalette,skinShader,jointFloats,order as actorJoints} from './actor-skin.js';
 import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articulatePoint} from './actor-model.js';
 import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
@@ -238,7 +238,7 @@ function builder(tiled=false,scenery=false) {
     let corner=0;
     for(const p of [a,b,c]){
       const lightNormal=cornerNormals?cornerNormals[corner]:n,k=contact?contact[corner]:1;
-      part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],co[0]*k,co[1]*k,co[2]*k,tag<0&&p[4]<-16?p[4]:tag);
+      part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],co[0]*k,co[1]*k,co[2]*k,tag<0&&p[4]<-32?p[4]:tag);
       corner++;
       for(let i=0;i<3;i++){part.min[i]=Math.min(part.min[i],p[i]);part.max[i]=Math.max(part.max[i],p[i]);}
     }
@@ -280,7 +280,7 @@ const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;
 uniform mat4 uView,uSunMat;uniform vec4 uModel;uniform float uAnimal;
-uniform vec2 uBreeze;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[16];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;uniform vec4 uColumn;
+uniform vec2 uBreeze;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[${actorJoints.length}];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;uniform vec4 uColumn;
 varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
 void main(){
  vec3 p=aPos,n=aNorm;float material=aMat;
@@ -312,7 +312,7 @@ void main(){
    p.yz+=up*(q.x*sn+(cs-1.)*h);p.x=uColumn.x+q.x*cs-h*sn;
    n.yz+=up*(n.x*sn+(cs-1.)*k);n.x=n.x*cs-k*sn;
   }
-  if(aMat< -16.5){
+  if(aMat< -32.5){
    ${skinShader}
   }else if(aMat<-.5){
    mat4 joint=uJoint[int(-aMat-.5)];
@@ -958,7 +958,7 @@ function makePerson(p,detail) {
     const corners=f.ids.map(id=>{
       const total=[0,0,0];
       for(const other of adjacent[id]){
-        if(other.color!==f.color||dot(other.normal,normal)<(f.bone===32?.24:.52))continue;
+        if(other.color!==f.color||dot(other.normal,normal)<(f.bone===32||f.bone>=39?.24:.52))continue;
         for(let k=0;k<3;k++)total[k]+=other.normal[k];
       }
       return unit(total);
@@ -1299,7 +1299,7 @@ export function createRenderer(canvas,buildWorld){
   }
   // A person can be sampled for the shadow pass and the camera. Share
   // the exact same support pose, including any terrain probes, for both.
-  const poses=new Map(),skinBuffer=new Float32Array(16*16);
+  const poses=new Map(),skinBuffer=new Float32Array(jointFloats);
   function viewPose(p,frame,distance2){
     let motion=poses.get(p);
     if(!motion){
@@ -1465,7 +1465,10 @@ export function createRenderer(canvas,buildWorld){
       const detail=markers&&castDetail(p,range2+(floor+(p.y||0)+.9-eye[1])**2,f.cam);
       const m=cached('p:'+actorKey(p,detail)+(p.cinemaProp||'')+(p.wheelView?'/arms':''),()=>makePerson(p,detail));
       const motion=seatedMotion(p,deckMotion(p,viewPose(p,f,range2),f));
-      gl.uniformMatrix4fv(u['uJoint[0]'],false,m.skinned?skinPalette(motion.matrices,skinBuffer):motion.matrices);
+      // Rigid silhouettes in the shadow pass and distant crowds only use
+      // the original sixteen matrices. Keep those uploads at 1 KiB.
+      const palette=m.skinned?skinPalette(motion.matrices,skinBuffer):motion.body||motion.matrices.subarray(0,256);
+      gl.uniformMatrix4fv(u['uJoint[0]'],false,palette);
       const py=actorElevation(p,f.time||0);
       // Indoor floors and raised courts sit above the underlying street.
       // Use their own plane so contact shadows remain under moving feet.

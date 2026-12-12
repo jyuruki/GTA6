@@ -1,6 +1,7 @@
 """Clothing, anatomy and accessories for the two original cast rigs."""
 from math import cos,sin,pi
 from studio import section, TAU, blend
+from hands import forearm, hand
 from fabric import denim_weights, shoulder_weights, sleeve_rings, sleeve_weights, print_blocks
 
 
@@ -317,38 +318,33 @@ def arms(model,narrow,low,s):
             sleeve_weights(lower.build(),shoulder,elbow,wrist,False)
     lower=model.part('Forearm • wrist and timepiece',fore)
     rows=[(.266,.049,.055),(.378,.048,.052),(.57,.040,.047),(.701,.035,.040),(.84,.030,.034),(1.03,.026,.030)]
-    form(lower,elbow,wrist,rows[::2]+[rows[-1]] if low else rows,'skin',False)
+    if low:
+        form(lower,elbow,wrist,rows[::2]+[rows[-1]],'skin',False)
+        lower.build()
+    else:
+        loop=forearm(lower,shoulder,elbow,wrist,fit,rows)
     if not low and s<0:
+        lower=model.part('Timepiece • leather and brass',fore)
         form(lower,elbow,wrist,[(.802,.034,.037),(.895,.034,.037)],'watch')
         cx,y,z=blend(elbow,wrist,.852)
         lower.pipe([(cx-.027,y,z),(cx-.038,y,z),(cx-.040,y,z)],[.021,.022,.019],'metal',12,axis=(0,0,1))
         lower.pipe([(cx-.040,y,z),(cx-.041,y,z)],.017,'dial',12,axis=(0,0,1))
         lower.box((cx-.042,y+.006,z),(.003,.014,.002),'gold')
         lower.box((cx-.042,y,z+.004),(.003,.002,.010),'gold')
-    forearm=lower.build()
+        lower.build()
     if not low:
-        sleeve_weights(forearm,shoulder,elbow,wrist,False)
+        hand(model,wrist,s,fit,loop)
+        return
     x,y,z=wrist
     palm=model.part('Palm and thumb',fore)
-    palm.loft([section(x+s*d,y-h,z+q,w*fit,b*fit,6 if low else 10)
+    palm.loft([section(x+s*d,y-h,z+q,w*fit,b*fit,6)
               for h,d,q,w,b in [(.086,.001,-.009,.018,.032),(.066,.004,-.007,.022,.041),
                                  (.039,.005,-.005,.023,.038),(.009,.002,-.002,.024,.030),(-.010,0,0,.025,.030)]],'skin')
     palm.pipe([(x-.006*s,y-.027,z-.019),(x-.014*s,y-.048,z-.041),
                (x-.019*s,y-.070,z-.053),(x-.025*s,y-.087,z-.058)],
-              [.017,.016,.012,.008],'skin',5 if low else 8)
+              [.017,.016,.012,.008],'skin',5)
     palm.build()
     for closed in (False,True):
         digits=model.part('Hand • flexed' if closed else 'Hand • open',fore,'closed' if closed else 'open')
-        if low:
-            digits.oval((x-.006*s,y-(.093 if closed else .105),z-.012),(.021,.031 if closed else .049,.038),'skin',6,3)
-        else:
-            for j,length in enumerate([.079,.084,.075,.058]):
-                b=z-.036+j*.019
-                start=y-.069
-                if closed:
-                    path=[(0,.003),(.30,0),(.47,-.008),(.53,-.028),(.36,-.042),(.186,-.043)]
-                else:
-                    path=[(0,.005),(.35,.006),(.55,.004),(.80,-.004),(.94,-.011),(1,-.018)]
-                digits.pipe([(x+a*s,start-f*length,b+(j-1.5)*f*.0028) for f,a in path],
-                            [.0105,.0105,.009,.0086,.007,.0045] if j<3 else [.009,.009,.008,.008,.006,.004],'skin',6)
+        digits.oval((x-.006*s,y-(.093 if closed else .105),z-.012),(.021,.031 if closed else .049,.038),'skin',6,3)
         digits.build()

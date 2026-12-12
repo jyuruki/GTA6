@@ -1,15 +1,20 @@
-// The first sixteen negative material codes are rigid joints. A signed
-// short also has room for two four-bit indices and a seven-bit weight.
-// Thus the fitted cast still uses the existing 20-byte vertex format.
-export const order=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,37,38];
-export const parents=[null,0,33,0,0,10,11,14,15,33,33,12,13,33];
+// The first 24 negative material IDs are rigid joints. Limb blends carry
+// two four-bit indices followed by a seven-bit weight. The unused last
+// row of that table holds the eight wrist and finger pairs, in order.
+export const order=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,37,38,39,40,41,42,43,44,45,46];
+export const parents=[null,0,33,0,0,10,11,14,15,33,33,12,13,33,32,32,16,17,39,40,41,42,39,40];
+export const jointFloats=16*order.length;
 export const jointIndex=Object.fromEntries(order.map((bone,i)=>[bone,i]));
-const flexible=[10,11,12,13,14,15,16,17];
+const flexible=[10,11,12,13,14,15,16,17,39,40,41,42,43,44,45,46];
+export function skinChild(tag){
+  const pair=(-16-tag)>>7;
+  return order[pair>=240?pair-224:pair>>4];
+}
 export function skinTag(parent,child,weight){
   const a=jointIndex[parent],b=jointIndex[child];
   if(parents[b]!==parent||!flexible.includes(child)||weight<1||weight>127||!Number.isInteger(weight))
     throw Error('Invalid weighted joint pair');
-  return -16-128*(a+16*b)-weight;
+  return -16-128*(b>=16?224+b:a+16*b)-weight;
 }
 
 // Quaternion of A times inverse(B). Work in the hemisphere of the
@@ -61,7 +66,8 @@ function blend(x,y,z,u,v,w,q,t){
   return [x+dx*k+(q[1]*dz-q[2]*dy)*r,y+dy*k+(q[2]*dx-q[0]*dz)*r,z+dz*k+(q[0]*dy-q[1]*dx)*r];
 }
 export function skinPoint(v,m){
-  const code=-16-v[4],i=((code>>7)&15)*16,j=(code>>11)*16;
+  const code=-16-v[4],pair=code>>7,child=pair>=240?pair-224:pair>>4;
+  const i=(pair>=240?jointIndex[parents[child]]:pair&15)*16,j=child*16;
   const x=v[0],y=v[1],z=v[2];
   return blend(m[i]*x+m[i+4]*y+m[i+8]*z+m[i+12],m[i+1]*x+m[i+5]*y+m[i+9]*z+m[i+13],
     m[i+2]*x+m[i+6]*y+m[i+10]*z+m[i+14],m[j]*x+m[j+4]*y+m[j+8]*z+m[j+12],
@@ -85,6 +91,10 @@ export const skinShader=`
     float pair=floor(code/128.);
     float t=fract(code/128.);
     float parent=mod(pair,16.),child=floor(pair/16.);
+    if(pair>=240.){
+      child=parent+16.;
+      parent+=parent<2.?11.:parent<6.?14.:10.;
+    }
     mat4 A=uJoint[int(parent)],B=uJoint[int(child)];
     vec4 q=vec4(B[0].w,B[1].w,B[2].w,B[3].w);
     float s=t*(1.-t),d=1./(1.+2.*s*(q.w-1.));

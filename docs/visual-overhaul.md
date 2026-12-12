@@ -212,7 +212,7 @@ sole. Boarding steps on transit vehicles have separate authored marks.
 ### Clothing through a bend
 
 The two leads, street cast and recurring cast now share two-bone skinning at
-the knees, elbows, hips and shoulders. In the editable rigs the armature
+the knees, elbows, hips, shoulders and hands. In the editable rigs the armature
 modifier uses **Preserve Volume**. The game joins each sleeve or trouser
 leg along one ring and blends its surface and lighting normals with the
 same rotation. Jacket panels follow the triangles beneath them, including
@@ -224,11 +224,11 @@ with Blender 4.3.2 and Chromium 156 on Linux.
 
 | Comparison | Samples | Largest measured difference |
 | --- | ---: | ---: |
-| Saved cast, frame 1 and frames 12–44 | 61,472 vertices | 0.0812 mm |
-| Saved residents, same frames | 180,880 vertices | 0.0834 mm |
-| Saved recurring cast, same frames | 366,724 vertices | 0.0828 mm |
-| WebGL to Canvas, ANGLE OpenGL | 298,040 vertices | 0.00036 mm per coordinate |
-| WebGL to Canvas, SwiftShader | 298,040 vertices | 0.00036 mm per coordinate |
+| Saved cast, frame 1 and frames 12–44 | 103,564 vertices | 0.0812 mm |
+| Saved residents, same frames | 349,248 vertices | 0.0834 mm |
+| Saved recurring cast, same frames | 703,460 vertices | 0.0828 mm |
+| WebGL to Canvas, ANGLE OpenGL | 489,920 vertices | 0.00038 mm per coordinate |
+| WebGL to Canvas, SwiftShader | 489,920 vertices | 0.00038 mm per coordinate |
 
 The Blender comparisons use 3D distance. In both browser runs the largest
 difference in a rotated unit normal was below 0.00000022 on each axis.
@@ -236,3 +236,18 @@ The browser check uses 36 looks and ten poses, including a full sprint, a
 seat, a wave, a layup and a driver. The distant models keep rigid joints.
 These checks cover joint continuity and the numerical match between
 renderers. Deeply folded cloth can still intersect itself or another layer.
+
+### Seated passengers and gestures
+
+As a passenger sits down, both elbows move out and the palms turn onto the
+thighs. The solve uses the actual hip and knee transforms, arm lengths,
+hand size and trouser fit. It also runs when a passenger gets up. At a
+walking pace fingers relax. During a run they curl and the thumb turns in.
+A wave opens the hand at the wrist.
+
+The surface test in [hand-motion.mjs](../tests/hand-motion.mjs) projects
+hand vertices against the rendered triangles at both upper legs. It covers
+both hands on 26 characters in five seated positions. The minimum palm
+clearance was between 0.1 and 1.9 mm in the seated samples. This is a set
+of checks at rest. During motion, the test separately measures joint
+continuity and upper-arm and forearm lengths.
