@@ -1,3 +1,4 @@
+import {townBuilding} from './building-models.js';
 function model(g,c){
   const ca=Math.cos(c.a),sa=Math.sin(c.a),base=c.baseY;
   const point=(u,v,t)=>[c.x+u*ca-t*sa,base+v,c.z+u*sa+t*ca];
@@ -7,8 +8,6 @@ function model(g,c){
     tri(...args){const col=args.pop();g.tri(...args.map(p=>point(...p)),col);}
   };
 }
-const pink=['#e2bcb4','#a7c7bb','#eacfac','#b6c5d0','#d2c3d3'];
-const sheet=['#879c9e','#a5b3a5','#bf9285','#70999a'];
 export function townStyle(u,v){
   if((u>141&&u<191&&v>689&&v<744)||(u>300&&u<379&&v>445&&v<514)||(u>153&&u<184&&v>341&&v<382))return 'airfield';
   if(v>663)return 'keys';
@@ -20,96 +19,17 @@ export function townStyle(u,v){
   if(u>458&&v>337&&v<484)return 'beach';
   return 'town';
 }
-export function drawTownBuilding(g,c,details=false){
-  const m=model(g,c),{w,d,h,district,variant}=c,i=variant;
-  if(district==='airfield'){
-    const roof='#aeb9b3',metal=['#9aaba6','#b2b4a3','#8e9b9b'][i%3];
-    if(!details){
-      m.box(0,h*.44,0,w,.88*h,d,metal);
-      const e=h*.88,up=e+1.65;
-      for(const sign of [-1,1]){
-        m.quad([0,up,-d*.52],[0,up,d*.52],[sign*w*.52,e,d*.52],[sign*w*.52,e,-d*.52],roof);
-      }
-      m.tri([-w*.5,e,d*.50],[0,up,d*.5],[w*.5,e,d*.5],metal);
-      m.tri([-w*.5,e,-d*.50],[w*.5,e,-d*.5],[0,up,-d*.5],metal);
-      m.box(0,h*.32,d*.5+.035,w*.82,h*.63,.10,'#505c62');
-      m.box(w*.275,h*.33,d*.50+.13,w*.28,h*.61,.15,'#95a49c');
-    }else{
-      for(let j=-3;j<=3;j++)m.box(w*.122*j,h*.33,d*.51+.08,.065,h*.63,.095,'#7f8d89');
-      m.box(0,h*.67,d*.50+.20,w*.89,.20,.38,'#b1b8ad');
-      for(const side of [-1,1])m.box(side*w*.501,h*.64,0,.14,.62,d*.71,'#63818a',2);
-      m.box(w*.31,.91,-d*.51,.94,1.82,.14,'#647674');
+export function drawTownBuilding(g,c){
+  if(c.skirt>.01)g.box(c.x,c.baseY-c.skirt/2,c.z,c.w,c.skirt+.12,c.d,'#8b8880',c.a);
+  if(g.architecture){
+    const site=townBuilding(c);
+    g.architecture(site);
+    g.rainRoof?.(c.x,c.baseY+c.h+.24,c.z,c.w,c.d,c.a);
+    if(site.n){
+      const dist=c.w*.571;
+      g.rainRoof?.(c.x-dist*Math.cos(c.a),c.baseY+3.08,c.z-dist*Math.sin(c.a),7.7*c.d/14,c.w*.234,c.a+Math.PI/2);
     }
-    return;
-  }
-  const pier=district==='keys'||district==='marsh',shed=district==='gellhorn'||district==='ambrosia';
-  const lodge=district==='upland',top=pier?1.6:0,roofColor=sheet[i%4];
-  const paint=lodge?'#96775b':shed?['#9ca9a4','#b3b2a2','#bba894'][i%3]:pink[i%5];
-  if(!details){
-    // The plinth embeds into the slope while keeping the floor and roof level.
-    if(c.skirt>.1)m.box(0,-c.skirt*.5,0,w,c.skirt,d,'#8b8880');
-    if(pier){
-      for(const x of [-.39,.39])for(const z of [-.39,.39])m.box(x*w,.79,z*d,.41,1.6,.41,'#9a8c71');
-      m.box(0,1.52,.28,w+.7,.23,d+.8,'#d6c6aa');
-    }
-    m.box(0,top+h*.5,0,w,h,d,paint);
-    if(shed||pier||lodge){
-      const ridge=h+top+(shed?1.4:pier?1.8:2.65);
-      const wall=h+top;
-      const a=[-w*.53,wall,-d*.52],b=[w*.53,wall,-d*.52],l=[-w*.53,wall,d*.52],r=[w*.53,wall,d*.52],
-        f=[0,ridge,-d*.52],t=[0,ridge,d*.52];
-      m.quad(a,l,t,f,roofColor);m.quad(f,t,r,b,roofColor);m.tri(a,f,b,paint);m.tri(l,r,t,paint);
-    }else{
-      m.box(0,h+.18,0,w+.35,.36,d+.35,'#c1c8bc');
-      if(h>20)m.box(0,h+1.6,0,w*.65,3.2,d*.63,paint);
-    }
-    if(h>13&&!shed){
-      m.box(0,h*.53,d*.50+.04,w*.81,h*.77,.14,'#4a7484',2);
-      m.box(w*.50+.04,h*.53,0,.14,h*.77,d*.78,'#456879',2);
-    }
-    return;
-  }
-  if(shed){
-    for(const side of [-1,1]){
-      m.box(side*w*.24,h*.29,d*.503,w*.36,h*.57,.21,'#626b70');
-      for(let j=1;j<=3;j++)m.box(side*w*.24,h*.13*j,d*.509,w*.36,.09,.21,'#a0a69c');
-    }
-    if(district==='ambrosia'&&i%4===0)m.box(w*.28,h+2.4,-d*.27,.66,5.1,.7,'#99857a');
-  }else if(pier||lodge){
-    for(const x of [-.30,.31]){
-      m.box(w*x,top+h*.59,d/2+.06,w*.21,1.05,.17,'#4f7377',2);
-      m.box(w*x,top+h*.59,-d/2-.06,w*.21,1.02,.17,'#57717b',2);
-    }
-    m.box(0,top+1.05,d*.51,1.08,2.1,.19,'#576664');
-    m.box(0,top+.06,d*.52,3.6,.18,1.3,'#bdab91');
-    if(pier){
-      m.box(0,top+2.38,d*.51,4,.16,1.7,roofColor);
-      for(const side of [-1,1])m.box(side*1.7,top+1.2,d*.52+.7,.14,2.38,.14,'#d0c9b8');
-    }
-  }else{
-    m.box(0,1.62,d*.5+.04,w*.78,2.12,.15,'#456475',2);
-    m.box(0,2.94,d*.5+.58,w*.85,.18,1.45,district==='beach'?'#d99d92':'#98a89c');
-    for(const side of [-1,1]){
-      m.box(side*w*.37,1.46,d*.5+.19,.24,2.88,.44,'#dfdac6');
-      m.box(side*.72,1.27,d*.5+.15,.075,2.47,.12,'#b8c1b5');
-    }
-    if(h>13){
-      for(let y=5.6;y<h-1;y+=4.8){
-        m.box(0,y,d*.5+.12,w*.89,.24,.48,'#bdc5ba');
-        m.box(w*.5+.12,y,0,.48,.24,d*.85,'#bdc5ba');
-      }
-      for(let k=-2;k<=2;k++){
-        m.box(k*w*.157,h*.53,d*.5+.14,.12,h*.78,.16,'#a1b4b3');
-        m.box(w*.5+.14,h*.53,k*d*.151,.16,h*.78,.12,'#a1b4b3');
-      }
-    }else for(let y=4.5;y<h-.8;y+=3.05){
-      for(const side of [-1,1]){
-        m.box(side*w*.24,y,d*.5+.05,w*.31,1.35,.14,'#507883',2);
-        m.box(side*w*.24,y-.72,d*.5+.13,w*.35,.12,.36,'#e2d9bc');
-        m.box(side*w*.24,y,d*.5+.15,.09,1.35,.081,'#d4d6c8');
-      }
-    }
-  }
+  }else g.box(c.x,c.baseY+c.h/2,c.z,c.w,c.h,c.d,'#bcb8ae',c.a);
 }
 
 // Regional silhouettes anchor the atlas towns even outside the storefront LOD.

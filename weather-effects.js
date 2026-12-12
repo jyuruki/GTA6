@@ -15,9 +15,12 @@ export const cloudCover=frame=>clamp(((frame.weather?.cloud||0)-.07)/.93,0,1);
 // stops at the same rotated marquees and roofs shown by the exterior renderer.
 export function captureRainRoofs(builder){
   const roofs=[],box=builder.box;
+  builder.rainRoof=(x,top,z,w,d,a=0)=>{
+    roofs.push({x,z,top,hw:w/2,hd:d/2,r:Math.hypot(w,d)/2,co:Math.cos(a),si:Math.sin(a)});
+  };
   builder.box=(x,y,z,w,h,d,aColor,a=0,tag)=>{
     if(y-h/2>2.0&&h<1.1&&Math.min(w,d)>1.45&&Math.max(w,d)>3){
-      roofs.push({x,z,top:y+h/2,hw:w/2,hd:d/2,r:Math.hypot(w,d)/2,co:Math.cos(a),si:Math.sin(a)});
+      builder.rainRoof(x,y+h/2,z,w,d,a);
     }
     return box(x,y,z,w,h,d,aColor,a,tag);
   };

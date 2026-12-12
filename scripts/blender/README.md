@@ -341,3 +341,15 @@ node --test tests/exhibit-rigs.mjs tests/wildlife-campus.mjs tests/wildlife-venu
 ```
 
 The game streams the regular and distant meshes with the venue and requests close-ups when approaching an exhibit. WebGL reuses indexed geometry between individuals. A model with over 16 rigid groups uses multiple sets of joint matrices so WebGL 1 can draw it with the same shader as the cast. The CPU renderer and the WebGL shadow pass use the same hierarchy. Live rooms keep animated geometry out of the permanent scenery buffers. If a room needs its own moving vertices or changing colours, leave `fixedGeometry` off or separate that geometry into its own actor.
+
+## Town architecture
+
+`art/Bayline-boulevard.blend` is an editable district study. The 15 original prototypes use metres, with the front elevation facing local +Z in game space. Keep entrance height, linked storeys and roof returns separate. The kit uses the local shape of each panel for its UVs. Doors, roof edges, slatted shutters and balcony rails have physical depth. The far shell must remain closed when the secondary relief drops out.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/streets/build.py
+npm run release:assets
+node --test tests/town-models.mjs
+```
+
+The exporter writes a single copy of each repeated storey to `studio-boulevard.js` before creating the display links in Blender. WebGL batches the templates by design and detail level. The WebGL 1 fallback carries up to 16 site transforms in a uniform array. Canvas uses the same fitted shell, including local elevation and floor count. Roads, entrances and parking remain on the survey. New approaches share their vertices with pedestrian support and are checked against nearby shops and other paths.

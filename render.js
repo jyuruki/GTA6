@@ -30,6 +30,7 @@ import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articu
 import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
 import {createGrove} from './grove-render.js';
+import {createBuildings} from './building-render.js';
 import {createSceneryStream} from './state-scenery.js';
 import {createRoadPose} from './surface-pose.js';
 import {deformVehiclePoint, vehicleDamageProfile, panelDepth, impactFocus} from './bodywork.js';
@@ -212,7 +213,7 @@ export function addStreetDetails(g,world){
   }
 }
 function builder(tiled=false,scenery=false) {
-  const map=new Map();
+  const map=new Map(),buildings=[];
   let material=0,nearTile=110,oceanBatch=null;
   function triangle(a,b,c,col,tag=material,normal,cornerNormals,contact) {
     const loX=Math.min(a[0],b[0],c[0]), hiX=Math.max(a[0],b[0],c[0]),loZ=Math.min(a[2],b[2],c[2]),hiZ=Math.max(a[2],b[2],c[2]);
@@ -251,7 +252,7 @@ function builder(tiled=false,scenery=false) {
       if(rt)triangle([x,y+h/2,z],s,r,col,tag);if(rb)triangle([x,y-h/2,z],q,p,col,tag);
     }
   }
-  return {map,tri:triangle,terrainTri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
+  return {map,buildings,architecture(s){buildings.push(s);},tri:triangle,terrainTri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
     // A state-sized world benefits from larger street chunks to keep GPU calls bounded.
     if(tiled&&Math.max(w,d)>8000)nearTile=320;
     // A single map-sized triangle crosses the near plane at a shallow angle.
@@ -560,6 +561,15 @@ void main(){
     }else{
       c*=1.+(patch.r-.5)*.28+grit*nearGround;
     }
+   }
+   if(abs(vMat-32.)<.1&&dist<180.){
+     vec2 q=vPos.xz*.667;
+     float nearTile=1.-smoothstep(14.,65.,dist/max(.17,abs(ray.y)));
+     vec2 edge=abs(fract(q+.5)-.5);
+     float joint=1.-smoothstep(.005,.022,min(edge.x,edge.y));
+     vec3 grit=texture2D(uSurface,vPos.xz*.38,.69).rgb-.5;
+     c*=1.+nearTile*(grit.r*.27+grit.g*.15-joint*.26)+.056*(hash(floor(q))-.5)*(1.-smoothstep(44.,138.,dist));
+     c*=1.-.19*uWeather.z;
    }
    if(abs(vMat-27.)<.1){
      // A 15 cm stripe falls below a pixel at street level. Fade it to
@@ -1077,6 +1087,7 @@ export function createRenderer(canvas,buildWorld){
   stage.map.clear();
   const multi=gl.getExtension('WEBGL_multi_draw');
   const starts=new Int32Array(city.length),counts=new Int32Array(city.length);
+  const blocks=createBuildings(gl,stage.buildings,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode,depthFrag});
   const grove=world.drawSceneryTile?createGrove(gl,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode}):null;
   const foliage=createSceneryStream(world,(x,z,lod)=>{
     const tile=builder(false,lod===0),trees=[];
@@ -1086,7 +1097,7 @@ export function createRenderer(canvas,buildWorld){
       return !!plant;
     };
     world.drawSceneryTile(tile,x,z,lod);
-    return {chunks:upload(tile,true),trees};
+    return {chunks:upload(tile,true),trees,buildings:tile.buildings};
   },({chunks})=>{for(const m of chunks)releaseModel(m)},4);
   const roadPose=createRoadPose(world),heightAt=world.heightAt||(()=>0);
   const wheelPose=createWheelAnimation(),trails=createVehicleTrails(world.heightAt),trailBuffer=gl.createBuffer(),trailVertices=new Float32Array(132*2*6*10);
@@ -1304,6 +1315,7 @@ export function createRenderer(canvas,buildWorld){
       else for(let i=0;i<visible;i++)gl.drawArrays(gl.TRIANGLES,starts[i],counts[i]);
     }
     foliage?.forEach(({chunks})=>{for(const chunk of chunks)if(boxVisible(planes,chunk)&&!obscured(chunk))drawMesh(shader,chunk);});
+    if(blocks.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     if(grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     gl.uniform1i(u.uStatic,0);
     animalBatch.draw(shader);
@@ -1571,19 +1583,22 @@ export function createRenderer(canvas,buildWorld){
     const playerCar=(f.cars||[]).find(v=>v.occupied);
     const fog=(world.kind==='state'?.00032:.00086)+cloud*.00065+rain*.0039;
     gl.uniform1f(u.uFogDensity,fog);
-    gl.uniform1f(u.uHeadY,playerCar?roadPose(playerCar).height:0);
+    const head=[0,0,0,0],headY=playerCar?roadPose(playerCar).height:0;
+    gl.uniform1f(u.uHeadY,headY);
     if(playerCar){
       const angle=playerCar.a||0,d=vehicleDamageProfile(playerCar);
       const roadCar=playerCar.style!=='boat'&&playerCar.style!=='plane'&&playerCar.style!=='seaplane';
       const left=Number(!roadCar||!lampBroken(d,-1,-1)),rightLamp=Number(!roadCar||!lampBroken(d,1,-1));
       const side=(rightLamp-left)*.72,brightness=clamp(1.-light+.19*dusk+rain*.78,0,1)*(left+rightLamp)*.5;
-      gl.uniform4f(u.uHead,playerCar.x+side*Math.cos(angle),playerCar.z+side*Math.sin(angle),angle,brightness);
-    }else gl.uniform4f(u.uHead,0,0,0,0);
+      head[0]=playerCar.x+side*Math.cos(angle);head[1]=playerCar.z+side*Math.sin(angle);
+      head[2]=angle;head[3]=brightness;
+    }
+    gl.uniform4fv(u.uHead,head);
     gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,coast);gl.uniform1i(u.uCoast,2);gl.uniform4fv(u.uChart,chartUV);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadowSize,shadowSize);gl.uniform1f(u.uShadows,shadows?1:0);
     drawObjects(street,planes,f,eye,true,background,
-      {view:relative,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize});
+      {view:relative,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY});
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
       const sea=world.waterHeightAt?.(a.x,a.z)??-.62;
@@ -1625,7 +1640,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    foliage?.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    foliage?.dispose();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();

@@ -1,3 +1,4 @@
+import {installTownLots} from './town-lots.js';
 import {walkwayIndex} from './walk-surfaces.js';
 import {visibleSurfaces} from './terrain-surfaces.js';
 import {layRunway} from './runway-art.js';
@@ -93,7 +94,6 @@ function project(p,r) {
 export function buildStateWorld(geometry) {
   const paths=walkwayIndex();
   const g=geometry.quad?{...geometry,pave:paths.add}:{...geometry,pave:paths.add,quad(a,b,c,d,col,mat){geometry.tri(a,b,c,col,mat);geometry.tri(a,c,d,col,mat);}};
-  const facades=new Map();
   let oceanHotel=null,venueSites=null,wilderness=null,storySites=null;
   const beachFurniture=[],blocks=[],solids=[],roads=[],roadCells=new Map(),buildingCells=new Map();
   const groundRaster=new Uint8Array(mapWidth*mapHeight);
@@ -286,7 +286,8 @@ export function buildStateWorld(geometry) {
   function markSite(x,z,r){
     const pad=r+39;occupy(buildingCells,{x,z,r},x-pad,z-pad,x+pad,z+pad);
   }
-  function building(x,z,w,d,h,a=0){
+  const plots=[];
+  function building(x,z,w,d,h,a,curb,access){
     const district=townStyle(x/scaleX+310,z/scaleZ+425);
     if(district==='airfield'){w=Math.max(13,w);d=Math.max(15,d);h=Math.min(7,Math.max(4.5,h));}
     const radius=Math.hypot(w,d)/2;
@@ -303,8 +304,7 @@ export function buildStateWorld(geometry) {
       quad(q(-w*.63,-d*.58),q(-w*.63,d*.78),q(w*.63,d*.78),q(w*.63,-d*.58),'#b2b0a3');
     }
     drawTownBuilding(g,house);
-    const key=Math.floor(x/192)+','+Math.floor(z/192);
-    if(!facades.has(key))facades.set(key,[]);facades.get(key).push(house);
+    plots.push({...house,curb,access});
   }
   // Street trees use the same plant batches as the parks. Keep their
   // surveyed collision circles in the world even while their tile is cold.
@@ -534,7 +534,7 @@ export function buildStateWorld(geometry) {
         for(const side of [-1,1]){
           const w=6.8+random()*9,d=7.5+random()*9,h=3.7+random()*(id==='sugar'||id.startsWith('gellhorn')?6:id==='capri'||id==='waning'?12:4);
           const offset=side*(r.w/2+9.2+random()*8),x=cx-uz*offset,z=cz+ux*offset;
-          building(x,z,w,d,h,Math.atan2(-ux,uz)+(side>0?Math.PI:0));
+          building(x,z,w,d,h,Math.atan2(-ux,uz)+(side>0?Math.PI:0),Math.abs(offset)-r.w/2,r.roadClass!=='freeway'&&!r.deck);
         }
       }
     }
@@ -552,7 +552,7 @@ export function buildStateWorld(geometry) {
         const center=x>wx(396)&&x<wx(449)&&z>wz(397)&&z<wz(468);
         if((town&&random()<.7)||random()<.047){
           const w=8+random()*13,d=8+random()*14,h=center?13+random()*65:town?4+random()*(beach?25:12):3+random()*3;
-          building(x,z,w,d,h,Math.atan2(-ux,uz)+(side>0?Math.PI:0));
+          building(x,z,w,d,h,Math.atan2(-ux,uz)+(side>0?Math.PI:0),off-r.w/2,r.roadClass!=='freeway'&&!r.deck);
         }else if(random()<(town?.30:.22))tree(x,z,beach||z>wz(430));
       }
     }
@@ -582,7 +582,6 @@ export function buildStateWorld(geometry) {
         }
       }
     }
-    if(lod===0)for(const house of facades.get(i+','+j)||[])drawTownBuilding(mesh,house,true);
   };
   function coverAt(x,z){
     const base=terrain(x,z);if(base!=='grass')return base;
@@ -611,5 +610,7 @@ export function buildStateWorld(geometry) {
     return beach&&x+r>beach.x-beach.half&&x-r<beach.x+185;
   },markSite);
   installAirports({...g,plant},stateWorld);
-  return installTransit(g,stateWorld,railTracks);
+  installTransit(g,stateWorld,railTracks);
+  installTownLots(stateWorld,plots,{pave:paths.add,nearbyRoad,clearSite,markSite,streetTree});
+  return stateWorld;
 }

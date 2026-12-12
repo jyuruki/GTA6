@@ -34,6 +34,7 @@ import {lensLit} from './road-signals.js';
 import {createPavementLighting} from './road-lighting.js';
 import {fragments} from './collision-fragments.js';
 import {canvasGrove} from './grove-canvas.js';
+import {drawBuildingMesh,buildingLevel} from './building-models.js';
 import {createSceneryStream} from './state-scenery.js';
 import {createRoadPose} from './surface-pose.js';
 import {vehicleDamageProfile} from './bodywork.js';
@@ -109,7 +110,15 @@ function makeBuilder(){
   }
   if(rt)add(top,col,mat,true);
  }
- return {ground,tiles,relief,shadows,box,cyl,quad,terrainTri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat,false,true),tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
+ function architecture(site){
+  const [x,y,z,,c,s,sx,sz]=site.root,i=Math.floor(x/CELL),j=Math.floor(z/CELL),id=i+','+j;
+  if(!tiles.has(id))tiles.set(id,{x:(i+.5)*CELL,z:(j+.5)*CELL,faces:[]});
+  const cell=tiles.get(id);
+  (cell.buildings??=[]).push(site);
+  if(!site.open&&y<.12)shadows.push({x,z,w:14*sx*Math.abs(c)+12*sz*Math.abs(s),
+   d:12*sz*Math.abs(c)+14*sx*Math.abs(s),h:site.top-y-3});
+ }
+ return {ground,tiles,relief,shadows,architecture,box,cyl,quad,terrainTri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat,false,true),tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
 }
 function groundTexture(builder,world,filterEdges=false){
  const b=world.bounds,spanX=b.maxX-b.minX,spanZ=b.maxZ-b.minZ;
@@ -178,6 +187,22 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
  const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
  const grove=canvasGrove();
+ // Only fit the Blender templates in sight. Keep recently used levels
+ // bounded even when a driver travels the whole regional map.
+ const fitted=new Map();
+ function fit(site,level){
+  const last=fitted.get(site);
+  if(last)fitted.delete(site);
+  let cells=last?.level===level?last.cells:null;
+  if(!cells){
+   const model=makeBuilder();
+   drawBuildingMesh(model,site,level);
+   cells=model.tiles;
+  }
+  fitted.set(site,{level,cells});
+  if(fitted.size>160)fitted.delete(fitted.keys().next().value);
+  return cells;
+ }
  const foliage=createSceneryStream(world,(x,z,lod)=>{
   const tile=makeBuilder(),trees=[];
   tile.plant=t=>{
@@ -574,6 +599,14 @@ export function createSoftwareRenderer(canvas,buildWorld){
   function renderTile(tile){
    const xx=tile.x-cam.x,zz=tile.z-cam.z,zFlat=xx*forward[0]+zz*forward[2],side=xx*right[0]+zz*right[2];
    if(zFlat< -44||zFlat>far+47||Math.abs(side)>Math.max(0,zFlat)*xlim+47)return;
+   if(tile.buildings)for(const site of tile.buildings){
+    const [x,,z]=site.root,r=site.radius;
+    const [sx,sy,depth]=cameraPoint([x,site.mid,z]);
+    if(depth+r<near||depth-r>far||Math.abs(sx)>Math.max(0,depth)*xlim+r*(1+xlim)||
+      Math.abs(sy)>Math.max(0,depth)*ylim+r*(1+ylim))continue;
+    const lod=buildingLevel(site,cam.x,cam.y,cam.z);
+    for(const cell of fit(site,lod).values())renderTile(cell);
+   }
    for(const p of tile.faces){
     const x=p.cx-cam.x,y=p.cy-cam.y,z=p.cz-cam.z,d=x*forward[0]+y*forward[1]+z*forward[2],r=p.rad;
     if(d+r<near||d-r>far||Math.abs(x*right[0]+z*right[2])>Math.max(0,d)*xlim+r*(1+xlim))continue;
@@ -913,5 +946,5 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;
   if(++frames%35===0){if(average>33)performanceScale=Math.max(.65,performanceScale-.10);else if(average<18)performanceScale=Math.min(1,performanceScale+.045)}
  }
- return {world,draw,dispose(){foliage?.dispose();disposed=true;queue.length=0},mode:'Canvas 3D'};
+ return {world,draw,dispose(){foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
 }
