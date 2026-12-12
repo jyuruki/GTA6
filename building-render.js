@@ -72,21 +72,23 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
     }
     return batch;
   }
-  function collect(terrain,planes,eye,hidden){
+  function collect(terrain,planes,eye,hidden,room){
     let count=0;
     for(const b of batches.values())b.sites.length=0;
     function visit(sites){
       for(const s of sites){
+        if(room&&s.shop!==room)continue;
         const {root,r}=s,x=root[0],z=root[2];
         if(!volumeVisible(planes,x,s.mid,z,s.radius))continue;
         if(hidden&&hidden(x-r,z-r,x+r,z+r,s.top))continue;
         const level=buildingLevel(s,...eye);
+        if(level===3)continue;
         group(s,level,false).sites.push(s);
         count++;
         if(s.n&&level<2){group(s,level,true).sites.push(s);count+=s.n;}
       }
     }
-    visit(permanent);
+    if(!room)visit(permanent);
     terrain?.forEach(({buildings})=>visit(buildings));
     if(!count)return 0;
     if(count*16>stream.length){
@@ -118,7 +120,7 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
     return count;
   }
   function draw(terrain,planes,eye,frame,pass,hidden){
-    if(!collect(terrain,planes,eye,hidden))return;
+    if(!collect(terrain,planes,eye,hidden,pass.room))return;
     const program=pass.depth?shadow:shader,{a,u}=program;
     bindProgram(program);
     gl.uniformMatrix4fv(u.uView,false,pass.view);

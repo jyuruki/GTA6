@@ -30,6 +30,7 @@ import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articu
 import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
 import {createGrove} from './grove-render.js';
+import {enclosedShop} from './shop-visibility.js';
 import {createBuildings} from './building-render.js';
 import {createSceneryStream} from './state-scenery.js';
 import {createRoadPose} from './surface-pose.js';
@@ -1294,10 +1295,10 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform2f(u.uBreeze,(f.time||0)*1.34,f.reducedMotion?0:1+Math.min(1,f.weather?.rain||0));
     gl.uniform1i(u.uStatic,1);
     if(movingMesh?.count)drawMesh(shader,movingMesh);
-    const hidden=markers&&world.hiddenFrom?.(f.cam);
+    const hidden=markers&&!pass.room&&world.hiddenFrom?.(f.cam);
     const obscured=chunk=>hidden&&hidden(chunk.min[0],chunk.min[2],chunk.max[0],chunk.max[2],chunk.max[1]);
     let visible=0;
-    for(const chunk of city){
+    if(!pass.room)for(const chunk of city){
       if(!markers&&(chunk.ocean||chunk.paint))continue;
       if(chunk.fine&&(eye[0]<chunk.min[0]-425||eye[0]>chunk.max[0]+425||
         eye[2]<chunk.min[2]-425||eye[2]>chunk.max[2]+425))continue;
@@ -1314,9 +1315,9 @@ export function createRenderer(canvas,buildWorld){
       if(multi)multi.multiDrawArraysWEBGL(gl.TRIANGLES,starts,0,counts,0,visible);
       else for(let i=0;i<visible;i++)gl.drawArrays(gl.TRIANGLES,starts[i],counts[i]);
     }
-    foliage?.forEach(({chunks})=>{for(const chunk of chunks)if(boxVisible(planes,chunk)&&!obscured(chunk))drawMesh(shader,chunk);});
+    if(!pass.room)foliage?.forEach(({chunks})=>{for(const chunk of chunks)if(boxVisible(planes,chunk)&&!obscured(chunk))drawMesh(shader,chunk);});
     if(blocks.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
-    if(grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
+    if(!pass.room&&grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     gl.uniform1i(u.uStatic,0);
     animalBatch.draw(shader);
     if(f.sport){
@@ -1597,8 +1598,9 @@ export function createRenderer(canvas,buildWorld){
     gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,coast);gl.uniform1i(u.uCoast,2);gl.uniform4fv(u.uChart,chartUV);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadowSize,shadowSize);gl.uniform1f(u.uShadows,shadows?1:0);
+    const room=enclosedShop(world,cam,planes,foliage,aspect);
     drawObjects(street,planes,f,eye,true,background,
-      {view:relative,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY});
+      {view:relative,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY,room});
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
       const sea=world.waterHeightAt?.(a.x,a.z)??-.62;

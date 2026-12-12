@@ -12,6 +12,7 @@ import {installCityFrontages} from './city-frontages.js';
 import {installDistrictParking} from './municipal-parking.js';
 import {buildVenueSites} from './venue-sites.js';
 import {buildOceanHotel} from './ocean-hotel.js';
+import {beachHotel} from './shop-displays.js';
 import {dressHotel} from './beach-frontage.js';
 import {installRoadside} from './roadside.js';
 import {addRegionalRoads,regionalPlaces} from './regional-highways.js';
@@ -362,55 +363,16 @@ export function buildStateWorld(geometry) {
     ['#f1c5ad','#77b9af','#416d81'],['#eaa3aa','#f9ddbb','#537980'],
     ['#acd2c6','#f3c08d','#507883'],['#c1bed3','#f6d7ba','#67678a'],['#efc398','#92c8b2','#4d7081']
   ];
-  const glyph={
-    A:['010','101','111','101','101'],C:['111','100','100','100','111'],L:['100','100','100','100','111'],
-    M:['10001','11011','10101','10001','10001'],N:['1001','1101','1011','1001','1001'],
-    O:['010','101','101','101','010'],P:['110','101','110','100','100'],R:['110','101','110','101','101'],
-    S:['111','100','111','001','111'],U:['101','101','101','101','111'],F:['111','100','110','100','100']
-  };
-  // Frontage follows the local heading, so window ribbons, awnings, signs and physics rotate together.
   function hotel(z,idx){
-    const [shell,trim,glass]=frontageColors[idx%frontageColors.length],w=10.5+idx%3,d=17.3+idx%4*1.6,h=6.8+(idx*7%5)*2.9;
+    const [shell,trim]=frontageColors[idx%frontageColors.length],w=10.5+idx%3,d=17.3+idx%4*1.6,h=6.8+(idx*7%5)*2.9;
     const p=beachPoint(z,r=>-(r.w/2+8+w/2)),rad=Math.hypot(w,d)/2;
     if(!p||!clearSite(p.x,p.z,rad))return;
     markSite(p.x,p.z,rad);blocks.push({x:p.x,z:p.z,w,d,h:h+1.3,a:p.a});
     const co=Math.cos(p.a),si=Math.sin(p.a);
-    const box=(u,y,v,sx,sy,sz,c,mat=0)=>g.box(p.x+u*co-v*si,y,p.z+u*si+v*co,sx,sy,sz,c,p.a,mat);
-    box(0,h/2,0,w,h,d,shell);
-    box(0,h+.15,0,w+.6,.30,d+.5,trim);
-    box(-.55,h+.7,0,w*.74,1.1,d*.76,shell);
-    for(let y=2.2;y<h-.45;y+=3.05){
-      box(w/2+.06,y,0,.13,1.29,d*.82,glass,2);
-      for(const v of [-d*.26,-d*.07,d*.19,d*.34])box(w/2+.15,y,v,.16,1.44,.19,shell);
-      box(w/2+.34,y-.80,0,.69,.17,d*.89,trim);
-      for(const side of [-1,1]){
-        box(0,y,side*(d/2+.04),w*.72,1.14,.12,glass,2);
-        box(0,y-.62,side*(d/2+.16),w*.78,.11,.38,trim);
-        box(0,y+.65,side*(d/2+.13),w*.77,.13,.32,'#e5dac4');
-        for(const u of [-.24,-.12,0,.12,.24])box(w*u,y,side*(d/2+.119),.067,1.15,.078,'#b8cbc6');
-      }
-      // Slim balcony rails and cantilevered slabs cast real afternoon shadows.
-      if(y>4){
-        box(w/2+.69,y-.71,0,1.38,.135,d*.87,'#e7dcca');
-        box(w/2+1.34,y+.2,0,.09,.084,d*.875,trim);
-        for(let v=-.42*d;v<.43*d;v+=1.34)box(w/2+1.34,y-.24,v,.064,.88,.064,'#ded6c4');
-      }
-    }
-    box(w/2+.61,h*.51,d*.27,.86,h*1.08,.83,trim);box(w/2+1.08,h*.56,d*.27,.1,h*.99,.23,'#ffdfae',4);
-    box(w/2+.09,1.18,.04,.19,2.28,1.45,'#364b5d');
-    box(w/2+1.25,2.92,0,2.8,.29,d*.62,trim);
+    if(g.architecture)beachHotel(g,p,w,d,h,idx,shell,trim);
+    else g.box(p.x,h*.5,p.z,w,h,d,shell,p.a);
     const sidewalkPoint=(u,v)=>({x:p.x+u*co-v*si,z:p.z+u*si+v*co,a:p.a});
-    dressHotel(idx,w,d,box,sidewalkPoint,solids,hotelFrontages);
-    const name=['PALM','SURF','LUNA','CORAL','SOL'][idx%5],px=.205;
-    const letters=Array.from(name,k=>glyph[k]),length=(letters.reduce((s,v)=>s+v[0].length+1,0)-1)*px;
-    box(w/2+1.0,4.17,-d*.19,.36,1.55,length+.85,'#585a68');
-    let left=-length/2;
-    for(const letter of letters){
-      for(let row=0;row<letter.length;row++)for(let column=0;column<letter[row].length;column++){
-        if(letter[row][column]==='1')box(w/2+1.21,4.17+(2-row)*px,-d*.19-left-column*px,.05,.17,.17,'#ffe5be',4);
-      }
-      left+=(letter[0].length+1)*px;
-    }
+    dressHotel(g,idx,w,d,sidewalkPoint,solids,hotelFrontages,trim,shell);
   }
   const palmAt=(z,offset)=>{
     const p=beachPoint(z,offset);if(!p||!clearSite(p.x,p.z,.65))return;

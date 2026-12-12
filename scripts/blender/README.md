@@ -353,3 +353,17 @@ node --test tests/town-models.mjs
 ```
 
 The exporter writes a single copy of each repeated storey to `studio-boulevard.js` before creating the display links in Blender. WebGL batches the templates by design and detail level. The WebGL 1 fallback carries up to 16 site transforms in a uniform array. Canvas uses the same fitted shell, including local elevation and floor count. Roads, entrances and parking remain on the survey. New approaches share their vertices with pedestrian support and are checked against nearby shops and other paths.
+
+## Walk-in storefronts
+
+[Bayline Arcade](../../art/Bayline-arcade.blend) stages four shop shells, 24 street signs, five hotel signs, six stocked racks, 11 merchandise displays and eight fittings. The lettering uses Blender's built-in font. The exported geometry includes the outlines, so rendering the signs needs no font download.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/streets/arcade_build.py
+npm run release:assets
+node --test tests/arcade.mjs tests/frontage-interiors.mjs tests/city-frontages.mjs tests/town-models.mjs
+```
+
+The shop floor sits 105 mm above its datum. The base extends 1.26 m below it on the downhill side. The opening is 2.10 m wide and the walls are 240 mm thick. Adjust the window spans between the door jambs and corner posts when changing a lot's dimensions. Keep `portalAxis` in `building-models.js` and the vertex shader in `facade-light.js` in sync. The shell meets the linked upper storeys at 5.18 m.
+
+The same plan drives collision and display placement. Both triangles of each pavement panel and stair tread register with pedestrian support. On hillside streets, the outer edge follows the road shoulder. The renderer can omit exterior buildings in a closed view only while the complete shop is loaded. Looking out of the doorway or a display window retains the street.

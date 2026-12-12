@@ -16,8 +16,8 @@ export function walkwayIndex(){
       row.push(item);
     }
   }
-  function add(a,b,c,d){
-    if(Math.hypot(b[0]-a[0],b[2]-a[2])<1.1||Math.hypot(d[0]-a[0],d[2]-a[2])<1.1)return;
+  function add(a,b,c,d,tread=false){
+    if(Math.hypot(b[0]-a[0],b[2]-a[2])<(tread===true?.23:1.1)||Math.hypot(d[0]-a[0],d[2]-a[2])<1.1)return;
     triangle(a,b,c);triangle(a,c,d);
   }
   function height(x,z,base){

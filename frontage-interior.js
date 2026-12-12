@@ -1,3 +1,12 @@
+// Islands keep a wide centre aisle. Their local Z axis points from
+// the centre of the display toward its customer.
+const goods={
+  market:['Pastries','Produce','Pottery','Pastries','Gelato','Posies'],
+  office:['LPs','Pottery','Pastries','Tailor','Editions','Optician'],
+  deco:['Surf','Gelato','Produce','Posies','Pastries','LPs'],
+  port:['Marine','Tailor','Pastries','Marine','Marine','Pottery']
+};
+const displayHeights={Surf:2.05,Tailor:1.88,Marine:1.25,Posies:1.34,Pottery:1.47};
 // Street shops share one layout for their visible shell and physical obstacles.
 // Dimensions are metres. Upper storeys remain exterior scenery; the ground floor
 // is a continuous walk-in space and never requires an interior teleport.
@@ -33,6 +42,15 @@ export function frontageInterior(b){
     add(half-1.0,-.65,1.22,.75,1.9,'bench');
     add(-half+.72,.35,.82,1.1,1.36,'display');
   }
+  const variety=goods[b.style][b.variant%6];
+  for(const s of [-1,1]){
+    const u=s*Math.min(3.12,Math.max(2.22,half*.45)),v=s*.26+.27;
+    const w=1.06,d=2.08;
+    const clear=furniture.every(q=>Math.abs(q.u-u)>(q.w+w)/2+.97||Math.abs(q.v-v)>(q.d+d)/2+.97);
+    if(!clear||front-d/2-Math.abs(v)<1.39||half<4.72)continue;
+    const product=s>0&&furnishing==='cafe'?b.style==='market'?'Produce':'Pottery':variety;
+    furniture.push({u,v,w,h:displayHeights[product]||1.11,d,kind:'island',product});
+  }
   return {height,thickness,doorWidth,entry:0,furnishing,walls,furniture};
 }
 
@@ -50,7 +68,8 @@ export function frontageObstacles(b,plan){
   ];
 }
 
-export function drawFrontageRoom(g,b,plan,paint,trim,lod=0){
+// Coarse shell for world queries and tools without the mesh interface.
+export function drawFrontageRoom(g,b,plan,paint,trim){
   const {height,doorWidth}=plan,front=b.d/2;
   const box=(u,y,v,w,h,d,col,mat=0)=>{
     const p=frontagePoint(b,u,v);g.box(p.x,b.baseY+y,p.z,w,h,d,col,b.a,mat);
@@ -60,40 +79,6 @@ export function drawFrontageRoom(g,b,plan,paint,trim,lod=0){
   // used: the game's planar pedestrian collision would turn it into a wall.
   box(0,height+(b.h-height)/2,0,b.w,b.h-height,b.d,paint);
   box(0,3.025,front-.12,doorWidth,.55,.24,trim);
-  box(0,.065,0,b.w-.25,.08,b.d-.25,lod?'#b3a38e':'#c7b598');
+  box(0,.065,0,b.w-.25,.08,b.d-.25,'#c7b598');
   box(0,height-.065,0,b.w-.25,.13,b.d-.25,'#e4dbc8');
-  if(lod)return;
-  const wood=['#a57653','#7f695d','#bc9571'][b.variant%3];
-  for(const part of plan.furniture){
-    const {u,v,w,h,d,kind}=part;
-    if(kind==='table'){
-      box(u,.73,v,w,.10,d,wood);
-      box(u,.36,v,.21,.72,.21,'#555a54');
-      for(const side of [-1,1]){
-        box(u+side*.48,.41,v+side*.43,.32,.11,.32,'#867c69');
-        box(u+side*.48,.18,v+side*.43,.15,.36,.15,'#555a54');
-      }
-    }else if(kind==='shelf'){
-      box(u,h/2,v,w,h,d,'#92745b');
-      for(let level=0;level<3;level++){
-        box(u,h*(.18+level*.29),v,w+.04,.08,d+.04,wood);
-        for(let i=0;i<3;i++)box(u,h*(.28+level*.29),v+(i-1)*d*.27,w+.055,.19,d*.18,
-          ['#ba8161','#869e8f','#d5b567'][(i+level+b.variant)%3]);
-      }
-    }else{
-      box(u,h/2,v,w,h,d,wood);
-      box(u,h+.025,v,w+.09,.07,d+.09,kind==='bench'?'#718b81':'#e4ceb0');
-      if(kind==='counter'){
-        box(u+w*.28,h+.18,v, .36,.27,.31,'#3e555b');
-        box(u-w*.23,h+.12,v,.76,.14,.42,'#b88a60');
-      }else if(kind==='display')box(u,h+.25,v,.43,.42,.43,'#8aada7');
-    }
-  }
-  // Warm ceiling panels and wall artwork stay in this building's scenery tile.
-  for(const u of [-b.w*.22,b.w*.22])box(u,height-.14,0,1.35,.045,.60,'#fff0cf',15);
-  for(const u of [-b.w*.24,b.w*.24]){
-    box(u,2.06,-front+.285,1.65,1.03,.08,trim);
-    box(u,2.06,-front+.34,1.43,.81,.025,['#5d8e91','#bd8561','#9cae79'][b.variant%3]);
-  }
-  box(0,.111,front-.65,doorWidth+.12,.018,1.15,'#596a65');
 }

@@ -1,6 +1,7 @@
 // Street-facing infill for developed districts. Ground-floor shops have physical
 // doorways; nearby scenery tiles supply their rooms, facades and furniture.
-import {lettering} from './guide-lettering.js';
+import {walkwayIndex} from './walk-surfaces.js';
+import {storefront} from './shop-displays.js';
 import {frontageInterior,frontageObstacles,drawFrontageRoom} from './frontage-interior.js';
 
 const districts=[
@@ -64,127 +65,79 @@ function obstacleIndex(){
   return {add,blocked};
 }
 function local(b,u,v){return {x:b.x+b.c*u-b.s*v,z:b.z+b.s*u+b.c*v}}
-function drawFrontage(g,b,lod){
-  const {w,d,h,style,variant,baseY}=b,front=d*.5,half=w*.5,paint=facades[style][variant%6],cloth=awnings[variant%6];
-  const stone=style==='port'?'#c8b29c':style==='market'?'#e6d2b3':'#d9d4c5',glass=style==='office'?'#719399':'#657f83';
-  const p=(u,y,v)=>[b.x+b.c*u-b.s*v,baseY+y,b.z+b.s*u+b.c*v];
-  const box=(u,y,v,ww,hh,dd,color,mat=0)=>g.box(...p(u,y,v),ww,hh,dd,color,b.a,mat);
-  const quad=(a,c,e,f,color,mat=0)=>g.quad(a,c,e,f,color,mat);
-  const face=(l,y,r,top,z,color,mat=0)=>quad(p(l,y,z),p(r,y,z),p(r,top,z),p(l,top,z),color,mat);
-  const floor=(l,v,r,end,y,color)=>quad(p(l,y,v),p(l,y,end),p(r,y,end),p(r,y,v),color);
-  if(b.interior)drawFrontageRoom(g,b,b.interior,paint,stone,lod);
-  else box(0,(h-.30)/2,0,w,h+.30,d,paint);
-  box(0,h+.13,0,w+.30,.26,d+.30,stone);
-  if(b.tower)box(-w*.06,h+1.10,0,w*.68,2.2,d*.66,paint);
-  if(b.tower&&variant%3===0)box(w*.16,h+2.61,-d*.12,2.2,.82,2.6,'#7e8989');
-  if((b.back||style==='office')&&style!=='port'){
-    for(const side of [-1,1]){
-      const z=side*(front+.05),x=side*(half+.05);
-      face(-half+.61,3.75,half-.61,h-.68,z,glass,14);
-      quad(p(x,3.75,-front+.81),p(x,3.75,front-.81),p(x,h-.68,front-.81),p(x,h-.68,-front+.81),glass,14);
+function shopApproach(b,ground,sloped){
+  const front=b.d*.5,x=b.w*.5+.087;
+  const end=front+(b.back?2.75:2.965);
+  const at=(u,v)=>{
+    const p=local(b,u,v);
+    return [p.x,b.baseY+.105,p.z];
+  };
+  if(!sloped||b.back)return [[at(-x,front),at(-x,end),at(x,end),at(x,front)]];
+  // On a hillside the slab clears the highest point inside the shop
+  // and under the two planters. The outer band meets the road shoulder.
+  const landing=front+1.22;
+  const elevation=(u,v)=>{
+    const {x,z}=local(b,u,v);
+    return ground(x,z);
+  };
+  const n=Math.floor(2*x/1.52),step=2*x/n;
+  let high=b.baseY;
+  for(let i=0;i<=n;i++){
+    const u=i*step-x;
+    for(let j=0;j<=10;j++)high=Math.max(high,elevation(u,-front+(landing+front)*j/10));
+  }
+  b.baseY=Math.max(b.baseY,high-.034);
+  const ramp=[[at(-x,front),at(-x,landing),at(x,landing),at(x,front)]];
+  const curb=u=>{
+    const p=at(u,end);
+    p[1]=ground(p[0],p[2])+.105;
+    return p;
+  };
+  const edge=Array.from({length:n+1},(_,i)=>curb(i*step-x));
+  const rise=Math.max(...edge.map(p=>Math.abs(p[1]-b.baseY-.105)));
+  // Keep a continuous ramp on ordinary sites. On the steep corners use
+  // physical treads, each at least 24 cm deep, with equal riser heights.
+  const rows=rise>.355?Math.min(7,1+Math.ceil(rise/.16)):1;
+  b.steps=rows;
+  for(let j=0;j<rows;j++){
+    const line=(v,f)=>edge.map((p,i)=>{
+      const q=at(i*step-x,v);
+      // Raise the first tread on an uphill flight so the shoulder
+      // cannot emerge through its outer edge.
+      q[1]+=(p[1]-q[1])*(rows>1&&p[1]>q[1]?(j+1)/rows:f);
+      return q;
+    });
+    const a=line(landing+(end-landing)*j/rows,rows===1?0:j/(rows-1));
+    const z=line(landing+(end-landing)*(j+1)/rows,rows===1?1:j/(rows-1));
+    for(let i=0;i<n;i++)ramp.push([a[i],z[i],z[i+1],a[i+1]]);
+  }
+  return ramp;
+}
+function drawApproach(g,{approach:panels,steps=1}){
+  const skirt=([x,y,z])=>[x,y-(panels.length===1?.215:1.28),z];
+  const columns=(panels.length-1)/steps;
+  for(let i=0;i<panels.length;i++){
+    const [a,b,c,d]=panels[i];
+    g.quad(a,b,c,d,'#c5beb0',32);
+    if(!i||(i-1)%columns===0)g.quad(a,skirt(a),skirt(b),b,'#978f84');
+    if(i>=panels.length-columns||!columns)g.quad(b,skirt(b),skirt(c),c,'#b2a99b');
+    if(!i||i%columns===0)g.quad(c,skirt(c),skirt(d),d,'#978f84');
+    if(i>0&&i<=columns&&steps>1&&(a[1]>panels[0][0][1]||d[1]>panels[0][0][1])){
+      g.quad([a[0],panels[0][0][1],a[2]],a,d,[d[0],panels[0][0][1],d[2]],'#9f978a');
+    }
+    if(i>columns){
+      const prev=panels[i-columns];
+      g.quad(prev[1],a,d,prev[2],'#9f978a');
     }
   }
-  if(!b.back&&style!=='office'){
-    // Party walls become visible at corners and gaps between buildings. Give the
-    // side elevations windows and utility doors, and wrap the cornice around them.
-    for(const side of [-1,1]){
-      const x=side*(half+.033),sideFace=(l,y,r,top,col,mat=0)=>
-        quad(p(x,y,l),p(x,y,r),p(x,top,r),p(x,top,l),col,mat);
-      if(lod){sideFace(-front+.52,3.96,front-.52,h-.9,glass,14);continue}
-      if(style==='port'){
-        sideFace(-front+.65,2.45,front-.65,3.49,'#809898',14);
-        sideFace(front-2.9,.10,front-1.41,2.14,'#596e69');
-      }else{
-        for(let y=5.35;y<h-.8;y+=3.26)for(let j=0;j<2;j++){
-          const z=(j-.5)*d*.49;
-          sideFace(z-d*.135,y,z+d*.135,y+1.46,glass,14);
-        }
-        sideFace(-front+.57,.05,-front+1.87,2.32,'#6c7973');
-        if(variant%3===0){
-          sideFace(-front+.22,2.50,front-.18,2.76,cloth);
-          sideFace(-front+.22,2.84,front-.18,2.95,stone);
-        }
-      }
-    }
-    if(!lod)face(-half+.55,2.8,half-.55,3.49,-front-.035,'#73868a',14);
-  }
-  if(lod){
-    if(!b.back){
-      const door=b.interior?.doorWidth/2||0;
-      if(door){
-        face(-half+.35,.56,-door-.12,2.78,front+.07,'#63858b',14);
-        face(door+.12,.56,half-.35,2.78,front+.07,'#63858b',14);
-      }else face(-half+.35,.56,half-.35,2.78,front+.07,'#63858b',14);
-    }
-    return;
-  }
-  floor(-half-.24,front-.1,half+.24,front+3.71,.105,'#c5beb0');
-  if(!b.back){
-    const doorway=b.interior?.doorWidth/2||0;
-    // Display windows stop at a real, open doorway. Nothing transparent or opaque
-    // spans the walking aperture, including the lower-detail facade.
-    if(doorway){
-      face(-half+.30,.50,-doorway-.12,2.97,front+.10,glass,14);
-      face(doorway+.12,.50,half-.30,2.97,front+.10,glass,14);
-      for(const side of [-1,1])box(side*(doorway+.055),1.39,front+.08,.11,2.78,.18,stone);
-      box(0,2.81,front+.08,doorway*2+.22,.14,.18,stone);
-      // A small OPEN plaque belongs on the jamb, out of the entrance path.
-      face(doorway+.17,1.55,doorway+.66,1.86,front+.15,'#71947d',15);
-    }else{
-      face(-half+.30,.50,half-.30,2.97,front+.10,glass,14);
-      const entry=variant%2===0?w*.26:-w*.25;
-      face(entry-.68,.12,entry+.68,2.68,front+.16,'#40575d',2);
-      face(entry-.52,.54,entry+.52,2.42,front+.18,'#6c9295',14);
-      face(entry+.31,.96,entry+.36,1.39,front+.20,'#dbc8a1');
-    }
-    for(let x=-half+.52;x<half-.18;x+=3.1){
-      if(doorway&&x<doorway+.15&&x+.115>-doorway-.15)continue;
-      face(x,.49,x+.115,2.98,front+.14,stone);
-    }
-    const reach=style==='port'?1.15:1.61;
-    quad(p(-half+.20,3.58,front+.13),p(-half+.20,3.10,front+reach),p(half-.20,3.10,front+reach),p(half-.20,3.58,front+.13),cloth);
-    face(-half+.20,2.86,half-.20,3.10,front+reach,cloth);
-    if(style==='deco'||style==='market')for(let x=-half+.55;x<half-1.1;x+=1.78){
-      quad(p(x,3.59,front+.13),p(x,3.11,front+reach),p(x+.61,3.11,front+reach),p(x+.61,3.59,front+.13),stone);
-    }
-    const text=trades[style][variant%6],font=Math.min(.125,(w-2)/(text.length*6.7)),end=(text.length*6-1)*font*.5,top=4.64;
-    face(-end-.46,top-7*font-.16,end+.46,top+.16,front+.14,cloth);
-    lettering((x,y,r,ty,col)=>face(x,y,r,ty,front+.16,col,15),text,-end,top,font,'#f5e3b7');
-    if(variant%5===0){
-      const side=variant%2?-1:1,u=side*w*.33;
-      box(u,.43,front+.83,1.15,.78,.72,'#aa8d77');
-      box(u,.94,front+.83,1.05,.42,.62,'#739263');
-    }
-  }else if(style==='port'){
-    const bays=Math.max(2,Math.floor(w/6.4)),doorWidth=Math.min(2.05,w/bays*.40);
-    floor(-half,front,half,front+2.75,.11,'#a69e8b');
-    for(let i=0;i<bays;i++){
-      const u=w*(i+.5)/bays-half;
-      face(u-doorWidth,.48,u+doorWidth,3.93,front+.09,'#646f71');
-      for(let j=0;j<4;j++)face(u-doorWidth,.87+j*.73,u+doorWidth,1.00+j*.73,front+.11,'#889393');
-      box(u,.31,front+.54,doorWidth*2.15,.59,1.24,'#918979');
-    }
-    box(0,4.32,front+.64,w*.94,.19,1.84,'#a1a9a1');
-  }else face(-1.2,.04,1.2,2.86,front+.08,'#577277',2);
-  const bands=Math.min(9,Math.floor((h-4.5)/3.15)),columns=Math.max(2,Math.floor((w-1)/3.4));
-  for(let level=0;level<bands;level++){
-    const y=5.38+level*(h-5.35)/bands;
-    if(style==='office'||b.back){
-      face(-half+.30,y-.25,half-.30,y+.03,front+.11,stone);
-      if(b.back&&variant%2===0&&level%2===0)box(w*.15,y+.05,front+.23,w*.43,.16,.64,stone);
-    }else{
-      for(let j=0;j<columns;j++){
-        const u=(j+.5)*w/columns-half,ww=Math.min(1.12,w/columns*.35);
-        face(u-ww,y,u+ww,y+1.45,front+.045,glass,14);
-        if((level+j+variant)%4===1)face(u-ww+.10,y+.08,u-.02,y+1.36,front+.07,'#d5b28b',15);
-      }
-      if(style==='deco'||level===0)face(-half+.12,y-.27,half-.12,y-.09,front+.12,stone);
-    }
-  }
-  if(style==='deco'&&h>7){
-    const u=variant%2?w*.29:-w*.28;
-    for(let j=0;j<3;j++)box(u+j*.29,h-.65,front+.17,.15,2.32-j*.38,.35,stone);
-  }
+}
+function drawFrontage(g,b){
+  const {w,d,h,style,variant,baseY}=b;
+  const paint=facades[style][variant%6],band=awnings[variant%6];
+  if(g.architecture)storefront(g,b,trades[style][variant%6],paint,band);
+  else if(b.interior)drawFrontageRoom(g,b,b.interior,paint,'#dfd7c3');
+  else g.box(b.x,baseY+h*.5,b.z,w,h,d,paint,b.a);
+  if(b.approach)drawApproach(g,b);
 }
 function frontResident(b,time){
   const {variant,w,d,style}=b,period=30+variant,phase=((time+b.phase)%period)/period;
@@ -202,7 +155,7 @@ export function installCityFrontages(world,protectedSite=()=>false,onPlace=()=>{
     const p=world.places.find(p=>p.id===id);return p?[{...p,radius,style}]:[];
   });
   const index=obstacleIndex(),tiles=new Map(),rooms=[],floorTiles=new Map(),height=world.landHeightAt||world.heightAt||(()=>0);
-  const size=world.sceneryTileSize||192;
+  const size=world.sceneryTileSize||192,aprons=walkwayIndex();
   for(const item of [...world.blocks,...world.solids])index.add(item);
   for(const bay of world.parkingBays||[])index.add({...bay,w:3.8,d:8.8});
   for(const r of world.roads){
@@ -218,11 +171,18 @@ export function installCityFrontages(world,protectedSite=()=>false,onPlace=()=>{
     if(index.blocked(foot,.38))return false;
     const footprints=[[0,0],[-1,-1],[1,-1],[-1,1],[1,1]];
     b.baseY=height(b.x,b.z);
+    let sloped=!!b.baseY;
     for(const [i,j] of footprints){
       const p=local(foot,i*foot.w*.51,j*foot.d*.51),cover=world.terrain(p.x,p.z);
-      if(cover==='water'||cover==='sand'||Math.abs(height(p.x,p.z)-b.baseY)>.52)return false;
+      const y=height(p.x,p.z);
+      if(cover==='water'||cover==='sand'||Math.abs(y-b.baseY)>.52)return false;
+      sloped||=!!y;
     }
     index.add(foot);
+    if(!b.back||b.style==='port'){
+      b.approach=shopApproach(b,world.heightAt||height,sloped);
+      for(const panel of b.approach)aprons.add(...panel,b.steps>1);
+    }
     const key=tile(b.x,b.z,size);if(!tiles.has(key))tiles.set(key,[]);tiles.get(key).push(b);
     if(!b.back){
       b.interior=frontageInterior(b);
@@ -287,7 +247,7 @@ export function installCityFrontages(world,protectedSite=()=>false,onPlace=()=>{
   world.drawSceneryTile=(g,i,j,lod)=>{
     previousDraw?.(g,i,j,lod);
     const mesh=g.quad?g:{...g,quad(a,b,c,d,col,mat){g.tri(a,b,c,col,mat);g.tri(a,c,d,col,mat)}};
-    for(const b of tiles.get(i+','+j)||[])drawFrontage(mesh,b,lod);
+    for(const b of tiles.get(i+','+j)||[])drawFrontage(mesh,b);
   };
   const previousCast=world.venuePeopleAt;
   world.venuePeopleAt=(time,player)=>{
@@ -313,6 +273,9 @@ export function installCityFrontages(world,protectedSite=()=>false,onPlace=()=>{
     const room=roomAt(x,z);
     return room?room.baseY+.105:previousHeight(x,z);
   };
-  world.surface=(x,z)=>roomAt(x,z)?'paved':previousSurface?.(x,z)||world.terrain(x,z);
+  const walk=world.walkHeightAt;
+  world.walkHeightAt=(x,z)=>aprons.height(x,z,walk?walk(x,z):world.heightAt(x,z));
+  world.surface=(x,z)=>roomAt(x,z)||aprons.height(x,z,-Infinity)>-Infinity?'paved':
+    previousSurface?.(x,z)||world.terrain(x,z);
   return world;
 }

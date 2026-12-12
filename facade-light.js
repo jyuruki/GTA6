@@ -14,6 +14,7 @@ varying highp vec3 vWorld;
 varying highp vec4 vShadow,vPane;
 varying mediump vec3 vNormal;
 varying mediump vec4 vTone;
+varying mediump vec3 vRoom;
 void main(){
   float ink=aColor.a;
   #ifdef FACADE_ARRAY
@@ -23,7 +24,16 @@ void main(){
   #endif
   mat2 yaw=mat2(aShape.x,aShape.y,-aShape.y,aShape.x);
   vec3 p=aPoint.xyz;
-  p.xz=yaw*(p.xz*aShape.zw);
+  if(aPaint.w<-.5){
+    // Movable bays stop short of the doorway and the outer wall returns.
+    vec2 f=clamp((abs(p.xz)-vec2(1.3,0.))/vec2(5.36,4.5),0.,1.);
+    vRoom=vec3(p.xz,1.);
+    p.xz+=sign(p.xz)*f*vec2(7.,6.)*(aShape.zw-1.);
+  }else{
+    vRoom=vec3(0.);
+    p.xz*=aShape.zw;
+  }
+  p.xz=yaw*p.xz;
   p.y+=aPoint.w*aRoot.w;
   vec3 n=aFace.xyz;
   n.xz=yaw*(n.xz/aShape.zw);
@@ -43,6 +53,7 @@ varying highp vec3 vWorld;
 varying highp vec4 vShadow,vPane;
 varying mediump vec3 vNormal;
 varying mediump vec4 vTone;
+varying mediump vec3 vRoom;
 uniform vec3 uEye,uSun,uExteriorPlane;
 uniform float uShadows,uFogDensity,uShadowSize,uLight,uDusk;
 uniform vec4 uStreet[4],uHead;
@@ -125,11 +136,11 @@ void main(){
     c=glazing(c,ray,n,kind,span,vis);
   }else if(kind>5.5&&kind<6.5){
     c=mix(c,vTone.rgb*1.19,.37+.58*(1.-uLight));
-  }else if(kind>.5&&dist<184.){
+  }else if(kind>.5&&kind<14.5&&dist<184.){
     vec2 uv=abs(n.y)>.55?vWorld.xz:vec2(dot(vWorld.xz,vec2(n.z,-n.x)),vWorld.y);
     vec3 grit=texture2D(uSurface,uv*.254,.51).rgb-.5;
     vec3 patina=texture2D(uSurface,uv*.042).rgb-.5;
-    float wear=grit.r*.21+patina.g*.16+patina.r*.12;
+    float wear=grit.r*.18+patina.g*.16+patina.r*.12;
     if(kind>6.5){
       if(kind<8.5){
         // Rolling shutters and the shallower joints in lap siding.
@@ -147,9 +158,39 @@ void main(){
         float jointLine=max(joint(q.x,.035,span*count.x),joint(q.y,.059,span*count.y));
         wear+=mix(-.335,.29,brick)*jointLine;
         wear+=(hash(floor(q))-.5)*.19*(1.-smoothstep(.02,.065,span));
-      }else wear+=(.13*sin(uv.x*28.+patina.b*6.))*(1.-smoothstep(.011,.047,span));
+      }else wear+=(.067*sin(uv.x*28.+patina.b*12.))*(1.-smoothstep(.011,.047,span));
     }
     c*=1.+wear*(1.-smoothstep(72.,184.,dist));
+  }
+  if(vRoom.z>.5&&vPane.w<3.34&&kind>14.5){
+    vec2 q=vRoom.xy;
+    vec2 lamp=vec2(abs(q.x)-3.32,abs(q.y+.48)-2.49);
+    float height=clamp(vPane.w/3.3,0.,1.);
+    float pool=1./(1.+dot(lamp,lamp)*(.23+.17*height));
+    float window=smoothstep(1.5,5.99,q.y)*(.125+.43*uLight);
+    float shade=smoothstep(0.,.78,min(6.78-abs(q.x),5.81-abs(q.y)));
+    float falloff=.59+.11*shade+.157*height;
+    vec3 inside=vTone.rgb*vec3(1.,.873,.718)*(falloff+.30*pool);
+    inside*=1.+(texture2D(uSurface,vWorld.xz*.32).r-.5)*.135;
+    inside*=.89+.11*smoothstep(.05,.87,vPane.w);
+    if(kind>15.5&&kind<16.5){
+      vec2 paving=q*.90;
+      float scheme=mod(floor(vPane.z+.5),3.);
+      if(scheme<.5)paving=vec2(q.x*.62,q.y*3.2);
+      if(scheme>1.5)paving=mat2(.83,-.83,.83,.83)*q;
+      float edge=1.-smoothstep(.009,.037,min(abs(fract(paving)-.5).x,abs(fract(paving)-.5).y));
+      if(scheme<.5){
+        inside*=vec3(.88,.691,.512)*(.91+.155*hash(floor(paving)));
+      }else if(scheme>1.5){
+        float checker=mod(floor(paving.x+.5)+floor(paving.y+.5),2.);
+        inside*=mix(vec3(.76,.835,.824),vec3(1.23,1.13,1.07),checker);
+      }
+      float edgeInk=1.-smoothstep(5.1,5.24,max(abs(q.x)*.838,abs(q.y)));
+      inside*=.78+.22*edgeInk;
+      inside*=.86+.15*shade-.117*edge*(1.-smoothstep(.003,.018,span));
+      inside+=vec3(.139,.111,.067)*pool*pool;
+    }
+    c=mix(inside,c,window);
   }
   c*=.77+.23*smoothstep(-.2,1.34,vPane.w);
   c*=1.-.097*uWeather.z;

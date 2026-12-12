@@ -1,6 +1,8 @@
 // The survey stays authoritative. Local +Z points toward the front door,
 // and kit widths/depths refer to the original 14 by 12 metre plot.
-import blocks from './studio-boulevard.js';
+import streets from './studio-boulevard.js';
+import shops from './studio-arcade.js';
+const blocks={...streets,...shops};
 import {studioMesh} from './studio-mesh.js';
 
 const city=['#d5be9b','#abbfc3','#c3b3a3','#d6d2c1','#cead91','#afc7ba'];
@@ -36,7 +38,7 @@ export function streetDesign(b){
 }
 
 export function buildingAt(b,design,open=false){
-  const src=blocks[design],{height,levels}=src.meta;
+  const src=blocks[design],{height,levels,fitting,width=14,depth=12}=src.meta;
   const {w,d,x,z,h,a=0,variant=0,baseY=0}=b;
   const style=b.district||b.style;
   const colorway=style==='upland'?forest:style==='airfield'||style==='port'||
@@ -47,11 +49,12 @@ export function buildingAt(b,design,open=false){
   const n=levels?Math.max(1,Math.round((h-floorY)/pitch)):0;
   const storey=n?(h-floorY)/n:0;
   // Fixed bands above the cornice or below the lintel do not stretch.
-  const bottom=baseY-.5,top=baseY+h+(design==='Meridian'?7.2:3.54);
-  const r=Math.hypot(w*.56,d*.71);
+  const bottom=baseY-(fitting==='portal'?1.26:.5);
+  const top=baseY+h+(design==='Meridian'?7.2:fitting&&design!=='Sidewalk'?.55:3.54);
+  const r=Math.hypot(w*.56,d*.71)+(design==='Sidewalk'||fitting==='plaque'?1.11:0);
   const seed=(Math.round(x*.38+z*.63)%821+821)%821;
-  const root=new Float32Array([x,baseY,z,h-height,Math.cos(a),Math.sin(a),w/14,d/12,...rgb(paint),n,...rgb(band),seed]);
-  return {design,open,root,n,storey,r,top,mid:(bottom+top)/2,radius:Math.hypot(r,(top-bottom)/2)};
+  const root=new Float32Array([x,baseY,z,h-height,Math.cos(a),Math.sin(a),w/width,d/depth,...rgb(paint),fitting==='portal'?-1:n,...rgb(band),seed]);
+  return {design,open,root,n,storey,r,top,fitting,mid:(bottom+top)/2,radius:Math.hypot(r,(top-bottom)/2)};
 }
 
 export function townBuilding(b){
@@ -63,6 +66,14 @@ export function townBuilding(b){
 export function buildingLevel(site,x,y,z){
   const r=site.root;
   const d2=(x-r[0])**2+Math.max(0,r[1]-y,y-site.top)**2+(z-r[2])**2;
+  if(site.fitting==='stock'||site.fitting==='merch'){
+    if(d2>(site.r+(site.fitting==='merch'?34:46))**2)return 3;
+    return d2<(site.r+16)**2?0:d2<(site.r+27)**2?1:2;
+  }
+  if(site.fitting==='plaque'){
+    if(d2>165*165)return 3;
+    return d2<61*61?0:d2<108*108?1:2;
+  }
   // A few metres of hysteresis keep rails and shutters from switching
   // repeatedly when the player idles or pans at a level boundary.
   const level=site.level;
@@ -73,7 +84,7 @@ export function buildingLevel(site,x,y,z){
 // Shared material IDs for the dedicated facade shader. A tint is applied
 // before lighting so that glass, painted rails and roof tile stay independent.
 const types={paint:1,render:1,mirror:2,glass:2,glaze:3,shop:4,porch:5,dusk:6,neon:6,
-  grate:7,siding:8,zinc:9,tile:10,slate:11,stone:12,brick:13,wood:14,darkwood:14,lightwood:14};
+  grate:7,siding:8,zinc:9,tile:10,slate:11,stone:12,brick:13,wood:14,darkwood:14,lightwood:14,oak:14,inside:15,terrazzo:16,pressed:17};
 const pigment={paint:1,render:1,shadow:1,siding:1,zinc:1,band:2,accent:2,cap:2};
 const multiply={render:.92,shadow:.68,accent:.58,zinc:.87};
 const templates=new Map();
@@ -113,6 +124,13 @@ export function buildingMesh(site,lod,tier=false){
   return templates.get(id);
 }
 
+// Fixed end pieces preserve the 24 cm wall and the 2.10 m opening.
+// Only the span between the door jamb and the corner post changes width.
+export function portalAxis(u,scale,extent=7,start=1.3,end=6.66){
+  const f=Math.min(1,Math.max(0,(Math.abs(u)-start)/(end-start)));
+  return u+Math.sign(u)*f*extent*(scale-1);
+}
+
 // Canvas and WebGL use the same fitted elevations. The fallback samples
 // coarser glass bays independently and lets the normal street lights operate.
 export function drawBuildingMesh(g,site,lod){
@@ -121,7 +139,11 @@ export function drawBuildingMesh(g,site,lod){
   function emit(faces,by,stretch){
     for(const f of faces){
       const {v,ink,color,type}=f;
-      const points=v.map(([u,h,w,t])=>[x+u*sx*c-w*sz*s,by+h+t*stretch,z+u*sx*s+w*sz*c]);
+      const points=v.map(([u,h,w,t])=>{
+        const dx=site.fitting==='portal'?portalAxis(u,sx,7,1.3,6.66):u*sx;
+        const dz=site.fitting==='portal'?portalAxis(w,sz,6,0,4.5):w*sz;
+        return [x+dx*c-dz*s,by+h+t*stretch,z+dx*s+dz*c];
+      });
       const col=ink?color.map((q,i)=>q*root[(ink===1?8:12)+i]):color;
       const id=col.map(v=>Math.round(255*v).toString(16).padStart(2,'0')).join('');
       const mat=type===6?15:type>=2&&type<=5?14:0;

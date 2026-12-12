@@ -605,6 +605,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     if(depth+r<near||depth-r>far||Math.abs(sx)>Math.max(0,depth)*xlim+r*(1+xlim)||
       Math.abs(sy)>Math.max(0,depth)*ylim+r*(1+ylim))continue;
     const lod=buildingLevel(site,cam.x,cam.y,cam.z);
+    if(lod===3)continue;
     for(const cell of fit(site,lod).values())renderTile(cell);
    }
    for(const p of tile.faces){
