@@ -304,28 +304,24 @@ export function buildStateWorld(geometry) {
     const key=Math.floor(x/192)+','+Math.floor(z/192);
     if(!facades.has(key))facades.set(key,[]);facades.get(key).push(house);
   }
-  function elevatedGeometry(x,z){
-    const y=landHeightAt(x,z);if(!y)return g;
-    const up=p=>[p[0],p[1]+y,p[2]];
-    return {box:(x,h,z,...rest)=>g.box(x,y+h,z,...rest),cyl:(x,h,z,...rest)=>g.cyl(x,y+h,z,...rest),
-      tri:(a,b,c,col)=>g.tri(up(a),up(b),up(c),col)};
+  // Street trees use the same plant batches as the parks. Keep their
+  // surveyed collision circles in the world even while their tile is cold.
+  const planted=new Map();
+  function plant(t){
+    const id=Math.floor(t.x/192)+','+Math.floor(t.z/192);
+    if(!planted.has(id))planted.set(id,[]);
+    planted.get(id).push(t);
+    return true;
+  }
+  function streetTree(x,z,h,kind,phase,r){
+    const baseY=landHeightAt(x,z);
+    plant({x,z,h,baseY,r,phase,kind,variant:Math.abs(Math.round(x+z))%4});
+    solids.push({x,z,r,h,baseY});
   }
   function tree(x,z,palm){
     if(!clearSite(x,z,2.6))return;
     markSite(x,z,2.6);
-    const treeGeo=elevatedGeometry(x,z),h=4+random()*5.4;solids.push({x,z,r:.26,h,baseY:landHeightAt(x,z)});
-    treeGeo.cyl(x,h*.42,z,.28,.17,h*.84,'#856f5a',5);
-    if(!palm){
-      treeGeo.cyl(x,h*.77,z,h*.31,h*.13,h*.55,'#59805b',5);
-      treeGeo.cyl(x,h,z,h*.2,.04,h*.34,'#75925c',5);return;
-    }
-    for(let i=0;i<7;i++){
-      const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a);
-      const point=(t,side,up)=>[x+dx*t*h-dz*side,up*h,z+dz*t*h+dx*side];
-      const tip=point(.53,0,.67),mid=point(.26,0,1.03),top=point(0,0,.84);
-      const left=point(.30,.52,.96),right=point(.30,-.52,.96);
-      treeGeo.tri(top,left,mid,'#609257');treeGeo.tri(top,mid,right,'#417454');treeGeo.tri(mid,left,tip,'#619354');treeGeo.tri(mid,tip,right,'#467953');
-    }
+    streetTree(x,z,4+random()*5.4,palm?'palm':'hardwood',x*.378+z*.582,.26);
   }
   // Build Ocean Beach along the surveyed boulevard alignment. The chart places
   // the strand roughly 200 metres beyond the roadway at this point.
@@ -413,8 +409,8 @@ export function buildStateWorld(geometry) {
   const palmAt=(z,offset)=>{
     const p=beachPoint(z,offset);if(!p||!clearSite(p.x,p.z,.65))return;
     const h=7.6+random()*2.5;
-    markSite(p.x,p.z,.65);solids.push({x:p.x,z:p.z,r:.25,h});
-    coastalPalm(g,p.x,p.z,h,random()*6);
+    markSite(p.x,p.z,.65);
+    streetTree(p.x,p.z,h,'palm',random()*6,.25);
   };
   // At side-street mouths the crossing road owns the pavement. Continue
   // the sidewalk on the far side, including where the boulevard changes width.
@@ -447,7 +443,7 @@ export function buildStateWorld(geometry) {
   // ferry terminal share southbound access, while beach access reaches real water.
   const hotelRoad=beachPoint(spawn.z+12),ferryRoad=beachPoint(spawn.z+505);
   if(hotelRoad&&ferryRoad){
-    oceanHotel=buildOceanHotel(g,{hotel:hotelRoad,ferry:ferryRoad,blocks,solids,terrain});
+    oceanHotel=buildOceanHotel({...g,plant},{hotel:hotelRoad,ferry:ferryRoad,blocks,solids,terrain});
     places.push({...oceanHotel.road,id:'oceanhotel',name:'Palm Court Hotel · Ocean Beach',grid:origin.grid},
       {...oceanHotel.ferryRoad,id:'pelicanpier',name:'Pelican Pier · Ferry terminal',grid:origin.grid});
   }
@@ -567,6 +563,19 @@ export function buildStateWorld(geometry) {
   const drawSceneryTile=(mesh,i,j,lod)=>{
     scenery.drawSceneryTile(mesh,i,j,lod);
     wilderness.draw(mesh,i,j,lod);
+    for(const t of planted.get(i+','+j)||[]){
+      if(t.kind!=='palm')scenery.crown(mesh,t,lod);
+      else if(!mesh.plant?.(t)){
+        if(lod)scenery.crown(mesh,{...t,kind:'sabal'},lod);
+        else{
+          const raised=p=>[p[0],p[1]+t.baseY,p[2]];
+          coastalPalm({
+            tri:(a,b,c,...rest)=>mesh.tri(raised(a),raised(b),raised(c),...rest),
+            quad:(a,b,c,d,...rest)=>mesh.quad(raised(a),raised(b),raised(c),raised(d),...rest)
+          },t.x,t.z,t.h,t.phase);
+        }
+      }
+    }
     if(lod===0)for(const house of facades.get(i+','+j)||[])drawTownBuilding(mesh,house,true);
   };
   function coverAt(x,z){
@@ -580,7 +589,7 @@ export function buildStateWorld(geometry) {
     const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
     places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
   }
-  const stateWorld=installRoadside(g,{kind:'state',coastMask:{data:groundRaster,width:mapWidth,height:mapHeight},beachFurniture,storyDoors:storySites.doors,transferBay:storySites.transferBay,
+  const stateWorld=installRoadside(g,{kind:'state',hiddenFrom:relief.hiddenFrom,coastMask:{data:groundRaster,width:mapWidth,height:mapHeight},beachFurniture,storyDoors:storySites.doors,transferBay:storySites.transferBay,
     tackleBay:venueSites.venues.find(site=>site.id==='tackle').serviceBay,venues:venueSites.venues,fieldSites:fieldPlaces.sites,recreationSites:recreation.sites,
     venueReserved:(x,z,r)=>storySites.reserved(x,z,r)||venueSites.reserved(x,z,r)||fieldPlaces.reserved(x,z,r)||recreation.reserved(x,z,r),
     venuePeopleAt:(t,p)=>venueSites.peopleAt(t,p).concat(fieldPlaces.peopleAt(t,p)),hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),oceanHotel?.pierHeight(x,z)||0),landHeightAt,
@@ -594,6 +603,6 @@ export function buildStateWorld(geometry) {
     const beach=z>=beachZ0-r&&z<=beachZ1+r&&beachPoint(z);
     return beach&&x+r>beach.x-beach.half&&x-r<beach.x+185;
   },markSite);
-  installAirports(g,stateWorld);
+  installAirports({...g,plant},stateWorld);
   return installTransit(g,stateWorld,railTracks);
 }

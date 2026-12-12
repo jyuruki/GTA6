@@ -169,3 +169,26 @@ BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/h
 npm run release:assets
 node --test tests/hiking.mjs tests/hike-navigation.mjs tests/wilderness-terrain.mjs
 ```
+
+## Botany
+
+[Bayline Botany](../../art/Bayline-botany.blend) includes seven trees, five
+understory patches, the leaf textures, a camera and studio lights. Press F12
+to render the collection. The two simpler versions of each plant are hidden
+in the Outliner. The browser uses all three detail levels. Branches and
+fronds supply the source silhouettes for the distant trees. The 512 × 512
+atlas includes the leaves, grasses, flowering stems and tree profiles.
+
+Run from the repository root. Set `RENDER=1` before the Blender command to
+also write a studio render named `arboretum.png` to the output directory.
+
+```bash
+BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/botany.py
+npm run release:assets
+node --test tests/groves.mjs tests/hiking.mjs
+```
+
+The software renderer samples reduced versions of the same atlas. WebGL
+shares plant geometry between instances when supported and batches the
+visible plants into dynamic buffers on other devices. For details of the
+camera tests see [Visual overhaul](../../docs/visual-overhaul.md).

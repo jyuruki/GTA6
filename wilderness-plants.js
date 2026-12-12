@@ -2,6 +2,7 @@
 // distant tiles only keep silhouettes large enough to survive minification.
 const tau=Math.PI*2;
 export function vegetationDetail(g,p,lod){
+  if(!lod&&g.plant?.(p))return;
   const {x,z,y,a,size:r,kind}=p;
   const pos=(angle,out,side,up)=>[x+r*(out*Math.cos(angle)-side*Math.sin(angle)),y+up*r,z+r*(out*Math.sin(angle)+side*Math.cos(angle))];
   if(kind==='rock'){
@@ -149,6 +150,7 @@ export function baldCypress(g,t,lod){
 // Fold the two halves of each frond along a curved central rib. Varying
 // elevation by age gives the crown an upright heart and drooping outer skirt.
 export function coastalPalm(g,x,z,h,phase){
+  if(g.plant?.({kind:'palm',x,z,h,phase,baseY:0}))return;
   const ring=(t,r)=>Array.from({length:9},(_,i)=>{
     const a=phase+i*tau/9;
     return [x+r*Math.cos(a)+.034*h*t*t*Math.cos(phase),h*t,z+r*Math.sin(a)+.034*h*t*t*Math.sin(phase)];

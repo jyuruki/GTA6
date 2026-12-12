@@ -1,6 +1,7 @@
-"""Compare a street or coastal camera across checkouts. Requires Python Playwright."""
+"""Compare a street, trail or coastal camera across checkouts. Requires Python Playwright."""
 
 import argparse
+import base64
 import functools
 import http.server
 import json
@@ -18,7 +19,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 # Use a fresh page and the public renderer API. A stationary clock isolates
 # camera movement from weather, traffic, and day/night transitions.
-MEASURE = """async ([disableMultiDraw,stationary,view]) => {
+MEASURE = """async ([disableMultiDraw,stationary,view,disableInstances,capture]) => {
   const {createRenderer} = await import('/render.js');
   const {buildStateWorld} = await import('/state-world.js');
   const canvas = document.createElement('canvas');
@@ -29,7 +30,9 @@ MEASURE = """async ([disableMultiDraw,stationary,view]) => {
   const gl = canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:true});
   if (!gl) throw Error('WebGL 1 is unavailable');
   const extension = gl.getExtension.bind(gl);
-  if (disableMultiDraw) gl.getExtension = name => name==='WEBGL_multi_draw' ? null : extension(name);
+  gl.getExtension = name =>
+    disableMultiDraw && name==='WEBGL_multi_draw' || disableInstances && name==='ANGLE_instanced_arrays'
+       ? null : extension(name);
 
   let bytes=0, uploads=0, calls=0, triangles=0;
   const allocate = gl.bufferData.bind(gl);
@@ -55,6 +58,19 @@ MEASURE = """async ([disableMultiDraw,stationary,view]) => {
     triangles+=count/3;
     drawIndexed(mode,count,...rest);
   };
+  const instanced=gl.getExtension('ANGLE_instanced_arrays');
+  if(instanced){
+    const draw=instanced.drawElementsInstancedANGLE.bind(instanced);
+    instanced.drawElementsInstancedANGLE=(mode,count,type,offset,instances)=>{
+      calls++;triangles+=count*instances/3;
+      draw(mode,count,type,offset,instances);
+    };
+    const arrays=instanced.drawArraysInstancedANGLE.bind(instanced);
+    instanced.drawArraysInstancedANGLE=(mode,first,count,instances)=>{
+      calls++;triangles+=count*instances/3;
+      arrays(mode,first,count,instances);
+    };
+  }
   const multi = gl.getExtension('WEBGL_multi_draw');
   if (multi) {
     const submit = multi.multiDrawArraysWEBGL.bind(multi);
@@ -69,11 +85,20 @@ MEASURE = """async ([disableMultiDraw,stationary,view]) => {
   const {x,z,a} = renderer.world.spawn;
   const y = renderer.world.heightAt(x,z), co = Math.cos(a), si = Math.sin(a);
   let plane;
+  const trail=renderer.world.trails?.find(t=>t.id===view);
+  if(!trail&&!['street','wetlands','mile-zero'].includes(view))throw Error('No trail in this checkout for '+view);
+  if(trail){
+    const i=view==='red-bluff'?0:Math.floor(.36*trail.points.length);
+    const pos=trail.points[i],next=trail.points[i+1];
+    const a=Math.atan2(next.x-pos.x,pos.z-next.z),dx=Math.sin(a),dz=-Math.cos(a);
+    plane={x:pos.x-3.3*dx,y:pos.y+2.16,z:pos.z-3.3*dz,tx:pos.x+dx*12,
+      ty:pos.y+1.34,tz:pos.z+dz*12,fov:62};
+  }
   if(view==='wetlands'){
     const {flightCamera}=await import('/flight-board.js'),{flightPath}=await import('/flight-path.js');
     plane=flightCamera({unit:flightPath(renderer.world.runways).pose(75),seat:'8C'},0);
   }
-  const box=stationary?[0,0,width,height]:view==='wetlands'?[167,14,323,168]:
+  const box=stationary||trail?[0,0,width,height]:view==='wetlands'?[167,14,323,168]:
     view==='mile-zero'?[225,174,378,89]:[380,113,200,132];
   const samples = [], pixels = new Uint8Array(box[2]*box[3]*4);
   let previous, totalChange=0, largeChanges=0, channels=0, maxChange=0;
@@ -84,7 +109,7 @@ MEASURE = """async ([disableMultiDraw,stationary,view]) => {
   if (stationary||coast) performance.now=()=>tick;
   try {
     // At two new tiles per frame the radius-four stream needs 25 frames.
-    for (let i=stationary?-30:0;i<12;i++) {
+    for (let i=stationary||trail?-30:0;i<12;i++) {
       const dx=stationary?0:i*(coast?.006:.002);
       tick+=1000/60;
       const cam = plane?{...plane,x:plane.x+dx,tx:plane.tx+dx}:coast?
@@ -94,7 +119,7 @@ MEASURE = """async ([disableMultiDraw,stationary,view]) => {
       };
       calls=triangles=0;
       const start=now();
-      renderer.draw({cam,time:coast?75:2.2,day:coast?.645:.51,people:[],cars:[],reducedMotion:coast});
+      renderer.draw({cam,time:coast?75:2.2,day:trail?.416:coast?.645:.51,people:[],cars:[],reducedMotion:coast});
       if (canvas.width!==width || canvas.height!==height) throw Error('Resolution changed');
       if (i<0) continue;
       // WebGL has its origin at bottom left. Sample the whole stationary
@@ -121,6 +146,7 @@ MEASURE = """async ([disableMultiDraw,stationary,view]) => {
     if (!calls || !triangles || (!stationary && !totalChange)) throw Error('No visible motion');
     samples.sort((a,b)=>a-b);
     return {stationary,view,initialBufferBytes, initialBufferUploads,
+      bufferBytesWithScenery:bytes,fullFrame:capture?canvas.toDataURL():null,
       finalDrawCalls:calls, finalTriangles:triangles,
       meanChannelChange:totalChange/channels, fractionOver12:largeChanges/channels, maxChange,
       medianDrawAndReadbackMs:samples[4]};
@@ -135,8 +161,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkout", type=pathlib.Path, nargs="?",
                         default=pathlib.Path(__file__).resolve().parents[1])
-    parser.add_argument("--view", choices=["street","wetlands","mile-zero"], default="street",
+    parser.add_argument("--view", choices=["street","wetlands","mile-zero","red-bluff","cedar-falls","grassriver-walk","keys-hammock"], default="street",
                         help="coastal views require a checkout containing the Coast Air routes")
+    parser.add_argument("--capture", type=pathlib.Path, help="save the last frame as a PNG")
+    parser.add_argument("--no-instancing", action="store_true")
     parser.add_argument("--no-multi-draw", action="store_true")
     parser.add_argument("--stationary", action="store_true",
                         help="compare full frames after 30 frames of scenery loading")
@@ -151,8 +179,11 @@ def main():
                                              args=["--enable-unsafe-swiftshader"])
                 page = browser.new_page(viewport={"width": 960, "height": 540})
                 page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
-                options = [args.no_multi_draw, args.stationary, args.view]
+                options = [args.no_multi_draw, args.stationary, args.view, args.no_instancing, bool(args.capture)]
                 result = page.evaluate(MEASURE, options)
+                frame = result.pop("fullFrame")
+                if args.capture:
+                    args.capture.write_bytes(base64.b64decode(frame.split(",", 1)[1]))
                 print(json.dumps(result, indent=2))
                 browser.close()
                 if args.stationary and result["maxChange"]:

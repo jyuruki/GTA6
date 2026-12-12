@@ -104,6 +104,7 @@ function boulevardTree(g,o,lod){
     g.cyl(x,y+.15,z,1.02,.98,.27,'#b0a491',8);
     g.cyl(x,y+.30,z,.86,.86,.035,'#655746',8);
   }
+  if(g.plant?.({kind:palm?'palm':'hardwood',x,z,baseY:y,phase:seed,h}))return;
   g.cyl(x,y+h*.38,z,palm?.24:.32,palm?.17:.22,h*.76,palm?'#88745e':'#716555',lod?5:7);
   if(palm){
     const colors=['#467d57','#4c875d','#64905a','#729d68'];

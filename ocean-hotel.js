@@ -31,7 +31,10 @@ function siteFrame(g,site,blocks,solids,lights){
   }
   function palm(u,v,h){
     pipe(u,.28,v,1.2,1.09,.58,'#c4a58b',10);pipe(u,.58,v,1.01,.98,.07,'#716b50',10);
-    pipe(u,h*.49,v,.27,.16,h,'#9b8768',7);post(u,v,1.10,.66);
+    post(u,v,1.10,.66);
+    const point=at(u,v);
+    if(g.plant?.({kind:'palm',...point,h:h*1.16,baseY:.55,phase:a+v*.6}))return;
+    pipe(u,h*.49,v,.27,.16,h,'#9b8768',7);
     for(let i=0;i<11;i++){
       const a=i*tau/11+.46,dx=Math.cos(a),dz=Math.sin(a);
       const p=(t,w,up)=>[u+dx*t-dz*w,h+up,v+dz*t+dx*w],len=h*(.46+(i%3)*.037);

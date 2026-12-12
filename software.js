@@ -27,6 +27,7 @@ import {actorElevation,actorMovement,articulatePoint} from './actor-model.js';
 import {lensLit} from './road-signals.js';
 import {createPavementLighting} from './road-lighting.js';
 import {fragments} from './collision-fragments.js';
+import {canvasGrove} from './grove-canvas.js';
 import {createSceneryStream} from './state-scenery.js';
 import {createRoadPose} from './surface-pose.js';
 import {vehicleDamageProfile,panelDepth} from './bodywork.js';
@@ -60,7 +61,7 @@ function makeBuilder(){
   }
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),zs=points.map(p=>p[2]),sx=Math.max(...xs)-Math.min(...xs),sy=Math.max(...ys)-Math.min(...ys),sz=Math.max(...zs)-Math.min(...zs);
   const rad=.5*Math.hypot(sx,sy,sz),area=Math.hypot(...cross(minus(points[1],points[0]),minus(points[2],points[0])))*(points.length===3?.5:1);
-  if(area<.005 || cy<-.3)return;
+  if(area<(mat===35?.00004:.005) || cy<-.3)return;
   const grid=landscape?relief:tiles,step=landscape?480:CELL;
   const id=Math.floor(cx/step)+","+Math.floor(cz/step);
   if(!grid.has(id))grid.set(id,{x:(Math.floor(cx/step)+.5)*step,z:(Math.floor(cz/step)+.5)*step,faces:[]});
@@ -240,8 +241,16 @@ function distantVehicle(car,crush){
 export function createSoftwareRenderer(canvas,buildWorld){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
  const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
+ const grove=canvasGrove();
  const foliage=createSceneryStream(world,(x,z,lod)=>{
-  const tile=makeBuilder();world.drawSceneryTile(tile,x,z,lod);return tile.tiles;
+  const tile=makeBuilder(),trees=[];
+  tile.plant=t=>{
+    const item=grove.plant(t);
+    if(item)trees.push(item);
+    return !!item;
+  };
+  world.drawSceneryTile(tile,x,z,lod);
+  return {cells:tile.tiles,trees};
  },()=>{},2);
  const atlas=groundTexture(stage,world),pavementLighting=createPavementLighting();
  const coast=world.coastMask?coastField(world.coastMask,world.bounds,1024):null;
@@ -412,7 +421,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const cw=Math.max(1,canvas.clientWidth||canvas.width),ch=Math.max(1,canvas.clientHeight||canvas.height),size=Math.min(1.12,Math.sqrt(410000/(cw*ch)))*performanceScale;
   const w=Math.max(4,Math.round(cw*size)),h=Math.max(4,Math.round(ch*size));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-  const fov=clamp(cam.fov||64,32,100),lens=h/(2*Math.tan(fov*Math.PI/360)),xlim=w/(2*lens),ylim=h/(2*lens);
+  const fov=clamp(cam.fov||64,cam.optics?20:32,100),lens=h/(2*Math.tan(fov*Math.PI/360)),xlim=w/(2*lens),ylim=h/(2*lens);
   const horizonY=h*.5+lens*forward[1]/Math.max(.08,up[1]);
   const day=Number.isFinite(frame.day)?frame.day:.72,cloud=cloudCover(frame),rain=frame.weather?.rain||0,wet=frame.weather?.wetness||0,flash=skyFlash(frame);
   refreshLocalGround(cam.x,cam.z);lightingFor(day,cloud,flash);
@@ -554,7 +563,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const xy=new Array(points3.length*2),iz=new Array(points3.length);let depth=0;
    for(let i=0;i<points3.length;i++){const v=points3[i],inv=lens/v[2];xy[i*2]=w*.5+v[0]*inv;xy[i*2+1]=h*.5-v[1]*inv;iz[i]=1/v[2];depth+=v[2]}
    let area2=0;for(let i=0,j=xy.length-2;i<xy.length;j=i,i+=2)area2+=xy[j]*xy[i+1]-xy[i]*xy[j+1];
-   if(Math.abs(area2)<(mat>=40?.065:cut) || solid&&area2>0)return;
+   if(Math.abs(area2)<(mat>=40||mat===35?.065:cut) || solid&&area2>0)return;
    const incidence=dot(n,sun);
    const facing=solid?incidence:Math.abs(incidence);
    const nd=.83*facing+.17*Math.max(0,n[1]);
@@ -623,7 +632,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    for(const p of tile.faces){
     const x=p.cx-cam.x,y=p.cy-cam.y,z=p.cz-cam.z,d=x*forward[0]+y*forward[1]+z*forward[2],r=p.rad;
     if(d+r<near||d-r>far||Math.abs(x*right[0]+z*right[2])>Math.max(0,d)*xlim+r*(1+xlim))continue;
-    if(p.mat<40&&p.area*lens*lens/Math.max(1,d*d)<cut*(d>80?4:1))continue;
+    if(p.mat<40&&p.mat!==35&&p.area*lens*lens/Math.max(1,d*d)<cut*(d>80?4:1))continue;
     const side=p.n[0]*x+p.n[1]*y+p.n[2]*z;if(p.solid&&side>=.0001)continue;
     if(p.mat===28&&breeze){
       const points=p.points.map(([x,y,z])=>{
@@ -635,7 +644,16 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   for(const tile of nearbyCells)renderTile(tile);
-  foliage?.forEach(cells=>{for(const tile of cells.values())renderTile(tile);});
+  const leafyView={cam,cameraPoint,w,h,lens,xlim,ylim,near,far,light,cloud,queue,wind:breeze,time:frame.time||0,
+    opaque(points,color,d){
+      const n=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
+      emit(points,colorIndex(color),n,0,d,1,false);
+    }
+  };
+  foliage?.forEach(({cells,trees})=>{
+    for(const tile of cells.values())renderTile(tile);
+    grove.draw(trees,leafyView);
+  });
   function dynamic(pts,col,mat=0,bias=0){
    const n=unit(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0]))),c=cameraPoint(pts[0]);
    emit(pts,colorIndex(col),n,mat,c[2],2,false,bias);

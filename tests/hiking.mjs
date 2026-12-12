@@ -4,7 +4,7 @@ import {createHiking,trailPoint,noteStops,fieldNotes} from '../hiking.js';
 import {remainingTrail} from '../hike-navigation.js';
 import {buildStateWorld} from '../state-world.js';
 import {trailFixture} from '../highland-art.js';
-import {trailPhotos} from '../storm-watch.js';
+import {trailPhotos,lensAngle} from '../storm-watch.js';
 import {createGame} from '../sim.js';
 import {progressSaveKey} from '../save-slots.js';
 
@@ -135,5 +135,14 @@ test('every camera sits past its own viewer lens and every park prop has a cheap
       return n;
     });
     assert(counts[0]>counts[1]*4&&counts[1]>10);
+  }
+});
+
+test('the camera projects a fixed subject at the indicated optical magnification',()=>{
+  const distance=8,size=2;
+  const projected=mag=>size/(distance*Math.tan(lensAngle(mag)*Math.PI/360));
+  for(const zoom of [1,1.5,3]){
+    assert(lensAngle(zoom)>=20&&lensAngle(zoom)<=64.001);
+    assert(Math.abs(projected(zoom)/projected(1)-zoom)<1e-8);
   }
 });

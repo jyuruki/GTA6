@@ -25,6 +25,7 @@ import {cinematicActorGeometry} from './cinematic-props.js';
 import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articulatePoint} from './actor-model.js';
 import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
+import {createGrove} from './grove-render.js';
 import {createSceneryStream} from './state-scenery.js';
 import {createRoadPose} from './surface-pose.js';
 import {deformVehiclePoint, vehicleDamageProfile, panelDepth, impactFocus} from './bodywork.js';
@@ -347,12 +348,7 @@ vec3 zenith(){
  return mix(clear,mix(vec3(.061,.078,.108),vec3(.215,.278,.345),uLight),uWeather.x)+vec3(.24,.28,.34)*uWeather.w;
 }
 vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,uSun)),4.)*uDusk;}`;
-const mainFrag=`
-precision highp float;
-varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
-uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
-`+lightCode+`
-float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
+const shadowCode=`float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
 float shadow(vec3 n){
  if(uShadows<.5)return 1.;vec3 q=vShadow.xyz/vShadow.w*.5+.5;
  if(q.x<.002||q.x>.998||q.y<.002||q.y>.998||q.z<.001||q.z>.999)return 1.;
@@ -372,6 +368,13 @@ float shadow(vec3 n){
                mix(step(d,depthRead(uv+vec2(0.,texel))),step(d,depthRead(uv+texel)),f.x),f.y);
  float edge=smoothstep(0.,.055,min(min(q.x,1.-q.x),min(q.y,1.-q.y)));return mix(1.,vis,edge);
 }
+`;
+const mainFrag=`
+precision highp float;
+varying highp vec3 vPos;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
+uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
+`+lightCode+`
+`+shadowCode+`
 void main(){
  #ifdef CUTAWAY
  if(dot(vec3(vPos.xz,1.),uExteriorPlane)>0.)discard;
@@ -1341,9 +1344,17 @@ export function createRenderer(canvas,buildWorld){
   stage.map.clear();
   const multi=gl.getExtension('WEBGL_multi_draw');
   const starts=new Int32Array(city.length),counts=new Int32Array(city.length);
+  const grove=world.drawSceneryTile?createGrove(gl,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode}):null;
   const foliage=createSceneryStream(world,(x,z,lod)=>{
-    const tile=builder(false,lod===0);world.drawSceneryTile(tile,x,z,lod);return upload(tile);
-  },chunks=>{for(const m of chunks)gl.deleteBuffer(m.buffer);},4);
+    const tile=builder(false,lod===0),trees=[];
+    if(grove)tile.plant=t=>{
+      const plant=grove.place(t);
+      if(plant)trees.push(plant);
+      return !!plant;
+    };
+    world.drawSceneryTile(tile,x,z,lod);
+    return {chunks:upload(tile,true),trees};
+  },({chunks})=>{for(const m of chunks)releaseModel(m)},4);
   const roadPose=createRoadPose(world),heightAt=world.heightAt||(()=>0);
   const wheelPose=createWheelAnimation(),trails=createVehicleTrails(world.heightAt),trailBuffer=gl.createBuffer(),trailVertices=new Float32Array(132*2*6*10);
   allBuffers.push(trailBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,trailBuffer);
@@ -1512,7 +1523,7 @@ export function createRenderer(canvas,buildWorld){
     if(gpuBytes<movingVertices.byteLength){gpuBytes=movingVertices.byteLength;gl.bufferData(gl.ARRAY_BUFFER,gpuBytes,gl.DYNAMIC_DRAW)}
     gl.bufferSubData(gl.ARRAY_BUFFER,0,movingVertices.subarray(0,n));movingMesh.count=n/10;
   }
-  function drawObjects(shader,planes,f,eye,markers,background){
+  function drawObjects(shader,planes,f,eye,markers,background,pass){
     const u=shader.u;
     gl.uniform2f(u.uSlope,0,0);
     gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
@@ -1522,12 +1533,14 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform2f(u.uBreeze,(f.time||0)*1.34,f.reducedMotion?0:1+Math.min(1,f.weather?.rain||0));
     gl.uniform1i(u.uStatic,1);
     if(movingMesh?.count)drawMesh(shader,movingMesh);
+    const hidden=markers&&world.hiddenFrom?.(f.cam);
+    const obscured=chunk=>hidden&&hidden(chunk.min[0],chunk.min[2],chunk.max[0],chunk.max[2],chunk.max[1]);
     let visible=0;
     for(const chunk of city){
       if(!markers&&(chunk.ocean||chunk.paint))continue;
       if(chunk.fine&&(eye[0]<chunk.min[0]-425||eye[0]>chunk.max[0]+425||
         eye[2]<chunk.min[2]-425||eye[2]>chunk.max[2]+425))continue;
-      if(!boxVisible(planes,chunk))continue;
+      if(!boxVisible(planes,chunk)||obscured(chunk))continue;
       const last=visible-1;
       if(last>=0&&starts[last]+counts[last]===chunk.first)counts[last]+=chunk.count;
       else{
@@ -1540,7 +1553,8 @@ export function createRenderer(canvas,buildWorld){
       if(multi)multi.multiDrawArraysWEBGL(gl.TRIANGLES,starts,0,counts,0,visible);
       else for(let i=0;i<visible;i++)gl.drawArrays(gl.TRIANGLES,starts[i],counts[i]);
     }
-    foliage?.forEach(chunks=>{for(const chunk of chunks)if(boxVisible(planes,chunk))drawMesh(shader,chunk);});
+    foliage?.forEach(({chunks})=>{for(const chunk of chunks)if(boxVisible(planes,chunk)&&!obscured(chunk))drawMesh(shader,chunk);});
+    if(grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     gl.uniform1i(u.uStatic,0);
     if(f.sport){
       // Reuse one indexed pin for a whole rack. Tilt, then lean, then yaw,
@@ -1744,7 +1758,7 @@ export function createRenderer(canvas,buildWorld){
     foliage?.update(f.cam.x,f.cam.z);
     const {cam}=f,eye=[cam.x,cam.y,cam.z],target=[cam.tx,cam.ty,cam.tz],forward=unit(sub(target,eye));
     const right=cameraRight(forward,cam.viewHeading),up=cross(right,forward);
-    const fov=clamp(cam.fov||61,32,100),aspect=width/height;
+    const fov=clamp(cam.fov||61,cam.optics?20:32,100),aspect=width/height;
     const lens=perspective(fov,aspect,.24,world.kind==='state'?6500:2700);
     const view=multiply(lens,lookAt(eye,target,up)),planes=clipPlanes(view);
     prepareMovingGeometry(f,eye,planes);
@@ -1763,7 +1777,7 @@ export function createRenderer(canvas,buildWorld){
       sunMatrix=stabilizeShadow(multiply(ortho(46,650),lookAt(lightEye,center)),shadowSize);
       gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,shadowSize,shadowSize);gl.clearColor(1,1,1,1);
       gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
-      bindProgram(depth);matrix(depth.u.uView,sunMatrix);drawObjects(depth,clipPlanes(sunMatrix),f,eye,false);lastShadow=now;
+      bindProgram(depth);matrix(depth.u.uView,sunMatrix);drawObjects(depth,clipPlanes(sunMatrix),f,eye,false,null,{depth:true,view:sunMatrix});lastShadow=now;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,width,height);gl.clearColor(.13,.17,.24,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     // Render sky only where opaque geometry left the depth buffer clear.
@@ -1793,7 +1807,8 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform4fv(u['uSearch[0]'],spots);
     gl.uniform4fv(u['uBlast[0]'],explosionLights(f.sky,eye));
     const playerCar=(f.cars||[]).find(v=>v.occupied);
-    gl.uniform1f(u.uFogDensity,(world.kind==='state'?.00032:.00086)+cloud*.00065+rain*.0039);
+    const fog=(world.kind==='state'?.00032:.00086)+cloud*.00065+rain*.0039;
+    gl.uniform1f(u.uFogDensity,fog);
     gl.uniform1f(u.uHeadY,playerCar?roadPose(playerCar).height:0);
     if(playerCar){
       const angle=playerCar.a||0,d=vehicleDamageProfile(playerCar);
@@ -1805,7 +1820,8 @@ export function createRenderer(canvas,buildWorld){
     gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,coast);gl.uniform1i(u.uCoast,2);gl.uniform4fv(u.uChart,chartUV);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadowSize,shadowSize);gl.uniform1f(u.uShadows,shadows?1:0);
-    effectSize=0;drawObjects(street,planes,f,eye,true,background);
+    effectSize=0;drawObjects(street,planes,f,eye,true,background,
+      {view:relative,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize});
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
       const sea=world.waterHeightAt?.(a.x,a.z)??-.62;
@@ -1847,7 +1863,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    foliage?.dispose();steam.dispose();roomMeshes.dispose();
+    foliage?.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();

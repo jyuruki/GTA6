@@ -75,3 +75,44 @@ python3 scripts/visual-benchmark.py --view wetlands
 python3 scripts/visual-benchmark.py --view mile-zero
 python3 scripts/visual-benchmark.py --view mile-zero --stationary
 ```
+
+## Forests and ridges
+
+Red Bluff and Grassrivers, with the original trees on the left and the new
+[Blender plants](../art/Bayline-botany.blend) on the right.
+
+![Red Bluff trailhead and Grassrivers boardwalk from the same viewpoints before and after the new plants](visual-forests.webp)
+
+The renderer shares tree meshes, simplifies distant foliage and skips land
+behind higher terrain. The visibility check uses the lowest elevation along
+a horizontal slice across the whole line of sight to each bounding box.
+Uncertain boxes stay visible. In 72 paired cameras it skipped 1,354 bounds.
+All 7,008,768 pixels matched the reference with the ridge test disabled.
+
+These measurements compare `c650264` with the plant update in Chromium
+using SwiftShader. Each camera moved laterally 6 mm per frame at 800 × 450.
+The figures count the last frame after a 30-frame warmup and 12 samples.
+Buffer sizes count allocations including scenery and exclude textures.
+The atlas adds about 1.33 MiB of RGBA pixels including mipmaps.
+
+| View | Triangles before | Triangles after | Buffer MB before | Buffer MB after |
+| --- | ---: | ---: | ---: | ---: |
+| Red Bluff | 169,853 | 43,235 | 51.55 | 41.12 |
+| Cedar Falls | 58,748 | 22,453 | 52.09 | 40.78 |
+| Grassrivers | 47,139 | 29,315 | 53.79 | 40.33 |
+| Keys Hammock | 41,093 | 10,269 | 49.26 | 40.17 |
+
+Red Bluff used 45 draw calls, up from 39. The new leaf edges increased
+mean channel variation during motion from 0.697 to 0.822 on a scale of
+0–255. The percentage of channels changing by more than 12 rose from
+0.785% to 0.787%. With the same fixed light and wind phase, all twelve
+stationary frames were identical. The final Red Bluff frame also matched
+pixel for pixel with WebGL instancing disabled. These checks cover the
+sampled cameras. They cannot rule out visible shimmer elsewhere.
+
+```bash
+python3 scripts/visibility-check.py
+python3 scripts/visual-benchmark.py --view red-bluff --capture /tmp/bluff.png
+python3 scripts/visual-benchmark.py --view red-bluff --no-instancing --capture /tmp/portable.png
+python3 scripts/visual-benchmark.py --view red-bluff --stationary
+```

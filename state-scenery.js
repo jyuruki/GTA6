@@ -13,6 +13,7 @@ const greens={
  hardwood:['#5d7d4f','#6a8553','#507557','#577b48']
 };
 function crown(g,t,lod){
+  if(g.plant?.(t))return;
   if(t.kind==='sabal'){sabalCrown(g,t,lod);return;}
   const {x,z,baseY:y,h,kind,variant}=t,color=greens[kind][variant];
   const sides=lod?4:5,a=t.phase;
@@ -145,7 +146,7 @@ export function createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ
     for(const tree of trees)crown(g,tree,lod);
     for(const plant of plants)vegetationDetail(g,plant,lod);
   }
-  return {sceneryTileSize:size,drawSceneryTile,visitScenerySolids,habitat};
+  return {sceneryTileSize:size,drawSceneryTile,visitScenerySolids,habitat,crown};
 }
 
 // GPU/Canvas caches build nearest tiles first. A teleport disposes the old

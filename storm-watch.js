@@ -4,6 +4,10 @@ import {verticalLook,horizontalLook} from './look-controls.js';
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
+// Optical zoom scales the focal length. Dividing the angle by the zoom
+// instead only approximates the magnification at a narrow field of view.
+export const lensAngle=zoom=>2*Math.atan(Math.tan(32*Math.PI/180)/zoom)*180/Math.PI;
+
 export function coastPhotos(world){
   const h=world.oceanHotel,k=world.keyLento;
   if(!h||!k)return [];
@@ -101,7 +105,7 @@ export function createStormWatch(world,game,ui){
   }
   function camera(){
     const p=subject?.mount||game.player,y=subject?.mount?.y??eyeHeight();
-    return {x:p.x,y,z:p.z,viewHeading:heading,tx:p.x+Math.sin(heading)*20*Math.cos(pitch),ty:y+20*Math.sin(pitch),tz:p.z-Math.cos(heading)*20*Math.cos(pitch),fov:64/zoom};
+    return {x:p.x,y,z:p.z,viewHeading:heading,tx:p.x+Math.sin(heading)*20*Math.cos(pitch),ty:y+20*Math.sin(pitch),tz:p.z-Math.cos(heading)*20*Math.cos(pitch),optics:true,fov:lensAngle(zoom)};
   }
   function problem(){
     if(!subject)return '';
@@ -109,7 +113,7 @@ export function createStormWatch(world,game,ui){
     if(subject.trail)return '';
     if(!subject.ready(game.weather))return 'Waiting for '+subject.weather.toLowerCase()+'. You can return when the forecast changes.';
     const p=game.player,q=subject.subject,b=Math.atan2(q.x-p.x,p.z-q.z),angle=Math.atan2(Math.sin(heading-b),Math.cos(heading-b));
-    const h=Math.atan2(q.y-eyeHeight(),Math.max(1,distance(p,q))),halfV=32*Math.PI/180/zoom,halfH=Math.atan(Math.tan(halfV)*innerWidth/innerHeight);
+    const h=Math.atan2(q.y-eyeHeight(),Math.max(1,distance(p,q))),halfV=lensAngle(zoom)*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*innerWidth/innerHeight);
     if(Math.abs(angle)>halfH*.77||Math.abs(pitch-h)>halfV*.77)return 'Move the subject into the frame.';
     return '';
   }

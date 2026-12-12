@@ -1,3 +1,4 @@
+import {createRidgeBounds} from './terrain-visibility.js';
 import {createMountainPatches} from './state-mountains.js';
 // A continuous triangular height field under both the trail mesh and tyre probes.
 // The reference is planimetric. Ridge positions follow the shaded national park;
@@ -62,6 +63,7 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
     }
     if(!changed)break;
   }
+  const visibility=createRidgeBounds(x0,z0,spacing,cols,rows);
   const mountains=createMountainPatches({x0,z0,spacing,scaleX,scaleZ});
   function heightAt(x,z){
     const gx=(x-x0)/spacing,gz=(z-z0)/spacing,i=Math.floor(gx),j=Math.floor(gz);
@@ -74,6 +76,9 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
   const colors=['#6f885f','#68835b','#627e55','#58764f','#536f4d','#66805a','#74805b'];
   for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
     const k=j*cols+i,ha=heights[k],hb=heights[k+1],hc=heights[k+cols],hd=heights[k+cols+1];
+    // Mountain displacement is nonnegative. Coarse cells also supply a
+    // conservative floor for every triangle of the finer summit mesh.
+    visibility.put(i,j,Math.min(ha,hb,hc,hd)-.018);
     if(mountains.refined(i,j)){
       const step=spacing/4;
       for(let zz=0;zz<4;zz++)for(let xx=0;xx<4;xx++){
@@ -146,5 +151,5 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
       }
     }
   }
-  return {heightAt,drape,isMountainAt:(x,z)=>mountains.refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
+  return {heightAt,drape,hiddenFrom:cam=>visibility.hiddenFrom(cam,heightAt),isMountainAt:(x,z)=>mountains.refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
 }

@@ -23,7 +23,7 @@ export function trailFixture(g,p,trail,lod){
     }
   }
   if(name!=='kiosk'||lod)return;
-  const rect=(l,b,r,t,c,depth=.092)=>g.quad(pos(l,b,depth),pos(r,b,depth),pos(r,t,depth),pos(l,t,depth),c);
+  const rect=(l,b,r,t,c,depth=.092)=>g.quad(pos(l,b,depth),pos(r,b,depth),pos(r,t,depth),pos(l,t,depth),c,35);
   const size=Math.min(.041,1.89/(trail.sign.length*6));
   lettering(rect,trail.sign,-.525,2.288,size,'#fff5d4');
   lettering(rect,Math.round(trail.length)+' M',-.513,1.832,.032,'#dbecb8');
@@ -38,7 +38,7 @@ export function trailFixture(g,p,trail,lod){
   for(let i=1;i<map.length;i++){
     const [x1,y1]=map[i-1],[x2,y2]=map[i],s=.011/(Math.hypot(x1-x2,y1-y2)||1);
     const u=(y1-y2)*s,v=(x2-x1)*s;
-    g.quad(pos(x1-u,y1-v,.117),pos(x2-u,y2-v,.117),pos(x2+u,y2+v,.117),pos(x1+u,y1+v,.117),'#663d26');
+    g.quad(pos(x1-u,y1-v,.117),pos(x2-u,y2-v,.117),pos(x2+u,y2+v,.117),pos(x1+u,y1+v,.117),'#663d26',35);
   }
   for(const [i,j] of [map[0],map[map.length-1]])rect(i-.035,j-.035,i+.035,j+.035,'#b65328',.128);
 }
