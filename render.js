@@ -1165,12 +1165,12 @@ function makePerson(p,detail) {
   }
   return g;
 }
-function makeMarker(col,isItem) {
-  const g=builder(),k=isItem?1:3.35,inner=isItem?.77:.94;
+function makeMarker(col,isItem,indoor) {
+  const g=builder(),k=indoor?.46:isItem?1:3.35,inner=indoor?.88:isItem?.77:.94;
   for(let i=0;i<48;i++){
-    const a=TAU*i/48,b=TAU*(i+1)/48,p=(rad,h,t)=>[Math.cos(t)*rad*k,h,Math.sin(t)*rad*k];
+    const a=TAU*i/48,b=TAU*(i+1)/48,p=(rad,h,t)=>[Math.cos(t)*rad*k,indoor?.034:h,Math.sin(t)*rad*k];
     g.quad(p(inner,.13,a),p(1,.13,a),p(1,.13,b),p(inner,.13,b),col,4);
-    if(!isItem&&i%12<3)g.quad(p(1,.14,a),p(1,.32,a),p(1,.32,b),p(1,.14,b),col,4);
+    if(!isItem&&!indoor&&i%12<3)g.quad(p(1,.14,a),p(1,.32,a),p(1,.32,b),p(1,.14,b),col,4);
   }
   if(isItem){
     for(let i=0;i<4;i++){
@@ -1178,8 +1178,10 @@ function makeMarker(col,isItem) {
       g.tri([0,1.74,0],p,q,col,4);g.tri([0,.68,0],q,p,tint(col,.71),4);
     }
   }else{
+    // Indoor destinations fit between furniture and under the ceiling.
+    const tip=indoor?1.45:2.35,top=indoor?1.86:3.16,r=indoor?.22:.64;
     // Floating down-chevron remains recognizable end-on, from any approach.
-    for(let i=0;i<4;i++){const a=i*TAU/4,b=(i+1)*TAU/4;g.tri([0,2.35,0],[Math.cos(a)*.64,3.16,Math.sin(a)*.64],[Math.cos(b)*.64,3.16,Math.sin(b)*.64],col,4);}
+    for(let i=0;i<4;i++){const a=i*TAU/4,b=(i+1)*TAU/4;g.tri([0,tip,0],[Math.cos(a)*r,top,Math.sin(a)*r],[Math.cos(b)*r,top,Math.sin(b)*r],col,4);}
   }
   return g;
 }
@@ -1557,15 +1559,19 @@ export function createRenderer(canvas,buildWorld){
       const motion=actorMovement(p,f.time||0);
       gl.uniformMatrix4fv(u['uJoint[0]'],false,motion.matrices);
       const py=actorElevation(p,f.time||0);
-      if(markers&&p.seatFloor===undefined&&!p.swimming&&range2<625&&Math.abs(py)<.18){
-        const fade=1-ease(14,25,Math.sqrt(range2));
-        effect(p.x,floor+.082,p.z,.51,0,0,0,0,.4,shade,.30*fade,2);
+      // Indoor floors and raised courts sit above the underlying street.
+      // Use their own plane so contact shadows remain under moving feet.
+      const ground=p.groundY??floor,offset=floor+py-ground;
+      if(markers&&p.seatFloor===undefined&&!p.swimming&&range2<625&&Math.abs(offset)<.8){
+        const shadeY=ground+(p.groundY==null?.082:.021);
+        const fade=(1-ease(14,25,Math.sqrt(range2)))*(1-ease(.1,.82,Math.abs(offset)));
+        effect(p.x,shadeY,p.z,.51,0,0,0,0,.4,shade,.30*fade,2);
         // Ground each foot at the animated sole, with less occlusion on lift.
         const co=Math.cos(p.a||0),si=Math.sin(p.a||0),rig=actorGeometry(p,false);
         for(const bone of [34,35]){
           const pivot=rig.pivots[bone];
           const [x,h,z]=articulatePoint([pivot[0],pivot[1]-.087,pivot[2]-.042,bone],motion);
-          effect(p.x+x*co-z*si,floor+.083,p.z+x*si+z*co,.17*co,0,.17*si,-.31*si,0,.31*co,shade,.63*fade*(1-ease(.04,.20,h+py)),2);
+          effect(p.x+x*co-z*si,shadeY+.001,p.z+x*si+z*co,.17*co,0,.17*si,-.31*si,0,.31*co,shade,.63*fade*(1-ease(.04,.20,h+offset)),2);
         }
       }
       gl.uniform4f(u.uModel,p.x,floor+py,p.z,p.a||0);
@@ -1607,8 +1613,8 @@ export function createRenderer(canvas,buildWorld){
         gl.uniform4f(u.uModel,p.x,floor+(p.y||0),p.z,p.a||0);drawMesh(shader,mesh);return;
       }
       const pkg=isItem&&p.type==='package',falling=pkg&&p.y>1;
-      const col=p.color||(isItem?'#95fff0':'#ffcb73'),m=pkg?cached('package:'+falling,()=>makePackage(falling)):cached('m:'+col+isItem,()=>makeMarker(col,isItem));
-      const y=floor+(p.y||0)+(pkg&&world.ground(p.x,p.z)==='water'?-.61:0);
+      const col=p.color||(isItem?'#95fff0':'#ffcb73'),m=pkg?cached('package:'+falling,()=>makePackage(falling)):cached('m:'+col+isItem+!!p.indoor,()=>makeMarker(col,isItem,p.indoor));
+      const y=(p.indoor?0:floor)+(p.y||0)+(pkg&&world.ground(p.x,p.z)==='water'?-.61:0);
       gl.uniform4f(u.uModel,p.x,y,p.z,(f.time||0)*(pkg?.21:isItem?1.25:.60));drawMesh(shader,m);
     }
     marker(f.target,false);for(const p of f.items||[])marker(p,true);

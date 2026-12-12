@@ -34,7 +34,8 @@ export function createWalkableWorld(world){
           const at=actor.route?.(time)||actor,pose=place.toWorld({x:at.x,z:at.z,a:at.a??actor.a,y:actor.y});
           if(Math.hypot(player.x-pose.x,player.z-pose.z)>65)continue;
           result.push({id:venue+'/'+section+'/'+actor.id,role:actor.role,color:actor.color,
-            pose:actor.pose,officer:actor.officer,indoorSite:venue,roomSection:section,scale:actor.scale,
+            pose:at.pose||actor.pose,actionT:at.actionT,officer:actor.officer,indoorSite:venue,
+            groundY:pose.y+lift-(actor.y||0),roomSection:section,scale:actor.scale,
             x:pose.x,z:pose.z,y:pose.y+lift-(world.heightAt?.(pose.x,pose.z)||0),a:pose.a,
             walk:at.walk||0,speed:at.walk?1.25:0});
         }

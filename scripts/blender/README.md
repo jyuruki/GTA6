@@ -100,3 +100,31 @@ Bowling resumes at the last completed delivery.
 * On a controller, use the left stick to move or aim. The lower face button
   shoots, jumps or bowls. The left and right face buttons map to Q and E.
   The left bumper sprints and the upper face button centers the bowling shot.
+
+## Markets and the Bayside kitchen
+
+[Bayline Market](../../art/Bayline-market.blend) contains all 21 products, 12
+finished dishes, the produce crates, basket, till and kitchen equipment. Each
+plated dish has a separate serving mesh so the kitchen can place the cooked
+food in the skillet. The pantry and previews use the same meshes as the
+in-world displays.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/market.py
+node scripts/measure-campuses.mjs --write
+npm run release:assets
+node --test tests/kitchen.mjs tests/civic-campuses.mjs tests/civic-interiors.mjs
+```
+
+Open **Journal → Home & recreation → Food & pantry**. Track a recipe, mark
+Palm Grove Market or Harbor Fresh Grocery and walk to a counter. Select
+**Browse departments** to walk between displays. Each branch keeps a separate
+basket and sells local specialties at a discount. The price at checkout
+includes rotating specials. Restocking follows a full day of active game time.
+
+Pay at **Checkout 01** to put the ingredients in the shared pantry. In the
+Bayside apartment use the kitchen counter to cook a recipe. Confirm each step
+with the highlighted button or Space as the marker crosses the green band.
+**Assist this step** also advances the recipe. Unfinished dishes can be resumed.
+Finished meals stay in the fridge and can be eaten from **Food & pantry**.
+The journal and the two markets also show which ingredients are still missing.

@@ -1708,6 +1708,7 @@ export function createGame(world, callbacks={}) {
     footPerson.gaitBlend=Math.min(1,footPerson.speed/1.6);
     const aiming=attack?.pose==='fire'||attack?.pose==='aim';
     footPerson.strideAngle=aiming&&player.speed>.1?turn(travelYaw-attack.a):0;
+    footPerson.groundY=building?player.worldY:undefined;
     footPerson.x=player.x;footPerson.z=player.z;footPerson.a=player.a;footPerson.y=building?(player.worldY||0)-(world.heightAt?.(player.x,player.z)||0):0;footPerson.walk=moving?feet:0;footPerson.swimming=!building&&isWater(player);footPerson.carryParcel=courier.carrying||missionOn&&campaigns[story].key==='morningedition'&&stage>0;
     const performance=s.surrendering?{pose:'surrender',actionT:clamp(police.surrenderTime/.65,0,1)}:recreation.performance||attack;
     if(performance){Object.assign(footPerson,performance);footPerson.combatPose=true}

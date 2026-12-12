@@ -198,6 +198,14 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     const n=near;takeOver();
     if(n.to){cross(n);return}
     game.city.stop(venue.id,stopKey(section.id,n));
+    if(n.department&&bridge.openMarket){
+      const walkToDepartment=id=>{
+        const next=scene.nodes.find(v=>v.department===id);
+        if(!next)return;
+        takeOver();trip={id:section.id,n:next};guide();
+      };
+      bridge.openMarket(venue,n,walkToDepartment);return;
+    }
     if(n.action==='gun-counter'){bridge.openGunCounter();return}
     if(n.action==='arcade'){
       loadingArcade=true;root.hidden=false;bridge.openPanel('arcade');
@@ -265,6 +273,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   function actionLabel(){
     if(!near)return '';
     if(near.to)return 'Walk to '+byId.get(near.to).name;
+    if(near.department)return near.department==='register'?'Check out · $'+game.city.kitchen.basket(venue.id).total:near.label;
     const price=near.action?game.city.price(near.action,venue):0;
     return near.label+(price?' · $'+price:'');
   }

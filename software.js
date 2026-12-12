@@ -534,7 +534,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   };
   const door=cam.streetClip;
   const clip=door?{x:door.x-.09*Math.sin(door.a),z:door.z+.09*Math.cos(door.a),nx:Math.sin(door.a),nz:-Math.cos(door.a)}:null;
-  function emit(points,id,n,mat,cz,area,solid=false,depthBias=0){
+  function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1){
    if(clip){points=exteriorHalfSpace(points,clip);if(points.length<3)return}
    let points3=points.map(cameraPoint);
    if(points3.every(p=>p[2]<near)||points3.every(p=>p[0]<-p[2]*xlim)||points3.every(p=>p[0]>p[2]*xlim)||points3.every(p=>p[1]<-p[2]*ylim)||points3.every(p=>p[1]>p[2]*ylim))return;
@@ -549,7 +549,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const fog=clamp(Math.floor(Math.max(0,cz-30)/(17-rain*7)),0,12);
    let color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat),middle=points[0];
    if(blastLight[3]||blastLight[7])color=warmBlast(color,middle[0],middle[1],middle[2]);
-   const alpha=glassMaterial(mat)?.36:1;
+   const alpha=glassMaterial(mat)?.36:opacity;
    (alpha<1?glazing:queue).push({xy,iz,depth:depth/points3.length+depthBias,color,alpha,coverage:carCoverage,earth:(mat===36||mat===37)&&cz<110});
   }
   // Project roads and their paint at screen resolution. Stripes are thinner than a texel.
@@ -628,8 +628,11 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const n=unit(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0]))),c=cameraPoint(pts[0]);
    emit(pts,colorIndex(col),n,mat,c[2],2,false,bias);
   }
-  function shadow(x,z,radX,radZ,a=0,opacity=.30){
-   const p=[];for(let i=0;i<12;i++){const ang=TAU*i/12,u=Math.cos(ang)*radX,v=Math.sin(ang)*radZ;const xx=x+Math.cos(a)*u-Math.sin(a)*v,zz=z+Math.sin(a)*u+Math.cos(a)*v;p.push([xx,heightAt(xx,zz)+.065,zz])}
+  function shadow(x,z,radX,radZ,a=0,opacity=.30,floor){
+   const p=[];for(let i=0;i<12;i++){const ang=TAU*i/12,u=Math.cos(ang)*radX,v=Math.sin(ang)*radZ;const xx=x+Math.cos(a)*u-Math.sin(a)*v,zz=z+Math.sin(a)*u+Math.cos(a)*v;p.push([xx,floor==null?heightAt(xx,zz)+.065:floor+.019,zz])}
+   if(floor!=null){
+    emit(p,colorIndex('#242538'),[0,1,0],0,cameraPoint(p[0])[2],1,false,0,opacity);return;
+   }
    const v=p.map(cameraPoint);if(v.some(q=>q[2]<near))return;
    ctx.fillStyle='rgba(28,28,39,'+opacity+')';ctx.beginPath();v.forEach((q,i)=>{const sx=w/2+q[0]*lens/q[2],sy=h/2-q[1]*lens/q[2];if(i)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy)});ctx.closePath();ctx.fill();
   }
@@ -723,7 +726,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    };
    const transformed=mesh.vertices.map(worldPoint);
    if(range<29&&p.blood?.marks?.length)visitActorInjuries(p,mesh,worldPoint,(a,b,c,col)=>dynamic([a,b,c],col));
-   if(range<30&&!p.swimming&&p.seatFloor===undefined)shadow(p.x+.07,p.z+.05,.31,.41);
+   if(range<30&&!p.swimming&&p.seatFloor===undefined)shadow(p.x+.07,p.z+.05,.31,.41,a,.27,p.groundY);
    for(const f of mesh.faces){
     const points=f.ids.map(i=>transformed[i]);
     const normal=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
@@ -734,7 +737,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){
    if(!p)continue;
    if(item&&['recreation-ball','fishing-float'].includes(p.type)){visitRecreationProp(p,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));continue;}
-   const floor=heightAt(p.x,p.z),c=cameraPoint([p.x,floor+1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
+   const floor=p.indoor?p.y||0:heightAt(p.x,p.z),c=cameraPoint([p.x,floor+1,p.z]);if(c[2]<-.5||c[2]>far+30)continue;
    if(item&&(p.type==='matinee-screen'||p.type==='hotel-case'||p.type==='dispatch-box'||p.type?.startsWith('sample-')||isExposureSet(p))){
      const si=Math.sin(p.a||0),co=Math.cos(p.a||0);
      const faces=isExposureSet(p)?exposureMesh(p.type,p.frame):p.type==='matinee-screen'?ferryFilm(p.frame):p.type==='dispatch-box'?dispatchBoxMesh(p.color):p.type==='hotel-case'?suitcaseMesh(p.color):samplerMesh(p.type,p.length);
@@ -743,10 +746,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
      }
      continue;
    }
-   const col=p.color||(item?'#9cf5d4':'#ffce71'),t=frame.time||0,r=item?.72:3.28;
-   for(let j=0;j<24;j++){const a=TAU*j/24,b=TAU*(j+1)/24,pp=(k,u)=>[p.x+Math.cos(u)*k,floor+.13,p.z+Math.sin(u)*k];dynamic([pp(r*.92,a),pp(r,a),pp(r,b),pp(r*.92,b)],col,4)}
-   for(let j=0;j<4;j++){const a=t*.8+j*Math.PI/2,b=a+Math.PI/2,rr=item?.34:.55,v=item?1.1:2.9;
-    dynamic([[p.x,floor+(item?.62:2.0)+.12*Math.sin(t*2),p.z],[p.x+rr*Math.sin(a),floor+v,p.z+rr*Math.cos(a)],[p.x+rr*Math.sin(b),floor+v,p.z+rr*Math.cos(b)]],col,4);
+   const col=p.color||(item?'#9cf5d4':'#ffce71'),t=frame.time||0,r=p.indoor?.46:item?.72:3.28;
+   for(let j=0;j<24;j++){const a=TAU*j/24,b=TAU*(j+1)/24,pp=(k,u)=>[p.x+Math.cos(u)*k,floor+(p.indoor?.034:.13),p.z+Math.sin(u)*k];dynamic([pp(r*.92,a),pp(r,a),pp(r,b),pp(r*.92,b)],col,4)}
+   for(let j=0;j<4;j++){const a=t*.8+j*Math.PI/2,b=a+Math.PI/2,rr=p.indoor?.22:item?.34:.55,v=p.indoor?1.86:item?1.1:2.9;
+    dynamic([[p.x,floor+(p.indoor?1.45:item?.62:2.0)+.12*Math.sin(t*2),p.z],[p.x+rr*Math.sin(a),floor+v,p.z+rr*Math.cos(a)],[p.x+rr*Math.sin(b),floor+v,p.z+rr*Math.cos(b)]],col,4);
    }
   }
   for(const p of frame.fx||[]){

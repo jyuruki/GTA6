@@ -28,6 +28,8 @@ export function createSound(){
  let doorFoley,ac,master,dialogueBus,blastBus,lastBlast=-10,blastCount=0,engine,bass,siren,sirenVolume,rotorRate,rotorGain,noiseBuffer,weatherAudio,radio=0,mute=false,next=0,step=0,nextFoot=0;
  try{mute=localStorage.getItem('ld-muted')==='1';radio=Number(localStorage.getItem('ld-radio'))||0}catch{}
  function unlock(){
+  // A restored game may open before the first trusted user input.
+  if(globalThis.navigator?.userActivation?.hasBeenActive===false)return;
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
   if(!ac){ac=new Audio();master=ac.createGain();master.gain.value=mute?0:.42;master.connect(ac.destination);
    dialogueBus=ac.createDynamicsCompressor();dialogueBus.threshold.value=-20;dialogueBus.knee.value=14;dialogueBus.ratio.value=2.4;dialogueBus.attack.value=.008;dialogueBus.release.value=.18;dialogueBus.connect(master);

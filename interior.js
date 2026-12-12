@@ -1,3 +1,4 @@
+import {marketProp} from './market-art.js';
 import {doorCorners,doorDepth,frontDoorWall} from './room-street.js';
 import {legacyPlacement,roomReach,storyRoomMarks} from './legacy-sites.js';
 import {routeToNode,openFloor} from './venue-routes.js';
@@ -173,8 +174,8 @@ function clubScene(live=false){
   return {...g,club:true,animate(t){for(const update of crowd)update(t)},spawn:{x:0,z:8.9,a:0},bounds:[-7.67,7.67,-10.64,10.64]};
 }
 
-function apartmentScene(){
-  const g=geometry(false),{box:B,block:C,wall:W,floor:F,tube:T,plaque:P,plant,node}=g,neon={emit:true},shell={shell:true};
+function apartmentScene(live){
+  const g=geometry(false,live),{box:B,block:C,wall:W,floor:F,tube:T,plaque:P,plant,node}=g,neon={emit:true},shell={shell:true};
   F(0,.05,13.6,10.8,0,'#bf937a',shell);F(0,.05,13.6,10.8,3.28,'#ffe4bf',shell);
   W(-6.83,1.64,.05,.11,3.28,10.8,'#d7c9ab');W(6.83,1.64,.05,.11,3.28,10.8,'#d9b59f');frontDoorWall(W,5.49,13.66,3.28,.12,.09,1.68,2.46,'#e3c4a5');
   for(let j=0;j<19;j++)F(0,-5.14+j*.57,13.47,.015,.009,'#aa8674');
@@ -203,6 +204,26 @@ function apartmentScene(){
   B(6.07,1.044,-.63,1.43,.12,5.48,'#eacfb0');C(6.07,-.63,1.45,5.5);
   for(let i=0;i<3;i++){B(6.47,2.32,-2.33+i*1.36,.61,.81,1.28,'#c9b69f');B(6.139,2.04,-2.33+i*1.36,.032,.035,.39,'#d6c0a8');}
   B(6.04,1.113,-1.81,.89,.03,.72,'#647777');B(6.04,1.131,-1.81,.71,.014,.53,'#a1ad9c');B(6.36,1.26,-1.81,.054,.31,.06,'#9daba0');B(6.27,1.42,-1.81,.25,.03,.054,'#aeb5a5');
+  // The cooktop sits on the counter above the existing collision surface.
+  B(5.95,1.122,.62,.946,.036,1.37,'#324044');
+  for(const z of [.29,.97]){
+    T(5.95,1.141,z,.244,.019,'#717676',20);
+    T(5.95,1.160,z,.207,.012,'#222e35',20);
+  }
+  for(let i=0;i<3;i++)B(6.4,1.889,-2.33+i*1.36,.45,.027,1.15,'#ffe2ae',neon);
+  for(let j=0;j<7;j++)B(6.735,1.167+j*.11,-.69,.023,.102,5.115,j%2?'#b7c4ae':'#a9beac');
+  for(let i=0;i<3;i++){
+    const z=-1.12+i*.148;
+    T(6.29,1.108,z,.056,.249,['#9f6645','#658051','#c4904b'][i],10);
+    T(6.29,1.357,z,.057,.019,'#644a3c',10);
+    T(6.29,1.194,z,.0567,.081,'#f1e1c9',10);
+  }
+  marketProp(g,'Skillet',5.95,1.175,.97,Math.PI-.19,1.23);
+  marketProp(g,'Board',5.88,1.108,-.51,Math.PI/2,1.56);
+  marketProp(g,'tomato',5.75,1.154,-.71,.27);
+  marketProp(g,'avocado',5.91,1.154,-.62,.72);
+  marketProp(g,'bread',5.85,1.154,-.35,.31);
+  marketProp(g,'Plate',5.92,1.108,1.76,.08,1.08);
   B(2.91,.55,-1.95,2.5,1.11,1.01,'#bd9376');B(2.91,1.15,-1.95,2.78,.12,1.28,'#f0d9b7');C(2.91,-1.95,2.8,1.29);
   for(const x of [2.17,3.61]){T(x,.02,-.56,.21,.061,'#a58a77');T(x,.08,-.56,.052,.59,'#aa8470');T(x,.67,-.56,.275,.11,'#699790');C(x,-.56,.54,.54);}
   T(2.55,1.22,-1.62,.248,.045,'#608581');B(2.50,1.28,-1.60,.131,.036,.069,'#e3bc74',neon);B(2.61,1.282,-1.60,.12,.033,.033,'#f3d78e',neon);
@@ -229,7 +250,7 @@ function apartmentScene(){
   B(1.83,1.65,5.37,1.22,.80,.06,'#806b55');B(1.83,1.65,5.32,1.08,.66,.025,'#d5bd90');
   for(let j=0;j<3;j++)B(1.52+j*.31,1.65,5.29,.23,.44,.016,['#9cbcb0','#d8a275','#bcaac2'][j]);
   node(storyRoomMarks.apartment.x,storyRoomMarks.apartment.z,1.65,'goal','Pick up keys');node(-1.33,3.73,1.25,'music','Play a record');
-  node(2.55,3.22,1.20,'sleep','Sleep six hours');node(4.88,.80,1.30,'meal','Cook a meal · $8');
+  node(2.55,3.22,1.20,'sleep','Sleep six hours');node(4.88,.80,1.30,'meal','Use kitchen');
   node(1.83,4.55,1.65,'outing','Plan a day out');
   return {...g,club:false,spawn:{x:.09,z:4.7,a:.18},bounds:[-6.57,6.57,-7.72,5.20],panorama:scenery(),animate(t){for(const spin of blades)spin(t)}};
 }
@@ -385,7 +406,7 @@ export function buildLegacyScene(kind,options={}){
     return scene;
   }
   if(kind==='club')return clubScene(options.live);
-  const scene=apartmentScene();
+  const scene=apartmentScene(options.live);
   scene.streetWindows=[{x:0,z:-7.98,y:1.06,width:13.35,height:4.5,a:Math.PI}];return scene;
 }
 export function enterInterior(kind,onClose,options={}){

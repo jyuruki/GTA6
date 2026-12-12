@@ -136,7 +136,7 @@ export function venueFittings(g,atlas,style){
     g.node(x,z,1.25,'service',label);Object.assign(g.nodes.at(-1),{message,action,zone,focus:focus||{x,z:z-2,y:1.42}});
   }
   function actor(x,z,color,pose='talk',yaw=Math.PI,path=null,role='local'){
-    const route=path?t=>{
+    const route=typeof path==='function'?path:path?t=>{
       const phase=t*path.rate+(path.phase||0),wave=Math.sin(phase);
       return {x:x+path.dx*wave,z:z+path.dz*wave,a:Math.atan2(path.dx,-path.dz)+(Math.cos(phase)<0?Math.PI:0),walk:t*6};
     }:null;

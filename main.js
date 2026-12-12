@@ -1,3 +1,4 @@
+import {foodPages} from './market-ui.js';
 import {playMenu,bindSportControls} from './sport-interface.js';
 import {transitBoard,rideCamera,updateRide} from './transit-board.js';
 import {showMotorPool} from './motor-pool.js';
@@ -100,6 +101,7 @@ window.addEventListener('keydown',usePointerOrKeyboard,true);
 function info(msg,seconds=3.5){localNotice=msg;localNoticeUntil=performance.now()+seconds*1000;refresh()}
 const controlPointers=new Map();
 $('app').addEventListener('pointerdown',()=>{if(active)audio.unlock()},{capture:true,passive:true});
+window.addEventListener('keydown',()=>{if(active)audio.unlock()},{capture:true,passive:true});
 for(const event of ['selectstart','contextmenu','dragstart']){
   $('app').addEventListener(event,e=>e.preventDefault(),{capture:true});
 }
@@ -553,6 +555,9 @@ function buildingBridge(kind,objective,arrival,building){
  const sync=(pose,record)=>game.syncInterior({...pose,y:pose.y+.14,a:record.facing??pose.a},{...record,name,objective:storyRoom?storyMeeting(kind):objective});
  return {arrival,building,map:openMap,time:()=>clock,body:()=>game.player,notice:info,focus:()=>hud.focus({preventScroll:true}),
    openGunCounter:counterMenu,
+   openMarket(venue,node,walk){
+     pauseAction();food().counter(venue,node,id=>{closeAll();walk(id)});
+   },
    look(a,pitch){yaw=a;orbit=0;orbitPitch=pitch},
    openPanel(which){pauseAction();overlay=which;refresh()},
    closePanel(){if(overlay==='floorplan'||overlay==='arcade')closeAll()},
@@ -598,11 +603,7 @@ async function goInside(kind,objective,resume=null){
      homeAction(action){
        if(!canRest())return;
        if(action==='sleep'){game.health=100;game.day=(game.day+.25)%1;info('Six hours of sleep · health restored · progress saved')}
-       if(action==='meal'){
-         if(game.cash<8){info('You need $8 for groceries.');return}
-         if(game.health>=100){info('You are already well fed.');return}
-         game.cash-=8;game.health=Math.min(100,game.health+30);info('Home-cooked meal · +30 health · $8 groceries');
-       }
+       if(action==='meal'){pauseAction();food().home();return}
        game.save();refresh();
      },entryWorld:{...game.player,...(arrival&&{a:arrival.a,pitch:arrival.pitch})},day:game.day,phase:kind==='hotel'?game.valetPhase:game.marinaPhase,completed:game.valetCompletions,available,canRest,canFish:!!game.canStartFishing&&!game.marinaActive,speak:clip=>audio.speak(clip)});
    if(resume)bridge.look(legacyPlacement(world,kind).toWorld(game.interior).a,game.interior.pitch||0);
@@ -761,13 +762,23 @@ function markFieldJob(offer){
  journalMarker={...offer.point,kind:'field',name:offer.title,label:'Meet '+offer.contact,road:{...offer.road,name:offer.name}};
  closeAll();info('Meet '+offer.contact+' at '+offer.name+'.');routeAt=0;refresh();
 }
+function markKitchen(){
+ const home=legacyDoor(world,'apartment');if(!home)return;
+ const wasInside=!!game.interior;
+ choosePin(game.snapToRoad(home),{...home,id:'home-bayside',name:'Bayside safehouse',walkUp:true});
+ closeAll();
+ info(apartmentLocked()?'Collect your apartment keys in Welcome to Vice City.':'Bayside safehouse · walk through the front door.');
+ if(wasInside&&game.interior?.id!=='apartment')indoorHUD?.walkOutside();
+}
+function food(){
+ return foodPages(game,{page,button,refresh,close:closeAll,sound:gameEvent,notify:info,
+   markets:(world.venues||[]).filter(v=>v.type==='grocery').sort((a,b)=>dist(game.player,a.door)-dist(game.player,b.door)),
+   routeHome:markKitchen,routeShop(s){closeAll();pinVenue(s);routeAt=0;refresh();info('Shopping · '+s.name)}});
+}
 function recreationMenu(){
  const r=page('Home & recreation','Walk up to an activity and use the action button. No equipment purchase needed.',journal);
- const home=legacyDoor(world,'apartment');
- if(home)button(r,'Bayside safehouse · sleep, cook, records',()=>{
-   choosePin(game.snapToRoad(home),{...home,id:'home-bayside',name:'Bayside safehouse'});journalMarker=null;closeAll();
-   info(apartmentLocked()?'Collect your apartment keys in Welcome to Vice City.':'Bayside safehouse · walk through the front door.');
- });
+ if(legacyDoor(world,'apartment'))button(r,'Bayside safehouse · sleep, cook, records',markKitchen);
+ button(r,'Food & pantry',()=>food().inventory(recreationMenu));
  for(const site of game.recreation?.sites||[]){
    const kind={basketball:'Basketball',bowling:'Bowling',fishing:'Catch & release fishing',workout:'Outdoor workout'}[site.kind];
    button(r,kind+' · '+site.name,()=>{
@@ -834,6 +845,7 @@ function loadoutMenu(from){
  button(r,'Reload',()=>{closeAll();gear.reload()});finishPage(r,playerPage)}
 function cityBag(){
  const r=game.city.record;const row=page('Bag & visits',r.visits.length+' of '+world.venues.length+' places visited · $'+Math.floor(game.cash),journal);
+ button(row,'Food & pantry',()=>food().inventory(cityBag),'strong');
  for(const [id,label] of [['provisions','Eat a serving'],['drinks','Have a drink']]){
    const b=button(row,label+' · '+r[id],()=>{const result=game.city.consume(id);cityBag();setText('menuStatus',result)});b.disabled=!r[id];
  }
@@ -1049,6 +1061,7 @@ function goBack(){
  else openMenu();
 }
 window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){titleScreen();return}if(!active||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;
+ if(overlay==='sub'&&k===' '&&$('menu').dataset.page==='food'){$('menu').querySelector('[data-cook]')?.click();return}
  if(game.sports.active&&!overlay){
    if(k==='escape')goBack();else sportControls.key(k,true);
    return;
@@ -1410,7 +1423,7 @@ function drawFrame(now){
    if(game.interior){
      const here=frame.rooms.find(r=>(r.site.id||r.site)===game.interior.id&&(r.place.id||'entry')===game.interior.section);
      const mark=here&&(game.interior.legacy?(indoorHUD?.marker||here.scene.nodes[0]):here.scene.marker);
-     frame.target=mark&&Math.hypot(mark.x-game.interior.x,mark.z-game.interior.z)>1.8?here.place.toWorld({...mark,y:.14}):null;
+     frame.target=mark&&Math.hypot(mark.x-game.interior.x,mark.z-game.interior.z)>1.8?{...here.place.toWorld({...mark,y:0}),indoor:true}:null;
    }
    if(fauna)frame.wildlife={animals:fauna.update(!overlay||overlay==='photo'?dt:0,game.player,game.time,game.day),triangles:animalTriangles,time:game.time};
    if(!overlay&&frame.wildlife&&game.status==='play')audio.wilderness(frame.wildlife.animals,game);

@@ -89,7 +89,7 @@ export function createBowling(site,mode,io){
     const step=ease(t);
     const bowlerZ=foul-2.2+step*1.82;
     Object.assign(actor,world(start-.27,laneY,bowlerZ),{a:angle(aim),pose:'bowl',actionT:clamp(t*.75,0,1)});
-    actor.y=laneY;
+    actor.y=laneY;actor.groundY=site.baseY+laneY;
     if(!round){
       const hand=sportHand(actor,clock,1,site.baseY),end=ease((t-.79)/.21);
       const target=world(start,laneY+.109,foul);

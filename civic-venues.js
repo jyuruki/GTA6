@@ -1,3 +1,5 @@
+import {finishMarket,shelfRoute} from './market-floor.js';
+import {marketProp} from './market-art.js';
 import {venueFittings,lit,wood} from './venue-fittings.js';
 import {buildMall} from './mall-interior.js';
 
@@ -62,13 +64,13 @@ function police(k,name){
   return k.finish(bounds,{x:4.6,z:5.82,a:0},['Liaison office','Public counter','Community notices','Records window']);
 }
 
-function produceBin(k,x,z,colors){
+function produceBin(k,x,z,key){
   k.solid(x,z,3.24,1.35,.65,'#9b7752');
-  for(let row=0;row<3;row++)for(let i=0;i<7;i++){
-    const xx=x+(i-3)*.415+(row%2?.10:0),zz=z+(row-1)*.37;
-    k.g.tube(xx,.68,zz,.20,.25+(i*7%3)*.045,colors[(i+row)%colors.length],5);
+  for(const j of [-1,0,1])marketProp(k.g,key,x+j*1.06,.653,z,0,1.018);
+  for(const end of [-1,1]){
+    k.g.box(x,.75,z+end*.66,3.28,.18,.074,'#aa8459');
+    k.g.box(x,.849,z+end*.66,3.28,.024,.081,'#dbb778');
   }
-  for(const end of [-1,1])k.g.box(x,.75,z+end*.66,3.28,.18,.074,'#aa8459');
 }
 function coolers(k,x,z,units){
   for(let i=0;i<units;i++){
@@ -86,24 +88,52 @@ function grocery(k,name,harbor){
   for(const x of [-7,0,7])for(const z of [-4,3.7])k.ceilingStrip(x,z,3.5,.28,3.9);
   sign(0,3.13,-7.83,7.3,1.15,name,'FRUIT • BAKERY • PANTRY','#55775f');
   k.stripes(0,3.14,21.4,.14,'#7e9a75');
-  k.desk(5.5,3.7,3.8,'#698764');actor(5.55,2.7,'#648674');g.box(4.55,1.103,3.7,1.45,.04,.78,'#59605a');
+  k.solid(5.5,3.7,3.8,.95,1,'#698764');
+  actor(5.55,2.7,'#648674');
+  g.box(5.5,1.03,3.7,3.94,.11,1.10,'#d7c7a8');
+  g.box(4.55,1.103,3.7,1.45,.04,.78,'#444c4c');
+  marketProp(g,'Checkout',5.7,1.09,3.72,Math.PI-.13,1.41);
+  marketProp(g,'Basket',4.46,1.126,3.7,.12,1.23);
+  for(const z of [3.31,4.09])g.box(4.55,1.13,z,1.51,.075,.053,'#a2b2b1');
+  for(const side of [-1,1])g.box(5.5,.5,3.7+side*.49,3.71,.092,.05,'#ecba82');
+  for(const x of [4.97,6.03])g.box(x,3.23,3.45,.025,1.09,.025,'#535f57');
   sign(5.5,2.62,3.45,1.28,.59,'01','CHECKOUT','#457455');
-  node(5.51,5.03,'Buy groceries','The cashier sets your groceries in a paper bag.','groceries','Checkout 01');
+  node(5.51,5.03,'Check out','The cashier sets your groceries in a paper bag.','groceries','Checkout 01');
+  for(const [x,title,sub] of [[-1.95,'02  •  Garden','ONIONS   /   PEPPERS   /   GARLIC'],[2.25,'03  •  Pantry','RICE   /   BEANS   /   PASTA']]){
+    for(const u of [-.6,.6])g.box(x+u,3.19,2.05,.018,1.33,.018,'#526c60');
+    g.box(x,2.49,2.03,2.17,.67,.045,'#355e4d');
+    sign(x,2.49,2.072,2.14,.64,title,sub,'#3f705e');
+    for(const y of [.11,.599,1.08,1.594])g.box(x,y,-.3,1.14,.052,4.85,'#c8aa75');
+    for(const edge of [-1,1])g.box(x+edge*.447,.87,2.109,.098,1.42,.067,'#a89067');
+    for(const y of [.46,.926,1.38])g.box(x,y,2.113,.99,.069,.056,'#c8a36c');
+  }
+  for(const [i,key] of ['rice','beans','pasta','coconut'].entries())marketProp(g,key,2.25+(i-1.5)*.189,1.642,1.91,Math.PI,1.07);
+  for(const [i,key] of ['tomato','pepper','garlic','mushroom','onion'].entries())marketProp(g,key,-1.95+(i-2)*.158,1.642,1.93,Math.PI,1.25);
+  node(-1.91,3.17,'Shop vegetables','Fresh vegetables just in from the farm.',null,'Garden vegetables',{x:-1.95,z:1.98,y:1.18});
+  node(2.23,3.21,'Shop pantry','Dry goods and staples.',null,'Pantry aisle',{x:2.25,z:1.98,y:1.18});
   for(const x of [-1.95,2.25])k.shelf(x,-.3,4.75,1.55,'market',true,true);
-  for(const [i,z] of [-4.9,-1.45,1.85].entries())produceBin(k,-7.64,z,[['#9cac69','#788e57'],['#ca8d4e','#dfa652'],['#b15d4c','#cd7259']][i]);
+  for(const [i,z] of [-4.9,-1.45,1.85].entries())produceBin(k,-7.64,z,['Limes','Oranges','Tomatoes'][i]);
   sign(-7.6,2.71,-7.81,4,.81,'Fruit stand','LEONIDA GROWN','#587052');
-  node(-7.62,3.38,'Check the fruit stand','The handwritten produce card lists Ambrosia citrus, Homestead avocados and early tomatoes.',null,'Fruit stand',{x:-7.64,z:1.85,y:.9});
+  node(-7.62,3.38,'Shop fruit','The handwritten produce card lists Ambrosia citrus, Homestead avocados and early tomatoes.',null,'Fruit stand',{x:-7.64,z:1.85,y:.9});
   k.shelf(-2.76,-7.15,4.3,1.58,'bakery');sign(-3.02,2.46,-7.80,3.75,.75,'Bakehouse','BAKED DAILY','#987655');
-  node(-2.78,-5.70,'Pick up a bakery snack','The baker wraps a warm roll.','snack','Bakehouse');
+  marketProp(g,'bread',-2.93,1.663,-6.93,.31,1.33);
+  marketProp(g,'tortilla',-2.4,1.663,-6.94,.06,1.24);
+  node(-2.78,-5.70,'Shop bakery','The baker wraps a warm roll.','snack','Bakehouse');
   coolers(k,3.52,-7.1,5);
-  node(5.33,-5.67,'Choose a chilled drink','The refrigerator door mists over as you reach for a bottle.','drink','Chiller case');
+  sign(5.33,2.63,-7.78,3.7,.71,'04  •  Chilled','MILK   /   EGGS   /   CHEESE','#476875');
+  node(5.33,-5.67,'Shop chilled goods','The refrigerator door mists over as you reach for a bottle.','drink','Chiller case');
   k.desk(8.33,-1.68,3.1,'#ac7d59');actor(8.23,-2.72,'#cd9874');
   sign(8.33,2.45,-1.94,3.15,.68,harbor?'Harbor deli':'Grove kitchen',harbor?'CATCH OF THE DAY':'LUNCH SPECIAL',harbor?'#50777a':'#987655');
-  node(8.33,-.35,'Order lunch',harbor?'The cook wraps a hot fish sandwich from the harbor delivery.':'The deli cook packs a citrus chicken lunch.','meal','Deli counter');
-  actor(-4.88,-.35,'#c98d6e','idle',0,{dx:0,dz:2.65,rate:.31,phase:1.1});
-  actor(.06,-.32,'#869ba1','idle',0,{dx:0,dz:2.05,rate:.34,phase:3.2});
+  for(const [i,key] of ['shrimp','snapper','chicken'].entries())marketProp(g,key,7.46+i*.49,1.088,-1.54,Math.PI,1.64);
+  node(8.33,-.35,'Shop deli',harbor?'The cook wraps a hot fish sandwich from the harbor delivery.':'The deli cook packs a citrus chicken lunch.','meal','Deli counter');
+  actor(-4.88,-.35,'#c98d6e','idle',0,shelfRoute(-4.88,-.35,2.65,-1,1.1));
+  actor(.06,-.32,'#869ba1','idle',0,shelfRoute(.06,-.32,2.05,1,3.2));
+  actor(3.68,-1.24,'#cb985e','idle',0,shelfRoute(3.68,-1.24,2.07,-1,6.9));
+  finishMarket(k,harbor);
   k.glazing(-10.83,4.42,5.21,1.85,'left');k.seat(-7.13,6.33,2,'#8d946d');
-  return k.finish(bounds,{x:0,z:6.54,a:0},['Checkout 01','Deli counter','Chiller case','Bakehouse','Fruit stand']);
+  const departments=['Fruit stand','Garden vegetables','Pantry aisle','Bakehouse','Chiller case','Deli counter','Checkout 01'];
+  for(const n of g.nodes)n.department=['fruit','garden','pantry','bakery','fridge','deli','register'][departments.indexOf(n.zone)];
+  return k.finish(bounds,{x:0,z:6.54,a:0},['Fruit stand','Garden vegetables','Bakehouse','Chiller case','Deli counter','Pantry aisle','Checkout 01']);
 }
 function roadsideShop(k,name,isGas){
   const {g,sign,node,actor}=k,{box,tube}=g,w=isGas?14:13,d=isGas?11:10,north=-d/2;

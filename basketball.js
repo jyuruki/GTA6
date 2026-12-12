@@ -334,7 +334,7 @@ export function createBasketball(site,mode,io){
         pose='chestPass';actionT=1-(p.reach?p.reach/.27:p.pass/.42);
       }else if(p===owner)actionT=bounceHeight(p.dribble);
       const q=world(p.x,0,p.z);
-      Object.assign(actor,{x:q.x,z:q.z,y:.042+y,a:angle(p.a),pose,actionT,speed,
+      Object.assign(actor,{x:q.x,z:q.z,y:.042+y,groundY:site.baseY+.056,a:angle(p.a),pose,actionT,speed,
         walk:speed>.1?p.stride:0,gaitBlend:clamp(speed*.61),hand:p.hand});
       actors.push(actor);
       guides.push({...world(p.x,.083,p.z),r:p===me?.52:.4,ring:true,color:p===me?'#9bffeb':p.team?'#f49068':'#59c7d8'});

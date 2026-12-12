@@ -451,3 +451,77 @@
  #sportStick{width:94px;height:94px}
  #sportHud.finished .matchFinal{padding:14px}
 }
+
+/* Grocery counter, pantry and the kitchen all use the standard menu controls. */
+#menu[data-page=food] .sheet{width:min(590px,100%);background:linear-gradient(137deg,#222f37fa,#151c2afb);color:#ffefd1}
+#menu[data-page=food] .menuitems{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#menu[data-page=food] .menuStatus{color:#a0e6d6;font:600 14px/1.4 system-ui}
+#menu[data-page=food] h2{font-size:clamp(25px,4.8vw,34px);letter-spacing:-.037em}
+#menu[data-page=food] .menuitems button{border-radius:10px;font-size:14px;background-color:#2e414c}
+#menu[data-page=food] .menuitems .strong{background-color:#9ae6d2;color:#172c37}
+#menu[data-page=food] .menuitems .menuBack{background:transparent}
+#menu[data-page=food] .menuitems button:not(:disabled):hover{border-color:#93ecd9}
+.basketBill,.foodProducts,.foodCaption,.foodChecklist,.foodHero,.recipeCards,.cookDial{grid-column:1/-1}
+.foodImage{display:block;object-fit:contain;filter:drop-shadow(0 5px 5px #181f2b64);width:60px;height:48px;flex-shrink:0}
+.basketBill,.foodProduct,.foodCount,.foodHero,.foodMeal,.recipeCards button{display:flex;align-items:center;gap:11px}
+.basketBill{padding:10px 13px;justify-content:space-between;background:#101a23;border-radius:10px}
+.basketBill strong{white-space:nowrap;font-size:16px}
+.basketBill span{text-align:right;font-size:13px;color:#ffc87e}
+.foodProduct{padding:8px 0;border-bottom:1px solid #fff2}
+.foodProduct:last-child{border:0}
+.foodProduct b,.foodMeal b,.recipeCards b{display:block;font-size:15px;line-height:1.15}
+.foodProduct small,.foodMeal small,.recipeCards small{font-size:12px;line-height:1.26;display:block;color:#e5cfb8;margin-top:4px}
+.foodProduct small.listed,.recipeCards small.ready,.foodChecklist .checked{color:#91ead2}
+.foodCount{margin-left:auto;gap:5px}
+.foodCount strong{font-size:16px;text-align:center;width:25px}
+#menu[data-page=food] .foodCount button{padding:0;min-height:40px;width:40px;font-size:23px;text-align:center}
+.recipeCards,.foodChecklist{display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#menu[data-page=food] .recipeCards button,#menu[data-page=food] .foodMeal{gap:9px;padding:8px 10px;background:#243641}
+.foodChecklist span{padding:9px 12px;border-radius:8px;background:#0c141e61;font-size:14px}
+.foodCaption{font-size:14px;color:#d3dfdf;line-height:1.4;margin:4px auto 4px 0}
+.foodHero{border-radius:14px;background:radial-gradient(ellipse at 12% 26%,#3a5459,#13242e);padding:16px;gap:18px}
+.foodHero .foodImage{width:36%;height:auto}
+.foodHero b{font-size:18px}
+.foodHero p{margin:7px 0 0;font-size:14px;line-height:1.4;color:#ffe6bf}
+.cookDial{position:relative;margin:12px 14px;height:25px;background:#925b44;border-radius:8px}
+.cookDial div{position:absolute;inset:0 auto;background-color:#61cc92}
+.cookDial i{position:absolute;top:-7px;bottom:-7px;border-radius:4px;width:6px;background-color:#fff8e9;box-shadow:0 0 4px #000a;transform:translateX(-50%)}
+.cookSteps{display:flex;gap:6px;margin-top:12px}
+.cookSteps i{flex:1;height:6px;border-radius:4px;background:#ffffff21}
+.cookSteps .current{background:#ede8d4}
+.cookSteps [data-hit="0"]{background:#eb8c80}
+.cookSteps [data-hit="1"]{background:#fdc76b}
+.cookSteps [data-hit="2"]{background:#8ce4c4}
+@media(max-width:510px){
+ #menu[data-page=food] .sheet{padding:13px}
+ #menu[data-page=food] .menuitems{gap:6px}
+ #menu[data-page=food] .menuitems button{padding:9px;font-size:13px}
+ .basketBill strong{font-size:14px}
+ .basketBill span{font-size:11px}
+ .foodProduct{gap:5px}
+ .foodCount{gap:2px}
+ .foodCount strong{width:16px}
+ .foodProduct b{font-size:13px}
+ .foodImage{width:41px;height:35px}
+ .recipeCards,.foodChecklist{grid-template-columns:1fr}
+ .foodHero{padding:10px;gap:12px}
+ .foodHero b{font-size:16px}
+ .foodHero p{font-size:13px}
+ #menu[data-page=food] .foodMeal{grid-column:1/-1}
+}
+@media(max-height:500px){
+ #menu[data-page=food] .sheet{padding:10px 16px;position:relative}
+ #menu[data-page=food] .sheetTop{position:absolute;right:15px;top:7px}
+ #menu[data-page=food] .sheetTop .kicker{display:none}
+ #menu[data-page=food] .menuStatus{margin:0 30px 5px 0;font-size:12px}
+ #menu[data-page=food] h2{font-size:22px;margin:1px 35px 4px 0}
+ #menu[data-page=food] .menuitems{gap:5px}
+ #menu[data-page=food] .menuitems button{padding:6px 8px;min-height:38px}
+ .foodHero{padding:8px}
+ .foodHero .foodImage{height:72px;width:28%}
+ .foodHero b{font-size:15px}
+ .foodHero p{font-size:12px;margin:3px auto}
+ .foodProduct{padding:4px 0}
+ .cookDial{margin:9px 6px;height:17px}
+ .cookSteps{margin-top:5px}
+}
