@@ -1,4 +1,4 @@
-import {packMesh,stabilizeShadow} from './mesh-buffer.js';
+import {packMesh,stabilizeShadow,uploadBlocks} from './mesh-buffer.js';
 import {visitRecreationProp} from './recreation-art.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
 import {visitSkyTraffic} from './sky-traffic-art.js';
@@ -208,15 +208,15 @@ function builder(tiled=false,scenery=false) {
     // Group fine street furniture separately from large terrain triangles.
     // A distant sign or drain should not pull an entire neighbourhood into
     // the shadow pass, nor should the map draw subpixel details for miles.
-    const fine=tiled&&tag!==36&&tag!==37&&span<3&&Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])<3&&tag<40;
-    const cell=scenery?96:fine?80:span>1600?1600:span>180?480:nearTile;
+    const paint=tiled&&!tag&&(col==='#e8e7d9'||col==='#e4b65b'||col==='#c5aa69'||col==='#eee9cf');
+    const fine=paint||tiled&&tag!==36&&tag!==37&&span<3&&Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])<3&&tag<40;
+    const cell=paint?220:scenery?96:fine?80:span>1600?1600:span>180?480:nearTile;
     const key=oceanBatch??(tiled||scenery?cell+':'+Math.floor((loX+hiX)/(2*cell))+','+Math.floor((loZ+hiZ)/(2*cell)):'model');
     let part=map.get(key);
-    if(!part){part={v:[],fine,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ocean:oceanBatch!==null};map.set(key,part);}
+    if(!part){part={v:[],fine,paint,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ocean:oceanBatch!==null};map.set(key,part);}
     const n=normal||unit(cross(sub(b,a),sub(c,a))), co=rgb(col);
     if(tiled||scenery){
-      const paint=col==='#e8e7d9'||col==='#e4b65b'||col==='#c5aa69';
-      tag=paint&&tag===0?27:surfaceMaterial(col,tag);
+      tag=paint?27:surfaceMaterial(col,tag);
     }
     let corner=0;
     for(const p of [a,b,c]){
@@ -471,6 +471,12 @@ void main(){
     }else{
       c*=1.+(patch.r-.5)*.28+grit*nearGround;
     }
+   }
+   if(abs(vMat-27.)<.1){
+     // A 15 cm stripe falls below a pixel at street level. Fade it to
+     // the pavement before the far paint blocks leave the draw list.
+     vec3 road=vec3(.329,.341,.404)*(skyFill+sunColor*diff*vis*(.12+.66*uLight));
+     c=mix(c,road,smoothstep(135.,385.,dist));
    }
    if(abs(vMat-28.)<.1){
     float through=max(0.,dot(-n,uSun))*uLight;
@@ -1246,7 +1252,7 @@ export function createRenderer(canvas,buildWorld){
   }
   // One allocation for the immutable world. Keep independent visibility
   // bounds and submit only visible ranges, even without WEBGL_multi_draw.
-  const city=[],cityBuffer=gl.createBuffer(),streetPositions=new Float32Array(16),spots=new Float32Array(8);
+  const cityBuffer=gl.createBuffer(),streetPositions=new Float32Array(16),spots=new Float32Array(8);
   allBuffers.push(cityBuffer);
   gl.bindBuffer(gl.ARRAY_BUFFER,cityBuffer);
   let bytes=0;
@@ -1254,22 +1260,14 @@ export function createRenderer(canvas,buildWorld){
   gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.STATIC_DRAW);
   // Store adjacent blocks together, with the occluding foreground first.
   // This also lets WebGL 1 merge consecutive visible ranges without extensions.
-  const blocks=[...stage.map.values()].sort((a,b)=>
-    Number(a.ocean)-Number(b.ocean)||Number(b.fine)-Number(a.fine)||
+  const city=[...stage.map.values()].sort((a,b)=>
+    Number(a.ocean)-Number(b.ocean)||Number(b.paint)-Number(a.paint)||Number(b.fine)-Number(a.fine)||
     Math.floor((a.min[2]+a.max[2])/440)-Math.floor((b.min[2]+b.max[2])/440)||
     a.min[0]+a.max[0]-b.min[0]-b.max[0]);
-  let first=0;
-  for(const part of blocks){
-    const count=part.v.length/10;
-    gl.bufferSubData(gl.ARRAY_BUFFER,first*20,packMesh(part.v));
-    city.push({first,count,min:part.min,max:part.max,fine:part.fine,ocean:part.ocean});
-    first+=count;
-    part.v=null;
-  }
+  uploadBlocks(city,(offset,bytes)=>gl.bufferSubData(gl.ARRAY_BUFFER,offset,bytes));
   stage.map.clear();
   const multi=gl.getExtension('WEBGL_multi_draw');
   const starts=new Int32Array(city.length),counts=new Int32Array(city.length);
-  blocks.length=0;
   const foliage=createSceneryStream(world,(x,z,lod)=>{
     const tile=builder(false,lod===0);world.drawSceneryTile(tile,x,z,lod);return upload(tile);
   },chunks=>{for(const m of chunks)gl.deleteBuffer(m.buffer);},4);
@@ -1426,7 +1424,7 @@ export function createRenderer(canvas,buildWorld){
     if(movingMesh?.count)drawMesh(shader,movingMesh);
     let visible=0;
     for(const chunk of city){
-      if(!markers&&chunk.ocean)continue;
+      if(!markers&&(chunk.ocean||chunk.paint))continue;
       if(chunk.fine&&(eye[0]<chunk.min[0]-425||eye[0]>chunk.max[0]+425||
         eye[2]<chunk.min[2]-425||eye[2]>chunk.max[2]+425))continue;
       if(!boxVisible(planes,chunk))continue;
@@ -1670,7 +1668,7 @@ export function createRenderer(canvas,buildWorld){
       const c=Math.cos(a.a),s=Math.sin(a.a),wave=(f.time||0)*1.17+(a.phase||0);
       for(let i=0;i<2;i++){
         const age=(wave+i*.5)%1,r=radius*(.47+.63*age),shift=age*.47;
-        const power=(1-age)*(1-ease(.20,.79,depth))*(.35+.26*light);
+        const power=ease(0,.13,age)*(1-age)*(1-ease(.20,.79,depth))*(.35+.26*light);
         effect(a.x-shift*s,sea+.016,a.z-shift*c,r*c,0,-r*s,r*1.42*s,0,r*1.42*c,[.78,.91,.92],power,-1);
       }
     }

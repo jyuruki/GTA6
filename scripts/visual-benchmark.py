@@ -29,11 +29,17 @@ MEASURE = """async ([disableMultiDraw,stationary]) => {
   const extension = gl.getExtension.bind(gl);
   if (disableMultiDraw) gl.getExtension = name => name==='WEBGL_multi_draw' ? null : extension(name);
 
-  let bytes=0, calls=0, triangles=0;
+  let bytes=0, uploads=0, calls=0, triangles=0;
   const allocate = gl.bufferData.bind(gl);
   gl.bufferData = (target,data,...args) => {
     bytes += data.byteLength ?? data;
+    if (typeof data!=="number") uploads++;
     return allocate(target,data,...args);
+  };
+  const copy = gl.bufferSubData.bind(gl);
+  gl.bufferSubData = (...args) => {
+    uploads++;
+    return copy(...args);
   };
   const draw = gl.drawArrays.bind(gl);
   gl.drawArrays = (mode,start,count) => {
@@ -51,7 +57,7 @@ MEASURE = """async ([disableMultiDraw,stationary]) => {
     };
   }
   const renderer = createRenderer(canvas,buildStateWorld);
-  const initialBufferBytes = bytes;
+  const initialBufferBytes = bytes, initialBufferUploads = uploads;
   const {x,z,a} = renderer.world.spawn;
   const y = renderer.world.heightAt(x,z), co = Math.cos(a), si = Math.sin(a);
   const box = stationary ? [0,0,960,540] : [380,113,200,132];
@@ -82,6 +88,9 @@ MEASURE = """async ([disableMultiDraw,stationary]) => {
       const error=gl.getError();
       if (error) throw Error('WebGL error '+error);
       if (i>=3) samples.push(now()-start);
+      if (!previous && !pixels.some((value,j)=>j%4!==3 && value!==pixels[j%4])) {
+        throw Error('The first measured image is a solid colour');
+      }
       if (previous) {
         for (let j=0;j<pixels.length;j++) {
           if (j%4===3) continue;
@@ -96,7 +105,8 @@ MEASURE = """async ([disableMultiDraw,stationary]) => {
     }
     if (!calls || !triangles || (!stationary && !totalChange)) throw Error('No visible motion');
     samples.sort((a,b)=>a-b);
-    return {stationary, initialBufferBytes, finalDrawCalls:calls, finalTriangles:triangles,
+    return {stationary, initialBufferBytes, initialBufferUploads,
+      finalDrawCalls:calls, finalTriangles:triangles,
       meanChannelChange:totalChange/channels, fractionOver12:largeChanges/channels, maxChange,
       medianDrawAndReadbackMs:samples[4]};
   } finally {
@@ -125,8 +135,11 @@ def main():
                 page = browser.new_page(viewport={"width": 960, "height": 540})
                 page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
                 options = [args.no_multi_draw, args.stationary]
-                print(json.dumps(page.evaluate(MEASURE, options), indent=2))
+                result = page.evaluate(MEASURE, options)
+                print(json.dumps(result, indent=2))
                 browser.close()
+                if args.stationary and result["maxChange"]:
+                    raise SystemExit("Pixels changed while the scene was held still")
         finally:
             server.shutdown()
 

@@ -176,3 +176,24 @@ test('a wader unfolds its wings through takeoff without a geometry jump',async()
     previous=next;
   }
 });
+
+test('batched city uploads keep block offsets and every packed byte intact',async()=>{
+  const {uploadBlocks}=await import('../mesh-buffer.js');
+  const sizes=[12,27,60000,153,36];
+  const parts=sizes.map((count,k)=>{
+    const v=new Float32Array(count*10);
+    for(let i=0;i<count;i++)v.set([k*714,i/2,-132.44,0,1,0,.2,k/6,.87,k===1?27:k],i*10);
+    return {v};
+  });
+  const packed=Buffer.concat(parts.map(({v})=>Buffer.from(packMesh(v))));
+  const out=Buffer.alloc(packed.byteLength);
+  let uploads=0;
+  uploadBlocks(parts,(offset,data)=>{out.set(data,offset);uploads++});
+  assert.equal(uploads,3);
+  for(const [k,part] of parts.entries()){
+    assert.equal(part.first,sizes.slice(0,k).reduce((n,size)=>n+size,0));
+    assert.equal(part.count,sizes[k]);
+    assert.equal(part.v,null);
+  }
+  assert.ok(out.equals(packed));
+});
