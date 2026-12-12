@@ -1,3 +1,5 @@
+import streetTakes from './neighborhood-takes.js';
+import {speechKey} from './neighborhood-script.js';
 import {storyTakes} from './story-voices.js';
 // Individually rendered Eleven v4 stock voices replace the two opening lines.
 // Exact subtitle/speaker matching prevents an edited scene playing stale speech.
@@ -135,6 +137,10 @@ const hotelTakes={
   ]
 };
 export function voicedLine(scene){
+  if(scene.voiceBank){
+    const bank=streetTakes[scene.voiceBank],take=bank?.takes?.[speechKey(scene.text)];
+    return take?{clip:bank.clip,take}:null;
+  }
   const opening=openingTakes[scene.text];
   if(scene.title==='Welcome to Vice City'&&opening?.speaker===scene.speaker&&(!scene.direction||scene.direction.beat==='intro'))
     return {clip:opening.clip,take:[0,opening.duration]};

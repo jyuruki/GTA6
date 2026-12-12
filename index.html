@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="./story-interface.css?v=81194540db63">
 <link rel="stylesheet" href="./gamepad-ui.css?v=db05f389c26f">
 <link rel="stylesheet" href="./weapon-wheel.css?v=f3470a7e6fbe">
+<link rel="stylesheet" href="./neighborhood.css?v=48d17d27bf01">
 </head>
 <body><main id="app">
 <canvas id="world" aria-label="Game world"></canvas>
@@ -36,7 +37,7 @@
 <div id="episodeResult" role="status" hidden><small id="resultLabel"></small><strong id="resultName"></strong><span id="resultDetail"></span></div>
 <p id="toast" aria-live="polite"></p><div id="keyboard"></div>
 </section>
-<section id="scene" class="screen" hidden><button id="skipScene" class="glass" type="button" hidden>Skip scene</button><div class="letter top"></div><div class="letter low"></div><div class="dialog"><div class="fine" id="sceneTitle"></div><b id="speaker"></b><p id="line"></p><button class="primary" id="next">Continue</button></div></section>
+<section id="scene" class="screen" hidden><button id="skipScene" class="glass" type="button" hidden>Skip scene</button><div class="letter top"></div><div class="letter low"></div><div class="dialog"><div class="fine" id="sceneTitle"></div><b id="speaker"></b><p id="line" aria-live="polite"></p><div id="neighborChoices" aria-label="Choose a reply" role="group" hidden></div><button class="primary" id="next">Continue</button></div></section>
 <section id="sportHud" aria-label="Sports" hidden>
  <button id="sportPause" aria-label="Pause match"><i></i></button>
  <div class="sportPanel">
@@ -94,7 +95,7 @@
 <script type="importmap">
 {
   "imports": {
-    "./actor-model.js": "./actor-model.js?v=6a4ad2854222",
+    "./actor-model.js": "./actor-model.js?v=bdff751b875f",
     "./airline.js": "./airline.js?v=5e755bf5529b",
     "./airport-apron.js": "./airport-apron.js?v=9c552c731c02",
     "./airport-campus.js": "./airport-campus.js?v=020ca872ccf9",
@@ -137,7 +138,7 @@
     "./crew-conversation.js": "./crew-conversation.js?v=43db70fb1a07",
     "./damage.js": "./damage.js?v=3555600c3c8f",
     "./destination-life.js": "./destination-life.js?v=f8bc19584cea",
-    "./dialogue-audio.js": "./dialogue-audio.js?v=ffbef944c6ba",
+    "./dialogue-audio.js": "./dialogue-audio.js?v=0c996b853cc1",
     "./doorway-input.js": "./doorway-input.js?v=1b5061dd8230",
     "./entrance-preview.js": "./entrance-preview.js?v=552ee9879c84",
     "./explosion-effects.js": "./explosion-effects.js?v=3470f3ef7e6a",
@@ -150,7 +151,7 @@
     "./flight-path.js": "./flight-path.js?v=2a5495dc7f92",
     "./foot-patrol.js": "./foot-patrol.js?v=8bb402346dbb",
     "./frontage-interior.js": "./frontage-interior.js?v=f66a59130453",
-    "./gamepad-ui.js": "./gamepad-ui.js?v=33e619fb4da2",
+    "./gamepad-ui.js": "./gamepad-ui.js?v=8d3e258f9ef5",
     "./gamepad.js": "./gamepad.js?v=11182c5ee927",
     "./grove-canvas.js": "./grove-canvas.js?v=2a84af6b5725",
     "./grove-models.js": "./grove-models.js?v=f5fcce4745e7",
@@ -174,7 +175,7 @@
     "./legacy-sites.js": "./legacy-sites.js?v=3d150cf7fa48",
     "./loadout.js": "./loadout.js?v=2626e4b2a9ca",
     "./look-controls.js": "./look-controls.js?v=2f09fd297426",
-    "./main.js": "./main.js?v=79029828fc36",
+    "./main.js": "./main.js?v=0530c5735f9b",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=bc3b47b166de",
@@ -191,6 +192,10 @@
     "./motor-catalog.js": "./motor-catalog.js?v=b9e18b1b7b49",
     "./motor-pool.js": "./motor-pool.js?v=1ae5bfe4047c",
     "./municipal-parking.js": "./municipal-parking.js?v=73d76f39292f",
+    "./neighborhood-script.js": "./neighborhood-script.js?v=ffb7731ab118",
+    "./neighborhood-takes.js": "./neighborhood-takes.js?v=449e242bcf4e",
+    "./neighborhood-ui.js": "./neighborhood-ui.js?v=f9503e066612",
+    "./neighborhood.js": "./neighborhood.js?v=4923a3b980d8",
     "./ocean-hotel.js": "./ocean-hotel.js?v=ba5d22bfb63f",
     "./passing-corridor.js": "./passing-corridor.js?v=56562b4d578d",
     "./pedestrian-contact.js": "./pedestrian-contact.js?v=0c34bef4c8ec",
@@ -224,11 +229,11 @@
     "./save-slots.js": "./save-slots.js?v=7b5342598e08",
     "./service-livery.js": "./service-livery.js?v=c2c01e6a30ad",
     "./show-cues.js": "./show-cues.js?v=1043770d7988",
-    "./sim.js": "./sim.js?v=0bf3eb2e47c4",
+    "./sim.js": "./sim.js?v=e3e1e3fa4a81",
     "./sky-rockets.js": "./sky-rockets.js?v=efa79a50eab2",
     "./sky-traffic-art.js": "./sky-traffic-art.js?v=457c13029299",
     "./software.js": "./software.js?v=3ec4e035232a",
-    "./sound.js": "./sound.js?v=cc6c81c0391d",
+    "./sound.js": "./sound.js?v=9c48dd8ebbe5",
     "./sport-art.js": "./sport-art.js?v=2123eb6eca62",
     "./sport-interface.js": "./sport-interface.js?v=318f3b54d20c",
     "./sports.js": "./sports.js?v=3d98aa14b880",
@@ -254,7 +259,7 @@
     "./street-cast.js": "./street-cast.js?v=b5c3bf5f33a8",
     "./street-combat.js": "./street-combat.js?v=cf5374af7195",
     "./street-incidents.js": "./street-incidents.js?v=a11fba08e304",
-    "./street-life.js": "./street-life.js?v=bd1210957660",
+    "./street-life.js": "./street-life.js?v=0343e4a30807",
     "./studio-actor.js": "./studio-actor.js?v=855151316e3f",
     "./studio-actors.js": "./studio-actors.js?v=6f0bb05d1452",
     "./studio-aviation.js": "./studio-aviation.js?v=90dc7e7dbde4",
@@ -329,4 +334,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=79029828fc36"></script></body></html>
+<script type="module" src="./main.js?v=0530c5735f9b"></script></body></html>

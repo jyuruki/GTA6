@@ -5,14 +5,44 @@ import {createWeatherAudio} from './weather-audio.js';
 import {playCoast} from './coastal-audio.js';
 const stations=['Radio off','Keys FM','Vice Pulse','Gulf Nights'];
 export function createSound(){
+ let speechDecoder=null;
+ function decode(name,bytes){
+   // Decode 24 kHz voice banks at their native rate. Decoding the full
+   // reel at 48 kHz would double memory and evict clips mid-conversation.
+   if(/^(street-|neighbor-|reply-)/.test(name)&&ac.sampleRate>24000){
+     try{
+       const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
+       if(Offline){
+         speechDecoder??=new Offline(1,1,24000);
+         return speechDecoder.decodeAudioData(bytes.slice(0)).catch(()=>ac.decodeAudioData(bytes));
+       }
+     }catch{}
+   }
+   return ac.decodeAudioData(bytes);
+ }
  const voices=createAudioClipCache(name=>{
    const src=new URL('audio/'+name+'.mp3',import.meta.url);
-   return fetch(src).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b));
+   return fetch(src).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>decode(name,b));
  });
- let voice=null,voiceId=0,voiceLoading=false,nextAmbient=0,nextWild=0;
+ let voice=null,voiceId=0,voiceLoading=false,voiceStart=0,voiceEnd=0,voiced=false,nextAmbient=0,nextWild=0;
  function stopVoice(){
-   voiceId++;voiceLoading=false;
+   voiceId++;voiceLoading=false;voiced=false;
    if(voice){try{voice.stop()}catch{}voice=null}
+ }
+ // Follow the decoded waveform on the AudioContext clock. The renderer can
+ // distinguish absent audio (null) from silence between words (zero).
+ function mouthLevel(){
+   if(voiceLoading)return 0;
+   if(!voiced)return null;
+   if(!voice||ac.currentTime>=voiceEnd)return 0;
+   const rate=voice.buffer.sampleRate,data=voice.buffer.getChannelData(0);
+   const center=Math.round((ac.currentTime-voiceStart)*rate);
+   const tail=Math.min(center+Math.floor(.021*rate),data.length);
+   let energy=0,count=0;
+   for(let i=Math.max(0,center-Math.floor(.025*rate));i<tail;i+=4){
+     energy+=data[i]*data[i];count++;
+   }
+   return Math.max(0,Math.min(1,Math.sqrt(energy/Math.max(1,count))*5.35-.038));
  }
  async function speak(name,take){
    if(!ac||ac.state!=='running'||mute)return false;
@@ -22,7 +52,10 @@ export function createSound(){
      if(id!==voiceId||mute||document.hidden)return false;
      const source=ac.createBufferSource();source.buffer=buffer;source.connect(dialogueBus);voice=source;
      source.onended=()=>{if(voice===source)voice=null;source.disconnect()};
-     if(take)source.start(0,take[0],take[1]);else source.start();return true;
+     const start=ac.currentTime;
+     voiceStart=start-(take?.[0]||0);voiceEnd=start+(take?.[1]||buffer.duration);
+     if(take)source.start(start,take[0],take[1]);else source.start(start);
+     voiced=true;return true;
    }catch{return false}finally{if(id===voiceId)voiceLoading=false}
  }
  let doorFoley,ac,master,dialogueBus,blastBus,lastBlast=-10,blastCount=0,engine,bass,siren,sirenVolume,rotorRate,rotorGain,noiseBuffer,weatherAudio,radio=0,mute=false,next=0,step=0,nextFoot=0;
@@ -133,7 +166,7 @@ export function createSound(){
    else{const base=/eagle|osprey/i.test(caller.name)?1880:2380;tone(base,t,.085,gain);tone(base*1.24,t+.08,.07,gain*.82);tone(base*1.08,t+.23,.12,gain*.86);}
  }
  const notes=[[0,4,7,11,9,7,4,2,0,7,12,14,11,7,4,2],[0,0,7,3,0,10,7,5,0,3,7,12,10,7,3,5],[0,7,10,14,12,10,7,3,5,12,15,19,15,12,10,7]];
- return {unlock,effect,speak,stopVoice,wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
+ return {unlock,effect,speak,stopVoice,get voiceLevel(){return mouthLevel()},wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
  cycle(){unlock();radio=(radio+1)%4;step=0;next=0;try{localStorage.setItem('ld-radio',radio)}catch{}},horn(){unlock();if(!ac)return;tone(255,ac.currentTime,.22,.13,'sawtooth');tone(321,ac.currentTime,.25,.085,'triangle')},
  update(game,throttle,region){if(!ac||ac.state!=='running')return;const now=ac.currentTime,driving=!!game.vehicle&&game.status==='play'&&!document.hidden,flight=!!game.airline?.active&&game.status==='play'&&!document.hidden;
  const s=Math.abs(game.player.speed)||0,air=game.vehicle?.style==='seaplane',boat=game.vehicle?.style==='boat';

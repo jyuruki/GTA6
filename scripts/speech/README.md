@@ -1,0 +1,51 @@
+# Original neighborhood voices
+
+The shipped MP3 files and the generated timing index work offline after the
+browser loads them. The browser requests a bank only when a speaker needs
+it. Captions and all choices work without a recording or an audio device.
+
+The neighborhood dialogue in [neighborhood-script.js](../../neighborhood-script.js)
+uses synthetic voices made locally with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M)
+and stock voice embeddings. No cast recordings or cloned voices were used
+for these banks. See the [Apache 2.0 model license](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/LICENSE)
+and the [kokoro-onnx runtime](https://github.com/thewh1teagle/kokoro-onnx).
+Only the finished audio, cues and build scripts belong in the game repository.
+
+## Rebuild
+
+Install Node, Python and FFmpeg with libmp3lame. Download `kokoro-v1.0.onnx`
+and `voices-v1.0.bin` from the [versioned model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
+into a folder outside the repository. The builder checks both SHA-256 digests
+before inference. Run these commands from the game root and adjust the paths.
+
+```bash
+python3 -m venv /tmp/ld-speech
+source /tmp/ld-speech/bin/activate
+python -m pip install kokoro-onnx==0.5.0 soundfile==0.14.0
+python scripts/speech/render.py scripts/speech/neighbors.mjs neighborhood-takes.js \
+  --models /tmp/ld-weights --cache /tmp/ld-lines --threads 2
+python scripts/speech/audit.py scripts/speech/neighbors.mjs neighborhood-takes.js
+npm run release:assets
+node --test tests/neighborhood.mjs
+```
+
+The script stores per-line audio in the external cache to make retakes
+inexpensive. A plan is a Node module that prints a JSON object. Each named
+bank supplies a voice and ordered lines. A line contains the subtitle
+hash, exact text, and an optional pronunciation override. A subtitle edit
+without a new take will stay silent. The builder writes hashed MP3 names.
+Review changes to the manifest and retire any newly obsolete MP3s after
+checking other uses. Different FFmpeg or ONNX versions may change a hash.
+
+## Check the sound
+
+The audit decodes every finished MP3, checks the hash, cue order, duration,
+speech level and silence at both ends of every clip. For an optional speech
+recognition pass install `faster-whisper==1.2.1` with NumPy in a separate
+environment. Add `--whisper /path/to/local/faster-whisper-base.en` to the
+audit command. It reports likely misses for review. This is a transcription
+check. It does not grade the acting.
+
+The first neighborhood set has 32 banks and 400 takes across eight voice
+styles. Both leads have their own reactions. Residents use six stock voice
+mixtures, with one job-specific pair for each of twelve occupations.

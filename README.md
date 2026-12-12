@@ -63,7 +63,17 @@ Choose **New game** from the campaign title screen or under **Pause → Settings
 | High Water Mark | Meet Imani at the field office. Take two four-second gauge readings in either order and report back. | $235 |
 | Even Split | Meet Kit at the motor club. Bring a car to the start clock and match the posted time on each leg past the citrus stand and community kiln. | $260 plus up to $130 |
 
-Stop beside a resident and tap **Talk**. A cook heading for a shift, a photographer working and two neighbors catching up have different things to say. Some residents defend themselves and nearby witnesses can run.
+### Neighbors
+
+Stop beside a resident on the sidewalk and choose **Talk** or press **T**. Ask about their shift, hear a story or offer a hand. Each of the twelve occupations has a question with two answers. Return after 45 seconds of play to hear what happened. Residents also meet each other, look for cover in rain and recognize familiar faces.
+
+Pick a reply by touch, with **1–4**, or with the D-pad and the confirm button. **Leave** or **Esc** exits without choosing for you. Subtitles work with sound muted.
+
+Open **Pause → Journal → Neighbors** to review past advice, get directions for a favor, or call a contact while outside on foot. Only a new result counts. For example, finish a pickup game after accepting the coach’s request and call the coach back to collect the reward. The journal remembers up to 40 contacts across both leads.
+
+![A street photographer asks which print belongs in the show](docs/neighbor.webp)
+
+[How the original synthetic voices were made](scripts/speech/README.md)
 
 ### Street fights
 

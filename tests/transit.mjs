@@ -183,3 +183,25 @@ test('offscreen paths are culled and passengers follow their actual platforms',(
     assert.deepEqual(g.transit.nearby({x:-1900,z:-9000},240),[]);
   }finally{g.destroy(true)}
 });
+
+test('a courier favor follows a real ticket across a transfer, phone call and reload without double payment',t=>{
+  const prev=globalThis.localStorage,beach=table.lookup.get('beach'),cash=90;
+  const storage=new Map([[progressSaveKey,JSON.stringify({v:3,x:beach.x,z:beach.z,a:0,day:.53,health:100,cash})]]);
+  globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+  let g=createGame(w);t.after(()=>{g.destroy(true);globalThis.localStorage=prev});g.start('free');
+  const local=g.people.find(p=>p.life);assert.ok(local);
+  const start={x:g.player.x,z:g.player.z};
+  Object.assign(g.player,{x:local.x,z:local.z+1.24});
+  const speaker=g.nearbyPerson();assert.ok(speaker);speaker.life.job=0;
+  assert.ok(g.talk());g.neighbors.choose('offer');g.act('next');g.neighbors.choose('yes');g.act('skip');
+  const req=g.neighbors.favor;assert.equal(req.kind,'transit');assert.equal(req.done,false);
+  Object.assign(g.player,start);const {paid}=g.transit.buy('beach','bayside');
+  assert.equal(paid,4);assert.equal(g.neighbors.favor.done,false);assert.equal(g.neighbors.call(req.id),false);
+  g.destroy();g=createGame(w);g.start('free');assert.ok(g.transit.active);
+  g.act('skip');assert.ok(g.neighbors.favor.done);g.act('pause');
+  assert.ok(g.neighbors.call(req.id));assert.ok(g.neighbors.choose('report'));
+  assert.equal(g.cash,cash-paid+req.pay);
+  g.destroy();g=createGame(w);g.start('free');assert.equal(g.neighbors.favor,null);
+  assert.equal(g.neighbors.completed,1);assert.equal(g.cash,cash-paid+req.pay);
+  assert.ok(g.neighbors.call(req.id));assert.equal(g.neighbors.choose('report'),false);
+});

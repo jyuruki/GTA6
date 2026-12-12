@@ -35,6 +35,10 @@ export function createGamepadUI({back,pickMap,panMap,lookPhoto}) {
   function targets() {
     const scope = places && screen === 'atlas' ? root.querySelector('#mapPlaces') : root;
     const controls = Array.from(scope.querySelectorAll(controlSelector)).filter(enabled);
+    if (screen === 'scene') {
+      const replies=controls.filter(el=>el.dataset?.reply);
+      if(replies.length)return replies;
+    }
     if (screen !== 'atlas' || places) return controls;
     // The first D-pad step from the map reaches Places, followed by the toolbar.
     const canvas = root.querySelector('#bigmap');
@@ -51,7 +55,7 @@ export function createGamepadUI({back,pickMap,panMap,lookPhoto}) {
     const drawer = screen === 'atlas' && !root.querySelector('#mapPlaces').hidden;
     const title = root.querySelector('#menuTitle,#watchTitle')?.textContent || '';
     if (!changed && drawer === places && focused?.isConnected && enabled(focused) && root.contains(focused)) return true;
-    const previousIndex = title === pageTitle && !changed && drawer === places ? lastIndex : -1;
+    const previousIndex = screen!=='scene' && title === pageTitle && !changed && drawer === places ? lastIndex : -1;
     places = drawer; pageTitle = title;
     const controls = targets();
     const preferred = drawer ? '#venueMapFilter' : defaults[screen] || '#menuItems button';
@@ -143,7 +147,10 @@ export function createGamepadUI({back,pickMap,panMap,lookPhoto}) {
     }
     if (screen === 'scene') {
       if (frame.pressed('north')) back();
-      else if (frame.pressed('south')) press('#next');
+      else if (focused?.dataset?.reply){
+        if(frame.nav)navigate(frame.nav);
+        else if(frame.pressed('south'))confirm();
+      }else if (frame.pressed('south')) press('#next');
       return true;
     }
     if (screen === 'photo') {

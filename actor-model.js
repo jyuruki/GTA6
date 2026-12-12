@@ -456,7 +456,8 @@ function finishImpactPose(p,mesh,state,time){
   // lower lip and both joints inherit the final head pose, including falls.
   const offset=appearanceVariant(p)*.87,cycle=(time+offset)%4.37;
   const blink=ramp(cycle,.02,.095)*(1-ramp(cycle,.11,.23));
-  const speech=p.pose==='talk'?.044*(1+Math.sin(16*time+.8*Math.sin(time*9))):0;
+  const speech=Number.isFinite(p.lips)?.091*Math.max(0,Math.min(1,p.lips)):
+    p.pose==='talk'?.044*(1+Math.sin(16*time+.8*Math.sin(time*9))):0;
   const scale=p.scale||1;
   joint(state.matrices,37,32,mesh.pivots[37],0,0,0,0,.019*scale*(1-blink),.026*scale*(1-blink));
   joint(state.matrices,38,32,mesh.pivots[38],-speech,0,0);
