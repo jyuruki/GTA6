@@ -4,6 +4,8 @@ import {actorFloor} from './walk-surfaces.js';
 import {actorColor} from './human-appearance.js';
 import {createCastDetail} from './cast-detail.js';
 import {coastField,sampleCoast} from './coast-field.js';
+import {projectInterior} from './tern-interior.js';
+import {ternRig,ternFill} from './tern-light.js';
 import {projectFlight} from './flight-art.js';
 import {drawSportScene} from './sport-art.js';
 import {projectSign} from './transit-signs.js';
@@ -258,6 +260,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
  }
  const nearWatercraft=new WeakSet();
+ const cabinOrigin=ternRig({x:0,y:0,z:0,a:0,bank:0,pitch:0});
  const near=.24,queue=[],glazing=[],timeNow=()=>performance.now(),vehicles=new Map(),damagedVehicles=new WeakMap();
  function detailedVehicle(style,color,crush,livery,model,driver){
   const raw=getSoftwareVehicleGeometry(style,color||'#ab7972',crush,livery,model,driver),vertices=[],faces=[],ids=new Map();
@@ -309,6 +312,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  }
  cloudCtx.putImageData(cloudImage,0,0);
  const shot=docCanvas(1,1),groundCtx=shot.getContext('2d',{alpha:true}),objects=docCanvas(1,1),objectCtx=objects.getContext('2d');
+ let cabinCache=null;
  let objectImage,zBuffer,colorBuffer;const strokeColors=new Map();
  function strokeCss(packed){
   let color=strokeColors.get(packed);
@@ -385,23 +389,26 @@ export function createSoftwareRenderer(canvas,buildWorld){
   frame={...frame,cam:explosionCamera(frame.cam,frame.sky,frame.reducedMotion)};
   const now=timeNow();if(!frame.forceRender&&lastTime>=0&&now-lastTime<29)return false;lastTime=now;
   const {cam}=frame,camPos=[cam.x,cam.y,cam.z],forward=unit([cam.tx-cam.x,cam.ty-cam.y,cam.tz-cam.z]);
-  const right=cameraRight(forward,cam.viewHeading),up=cross(right,forward);
+  let right=cameraRight(forward,cam.viewHeading),up=cross(right,forward);
   const cw=Math.max(1,canvas.clientWidth||canvas.width),ch=Math.max(1,canvas.clientHeight||canvas.height),size=Math.min(1.12,Math.sqrt(410000/(cw*ch)))*performanceScale;
   const vw=Math.max(4,Math.round(cw*size)),vh=Math.max(4,Math.round(ch*size));
   if(canvas.width!==vw||canvas.height!==vh){canvas.width=vw;canvas.height=vh}
-  // The ground rasterizer samples one horizontal line at a time. Bank
-  // its output together with the 3D objects and weather. A fixed margin
-  // for the whole flight avoids allocating new buffers during each turn.
-  const margin=cam.overscan||0,w=vw+2*Math.ceil(.5*vh*margin),h=vh+2*Math.ceil(.5*vw*margin);
+  // Ground is sampled one horizontal line at a time. In an airliner
+  // only this background needs overscan. Its fixed-size sampling buffer
+  // covers a wider footprint through a bank without reallocating.
+  const cabin=frame.flight&&cam.cabin;
+  const margin=cabin?Math.abs(Math.sin(cam.roll||0)):cam.overscan||0;
+  let w=vw+2*Math.ceil(.5*vh*margin),h=vh+2*Math.ceil(.5*vw*margin);
   if(margin){
     ctx.save();ctx.translate(.5*vw,.5*vh);ctx.rotate(-cam.roll);ctx.translate(-.5*w,-.5*h);
   }
-  const fov=clamp(cam.fov||64,cam.optics?20:32,100),lens=vh/(2*Math.tan(fov*Math.PI/360)),xlim=w/(2*lens),ylim=h/(2*lens);
+  const fov=clamp(cam.fov||64,cam.optics?20:32,100),lens=vh/(2*Math.tan(fov*Math.PI/360));
+  let xlim=w/(2*lens),ylim=h/(2*lens);
   const horizonY=h*.5+lens*forward[1]/Math.max(.08,up[1]);
   const day=Number.isFinite(frame.day)?frame.day:.72,cloud=cloudCover(frame),rain=frame.weather?.rain||0,wet=frame.weather?.wetness||0,flash=skyFlash(frame);
   refreshLocalGround(cam.x,cam.z);lightingFor(day,cloud,flash);
   sky(w,h,horizonY,Math.atan2(forward[0],-forward[2]),frame.time||0,day,cloud,flash);
-  const gw=Math.max(4,Math.round(w*.83)),gh=Math.max(4,Math.round(h*.83));
+  const gw=Math.max(4,Math.round((cabin?vw:w)*.83)),gh=Math.max(4,Math.round((cabin?vh:h)*.83));
   if(!lowRes||lowRes.width!==gw||lowRes.height!==gh){shot.width=gw;shot.height=gh;lowRes=groundCtx.createImageData(gw,gh);packed=new Uint32Array(lowRes.data.buffer)}
   const minRow=clamp(Math.floor(horizonY*gh/h),0,gh),scalePer=2*xlim/gw,sharp=materials.length;
   const tile=materialTile.data,waterTime=(frame.time||0)*5;
@@ -494,6 +501,12 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   if(minRow<gh){groundCtx.putImageData(lowRes,0,0,0,minRow,gw,gh-minRow);ctx.drawImage(shot,0,minRow,gw,gh-minRow,0,minRow*h/gh,w,(gh-minRow)*h/gh)}
+  if(cabin&&margin){
+    // Project directly into the final pixel grid. Resampling the
+    // overhead trim, faces and seat edges after rotation made them crawl.
+    ctx.restore();w=vw;h=vh;xlim=w/(2*lens);ylim=h/(2*lens);
+    right=cameraRight(forward,cam.viewHeading,cam.roll);up=cross(right,forward);
+  }
   queue.length=0;glazing.length=0;
   let carCoverage=1,coach=null;
   const far=performanceScale<.79?140:200,cut=performanceScale<.79?2.0:.65;
@@ -521,7 +534,22 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if(mat>=40)base=lensLit(mat,frame.simTime??frame.time??0)?source.map(v=>Math.min(255,v*1.23+5)):source.map(v=>17+v*.08);
    c=px(mix(base,horizon,fog*.043));shadeCache.set(index,c);return c;
   };
-  const cameraPoint=p=>{const x=p[0]-cam.x,y=p[1]-cam.y,z=p[2]-cam.z;return [x*right[0]+z*right[2],x*up[0]+y*up[1]+z*up[2],x*forward[0]+y*forward[1]+z*forward[2]]};
+  // Project the actual 3D cabin from its metric seat coordinates.
+  // World geometry remains in the ordinary view, including the terrain
+  // and runway that are visible through the open windows.
+  const local=cabin&&cam.local;
+  const along=local&&unit(minus(local.aim,local.eye));
+  const side=local&&cameraRight(along);
+  const above=local&&cross(side,along);
+  const planeSun=local&&ternRig(frame.flight).fromWorld(...sun);
+  const planeUp=local&&ternRig(frame.flight).fromWorld(0,1,0);
+  const cameraPoint=p=>{
+    if(coach===cabinOrigin){
+      const v=minus(p,local.eye);return [dot(v,side),dot(v,above),dot(v,along)];
+    }
+    const x=p[0]-cam.x,y=p[1]-cam.y,z=p[2]-cam.z;
+    return [x*right[0]+y*right[1]+z*right[2],x*up[0]+y*up[1]+z*up[2],x*forward[0]+y*forward[1]+z*forward[2]];
+  };
   const nearClip=verts=>{
    let last=verts[verts.length-1],lastOk=last[2]>=near,out=[];
    for(const v of verts){const ok=v[2]>=near;
@@ -540,16 +568,19 @@ export function createSoftwareRenderer(canvas,buildWorld){
    for(let i=0;i<points3.length;i++){const v=points3[i],inv=lens/v[2];xy[i*2]=w*.5+v[0]*inv;xy[i*2+1]=h*.5-v[1]*inv;iz[i]=1/v[2];depth+=v[2]}
    let area2=0;for(let i=0,j=xy.length-2;i<xy.length;j=i,i+=2)area2+=xy[j]*xy[i+1]-xy[i]*xy[j+1];
    if(Math.abs(area2)<(mat>=40||mat===35?.065:cut) || solid&&area2>0)return;
-   const incidence=dot(n,sun);
+   const incidence=dot(n,coach===cabinOrigin?planeSun:sun);
    const facing=solid?incidence:Math.abs(incidence);
-   const nd=.83*facing+.17*Math.max(0,n[1]);
+   const nd=.83*facing+.17*Math.max(0,coach===cabinOrigin?dot(n,planeUp):n[1]);
    const fog=clamp(Math.floor(Math.max(0,cz-30)/(17-rain*7)),0,12);
    let color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat),middle=points[0];
+   // An illuminated cabin strip has its own output. Sun direction must
+   // never modulate it through a bank or a refresh of the depth layer.
+   if(coach?.tern&&mat===4)color=px(materials[id].map(c=>c*1.025));
    if(coach&&mat!==4&&!glassMaterial(mat)){
     let x=0,y=0,z=0;
     for(const p of points){x+=p[0];y+=p[1];z+=p[2]}
     middle=[x/points.length,y/points.length,z/points.length];
-    const interior=coachFill(coach,middle,area2>0?[-n[0],-n[1],-n[2]]:n,light*(1-cloud*.54));
+    const interior=(coach.tern?ternFill:coachFill)(coach,middle,area2>0?[-n[0],-n[1],-n[2]]:n,light*(1-cloud*.54));
     if(interior){
      const source=materials[id],{weight,power}=interior;
      const blend=weight*(1-fog*.043);
@@ -607,7 +638,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     if(horiz< -580||horiz>range+580||Math.abs(dx*right[0]+dz*right[2])>Math.max(0,horiz)*xlim+580*(1+xlim))continue;
     for(const p of tile.faces){
      const x=p.cx-cam.x,y=p.cy-cam.y,z=p.cz-cam.z,d=x*forward[0]+y*forward[1]+z*forward[2];
-     if(d+p.rad<near||d-p.rad>range||Math.abs(x*right[0]+z*right[2])>Math.max(0,d)*xlim+p.rad*(1+xlim))continue;
+     if(d+p.rad<near||d-p.rad>range||Math.abs(x*right[0]+y*right[1]+z*right[2])>Math.max(0,d)*xlim+p.rad*(1+xlim))continue;
      emit(p.points,p.id,p.n,p.mat,d,p.area,false);
     }
    }
@@ -628,7 +659,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
    for(const p of tile.faces){
     const x=p.cx-cam.x,y=p.cy-cam.y,z=p.cz-cam.z,d=x*forward[0]+y*forward[1]+z*forward[2],r=p.rad;
-    if(d+r<near||d-r>far||Math.abs(x*right[0]+z*right[2])>Math.max(0,d)*xlim+r*(1+xlim))continue;
+    if(d+r<near||d-r>far||Math.abs(x*right[0]+y*right[1]+z*right[2])>Math.max(0,d)*xlim+r*(1+xlim))continue;
     if(p.mat<40&&p.mat!==35&&p.area*lens*lens/Math.max(1,d*d)<cut*(d>80?4:1))continue;
     const side=p.n[0]*x+p.n[1]*y+p.n[2]*z;if(p.solid&&side>=.0001)continue;
     if(p.mat===28&&breeze){
@@ -676,7 +707,23 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const roomCover=frame.rooms?.length&&roomWalls(cam,null,w/h,frame.rooms);
   for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue,glazing);
   const riders=[];
-  if(frame.flight)projectFlight(frame.flight,dynamic,cam.cabin);
+  // Keep at most one colour and depth layer for the rigid fittings.
+  // When a reader lifts a card the camera moves continuously, so bypass
+  // the cache. All people, moving parts and the view outside remain live.
+  const stable=local&&!cam.moving;
+  const surface=stable?[w,h,cut,dayBin,cam.fov,cam.window||0,...local.eye,...local.aim].join('/'):'';
+  let refreshCabin=null;
+  if(!local)cabinCache=null;
+  if(frame.flight){
+    coach=local?cabinOrigin:cabin?ternRig(frame.flight):null;
+    const fit=surface?(world,draw,cam)=>{
+      if(cabinCache?.key===surface)return;
+      const start=queue.length;
+      projectInterior(world,draw,cam);
+      refreshCabin=queue.splice(start);
+    }:undefined;
+    projectFlight(frame.flight,dynamic,cabin&&cam,local?p=>p:undefined,fit);coach=null;
+  }
   for(const sign of frame.departures||[])projectSign(sign,dynamic);
   for(const v of frame.transit||[]){
    const pc=cameraPoint([v.x,v.y,v.z]);
@@ -777,15 +824,19 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const a=p.a||0,co=Math.cos(a),si=Math.sin(a),range=Math.hypot(p.x-cam.x,p.z-cam.z);
    const detail=castDetail(p,range**2+(y+.9-cam.y)**2,cam);
    if(hiddenResident(roomCover,p,floor))continue;
-   const mesh=cinematicActorGeometry(p,detail),motion=seatedMotion(p,deckMotion(p,actorMovement(p,frame.time||0,mesh,detail?world.walkHeightAt:null),frame));
+   const localSeat=local&&p.flight;
+   const mesh=cinematicActorGeometry(p,detail),pose=actorMovement(p,p.flight?.time??frame.time??0,mesh,detail?world.walkHeightAt:null);
+   const motion=localSeat?pose:seatedMotion(p,deckMotion(p,pose,frame));
    const worldPoint=v=>{
     const [x,h,z]=articulatePoint(v,motion);
+    if(localSeat)return [x+p.seatPoint[0],h+p.seatPoint[1],z+p.seatPoint[2]];
     return [p.x+x*co-z*si,y+h,p.z+x*si+z*co];
    };
    const transformed=mesh.vertices.map(worldPoint);
-   const cabin=coachOf(p);
+   const eye=localSeat?local.eye:camPos;
+   const cabin=localSeat?cabinOrigin:p.flight?ternRig(p.flight):coachOf(p);
    if(range<30&&!p.swimming&&p.seatFloor===undefined)shadow(p.x+.07,p.z+.05,.31,.41,a,.27,p.groundY??(y>heightAt(p.x,p.z)&&!p.y?y:undefined));
-   if(cabin&&range<12&&p.pose==='ride'&&p.seatFloor!==undefined){
+   if(cabin&&!cabin.tern&&range<12&&p.pose==='ride'&&p.seatFloor!==undefined){
     const fade=clamp((12-range)/4,0,1);
     shadow(p.x-.036*si,p.z+.036*co,.25,.165,a,.37*fade*clamp(((p.sitProgress??1)-.67)/.33,0,1),cabin.floor+.388);
     for(const bone of [34,35]){
@@ -800,7 +851,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     if(p.wheelView&&!visibleFromSeat(f.bone))continue;
     const points=f.ids.map(i=>transformed[i]);
     const normal=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
-    if(normal[0]*(cam.x-points[0][0])+normal[1]*(cam.y-points[0][1])+normal[2]*(cam.z-points[0][2])<=0)continue;
+    if(normal[0]*(eye[0]-points[0][0])+normal[1]*(eye[1]-points[0][1])+normal[2]*(eye[2]-points[0][2])<=0)continue;
     emit(points,colorIndex(actorColor(mesh,f)),normal,0,c[2],1,false);
    }
    coach=null;
@@ -893,6 +944,19 @@ export function createSoftwareRenderer(canvas,buildWorld){
     }
    }
   }
+  if(surface){
+    if(refreshCabin){
+      for(const {xy,iz,color} of refreshCabin)for(let i=1;i+1<iz.length;i++){
+        raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],color,false,1,1);
+      }
+      if(cabinCache?.z.length!==zBuffer.length){
+        cabinCache={z:new Float32Array(zBuffer.length),rgba:new Uint32Array(colorBuffer.length)};
+      }
+      cabinCache.z.set(zBuffer);cabinCache.rgba.set(colorBuffer);cabinCache.key=surface;
+    }else{
+      zBuffer.set(cabinCache.z);colorBuffer.set(cabinCache.rgba);
+    }
+  }
   glazing.sort((a,b)=>b.depth-a.depth);
   // Fill the depth buffer with opaque panels and people before filtering
   // the visible pixels of artwork. Glass still blends over both passes.
@@ -954,15 +1018,15 @@ export function createSoftwareRenderer(canvas,buildWorld){
     if(alpha<.012)return;
     const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z,depth=dx*forward[0]+dy*forward[1]+dz*forward[2];
     if(depth<near)return;
-    const scale=lens/depth,sx=w*.5+(dx*right[0]+dz*right[2])*scale,sy=h*.5-(dx*up[0]+dy*up[1]+dz*up[2])*scale;
+    const scale=lens/depth,sx=w*.5+(dx*right[0]+dy*right[1]+dz*right[2])*scale,sy=h*.5-(dx*up[0]+dy*up[1]+dz*up[2])*scale;
     if(sx<0||sx>=w||sy<0||sy>=h||zBuffer[(sy|0)*w+(sx|0)]>1/(depth-.045))return;
     let style=particleColors.get(color);
     if(!style){style=css(color.map(v=>v*255));particleColors.set(color,style)}
     ctx.globalAlpha=alpha;ctx.fillStyle=ctx.strokeStyle=style;
     const ddU=ux*forward[0]+uy*forward[1]+uz*forward[2],ddV=vx*forward[0]+vy*forward[1]+vz*forward[2];
     const nx=(sx-w*.5)/lens,ny=(h*.5-sy)/lens;
-    const du=(ux*right[0]+uz*right[2]-nx*ddU)*scale,dv=-(ux*up[0]+uy*up[1]+uz*up[2]-ny*ddU)*scale;
-    const lu=(vx*right[0]+vz*right[2]-nx*ddV)*scale,lv=-(vx*up[0]+vy*up[1]+vz*up[2]-ny*ddV)*scale;
+    const du=(ux*right[0]+uy*right[1]+uz*right[2]-nx*ddU)*scale,dv=-(ux*up[0]+uy*up[1]+uz*up[2]-ny*ddU)*scale;
+    const lu=(vx*right[0]+vy*right[1]+vz*right[2]-nx*ddV)*scale,lv=-(vx*up[0]+vy*up[1]+vz*up[2]-ny*ddV)*scale;
     ctx.beginPath();
     if(kind===0){
       ctx.lineWidth=clamp(Math.abs(du)*1.35,.55,1.65);
@@ -984,9 +1048,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
   visitExplosionParticles(frame.sky,camPos,right,up,paintEffect);
   visitWeather(frame,forward,right,up,light,paintEffect);
   ctx.restore();
-  if(margin)ctx.restore();
+  if(margin&&!cabin)ctx.restore();
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;
   if(++frames%35===0){if(average>33)performanceScale=Math.max(.65,performanceScale-.10);else if(average<18)performanceScale=Math.min(1,performanceScale+.045)}
  }
- return {world,draw,dispose(){foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
+ return {world,draw,dispose(){cabinCache=null;foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
 }

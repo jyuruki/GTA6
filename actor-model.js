@@ -37,7 +37,7 @@ const unit=a=>{const l=Math.hypot(...a)||1;return a.map(n=>n/l)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function actorKey(p,detail=true){
   const identity=castKey(p.lead)?p.lead+'/'+drawingOutfit(p.outfit).id:residentIdentity(p);
-  return [identity,p.scale||1,meshPose(p),armedPoses.has(p.pose)?p.weapon||'sidearm':'',p.headDestroyed?'headless':'',detail==='mid'?2:detail?1:0].join('/');
+  return [identity,p.scale||1,meshPose(p)+(p.ternTicket?'/pass':''),armedPoses.has(p.pose)?p.weapon||'sidearm':'',p.headDestroyed?'headless':'',detail==='mid'?2:detail?1:0].join('/');
 }
 export function actorGeometry(p,detail=true,retain=true){
   const key=actorKey(p,detail);
@@ -179,7 +179,7 @@ export function actorGeometry(p,detail=true,retain=true){
     fit(hands.left,16);
     if(!reach)fit(hands.right,17);
   }
-  if(pose==='readPass')for(const f of passMesh(detail===true))face(f.points,f.color,36);
+  if(pose==='readPass'||p.ternTicket)for(const f of passMesh(detail===true))face(f.points,f.color,36);
   if(pose==='luggage'){
     // Keep a rigid shell in its local frame, independent of body shape.
     for(const f of suitcaseMesh(seed%2?'#718e8d':'#aa7456',true,detail===true))

@@ -304,16 +304,31 @@ convert a point (x, y, z) to (x, −z, y) for the editor.
 
 [Bayline-aviation.blend](../../art/Bayline-aviation.blend) contains the Tern 30,
 a simpler parked aircraft and the covered Mile Zero ticket counter. The lower
-detail model is hidden in the Outliner. The moving aircraft has open window
-surrounds, overhead bins, three seats per row and independent propeller hubs.
-The cockpit faces local negative Z. The game rotates each propeller about its
-hub and retracts the undercarriage in the same pass as the body. Twelve
-travelers use the shared seated character model.
+detail model is hidden in the Outliner. The cockpit faces local negative Z.
+The game rotates each propeller about its hub and retracts the undercarriage
+in the same pass as the body.
+
+The same build runs [tern.py](tern.py). Edit the chair, sidewall bay and
+bulkhead once. The Blender scene links the pieces into ten rows of three
+seats. The game reads their indexed geometry and vertex occlusion from
+[studio-cabin.js](../../studio-cabin.js). Layers 0–2 carry progressively
+finer details. A seat letter and a row determine the exact position of each
+of the twelve travelers and the active lead. Four readers grip boarding
+passes. Overhead strips and light through the windows follow the cabin as
+it banks. All three interior cameras project the occupied cabin in local
+metres to avoid rounding at the far end of the island.
+
+Run `python scripts/flight-stability.py` with Playwright and Chromium
+installed. Add `--software` for Canvas, `--swiftshader` for software WebGL
+and `--portrait` for the narrow viewport. The test removes the moving
+background and replaces light response with albedo in memory. It compares
+the same passenger pose at six positions and attitudes, including the two
+extremes of bank. Any changed pixel fails the test.
 
 Use **Pause → Flights** to mark the international terminal. Check in, follow
 the pass prompts to gate B8 and board at the end of the bridge. The island
 return desk is across the road from the tower. Choose a forward, wing or
-rear seat on either side. V cycles through four views and Space skips the
+rear seat on either side. V cycles through five views and Space skips the
 flight. Controller Y and A and the on-screen buttons work as well.
 
 The line runs hourly, outbound at 15 minutes past the hour and inbound at

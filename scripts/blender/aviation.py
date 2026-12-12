@@ -8,6 +8,7 @@ import bpy
 from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from studio import Model, clear, export, xyz
+import tern
 
 COLORS = dict(cloud='#edf0e9',metal='#a6b6bf',shade='#bfd0d2',belly='#225666',
               paint='#107c7c',wake='#83dabc',sun='#ffbc65',frame='#87999e',
@@ -74,8 +75,6 @@ def skin(lod):
     wings(m,lod)
     engines(m,lod)
     gear(m,lod)
-    if not lod:
-        cabin(m)
     return m
 
 
@@ -152,7 +151,7 @@ def engines(m,lod):
         p=m.part('Nacelle and polished spinner')
         def spindle(rings,color):
             p.pipe([(x,y,z) for z,y,r in rings],[r for z,y,r in rings],
-                   color,8 if lod else 16)
+                   color,8 if lod else 24)
         spindle([(-3.03,3,.46),(-2.72,3,.591),(-.04,3.04,.695),
                  (1.31,3.11,.51),(2.36,3.3,.22)],lambda k,i:'paint' if k<1 else 'cloud')
         spindle([(-3.11,3,.386),(-3.04,3,.39)],'tire')
@@ -161,7 +160,28 @@ def engines(m,lod):
             spindle([(2.38,3.3,.18),(2.48,3.3,.14)],'plate')
             p.oval((x,2.62,-2.99),(.305,.162,.103),'plate',10,4)
             p.oval((x,2.59,-3.071),(.218,.081,.056),'tire',10,4)
-            p.box((x,2.21,.22),(.73,.71,2.15),'metal')
+            # Tapered fairing under the wing, inspired by a teardrop section.
+            # It houses the wheels when retracted. Its trailing edge climbs
+            # back into the nacelle instead of ending in a vertical plate.
+            p.pipe([(x,y,z) for z,y in [(-1.74,2.545),(-1.33,2.453),(-.76,2.417),
+                    (.23,2.39),(.99,2.401),(1.42,2.578),(1.755,2.845)]],
+                   [(.082,.063),(.235,.138),(.337,.212),(.39,.266),
+                    (.371,.269),(.282,.185),(.077,.071)],
+                   lambda k,i:'paint' if i in (4,5,6,7,8,9) else 'shade',14)
+            # Circumferential alloy lip, paint collar and fastener line.
+            for z,y,r,depth,col in [(-3.036,3,.469,.038,'metal'),(-2.77,3,.591,.062,'paint'),
+                    (-2.674,3,.602,.04,'sun'),(-2.65,3.001,.604,.009,'frame'),
+                    (-.048,3.04,.699,.019,'frame'),(.955,3.09,.564,.035,'metal')]:
+                spindle([(z-depth*.5,y,r),(z+depth*.5,y,r)],col)
+            for i in (-1,1):
+                for j in range(6):
+                    z=-1.66+j*.086
+                    v=.691+.039*z
+                    p.face([(x+i*(v+.005),3.019,z),(x+i*(v+.005),3.019,z+.052),
+                            (x+i*(v+.011),3.121,z+.08),(x+i*(v+.011),3.121,z+.028)],'plate')
+                p.pipe([(x+i*.437,2.814,.81),(x+i*.523,2.749,1.154),
+                        (x+i*.568,2.716,1.46)],[.097,.106,.107],'metal',9)
+                p.pipe([(x+i*.568,2.716,1.465),(x+i*.571,2.714,1.477)],.088,'tire',9)
         p.build()
         p=m.part('Variable pitch rotor',1 if s<0 else 2)
         for j in range(5):
@@ -189,35 +209,6 @@ def gear(m,lod):
             if not lod:
                 axle(.24,.25,r*.59,'rim')
                 axle(.252,.26,r*.32,'plate')
-    p.build()
-
-
-def cabin(m):
-    p=m.part('Quiet cabin • carpet, bins, reading lights',4)
-    p.box((0,1.56,-.52),(2.25,.105,10.49),'carpet')
-    for s in [-1,1]:
-        p.face([(s*x,y,z) for x,y,z in [(1.08,1.6,Z0),(1.248,2.33,Z0),(1.248,2.33,Z1),(1.08,1.6,Z1)]],'sand')
-        p.box((.85*s,3.27,-.5),(.73,.291,10),'trim')
-        p.box((.453*s,3.15,-.5),(.062,.071,9.92),'light')
-        p.box((.149*s,1.617,-.5),(.04,.009,9.99),'sun')
-        for j in range(5):
-            p.box((s*.48,3.27,-5.46+j*2),(.052,.285,.024),'frame')
-    for z in [Z0-.02,Z1+.02]:
-        p.box((0,2.48,z),(2.45,1.87,.04),'trim')
-        p.box((-.188,2.5,z+(.03 if z<0 else -.03)),(.67,1.81,.035),'belly')
-    p.box((0,3.5,-.5),(1.28,.105,10),'shade')
-    p.build()
-    p=m.part('Three abreast • stitched upholstery and folding trays',4)
-    for i in range(10):
-        for x in (-.83,.262,.809):
-            z=-5+i
-            p.box((x,1.757,z),(.303,.31,.249),'plate')
-            p.box((x,1.941,z),(.47,.125,.52),'cushion')
-            p.box((x,2.359,z+.226),(.474,.869,.13),'seat')
-            p.box((x,2.448,z+.3),(.356,.269,.031),'seatback')
-            p.box((x,2.76,z+.148),(.416,.242,.082),'sun' if i in (1,4,7) else 'trim')
-            for d in (-.234,.234):
-                p.box((x+d,2.179,z),(.041,.064,.453),'frame')
     p.build()
 
 
@@ -273,6 +264,9 @@ if __name__=='__main__':
             for face in ob.data.polygons:
                 face.use_smooth=False
     export(models,'studio-aviation.js')
+    fittings=tern.templates()
+    export(fittings,'studio-cabin.js')
+    tern.dress(fittings)
     models[1].collection.hide_render=models[1].collection.hide_viewport=True
     for area in bpy.context.screen.areas if bpy.context.screen else []:
         if area.type=='VIEW_3D':

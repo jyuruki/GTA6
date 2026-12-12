@@ -1,5 +1,5 @@
 import {coastalPalm} from './wilderness-plants.js';
-import {actorGeometry} from './actor-model.js';
+import {seatPoint,projectInterior} from './tern-interior.js';
 import library from './studio-aviation.js';
 import {studioMesh} from './studio-mesh.js';
 import {lettering} from './guide-lettering.js';
@@ -23,37 +23,18 @@ function faces(g){
     else{g.tri(a,b,c,col,mat);if(d)g.tri(a,c,d,col,mat)}
   };
 }
-// Twelve occupied seats leave the selected window positions free. Only the
-// upper body is visible above the seat in exterior views. The same authored
-// street rig supplies shoulders, face and hair in the cabin, with one neck
-// matrix per passenger for a shared draw call with the aircraft.
-const manifest=[
-  [0,-.83,'#7a9a9f'],[0,.262,'#b26961'],[1,.262,'#428a91'],
-  [2,.809,'#309996'],[2,-.83,'#e0cda4'],[3,.262,'#af9b9d'],
-  [4,.262,'#bb8234'],[5,-.83,'#7192ac'],[6,.262,'#457c79'],
-  [6,.809,'#b6cdb3'],[8,-.83,'#965e62'],[8,.262,'#bbc996']
-];
-let passengers;
-function cabin(){
-  if(passengers)return passengers;
-  passengers=manifest.map(([row,x,color],i)=>{
-    const mesh=actorGeometry({id:'tern-'+i,color,pose:'sit',scale:.94+i%3*.025},false);
-    const vertices=mesh.vertices.map(([u,h,z])=>[x+u*.92,h+1.59,z-5.045+row]);
-    const faces=[];
-    for(const face of mesh.faces){
-      const pts=face.ids.map(t=>vertices[t]),tag=[32,37,38].includes(face.bone)?-(i+4):0;
-      if(pts.every(p=>p[1]<2.1))continue;
-      if(pts.length<=4)faces.push([pts,face.color,tag]);
-      else for(let j=2;j<pts.length;j++)faces.push([[pts[0],pts[j-1],pts[j]],face.color,tag]);
-    }
-    return faces;
-  });
-  return passengers;
+// The windows are clear from inside. Dark exterior panes replace the
+// saloon from outside, avoiding 30 seats in both exterior passes.
+function glass(draw){
+  for(const s of [-1,1])for(let i=0;i<10;i++){
+    const x=s*1.306,z=i-5;
+    draw([[x,2.412,z-.25],[x,3.038,z-.25],[x,3.038,z+.25],[x,2.412,z+.25]],'#244753',1);
+  }
 }
-export function flightMesh(g){
+export function flightMesh(g,inside=false){
   const draw=faces(g);
   visit('Tern',p=>p,draw,{joints:true});
-  for(const group of cabin())for(const [pts,col,mat] of group)draw(pts,col,mat);
+  if(!inside)glass(draw);
   return g;
 }
 export function parkedTern(f,u,v,a,scale,livery){
@@ -63,18 +44,13 @@ export function parkedTern(f,u,v,a,scale,livery){
 }
 // Both rotors use their own hubs. Compress the gear into the nacelles.
 // A single uniform palette moves these parts in the shadow pass as well.
-export function flightJoints({spin,gear,time=0}){
-  const m=new Float32Array(240);
+export function flightJoints({spin,gear}){
+  const m=new Float32Array(48);
   for(const d of [-1,1]){
     const c=Math.cos(spin),s=Math.sin(-spin*d),x=d*3.68;
     m.set([c,s,0,0,-s,c,0,0,0,0,1,0,x*(1-c)+3*s,3*(1-c)-x*s,0,1],d<0?0:16);
   }
   m.set([1,0,0,0,0,gear,0,0,0,0,1,0,0,2.45*(1-gear),0,1],32);
-  for(const [i,[row,x]] of manifest.entries()){
-    const angle=Math.sin(time*.57+i*1.76)*.17+.25*Math.sin(time*.25+i*4.3),z=row-5.045;
-    const c=Math.cos(angle),s=Math.sin(angle);
-    m.set([c,0,s,0,0,1,0,0,-s,0,c,0,x*(1-c)+z*s,0,z*(1-c)-x*s,1],48+i*16);
-  }
   return m;
 }
 export function flightSpace(v){
@@ -85,18 +61,65 @@ export function flightSpace(v){
     return [v.x+c*u-s*d,v.y+2.53+cp*h-sp*z,v.z+s*u+c*d];
   };
 }
-export function projectFlight(v,draw,inside=false){
-  const joints=flightJoints(v),world=flightSpace(v);
+export function projectFlight(v,draw,inside=false,world=flightSpace(v),fittings=projectInterior){
+  const joints=flightJoints(v);
   visit('Tern',(p,bone)=>{
     if(!bone||bone>3)return world(p);
     const i=16*(bone-1),[x,y,z]=p;
     return world([x*joints[i]+y*joints[i+4]+joints[i+12],x*joints[i+1]+y*joints[i+5]+joints[i+13],z]);
   },draw,{inside});
-  if(inside)for(const group of cabin())for(const [pts,col,tag] of group){
-    const j=(-tag-1)*16;
-    draw(pts.map(([x,y,z])=>tag?world([x*joints[j]+z*joints[j+8]+joints[j+12],y,
-      x*joints[j+2]+z*joints[j+10]+joints[j+14]]):world([x,y,z])),col);
-  }
+  if(inside)fittings(world,draw,inside===true?null:inside);
+  else glass((points,col,mat)=>draw(points.map(world),col,mat));
+}
+
+// Rows and seat letters are labels from the boarding pass. The six
+// selectable window positions are reserved until the player is seated.
+const manifest=[
+  ['1A','#7a9a9f'],['1B','#b26961'],['2B','#428a91'],
+  ['3C','#309996'],['3A','#e0cda4'],['4B','#af9b9d'],
+  ['5B','#bb8234'],['6A','#7192ac'],['7B','#457c79'],
+  ['7C','#b6cdb3'],['9A','#965e62'],['9B','#bbc996']
+];
+const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+export function ticketCheck(time,index=12){
+  const at=time-(index<12?index*2.41:0);
+  const hold=(start,duration)=>smooth((at-start)/1.21)*smooth((start+duration-at)/1.25);
+  return hold(1.4,6.2)+hold(45,5.8)+hold(126,6.15)+hold(167,6.2);
+}
+export function setFlightFrame(frame,journey,lead,outfit){
+  const v=frame.flight=journey.unit;
+  frame.people=[];
+  if(!frame.cam.cabin||frame.cam.window)return;
+  const world=flightSpace(v),cb=Math.cos(v.bank),sb=Math.sin(v.bank);
+  const cp=Math.cos(v.pitch),sp=Math.sin(v.pitch);
+  // Seat bases and the skin palette follow the exact same bank and pitch
+  // as the seat geometry. The actor pass supplies the common yaw.
+  const seatBasis={vector([x,y,z]){
+    const h=y*cb-x*sb;
+    return [x*cb+y*sb,h*cp-z*sp,h*sp+z*cp];
+  }};
+  const place=(seat,color,i)=>{
+    const [x,z]=seatPoint(seat),main=color===null;
+    const [u,floor,w]=world([x,1.598,z-.052]);
+    const side=seat[1]==='A'?-1:1,seconds=v.time,beat=i*2.31;
+    const look=Math.sin(seconds*.31+beat);
+    const turn=Math.max(0,Math.sin(seconds*.19+i*5.3));
+    const down=Math.max(0,Math.cos(seconds*.41+i*2.684));
+    const ternTicket=main||i===2||i===5||i===9;
+    const reading=ternTicket?ticketCheck(seconds,i):0;
+    const marker=journey.returning?[68,107]:[81,116];
+    const horizon=marker.some(start=>seconds>=start&&seconds<=start+15)?
+      marker.reduce((k,start)=>k+smooth((seconds-start)/3)*smooth((start+15-seconds)/3),0):0;
+    const yaw=side*((.71*turn+.13*look)*(1-horizon)+horizon*.94)*(1-reading);
+    const pitch=-.273*down*(1-reading)-.47*reading-.128*horizon+.025*Math.sin(seconds*.57+i);
+    const acting={arms:[],lean:.056*reading-.053*turn,nod:.009*Math.sin(seconds*1.83+beat),
+      tilt:.051*Math.sin(seconds*.43+beat)-.023*side*turn};
+    frame.people.push({id:'tern-'+i,seat,lead:main?lead:undefined,outfit:main?outfit:undefined,
+      x:u,z:w,y:0,seatPoint:[x,1.598,z-.052],a:v.a,pose:'ride',sitProgress:1,seatFloor:floor,seatBasis,
+      flight:v,rowZ:z,ternTicket,reading,acting,eyeContact:{yaw,pitch,distance:1.4},color:color||'#457c79'});
+  };
+  manifest.forEach(([seat,color],i)=>place(seat,color,i));
+  place(journey.seat,null,manifest.length);
 }
 
 export function installAirports(g,w){

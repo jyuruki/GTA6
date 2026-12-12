@@ -1,6 +1,7 @@
 import {schedule} from './airline.js';
 import {windowSeats} from './airport-passengers.js';
-import {flightSpace} from './flight-art.js';
+import {flightSpace,ticketCheck} from './flight-art.js';
+import {seatPoint,cabinAisle} from './tern-interior.js';
 import {transitClock} from './transit.js';
 
 function add(row,kind,text='',cls=''){
@@ -84,13 +85,30 @@ export function openFlights(game,{page,button,refresh,closeAll,route,back,guide,
   render();
 }
 
-const views=['Chase','Window','Cabin','Flyby'];
+export const flightViews=['Chase','Window','Cabin','Flyby','Passenger'];
 export function flightCamera(j,view=0,aspect=1.65){
-  const p=j.unit,d=j.seat.endsWith('A')?-1:1,z=Number(j.seat[0])-6;
+  const p=j.unit,[x,z]=seatPoint(j.seat),d=Math.sign(x);
   const world=flightSpace(p);
   function camera([x,y,z],[tx,ty,tz],fov,cabin=false){return {x,y,z,tx,ty,tz,fov,cabin}}
-  if(view===1)return camera(world([.91*d,2.72,z]),world([d*6.8,1.43,z-.78]),72,true);
-  if(view===2)return camera(world([-.26,2.85,4.28]),world([-.26,2.33,-4.15]),75,true);
+  function inside(eye,aim,fov,metadata){
+    const c=camera(world(eye),world(aim),fov,true);
+    // Solve for a screen-right vector in the cabin plane. This keeps a
+    // horizontal trim line fixed through bank, climb and flare, including
+    // when the passenger camera is looking aft and across the aircraft.
+    const origin=world([0,2.53,0]);
+    const [ux,uy,uz]=world([0,3.53,0]).map((v,i)=>v-origin[i]);
+    const fx=c.tx-c.x,fy=c.ty-c.y,fz=c.tz-c.z;
+    const rx=fy*uz-fz*uy,ry=fz*ux-fx*uz,rz=fx*uy-fy*ux;
+    const roll=Math.atan2(-ry*Math.hypot(fx,fy,fz),rz*fx-rx*fz);
+    return {...c,local:{eye,aim},roll,overscan:view===1?.34:.66,rowZ:eye[2],...metadata};
+  }
+  if(view===1)return inside([d*.883,2.732,z],[d*6.8,1.42,z-.77],aspect<1?79:68,{window:d});
+  if(view===2)return inside([cabinAisle,3.028,3.379],[cabinAisle,2.511,-3.68],aspect<1?78:62,{aisle:true});
+  if(view===4){
+    const read=ticketCheck(p.time);
+    return inside([x-d*(.366+.087*read),2.946,z-.635],
+      [x,2.83-.074*read,z-.159-.063*read],aspect<1?79:66+3*read,{traveller:true,moving:read>0&&read<1});
+  }
   // Keep the horizon stable as the plane banks. The ground cameras are
   // closer to the centreline to clear the row of lamps on the short strip.
   const point=(u,h,w)=>[p.x+Math.cos(p.a)*u-Math.sin(p.a)*w,p.y+h,p.z+Math.sin(p.a)*u+Math.cos(p.a)*w];
@@ -107,7 +125,7 @@ export function updateFlight(j,view,put,bar){
   put('rideClock',transitClock(j.clock));
   put('rideNext',p.phase);
   put('rideDestination',j.to+'  ·  '+transitClock(j.finish));
-  put('rideView',views[(view+1)%views.length]+' view');
+  put('rideView',flightViews[(view+1)%flightViews.length]+' view');
   put('rideSkip','Skip flight');
   bar.style.transform='scaleX('+p.progress+')';
 }

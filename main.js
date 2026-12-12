@@ -5,7 +5,8 @@ import {driverCamera} from './vehicle-cabin.js';
 import {stageCorner} from './corner-art.js';
 import {cornerJournal,drawCornerMeter} from './corner-ui.js';
 import {neighborScene,neighborJournal,stageNeighbor} from './neighborhood-ui.js';
-import {openFlights,flightCamera,updateFlight} from './flight-board.js';
+import {setFlightFrame} from './flight-art.js';
+import {openFlights,flightCamera,updateFlight,flightViews} from './flight-board.js';
 import {foodPages} from './market-ui.js';
 import {playMenu,bindSportControls} from './sport-interface.js';
 import {announcement} from './transit-cues.js';
@@ -208,7 +209,7 @@ function transitMenu(id){
  },id);
 }
 $('ridePause').onclick=openMenu;
-$('rideView').onclick=()=>{if(game.airline.active)flightView=(flightView+1)%4;else rideView=(rideView+1)%rideViews.length;refresh()};
+$('rideView').onclick=()=>{if(game.airline.active)flightView=(flightView+1)%flightViews.length;else rideView=(rideView+1)%rideViews.length;refresh()};
 $('rideSkip').onclick=()=>{game.act('skip');refresh()};
 function speakLine(speaker,text){
  const line=companyVoice(speaker,text);
@@ -1603,8 +1604,8 @@ function drawFrame(now){
      frame.people=frame.people.filter(p=>!p.lead).concat(sport.actors);
      frame.target=null;frame.items=[];
    }else if(game.airline.active){
-     frame.flight=game.airline.journey.unit;
-     frame.people=[];frame.cars=[];frame.target=null;frame.items=[];frame.fx=[];frame.airUnits=[];
+     setFlightFrame(frame,game.airline.journey,game.protagonist,game.outfit(game.protagonist));
+     frame.cars=[];frame.target=null;frame.items=[];frame.fx=[];frame.airUnits=[];
    }else if(game.transit.active){
      frame.people=frame.people.filter(p=>!p.lead);frame.target=null;frame.items=[];
    }else if(pin?.place?.walkUp&&!game.vehicle)frame.target=pin.place;

@@ -87,7 +87,7 @@ export function lapFrame(mesh,m,side,scale=1){
   return {x,y,z,wrist,center,normal};
 }
 
-function reachHand(mesh,m,side,t,scale,target=lapFrame(mesh,m,side,scale)){
+function reachHand(mesh,m,side,t,scale,target=lapFrame(mesh,m,side,scale),room=.185){
   const s=side*2-1,j=mesh.pivots,hand=39+side,fore=16+side,arm=12+side;
   const base=mesh.handFrames[side];
   const shoulder=point(m,33,j[arm]),elbow=point(m,arm,j[fore]),wrist=point(m,fore,j[hand]);
@@ -96,7 +96,7 @@ function reachHand(mesh,m,side,t,scale,target=lapFrame(mesh,m,side,scale)){
   const aim=sub(guide,shoulder),axis=unit(aim);
   const distance=Math.min(a+b-.00004,Math.max(Math.abs(a-b)+.00004,length(aim)));
   const along=(a*a-b*b+distance*distance)/(2*distance);
-  const pole=mix(sub(elbow,shoulder),[s*.185,-.372,.123],t);
+  const pole=mix(sub(elbow,shoulder),[s*room,-.372,.123],t);
   const bend=unit(reject(pole,axis)),height=Math.sqrt(Math.max(0,a*a-along*along));
   const hinge=add(add(shoulder,axis,along),bend,height),end=add(shoulder,axis,distance);
   const y=unit(mix(vector(m,fore,base.y),target.y,t));
@@ -158,12 +158,21 @@ function pullCase(mesh,m,scale){
 
 // Hold the paper by its two short edges. The plane follows the chest
 // through a stride. Solve each wrist from the first row of knuckles.
-function readPass(mesh,m,side,time,offset,scale){
+function readPass(mesh,m,side,time,offset,scale,lift){
   const j=mesh.pivots,base=mesh.handFrames[side],s=side?1:-1;
-  const angle=.686+.082*Math.sin(1.24*time+offset),co=Math.cos(angle),si=Math.sin(angle);
-  const across=vector(m,33,axisX),up=vector(m,33,[0,co,-si]),facing=vector(m,33,[0,si,co]);
-  const pose=point(m,33,[.014*scale*Math.sin(time*.68+offset),j[32][1]-.281*scale,
-    (-.354+.014*Math.cos(time*.91+offset))*scale]);
+  const lap=lift!==undefined;
+  const angle=lap?1.271-.861*lift+.037*Math.sin(time*1.72+offset):
+    .686+.082*Math.sin(1.24*time+offset);
+  const co=Math.cos(angle),si=Math.sin(angle);
+  const across=lap?axisX:vector(m,33,axisX);
+  const up=lap?[0,co,-si]:vector(m,33,[0,co,-si]);
+  const facing=lap?[0,si,co]:vector(m,33,[0,si,co]);
+  // Raise the same card from just above the thighs. The grip is relative
+  // to the seat while the reader leans towards it and turns their head.
+  const pose=lap?[.01*Math.sin(time+offset),.699+.029*mesh.stature+.368*lift,
+    -.294-.119*lift-.018*Math.sin(lift*Math.PI)+.006*Math.cos(time*1.46+offset)]:
+    point(m,33,[.014*scale*Math.sin(time*.68+offset),j[32][1]-.281*scale,
+      (-.354+.014*Math.cos(time*.91+offset))*scale]);
   if(!side)orient(m,36,{x:axisX,y:[0,1,0],z:[0,0,1]},
     {x:across,y:up,z:facing},[0,0,0],pose);
   const pinch=add(add(add(pose,across,s*.101*scale),up,-.014*scale),facing,-.014*scale);
@@ -171,7 +180,7 @@ function readPass(mesh,m,side,time,offset,scale){
   const x=add([0,0,0],facing,-s),z=cross(x,y);
   const delta=sub(j[39+side],j[41+side]);
   const wrist=add(add(add(pinch,x,dot(delta,base.x)),y,dot(delta,base.y)),z,dot(delta,base.z));
-  reachHand(mesh,m,side,1,scale,{x,y,wrist});
+  reachHand(mesh,m,side,1,scale,{x,y,wrist},lap?.088:.185);
 }
 
 // Departures, boarding and retail staff use the same low-profile keyboard.
@@ -209,7 +218,9 @@ export function animateHands(p,mesh,state,time,offset){
     const gesture=expressive?Math.sin(time*(pose==='wave'?6.8:4.1)+offset):0;
     const pulling=pose==='luggage'&&side;
     let keyCurl=0;
-    if(pose==='readPass'){readPass(mesh,m,side,time,offset,p.scale||1);keyCurl=.114}
+    if(pose==='readPass'||p.ternTicket){
+      readPass(mesh,m,side,time,offset,p.scale||1,p.ternTicket?p.reading:undefined);keyCurl=.114;
+    }
     else if(pose==='counter')keyCurl=typeAtDesk(p,mesh,m,side,time,offset);
     else if(pulling){
       hinge(m,fore,fore,j[fore],unit(sub(j[fore],j[hand])),.951);
@@ -217,7 +228,7 @@ export function animateHands(p,mesh,state,time,offset){
       pullCase(mesh,m,p.scale||1);
     }
     else if(pose==='drive'&&p.rim?.road)wheelHand(mesh,m,p,side);
-    else if(rest)reachHand(mesh,m,side,rest,p.scale||1);
+    else if(rest)reachHand(mesh,m,side,rest,p.scale||1,undefined,p.flight?.095:.185);
     else{
       const angle=acting*(expressive?.18*gesture:.035*breath+.057*run);
       const turn=mark?-s*mark.roll*mark.power:0;

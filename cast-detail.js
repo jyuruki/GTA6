@@ -6,6 +6,15 @@ import {castKey} from './studio-actor.js';
 export function createCastDetail(software=false){
   const remembered=new Map();
   return function detail(p,distanceSquared,cam){
+    // The seat pitch, rather than the view's angle to the ground, sets
+    // how large a face is in a fixed cabin shot. A bank cannot trigger
+    // a switch from a portrait mesh to a passenger seen down the aisle.
+    if(p.flight&&cam?.rowZ!=null){
+      const dz=Math.abs(cam.rowZ-p.rowZ);
+      if(p.lead)return cam.traveller||dz<(software?2.1:3.25);
+      if(dz<(cam.traveller?.83:1.25)&&(!software||!cam.aisle))return true;
+      return dz<(software?3.2:7.6)?'mid':false;
+    }
     const seated=p.seatFloor!=null;
     const limit=seated?(software?12:16):(software?20:32);
     const near=seated?(software?3:4.4):(software?4.2:6.1);

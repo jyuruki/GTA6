@@ -195,7 +195,7 @@ export function createSound(){
  const riding=game.transit?.active;
  const audible=!mute&&!document.hidden&&game.status==='play';
  flightAudio.update(audible&&!voice&&!voiceLoading?game.airline?.announcement:null,
-   audible&&flight?game.airline.journey:null,flightView===1||flightView===2);
+   audible&&flight?game.airline.journey:null,flightView===1||flightView===2||flightView===4);
  transitAudio.update(!mute&&!document.hidden&&game.status==='play'&&riding?game.transit.journey:null);
  field.update(!mute&&!document.hidden&&game.status==='play'?game.recording:null);
  const s=Math.abs(game.player.speed)||0,air=game.vehicle?.style==='seaplane',boat=game.vehicle?.style==='boat';

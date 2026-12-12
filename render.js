@@ -3,6 +3,8 @@ import {craftPose,deckMotion,isWatercraft} from './harbor-motion.js';
 import {actorFloor} from './walk-surfaces.js';
 import {createCastDetail} from './cast-detail.js';
 import {coastField} from './coast-field.js';
+import {cabinPlan,cabinKey,interiorMesh} from './tern-interior.js';
+import {ternRig,ternShader} from './tern-light.js';
 import {flightMesh,flightJoints} from './flight-art.js';
 import {drawSportGuides,equipment} from './sport-art.js';
 import {signFaces} from './transit-signs.js';
@@ -287,6 +289,8 @@ uniform vec2 uBreeze;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBo
 varying highp vec3 vScene;varying mediump vec3 vNorm,vColor;varying mediump float vMat;varying highp vec4 vShadow;
 void main(){
  vec3 p=aPos,n=aNorm;float material=aMat;
+ bool seatedView=uAnchor.w< -2.5;
+ vec3 local=vec3(0.);
  if(uStatic&&abs(aMat-28.)<.1){
   float air=dot(p.xz,vec2(.58,.32))+uBreeze.x;
   p.xz+=vec2(.073,.039)*sin(air)*uBreeze.y;
@@ -326,6 +330,9 @@ void main(){
    mat2 door=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
    p.xz=hinge+door*(p.xz-hinge);n.xz=door*n.xz;
   }
+  // Keep seats, characters and their props in a single local space
+  // through projection. World-space normals still turn into the sun.
+  if(seatedView){p+=uModel.xyz;local=p;}
   if((aMat<22.5||abs(aMat-31.)<.1||abs(aMat-34.)<.1||abs(aMat-38.5)<1.)&&abs(uFlight.x)+abs(uFlight.y)>.0001){
    mat2 roll=mat2(cos(uFlight.x),-sin(uFlight.x),sin(uFlight.x),cos(uFlight.x));
    mat2 pitch=mat2(cos(uFlight.y),sin(uFlight.y),-sin(uFlight.y),cos(uFlight.y));
@@ -337,7 +344,7 @@ void main(){
    p.xy=bank*p.xy;p.yz=rake*p.yz;n.xy=bank*n.xy;n.yz=rake*n.yz;
   }
   mat2 spin=mat2(cos(uModel.w),sin(uModel.w),-sin(uModel.w),cos(uModel.w));
-  p.xz=spin*p.xz;n.xz=spin*n.xz;p+=uModel.xyz;
+  p.xz=spin*p.xz;n.xz=spin*n.xz;if(!seatedView)p+=uModel.xyz;
  }
  // uAnchor.w is zero for map vertices, negative for moving objects
  // and the car length on transit. Keep offsets small through projection
@@ -345,7 +352,7 @@ void main(){
  vScene=p;vNorm=n;vColor=aColor;vMat=uAnimal!=0.?uAnimal:material;
  vec3 relative=uAnchor.w!=0.?p+uAnchor.xyz:p-uOrigin;
  vShadow=uSunMat*vec4(uAnchor.w!=0.?relative+uOrigin:p,1.);
- gl_Position=uView*vec4(relative,1.);
+ gl_Position=uView*vec4(seatedView?local:relative,1.);
  // Separate layered road paint by a few depth units, independent of grade.
  if(abs(aMat-27.)<.1)gl_Position.z-=gl_Position.w*.00000048;
  // At altitude a centimetre of vertical separation can be smaller than one
@@ -401,7 +408,7 @@ uniform vec4 uDials[2];
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
-`+coachLightShader+`
+`+coachLightShader+ternShader+`
 void main(){
  vec3 vPos=uAnchor.w!=0.?(vScene+uAnchor.xyz)+uEye:vScene;
  #ifdef CUTAWAY
@@ -674,6 +681,7 @@ void main(){
    c+=glow*(.074+.265*vColor+.023*wheel)*(.25+.75*(1.-uLight));
  }
  if(uAnchor.w>0.&&vMat<37.5)c=carriageLight(c,n,ray,dist);
+ if(uAnchor.w< -1.5)c=saloon(c,n,ray,dist);
  float fog=(1.-exp(-dist*uFogDensity*(1.+.56*uDusk)))*.91;
  float haze=(1.-exp(-dist*.004))*(.09+.24*uDusk)*(1.-uWeather.x);
  fog+=haze*(1.-fog);
@@ -1343,7 +1351,7 @@ export function createRenderer(canvas,buildWorld){
     if(!motion){
       const near=distance2<22*22&&p.walk;
       const body=actorGeometry(p,!!near);
-      motion=actorMovement(p,frame.time||0,body,near?world.walkHeightAt:null);
+      motion=actorMovement(p,p.flight?.time??frame.time??0,body,near?world.walkHeightAt:null);
       poses.set(p,motion);
     }
     return motion;
@@ -1363,10 +1371,15 @@ export function createRenderer(canvas,buildWorld){
     let coach=null;
     function illuminate(r){
       if(!markers||r===coach)return;
+      if(pass.seatView&&(coach?.tern||r?.tern)){
+        matrix(u.uView,r?.tern?pass.seatView:pass.view);
+        if(!r?.tern){gl.uniform3f(u.uFlight,0,0,0);gl.uniform1f(u.uBodyPivot,0)}
+      }
       coach=r;
       if(!r){dynamicOrigin();return}
-      gl.uniform4f(u.uAnchor,r.x-eye[0],r.floor-eye[1],r.z-eye[2],r.length);
-      gl.uniform4f(u.uAisle,r.c,r.s,r.width,pass.pixelAngle);
+      gl.uniform4f(u.uAnchor,r.x-eye[0],r.floor-eye[1],r.z-eye[2],r.tern?(pass.seatView?-3:-2):r.length);
+      if(r.tern)gl.uniform4f(u.uAisle,r.c,r.s,r.bank,r.pitch);
+      else gl.uniform4f(u.uAisle,r.c,r.s,r.width,pass.pixelAngle);
     }
     function modelPose(x,y,z,a){
       if(coach)gl.uniform4f(u.uModel,x-coach.x,y-coach.floor,z-coach.z,a);
@@ -1426,10 +1439,22 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
     }
     if(f.flight){
-      const v=f.flight,body=cached('flight:tern',()=>flightMesh(builder()));
+      const v=f.flight,inside=markers&&f.cam.cabin;
+      const body=cached(inside?'flight:open':'flight:tern',()=>flightMesh(builder(),inside));
+      if(inside)illuminate(ternRig(v));
       modelPose(v.x,v.y,v.z,v.a);gl.uniform1f(u.uBodyPivot,2.53);
       gl.uniformMatrix4fv(u['uJoint[0]'],false,flightJoints(v));
       gl.uniform3f(u.uFlight,v.bank,v.pitch,0);drawMesh(shader,body);
+      if(inside){
+        const rig=ternRig(v);
+        illuminate(rig);
+        for(const part of cabinPlan(f.cam)){
+          const shape=cached('flight:'+cabinKey(part),()=>interiorMesh(builder(),part));
+          const [x,y,z]=pass.seatView?[0,0,part.z]:rig.offset(part.z);
+          gl.uniform4f(u.uModel,x,y,z,v.a);drawMesh(shader,shape);
+        }
+        illuminate(null);
+      }
       gl.uniform3f(u.uFlight,0,0,0);gl.uniform1f(u.uBodyPivot,0);
       if(markers&&v.y<17){
         const c=Math.cos(v.a),s=Math.sin(v.a),opacity=.38*(1-v.y/17);
@@ -1521,7 +1546,7 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
     gl.uniform4f(u.uDoor,0,0,0,0);
     for(const p of [...(f.people||[]),...riders]){
-      if(f.cam.helm&&p.carrier?.pilot)continue;
+      if(!markers&&p.flight||f.cam.helm&&p.carrier?.pilot)continue;
       const floor=actorFloor(p,heightAt,world.walkHeightAt);
       if(!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
       const range2=(p.x-eye[0])**2+(p.z-eye[2])**2;
@@ -1529,7 +1554,8 @@ export function createRenderer(canvas,buildWorld){
       const detail=markers&&castDetail(p,range2+(floor+(p.y||0)+.9-eye[1])**2,f.cam);
       if(hiddenResident(pass.roomCover,p,floor))continue;
       const m=cached('p:'+actorKey(p,detail)+(p.cinemaProp||'')+(p.wheelView?'/arms':''),()=>makePerson(p,detail));
-      const motion=seatedMotion(p,deckMotion(p,viewPose(p,f,range2),f));
+      const localSeat=p.flight&&pass.seatView;
+      const motion=localSeat?viewPose(p,f,range2):seatedMotion(p,deckMotion(p,viewPose(p,f,range2),f));
       // Rigid silhouettes in the shadow pass and distant crowds only use
       // the original sixteen matrices. Keep those uploads at 1 KiB.
       const palette=m.skinned?skinPalette(motion.matrices,skinBuffer):motion.body||motion.matrices.subarray(0,256);
@@ -1554,8 +1580,8 @@ export function createRenderer(canvas,buildWorld){
             shade,.63*fade*(1-ease(.04,.20,h+offset-slope)),2);
         }
       }
-      const cabin=markers?coachOf(p):null;
-      if(cabin&&p.pose==='ride'&&p.seatFloor!==undefined&&range2<256){
+      const cabin=markers?(p.flight?ternRig(p.flight):coachOf(p)):null;
+      if(cabin&&!cabin.tern&&p.pose==='ride'&&p.seatFloor!==undefined&&range2<256){
         const co=Math.cos(p.a||0),si=Math.sin(p.a||0),rig=actorGeometry(p,false);
         const fade=1.-ease(9,16,Math.sqrt(range2)),seat=ease(.67,1,p.sitProgress??1);
         effect(p.x-.036*si,cabin.floor+.407,p.z+.036*co,
@@ -1569,7 +1595,10 @@ export function createRenderer(canvas,buildWorld){
         }
       }
       illuminate(cabin);
-      modelPose(p.x,floor+py,p.z,p.a||0);
+      if(localSeat){
+        gl.uniform3f(u.uFlight,p.flight.bank,p.flight.pitch,0);gl.uniform1f(u.uBodyPivot,2.53);
+        gl.uniform4f(u.uModel,...p.seatPoint,p.a);
+      }else modelPose(p.x,floor+py,p.z,p.a||0);
       drawMesh(shader,m);
     }
     if(!markers){gl.uniform4f(u.uAnchor,0,0,0,0);return}
@@ -1742,8 +1771,9 @@ export function createRenderer(canvas,buildWorld){
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadowSize,shadowSize);gl.uniform1f(u.uShadows,shadows?1:0);
     const room=enclosedShop(world,cam,planes,foliage,aspect);
     const roomCover=f.rooms?.length&&roomWalls(cam,null,aspect,f.rooms);
+    const seatView=cam.local&&f.flight?multiply(lens,lookAt(cam.local.eye,cam.local.aim)):null;
     drawObjects(street,planes,f,eye,true,background,
-      {view:relative,roomCover,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY,room});
+      {view:relative,seatView,roomCover,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY,room});
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
       const sea=world.waterHeightAt?.(a.x,a.z)??-.62;
