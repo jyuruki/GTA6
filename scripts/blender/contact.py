@@ -14,7 +14,7 @@ def directions(n):
 def bake(model):
     if model.key.endswith(('Lo','Md')):
         return
-    base=[o for o in model.objects if o['joint'] not in (37,38) and o['variants']=='all']
+    base=[o for o in model.objects if o['joint'] not in (37,38,47,48,49) and o['variants']=='all']
     rays=list(directions(28))
     trees={}
     def tree(key):
@@ -28,7 +28,7 @@ def bake(model):
             trees[key]=BVHTree.FromPolygons(coords,faces)
         return trees[key]
     for obj in model.objects:
-        if obj['joint'] in (37,38):
+        if obj['joint'] in (37,38,47,48,49):
             continue
         mesh=obj.data
         ao=mesh.attributes.new('Ambient visibility',type='FLOAT',domain='POINT')

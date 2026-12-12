@@ -1,5 +1,6 @@
 // All shot positions, including the remote end of a phone call, are locations
 // in the running world. The director only edits the frame passed to the renderer.
+import {eyeContact} from './facial-motion.js';
 import {stridePhase} from './locomotion.js';
 import {actorMovement,articulatePoint} from './actor-model.js';
 import {isExposureSet} from './exposure-scenery.js';
@@ -151,6 +152,7 @@ export function createCampaignCinema(world,clip){
       const cameraYaw=facing(a,local(set,0,3.3));
       a.a+=Math.atan2(Math.sin(cameraYaw-a.a),Math.cos(cameraYaw-a.a))*.21;
       a.pose=phone&&(caller||a===speaker)?'phone':a===speaker?'talk':'watch';
+      if(to&&a.pose!=='phone')a.eyeContact=eyeContact(a,to,set.floor);
       a.cinemaProp=a===holder?prop:null;
     }
     frame.people=frame.people.filter(p=>!leads.includes(p.lead)&&

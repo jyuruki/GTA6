@@ -5,7 +5,7 @@ from studio import xyz
 from fabric import attach
 from hands import wrist_bones
 
-ORDER=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,37,38,39,40,41,42,43,44,45,46]
+ORDER=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,38,37,39,40,41,42,43,44,45,46,47,48,49]
 SPACE=Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
 
 
@@ -17,9 +17,12 @@ def skeleton(model,frames,narrow=None,fit=None,*,continuous=None):
         33:('Spine',0,(0,.96,0),(0,1.518,-.012)),
         32:('Head',33,(0,1.518,-.012),(0,1.751,-.012)),
         37:('Blink',32,(0,1.661,-.135),(0,1.68,-.140)),
-        38:('Mouth',32,(0,1.609,-.042),(0,1.57,-.121))}
+        38:('Mouth',32,(0,1.609,-.042),(0,1.57,-.121)),
+        49:('Brows',32,(0,1.659,-.121),(0,1.677,-.121))}
+    x,y,z=model.meta['iris']
     for j,side in enumerate(['.L','.R']):
         s=j*2-1
+        bones[47+j]=('Eye'+side,32,(s*x,y,z),(s*x,y,z-.016))
         hip,knee,ankle=(s*.105,.88,0),(s*.116,.49,-.020),(s*.123,.122,.015)
         shoulder=(s*(.204*.96 if narrow else .227*1.08)*.86,1.414,.003)
         elbow,wrist=(s*(.246 if narrow else .271),1.158,.013),(s*(.235 if narrow else .26),.916,-.032)

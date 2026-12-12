@@ -48,14 +48,18 @@ test('a tile changing detail never goes missing while other tiles are queued',()
 
 test('blink and speech follow the head without disturbing the rest of the skeleton',()=>{
   const p={pose:'talk',color:'#b05f45'},mesh=actorGeometry(p);
-  const localGap=(bone,t)=>{
-    const m=actorMovement(p,t,mesh),v=mesh.vertices.find(v=>v[3]===bone);
+  const localGap=(bone,t,pinned=false)=>{
+    // The upper lip now follows the head. Measure the free edge of the
+    // lower lip and the attached edge separately at the midline.
+    const m=actorMovement(p,t,mesh),v=mesh.vertices.find(v=>v[3]===bone&&
+      (bone!==38||(!v[0]&&!!v[4]===pinned)));
     const a=articulatePoint(v,m),b=articulatePoint([...v.slice(0,3),32],m);
     return Math.hypot(...a.map((x,i)=>x-b[i]));
   };
   assert.ok(localGap(37,.10)<1e-5);
   assert.ok(localGap(37,.36)>.02);
   assert.ok(localGap(38,.10)>.004);
+  assert.ok(localGap(38,.10,true)<.0001);
   const a=actorMovement(p,1,mesh).matrices.slice();
   p.x=19.99;p.z=36.01;
   assert.deepEqual(actorMovement(p,1,mesh).matrices,a);

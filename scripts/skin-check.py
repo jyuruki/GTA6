@@ -12,7 +12,7 @@ import threading
 from playwright.sync_api import sync_playwright
 
 CHECK = """async () => {
-  const {actorGeometry,actorMovement,articulatePoint}=await import('/actor-model.js');
+  const {actorGeometry,actorMovement,articulatePoint,actorMaterial}=await import('/actor-model.js');
   const {packMesh}=await import('/mesh-buffer.js');
   const {skinShader,skinPalette,order,jointFloats}=await import('/actor-skin.js');
   const {companyCast}=await import('/company-cast.js');
@@ -38,7 +38,13 @@ CHECK = """async () => {
     void main(){
       vec3 p=aPos,n=aNorm;
       float material=aMat;
-      ${skinShader}
+      if(aMat< -32.5){
+        ${skinShader}
+      }else{
+        mat4 joint=uJoint[int(-aMat-.5)];
+        p=(joint*vec4(p,1.)).xyz;
+        n=mat3(joint)*n;
+      }
       position=p;surface=n;gl_Position=vec4(p,1.);
     }`);
   compile(gl.FRAGMENT_SHADER,`#version 300 es
@@ -81,11 +87,11 @@ CHECK = """async () => {
         if(!person.rim?.road)throw Error('Missing steering pose');
       }
       const mesh=actorGeometry(person,detail),state=actorMovement(person,1.87,mesh);
-      const verts=mesh.vertices.filter(v=>v[4]<-32);
+      const verts=mesh.vertices.filter(v=>v[4]<-32||v[3]===37||v[3]===38||v[3]>=47);
       if(!verts.length)throw Error('No blended vertices on '+mesh.key);
       const raw=[];
       for(const [i,v] of verts.entries()){
-        raw.push(v[0],v[1],v[2],+(i%3===0),+(i%3===1),+(i%3===2),1,1,1,v[4]);
+        raw.push(v[0],v[1],v[2],+(i%3===0),+(i%3===1),+(i%3===2),1,1,1,v[4]??actorMaterial(v[3]));
       }
       gl.bufferData(gl.ARRAY_BUFFER,packMesh(raw),gl.STREAM_DRAW);
       gl.uniformMatrix4fv(joints,false,skinPalette(state.matrices,palette));

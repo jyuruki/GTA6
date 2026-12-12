@@ -1,4 +1,4 @@
-"""Read the *saved* armatures and check the rendered clothes against the game."""
+"""Read the *saved* armatures and check the facial controls and clothes against the game."""
 import json
 from pathlib import Path
 import subprocess
@@ -36,18 +36,20 @@ def verify():
             if ob.hide_render or ob.type != 'MESH':
                 continue
             layer = ob.data.attributes.get(INFLUENCE)
-            if not layer:
+            face = ob['joint'] in (37, 38, 47, 48, 49)
+            if not layer and not face:
                 continue
-            assert ob.modifiers['Game skeleton'].use_deform_preserve_volume, ob.name
+            if layer:
+                assert ob.modifiers['Game skeleton'].use_deform_preserve_volume, ob.name
             pairs = []
             for v in ob.data.vertices:
-                w = layer.data[v.index].value
-                if not w:
+                w = layer.data[v.index].value if layer else 0
+                if not w and not face:
                     continue
                 child = next_joint(ob['joint']) if w > 0 else ob['joint']
                 _, i, distance = trees[child].find(v.co)
                 assert distance < .00015, (name, ob.name, v.index, distance)
-                assert len(v.groups) == 2 and sum(g.weight for g in v.groups) == 1
+                assert len(v.groups) == (2 if w else 1) and sum(g.weight for g in v.groups) == 1
                 pairs.append((v.index, i))
                 found.add(i)
             tests.append((ob, pairs, reference['motion']))

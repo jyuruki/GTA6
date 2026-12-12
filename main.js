@@ -1626,13 +1626,17 @@ function drawFrame(now){
    }
    stageCorner(frame,game,world,sc,innerWidth/innerHeight);
    if(sc){
-     const lips=audio.voiceLevel;
+     const voice=audio.voiceShape;
      frame.people=frame.people.map(p=>{
        const speaking=sc.neighbor?p.speaking:p.cinemaName===sc.speaker||p.lead===sc.speaker;
        if(!p.lead&&!speaking)return p;
        const actor={...p};
        if(p.lead)actor.outfit=game.outfit(p.lead);
-       if(speaking&&lips!==null)actor.lips=lips;
+       if(speaking&&voice){
+         actor.lips=voice.open;
+         actor.lipRound=voice.round;
+         actor.emphasis=voice.stress;
+       }
        return actor;
      });
    }

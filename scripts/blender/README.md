@@ -3,9 +3,9 @@
 Open [the cast file](../../art/Bayline-cast.blend) in Blender 4.3 or later. The two
 original models are named Mara and Ellis. The save format still uses the game's
 original slot IDs. The Outliner holds a rig for each model. The knees,
-elbows, hips, shoulders, wrists, knuckles, fingertips and thumbs have
-weighted vertex groups. The shoes and facial details each follow a single
-joint. Frame 1 is an idle pose. Scrub frames 12–44
+elbows, hips, shoulders, wrists, knuckles, fingertips, thumbs and mouth
+have weighted vertex groups. Each iris pivots independently. The lids and
+brows move relative to the head. Frame 1 is an idle pose. Scrub frames 12–44
 for one cycle of the game's walking motion. Each model's alternate tee, open or
 flexed fingers and distance mesh have their own objects or collections.
 
@@ -46,7 +46,7 @@ with the forearm across the wrist. One hinge curls the four fingers, another
 rolls their tips, and the thumb turns separately. The fitted hand model
 keeps its length even when the arm is fitted to a prop. The middle distance
 replaces the fingers with a simpler palm. The far versions keep the hand
-on the forearm. The WebGL vertex program uses 24 matrices for a close-up
+on the forearm. The WebGL vertex program uses 27 matrices for a close-up
 and uploads the first 16 for rigid silhouettes and distant crowds.
 
 Blender's armature modifier uses **Preserve Volume**. The same two-bone
@@ -56,18 +56,24 @@ material field, and uses the last row of each affine matrix for a relative
 rotation. The regular transformation matrices stay available for walking,
 hand contact, and vehicle seats. Far meshes still use rigid joints.
 
-The following checks run from the project root. The first reopens the three
-saved files, evaluates their real armature modifiers and compares the two
-halves of every bend to the posed game vertices. Its tolerance of 0.15 mm
+The facial controls use the same armature. [groom.py](groom.py) fits the
+hairline and [beard.py](beard.py) cuts the stubble boundary directly into
+the face. [speech.py](speech.py) weights the inside of the mouth from the
+head to the jaw. [portrait.py](portrait.py) builds the lids, eyes and
+brows. The eye pivots are also stored in the browser models.
+
+The following checks run from the project root. The first reopens the four
+saved files, evaluates their armature modifiers and compares both halves
+of each bend and every facial control to the posed game vertices. Its tolerance of 0.15 mm
 includes rounding of exported coordinates. The last uses Playwright and
 Chromium with WebGL 2 transform feedback to inspect the WebGL 1 calculation.
 
 ```sh
-for model in cast residents company
+for model in cast residents company drivers
 do
     blender -b "art/Bayline-$model.blend" -t 4 --python-exit-code 1 -P scripts/blender/verify_motion.py || exit 1
 done
-node --test tests/skin-weights.mjs tests/hand-motion.mjs
+node --test tests/skin-weights.mjs tests/hand-motion.mjs tests/facial-motion.mjs tests/voice-motion.mjs
 python scripts/skin-check.py
 python scripts/skin-check.py --swiftshader
 ```

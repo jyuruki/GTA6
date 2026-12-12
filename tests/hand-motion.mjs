@@ -16,7 +16,7 @@ test('the two wrist loops and eight finger joints are welded and visible from th
   for(const actor of people){
     const mesh=actorGeometry(actor),edges=new Map(),parts=new Map();
     for(const {bone,ids} of mesh.faces){
-      if(bone>=39)assert(visibleFromSeat(bone));
+      if(bone>=39&&bone<=46)assert(visibleFromSeat(bone));
       for(let i=0;i<ids.length;i++){
         const a=ids[i],b=ids[(i+1)%ids.length];
         const key=a<b?a+','+b:b+','+a;
@@ -40,8 +40,8 @@ test('the two wrist loops and eight finger joints are welded and visible from th
     assert(far.vertices.every(v=>v[3]<39));
     assert.deepEqual(mesh.pivots,far.pivots);
   }
-  // The vertex stage has 2 additional mat4s and 11 other uniforms.
-  assert(jointFloats/4+2*4+11<=128);
+  // The vertex stage has 2 additional mat4s and 12 other uniforms.
+  assert(jointFloats/4+2*4+12<=128);
 });
 
 // Project all triangles under the hand onto the plane of the thigh.

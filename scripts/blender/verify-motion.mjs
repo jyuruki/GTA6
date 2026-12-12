@@ -17,8 +17,9 @@ const actors=kind==='cast'?[
 ]:kind==='drivers'?samples.map(v=>({...v,look:{face:v.name}})):samples;
 const checks={};
 for(const {person,look,frames} of actors){
-  const mesh=actorGeometry(person,true),points=mesh.vertices.filter(v=>v[4]<-32);
-  const rest=points.map(v=>[...v.slice(0,3),skinChild(v[4])]);
+  const mesh=actorGeometry(person,true);
+  const points=mesh.vertices.filter(v=>v[4]<-32||v[3]===37||v[3]===38||v[3]>=47);
+  const rest=points.map(v=>[...v.slice(0,3),v[4]<-32?skinChild(v[4]):v[3]]);
   const motion=frames.map(matrices=>points.map(v=>articulatePoint(v,{matrices})));
   checks[look.face]={rest,motion};
 }

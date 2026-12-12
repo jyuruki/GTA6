@@ -97,7 +97,7 @@ const builds=[
   [.110,1.060,.02],[.038,.93,-.08],[-.028,1.103,.29],[.069,.962,-.015]
 ];
 export function fitResident(v,bone,base,[height,width,waist]){
-  const head=bone===32||bone===37||bone===38;
+  const head=bone===32||bone===37||bone===38||bone>=47;
   const y=v[1]-base;
   if(head){v[1]+=height;return}
   const lower=bone===10||bone===11||bone===14||bone===15||bone===34||bone===35;

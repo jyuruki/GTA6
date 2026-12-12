@@ -1,11 +1,11 @@
-// The first 24 negative material IDs are rigid joints. Limb blends carry
+// The first 27 negative material IDs are rigid joints. Limb blends carry
 // two four-bit indices followed by a seven-bit weight. The unused last
 // row of that table holds the eight wrist and finger pairs, in order.
-export const order=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,37,38,39,40,41,42,43,44,45,46];
-export const parents=[null,0,33,0,0,10,11,14,15,33,33,12,13,33,32,32,16,17,39,40,41,42,39,40];
+export const order=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,38,37,39,40,41,42,43,44,45,46,47,48,49];
+export const parents=[null,0,33,0,0,10,11,14,15,33,33,12,13,33,32,32,16,17,39,40,41,42,39,40,32,32,32];
 export const jointFloats=16*order.length;
 export const jointIndex=Object.fromEntries(order.map((bone,i)=>[bone,i]));
-const flexible=[10,11,12,13,14,15,16,17,39,40,41,42,43,44,45,46];
+const flexible=[10,11,12,13,14,15,16,17,38,39,40,41,42,43,44,45,46];
 export function skinChild(tag){
   const pair=(-16-tag)>>7;
   return order[pair>=240?pair-224:pair>>4];

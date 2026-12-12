@@ -1,4 +1,4 @@
-import {residentStyle} from './resident-style.js';
+import {eyeContact,eyeHeight} from './facial-motion.js';
 
 export function neighborScene(root,onChoice){
   const group=root.querySelector('#neighborChoices');
@@ -97,7 +97,6 @@ export function neighborJournal(game,{page,button,finishPage,back,close,guide}){
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const yaw=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
-const eyeOffset=p=>p.lead?p.lead==='Lucia'?1.61:1.72:1.63+residentStyle(p).build[0];
 
 // Build a pair of reverse angles at the actual point of contact. Both
 // angles stay on the same side of the line of sight. Try the opposite
@@ -114,10 +113,13 @@ export function stageNeighbor(frame,sc,s,world,clock,clip,aspect){
       other.x=hero.x+.74*Math.sin(a);other.z=hero.z-.74*Math.cos(a);
     }
     hero.a=yaw(hero,other);other.a=yaw(other,hero);other.speaking=!sc.lead;
+    const floor=p=>world.heightAt?.(p.x,p.z)||0;
+    hero.eyeContact=eyeContact(hero,other,floor);
+    other.eyeContact=eyeContact(other,hero,floor);
   }
   const actor=!other||sc.lead?hero:other;
   const ground=world.heightAt?.(actor.x,actor.z)||0;
-  const focus=ground+eyeOffset(actor);
+  const focus=ground+eyeHeight(actor);
   const narrow=aspect<.84,short=aspect>1.68;
   const distance=(narrow?1.76:1.64)-(frame.reducedMotion?0:.064*Math.min(1,clock/6));
   const side=actor===hero?1:-1;

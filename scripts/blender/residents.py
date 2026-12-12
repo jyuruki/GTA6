@@ -50,11 +50,12 @@ def styled(models,preset,i,folder):
     face,body=look['face'],look['body']
     palette=dict(base,**look['colors'])
     model=Model(face+' • '+preset['person']['role'],((3.5-i)*.82,0,0),palette,folder)
+    model.meta=models[face].meta
     # Match resident-style.js before attaching the bind pose and motion.
     def fit(point,bone):
         x,y,z=point
         height,width,waist=look['build']
-        if bone in (32,37,38):
+        if bone in (32,37,38,47,48,49):
             return x,y+height,z
         bulk=waist*max(0,1-abs(y-1.105)*3.6) if bone in (33,0) else 0
         legs=1+.54*(width-1)

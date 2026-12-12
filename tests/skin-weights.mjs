@@ -10,7 +10,7 @@ import cast from '../studio-actors.js';
 import residents from '../studio-residents.js';
 
 const limbs=[10,11,12,13,14,15,16,17];
-const flexible=[...limbs,39,40,41,42,43,44,45,46];
+const flexible=[...limbs,38,39,40,41,42,43,44,45,46];
 const guests=['Yvette','Gil','Lin','Andre','Sora','Emil','Paloma','Victor'];
 
 test('every two-bone blend fits the original signed 20-byte vertex format without aliasing',()=>{
@@ -155,6 +155,7 @@ test('signed Blender influence layers exist only on fitted meshes and cover all 
         }
       }
     }
-    assert.deepEqual(pairs,new Set(key.endsWith('Md')?limbs:flexible));
+    const expected=key.endsWith('Md')?limbs:key==='Slim'||key==='Classic'?flexible.filter(n=>n!==38):flexible;
+    assert.deepEqual(pairs,new Set(expected));
   }
 });

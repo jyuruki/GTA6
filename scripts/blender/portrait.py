@@ -1,13 +1,13 @@
 """Portraits for Bayline. Dimensions are in metres, local to the chin."""
 from math import cos, sin, exp, pi
-from studio import section, blend, TAU
+from studio import TAU
 
 
 def portrait(model,narrow,low,traits=None):
     traits_map=traits or {}
     p=model.part('Profile • ears and facial planes',32)
     lid=model.part('Lids',37)
-    lips=model.part('Lip movement',38)
+    brow=p if low else model.part('Brow acting',49)
     y0,z0=1.518,-.024
     sx=traits_map.get('width',.935 if narrow else 1.025)
     sy=traits_map.get('height',.975 if narrow else 1.015)
@@ -54,6 +54,7 @@ def portrait(model,narrow,low,traits=None):
         return w/prev*(1+(jaw-1)*(1-f*f*(3-2*f)))*(1+.55*traits_map.get('cheek',0)*exp(-((y-.104)/.031)**2))
     rows=[(y,width(y,w),front-traits_map.get('chin',0)*exp(-((y-.018)/.024)**2),back,side)
           for y,w,front,back,side in rows]
+    scalp=rows
     if low:
         rows=[rows[i] for i in (1,6,10,12,16,19,22,24)]
     edge=[0,.058,.108,.158,.208,.27,.35,.44,.54,.635,.72,.805,.875,.935,.98,1.]
@@ -102,7 +103,13 @@ def portrait(model,narrow,low,traits=None):
         back_arc=[head(w*cos(pi*i/steps),y,side+(back-side)*sin(pi*i/steps)) for i in range(1,steps)]
         return front_arc+back_arc+[head(-w*f,y,skin_depth(-w*f,row)) for f in reversed(edge[1:])]
 
-    p.loft([ring(row) for row in rows],'skin')
+    rings=[ring(row) for row in rows]
+    beard=traits_map.get('beard',not narrow)
+    if beard:
+        from beard import cut_beard
+        cut_beard(p,rows,rings,edge,low)
+    else:
+        p.loft(rings,'skin')
     def patch(points,color,obj=p):
         # The raised centre gives lips, lids and eyes a convex silhouette.
         def at(v):
@@ -118,15 +125,27 @@ def portrait(model,narrow,low,traits=None):
         for a,b in zip(vertices,vertices[1:]+vertices[:1]):
             obj.face([center,a,b],color,(0,0,-1))
 
+    eyeline=.121 if narrow else .119
+    if not low:
+        # Fit the centre of rotation to each cornea. The local tangent
+        # varies with the spacing of the eyes and width of the face.
+        x=.0345+traits_map.get('eyes',0)
+        y=eyeline+.0005*traits_map.get('tilt',0)
+        dx=(surface(x+.001,y)-surface(x-.001,y))/(.002*sx)
+        dy=(surface(x,y+.001)-surface(x,y-.001))/(.002*sy)
+        radius=.0155/(1+dx**2+dy**2)**.5
+        pole=head(x-dx*radius/sx,y-dy*radius/sy,surface(x,y)-.007+radius)
+        if not hasattr(model,'meta'):
+            model.meta={}
+        model.meta['iris']=[round(t,6) for t in pole]
     for s in [-1,1]:
         def eye(points,color,obj=p):
             if traits and color!='nostril':
                 points=[(x+traits_map['eyes'],y+traits_map['tilt']*(x-.034),d) for x,y,d in points]
             patch([(s*x,y,d) for x,y,d in points],color,obj)
-        def disc(x,y,w,h,lift,color):
+        def disc(x,y,w,h,lift,color,obj=p):
             steps=12 if w>.003 else 7
-            eye([(x+w*sin(i*TAU/steps),y+h*cos(i*TAU/steps),lift) for i in range(steps)],color)
-        eyeline=.121 if narrow else .119
+            eye([(x+w*sin(i*TAU/steps),y+h*cos(i*TAU/steps),lift) for i in range(steps)],color,obj)
         eye_shape=[(.016,eyeline,.003),(.024,eyeline+.005,.003),(.036,eyeline+.007,.004),
                    (.046,eyeline+.005,.003),(.054,eyeline+.002,.002),(.044,eyeline-.004,.003),
                    (.033,eyeline-.005,.005),(.023,eyeline-.003,.003)]
@@ -134,10 +153,12 @@ def portrait(model,narrow,low,traits=None):
             eye([(.018,eyeline,.004),(.038,eyeline+.005,.007),(.055,eyeline+.002,.004),(.032,eyeline-.005,.007)],'lash')
         else:
             eye(eye_shape,'sclera')
-            disc(.0345,eyeline+.0003,.00675,.006,.0058,'lash')
-            disc(.0345,eyeline,.00565,.005,.0066,'iris')
-            disc(.0345,eyeline+.0004,.0034,.0037,.0075,'pupil')
-            disc(.0345+s*.002,eyeline+.002,.00125,.0013,.0085,'glint')
+            iris=model.part('Iris and pupil '+('.L' if s<0 else '.R'),47+int(s>0))
+            disc(.0345,eyeline+.0003,.00655,.0058,.0063,'lash',iris)
+            disc(.0345,eyeline,.00565,.005,.0071,'iris',iris)
+            disc(.0345,eyeline+.0004,.0033,.0036,.008,'pupil',iris)
+            disc(.0345+s*.002,eyeline+.002,.00118,.0012,.0089,'glint',iris)
+            iris.build()
             eye([(.016,eyeline,.005),(.024,eyeline+.006,.005),(.036,eyeline+.008,.006),
                  (.046,eyeline+.006,.005),(.057,eyeline+.003,.004),(.049,eyeline+.003,.005),
                  (.036,eyeline+.005,.006),(.025,eyeline+.004,.005)],'lash')
@@ -145,9 +166,25 @@ def portrait(model,narrow,low,traits=None):
                  (.044,eyeline-.005,.004),(.032,eyeline-.007,.005)],'blush')
             eye([(.019,eyeline+.007,.002),(.033,eyeline+.012,.003),(.045,eyeline+.010,.003),(.055,eyeline+.006,.002),
                  (.044,eyeline+.008,.003),(.032,eyeline+.010,.003)],'shade')
-            eye([(x,eyeline+(y-eyeline)*1.65,.012) for x,y,d in eye_shape],'skin',lid)
-            eye([(.018,eyeline,.0124),(.032,eyeline-.002,.013),(.048,eyeline-.001,.0124),
-                 (.055,eyeline+.002,.0124),(.048,eyeline-.002,.013),(.032,eyeline-.0035,.013)],'lash',lid)
+            # A lid wraps around the curved cornea and returns to the skin.
+            # Draw one continuous row of lashes across its lower edge.
+            last=None
+            for x in (.010,.016,.024,.031,.039,.046,.054,.061):
+                u=(x-.035)/.025
+                w=max(0,1-u**4)
+                h=eyeline+u*(.001+.002*u)
+                xx=s*(x+traits_map.get('eyes',0))
+                h+=traits_map.get('tilt',0)*(x-.034)
+                def cover(d,lift):
+                    y=h+d*(.64+.36*w)
+                    return head(xx,y,surface(xx,y)+.0006-w*lift)
+                edge_points=[cover(d,v) for d,v in [(.016,0),(.009,.0106),
+                            (-.00135,.0121),(-.00135-.0015*w,.0121),(-.007,.0098),(-.015,0)]]
+                if last:
+                    for k in range(len(edge_points)-1):
+                        lid.face([last[k],last[k+1],edge_points[k+1],edge_points[k]],
+                                 'lash' if k==2 else 'skin',(0,0,-1))
+                last=edge_points
             eye([(.006,.079,.002),(.012,.081,.003),(.017,.080,.002),(.013,.077,.002)],'nostril')
             if traits and traits.get('fold'):
                 eye([(.021,.109,.0015),(.040,.104,.0018),(.055,.107,.0016),(.040,.105,.002)],'shade')
@@ -173,108 +210,26 @@ def portrait(model,narrow,low,traits=None):
                 loop=[head(s*(.095+.008*sin(i*pi/8)),.070+.015*cos(i*pi/8),.001+.008*sin(i*pi/8)) for i in range(17)]
                 p.pipe(loop,.0019,'gold',5,False)
         top=traits_map.get('brow',.147 if narrow else .141)
-        eye([(.015,.137,.004),(.024,top-.003,.004),(.041,top+.001,.004),(.048,top+.001,.004),(.057,top-.002,.004),
-             (.067,.134,.003),(.054,top-.005,.004),(.042,top-.004,.004),(.022,.134,.004)],'brow')
+        eye([(.014,.137,.004),(.023,top-.004,.004),(.033,top,.0042),(.042,top+.001,.004),
+             (.048,top+.0004,.004),(.056,top-.002,.004),(.063,.136,.004),(.068,.133,.003),
+             (.058,top-.005,.004),(.048,top-.005,.004),(.041,top-.005,.004),(.033,top-.006,.0042),
+             (.022,.134,.004),(.016,.134,.004)],'brow',brow)
 
     if not low:
-        patch([(-.028,.050,.0015),(-.014,.055,.0035),(-.006,.058,.004),(0,.056,.003),(.006,.058,.004),(.015,.054,.003),
-               (.028,.050,.0015),(.012,.049,.004),(0,.048,.005),(-.011,.049,.004)],'lip')
-        patch([(-.028,.050,.002),(0,.050,.0055),(.028,.050,.002),(.013,.047,.004),(0,.046,.005),(-.012,.047,.004)],'nostril')
-        patch([(-.026,.049,.002),(0,.047,.006),(.026,.049,.002),(.016,.043,.004),(0,.041,.004),(-.016,.043,.004)],'rose',lips)
-        patch([(-.009,.044,.006),(0,.045,.007),(.009,.044,.006),(0,.043,.006)],'blush',lips)
+        from speech import mouth
+        mouth(model,p,head,surface,traits_map)
     else:
         patch([(-.027,.051,.002),(0,.054,.004),(.027,.051,.002),(0,.045,.004)],'lip')
-    if traits_map.get('beard',not narrow):
-        # Connected sideburns and short tapered beard, with a clean cheek line.
-        for s in [-1,1]:
-            # Trace a curved line across existing topology and follow every
-            # intermediate loop, so the beard stays above the moving jaw.
-            for j in range(19):
-                if j+1>=len(rows) or rows[j+1][0]>.125:
-                    break
-                def boundary(y):
-                    if y<.028:
-                        return 0
-                    lip=.48+.025*cos(y*91)
-                    return min(.976,lip+.48*min(1,(max(0,y-.050)/.054)**1.12))
-                def rail(row,t):
-                    y,w=row[:2]
-                    f=boundary(y)+(1-boundary(y))*t
-                    return head(s*w*f,y,skin_depth(w*f,row)-.0028)
-                steps=5 if low else 13
-                for k in range(steps):
-                    r0,r1=rows[j:j+2]
-                    lo,hi=k/steps,(k+1)/steps
-                    dye='beard' if r1[0]<=.026 or low or k else 'stubble'
-                    p.face([rail(r0,lo),rail(r1,lo),rail(r1,hi),rail(r0,hi)],dye,(s*.45,0,-1))
-            if not low:
-                patch([(s*.001,.064,.002),(s*.012,.068,.003),(s*.024,.064,.003),(s*.037,.055,.004),
-                       (s*.035,.048,.003),(s*.025,.055,.003),(s*.014,.059,.002),(s*.004,.059,.002)],'beard')
+    if beard and not low:
+        for s in (-1,1):
+            patch([(s*.0009,.064,.002),(s*.009,.068,.003),(s*.016,.0685,.003),
+                   (s*.024,.065,.003),(s*.032,.059,.003),(s*.037,.053,.003),
+                   (s*.036,.046,.003),(s*.031,.052,.003),(s*.022,.057,.003),
+                   (s*.014,.059,.002),(s*.005,.059,.002)],'beard')
     p.build()
     lid.build()
-    lips.build()
+    if not low:
+        brow.build()
     if traits is None:
-        hairstyle(model,narrow,low,head)
-
-
-def hairstyle(model,narrow,low,head):
-    p=model.part('Hair • braided crown' if narrow else 'Hair • sculpted coils',32)
-    n=12 if low else 28
-    # Sweep the hairline around the temple towards the nape.
-    rings=[]
-    for k,(y,w,d,back) in enumerate([(0,.094,.107,.121),(.190,.096,.104,.12),(.217,.088,.091,.106),(.238,.070,.066,.084),(.250,.035,.026,.047)]):
-        row=[]
-        for i in range(n):
-            a=i*TAU/n
-            c,s=cos(a),sin(a)
-            h=y
-            if not k:
-                h=.124+.052*c+.016*max(0,c)**2
-                h-=.025*exp(-((c-.24)/.105)**2)
-                h+=.006*sin(a*3) if narrow else -.007*abs(s)
-            if k==1:
-                h+=.010*c
-            x=w*s
-            z=-c*(d if c>0 else back)
-            if c>0:
-                z-=.010*abs(s)**2*c
-            if not narrow:
-                h-=.007
-            row.append(head(x,h,z+.003))
-        rings.append(row)
-    p.loft(rings,'hair')
-    if narrow:
-        # Asymmetrical rolled twist with a soft outline and a tucked-in end.
-        center=head(.025,.244,.084)
-        p.oval(center,(.081,.073,.079),'hair',10 if low else 16,6 if low else 9)
-        if not low:
-            for i in range(11):
-                a=TAU*i/11
-                strand=[]
-                for k in range(8):
-                    b=k*pi/7
-                    t=a+.72*b
-                    strand.append(head(.025+.080*sin(t)*sin(b),.244+.072*cos(b),.084+.074*cos(t)*sin(b)))
-                p.pipe(strand,[.004,.009,.012,.013,.012,.011,.007,.003],['lock','hair','shine'][i%3],6)
-            for i in range(25):
-                a=(i+.25)*TAU/25
-                c,s=cos(a),sin(a)
-                z=-c*(.108 if c>0 else .122)
-                y=.13+.06*c+.010*max(0,c)**2
-                path=[(.091*s,y+.001,z*.962),(.095*sin(a+.03),.180+.018*c,z*.984),(.090*sin(a+.10),.207+.009*c,z*.892+.002*s),(.076*sin(a+.21),.230,z*.707+.009+.009*s),(.054*sin(a+.31)+.009,.240,z*.46+.029),(.021,.254,.066)]
-                p.pipe([head(*v) for v in path],[.0006,.003,.006,.006,.007,.002],'lock' if i%3 else 'shine',6)
-            for s in [-1,1]:
-                path=[(.057,.194,-.082),(.075,.184,-.070),(.079,.161,-.061),
-                      (.075,.130,-.055),(.082,.099,-.047),(.080,.075,-.043),(.074,.057,-.048)]
-                p.pipe([head(s*x,y+(s+1)*.004,z) for x,y,z in path],[.003,.009,.007,.006,.004,.003,.0008],'lock',7)
-                p.pipe([head(s*x,y,z) for x,y,z in [(.078,.162,.026),(.091,.127,.028),(.081,.081,.037),(.063,.058,.022)]],
-                       [.006,.007,.004,.0007],'hair',6)
-    elif not low:
-        # Staggered curls. Reduce rings towards the crown.
-        for row,(count,w,d,y,r) in enumerate([(24,.084,.093,.194,.0135),(20,.076,.084,.210,.015),(16,.063,.064,.224,.016),(13,.048,.049,.235,.015),(8,.028,.028,.242,.014),(3,.008,.009,.247,.011)]):
-            for i in range(count):
-                t=(i+row*.44)*TAU/count
-                offset=.005*sin(13*i+row*5)
-                p.oval(head(w*sin(t),y+offset,-d*cos(t)),(r+.001,r+.001,r+.002),
-                       ['hair','lock','hair','shine','lock'][(i+2*row)%5],6,4,.37*cos(i*12))
-    p.build()
+        from groom import groom
+        groom(model,narrow,low,head,scalp,skin_depth)

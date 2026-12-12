@@ -1,3 +1,4 @@
+import {animateFace} from './facial-motion.js';
 import {handFrames,animateHands} from './hand-motion.js';
 import {order,parents,jointIndex,skinPoint,skinChild} from './actor-skin.js';
 import {fitStride,stridePose} from './locomotion.js';
@@ -336,8 +337,9 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   joint(m,0,null,j[0],rootPitch,twist+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
     shift+.016*settle+.063*step,-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight+rise+.003*relaxed*breath+impact,0);
   joint(m,33,0,j[33],-tip+.008*breath-.041*accent+seatLean*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
-  const gaze=(pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
-  joint(m,32,33,j[32],.62*lean+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
+  const focus=p.eyeContact;
+  const gaze=focus ? .7*focus.yaw+.052*glance : (pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
+  joint(m,32,33,j[32],(focus?.pitch||0)*.78+.62*lean+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
     .25*seatTurn+(steps?-.69*(twist+counter):0)+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall+.012*settle);
   for(let side=0;side<2;side++){
     const sign=side===0?-1:1,cycle=phase+side*Math.PI;
@@ -538,15 +540,8 @@ function segmentMatrix(m,bone,a,b,targetA,targetB){
 function finishImpactPose(p,mesh,state,time){
   const r=p.duel?.rig;
   if(r)applyVehicleRagdoll(state.matrices,mesh,r,p.pose==='rise'?1-ramp(p.actionT,0,.75):1);
-  // Blink lids tuck behind the brow between blinks. Speech moves only the
-  // lower lip and both joints inherit the final head pose, including falls.
-  const offset=appearanceVariant(p)*.87,cycle=(time+offset)%4.37;
-  const blink=ramp(cycle,.02,.095)*(1-ramp(cycle,.11,.23));
-  const speech=Number.isFinite(p.lips)?.091*Math.max(0,Math.min(1,p.lips)):
-    p.pose==='talk'?.044*(1+Math.sin(16*time+.8*Math.sin(time*9))):0;
-  const scale=p.scale||1;
-  joint(state.matrices,37,32,mesh.pivots[37],0,0,0,0,.019*scale*(1-blink),.026*scale*(1-blink));
-  joint(state.matrices,38,32,mesh.pivots[38],-speech,0,0);
+  const offset=appearanceVariant(p)*.87;
+  animateFace(p,mesh,state.matrices,time,offset,joint);
   animateHands(p,mesh,state,time,offset);
   return state;
 }

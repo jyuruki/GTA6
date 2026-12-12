@@ -51,7 +51,14 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     33:([x,y,z])=>[x,y+base,z+depth*Math.min(1,Math.max(0,(y-.96)/.47))],
     32:([x,y,z])=>[x,y+base,z+depth]
   };
-  change[37]=change[38]=change[32];
+  change[37]=change[38]=change[47]=change[48]=change[49]=change[32];
+  // Use the full portrait for the pivot at every distance. A change of
+  // detail should never change the axes of the underlying motion.
+  const portrait=key?cast[key]:company[costume.face]||residents[costume.face];
+  const [ex,ey,ez]=portrait.meta?.iris||[.031,1.638,-.107];
+  pivots[47]=change[32]([-ex,ey,ez]);
+  pivots[48]=change[32]([ex,ey,ez]);
+  pivots[49]=change[32]([0,1.659,-.121]);
   for(let j=0;j<2;j++){
     const s=j?1:-1;
     const hip=[s*.105,.88,0],knee=[s*.116,.49,-.020],ankle=[s*.123,.122,.015];
@@ -94,7 +101,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
       if(style!=='all'&&style!==fingers&&!(key?style===look.layer:costume.layers.includes(style)))continue;
       const {bone}=part;
       if(wheel&&!hand&&bone>=39&&bone<=46)continue;
-      if(p.headDestroyed&&(bone===32||bone===37||bone===38))continue;
+      if(p.headDestroyed&&(bone===32||bone===37||bone===38||bone>=47))continue;
       if(part.weights){
         // Weld the two exported halves along their shared weighted ring.
         // Their normals then see both sides of the fold in the rest pose.

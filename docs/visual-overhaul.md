@@ -219,23 +219,47 @@ same rotation. Jacket panels follow the triangles beneath them, including
 the curved chest pockets. The packed vertex remains 20 bytes.
 
 For a direct comparison, run the [fabric checks](../scripts/blender/README.md#inspecting-the-fabric).
-Here are the measurements for the six-look wardrobe and the 26 saved rigs
+Here are the measurements for the six-look wardrobe and 26 characters
 with Blender 4.3.2 and Chromium 156 on Linux.
 
 | Comparison | Samples | Largest measured difference |
 | --- | ---: | ---: |
-| Saved cast, frame 1 and frames 12–44 | 103,564 vertices | 0.0812 mm |
-| Saved residents, same frames | 349,248 vertices | 0.0834 mm |
-| Saved recurring cast, same frames | 703,460 vertices | 0.0828 mm |
-| WebGL to Canvas, ANGLE OpenGL | 489,920 vertices | 0.00038 mm per coordinate |
-| WebGL to Canvas, SwiftShader | 489,920 vertices | 0.00038 mm per coordinate |
+| Saved cast, frame 1 and frames 12–44 | 122,128 vertices | 0.0812 mm |
+| Saved residents, same frames | 423,504 vertices | 0.0834 mm |
+| Saved recurring cast, same frames | 851,972 vertices | 0.0850 mm |
+| Saved drivers, frames 1–97 | 266,168 vertices | 0.0811 mm |
+| WebGL to Canvas, ANGLE OpenGL | 603,554 vertices | 0.00038 mm per coordinate |
+| WebGL to Canvas, SwiftShader | 603,554 vertices | 0.00038 mm per coordinate |
 
-The Blender comparisons use 3D distance. In both browser runs the largest
+The Blender comparisons use 3D distance across 1,663,772 sampled
+positions. They include the weighted fabric and hand seams as well as
+the eyes, lids, brows and speech controls. In both browser runs the largest
 difference in a rotated unit normal was below 0.00000022 on each axis.
-The browser check uses 36 looks and ten poses, including a full sprint, a
-seat, a wave, a layup and a driver. The distant models keep rigid joints.
+The browser check uses 36 looks with ten poses, including a full sprint,
+a seat, a wave and a layup. The two leads also drive with articulated hands. The distant models keep rigid joints.
 These checks cover joint continuity and the numerical match between
 renderers. Deeply folded cloth can still intersect itself or another layer.
+
+### Speech and eye contact
+
+Mara’s hairline and Ellis’s curls follow the cross sections of their
+heads. The edge of the beard is cut into the skin surface to avoid a
+second layer flickering over the cheeks. The lid meshes follow the eyes
+and retract under the brow. In staged conversations the actors follow
+each other’s eyes, allowing for the slope of the street and the height
+of a seated listener. A camera cut can reuse the pose from a shadow pass.
+
+The dialogue player takes a short window of samples around the active
+point in the recording. Loudness and frequency balance drive the jaw,
+lip rounding and brow emphasis. Pauses in the take close the mouth. This
+is an estimate from the audio, so it cannot identify individual phonemes.
+For unvoiced dialogue the game provides a procedural speaking rhythm.
+
+The [face tests](../tests/facial-motion.mjs) cover 26 characters,
+three gaze angles and 13 jaw positions. They check that a closed lid
+covers its pupil and that the upper lip stays in place as the lower one
+opens. The [audio tests](../tests/voice-motion.mjs) cover sample rates,
+silence and the boundary between adjacent takes in one recording.
 
 ### Seated passengers and gestures
 
@@ -296,7 +320,7 @@ radial gap for each grip was under 2.5 mm. A second sweep at 65 positions
 checks joint continuity, limb length and clearance over the three digits
 of the speed display. Both checks use a level road and the standard seat.
 
-The Blender comparison covered 213,206 weighted vertex positions across
+The Blender comparison covered 266,168 fabric, hand and face positions across
 the 97 frames of each driver's rig. The largest difference from the game
 was 0.082 mm, rounded up. These checks cover sampled vertices and poses.
 They do not measure every possible intersection between triangles.

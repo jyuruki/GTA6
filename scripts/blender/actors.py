@@ -21,7 +21,7 @@ palettes={
         coat='#277576',hem='#204c55',panel='#e8cc9c',stripe='#d36a3b',tee='#ece1c8',
         pants='#34465e',wash='#41546b',seam='#283547',shoe='#d7c7a9'),
     'Ellis':dict(materials,skin='#915c44',blush='#ae7154',shade='#754834',nostril='#4f2c28',freckle='#88523b',
-        lip='#703d34',rose='#945146',iris='#815835',hair='#211c20',lock='#292225',shine='#32282a',
+        lip='#703d34',rose='#945146',iris='#815835',hair='#211c20',lock='#2e2428',shine='#3b2c2c',fade='#4b332e',
         brow='#302122',beard='#49312c',stubble='#61402e',coat='#c17a36',hem='#89562d',panel='#8a4d34',stripe='#d3a963',
         tee='#ede1c8',pants='#424747',wash='#545654',seam='#303839',shoe='#774b35')
 }
