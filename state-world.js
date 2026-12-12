@@ -1,3 +1,4 @@
+import {coastalPalm} from './wilderness-plants.js';
 import {buildRecreationSites} from './recreation-sites.js';
 import {buildStateStorySites} from './state-story-sites.js';
 import {buildFieldSites} from './field-sites.js';
@@ -371,8 +372,18 @@ export function buildStateWorld(geometry) {
       box(w/2+.06,y,0,.13,1.29,d*.82,glass,2);
       for(const v of [-d*.26,-d*.07,d*.19,d*.34])box(w/2+.15,y,v,.16,1.44,.19,shell);
       box(w/2+.34,y-.80,0,.69,.17,d*.89,trim);
-      box(0,y,-d/2-.04,w*.72,1.14,.12,glass,2);
-      box(0,y,d/2+.04,w*.72,1.14,.12,glass,2);
+      for(const side of [-1,1]){
+        box(0,y,side*(d/2+.04),w*.72,1.14,.12,glass,2);
+        box(0,y-.62,side*(d/2+.16),w*.78,.11,.38,trim);
+        box(0,y+.65,side*(d/2+.13),w*.77,.13,.32,'#e5dac4');
+        for(const u of [-.24,-.12,0,.12,.24])box(w*u,y,side*(d/2+.119),.067,1.15,.078,'#b8cbc6');
+      }
+      // Slim balcony rails and cantilevered slabs cast real afternoon shadows.
+      if(y>4){
+        box(w/2+.69,y-.71,0,1.38,.135,d*.87,'#e7dcca');
+        box(w/2+1.34,y+.2,0,.09,.084,d*.875,trim);
+        for(let v=-.42*d;v<.43*d;v+=1.34)box(w/2+1.34,y-.24,v,.064,.88,.064,'#ded6c4');
+      }
     }
     box(w/2+.61,h*.51,d*.27,.86,h*1.08,.83,trim);box(w/2+1.08,h*.56,d*.27,.1,h*.99,.23,'#ffdfae',4);
     box(w/2+.09,1.18,.04,.19,2.28,1.45,'#364b5d');
@@ -394,16 +405,7 @@ export function buildStateWorld(geometry) {
     const p=beachPoint(z,offset);if(!p||!clearSite(p.x,p.z,.65))return;
     const h=7.6+random()*2.5;
     markSite(p.x,p.z,.65);solids.push({x:p.x,z:p.z,r:.25,h});
-    g.cyl(p.x,h*.5,p.z,.26,.15,h,'#96795e',7);
-    const rot=random()*6;
-    for(let k=0;k<9;k++){
-      const a=rot+k*2.4,dx=Math.cos(a),dz=Math.sin(a);
-      const at=(t,off,level)=>[p.x+h*t*dx-off*dz,h*level,p.z+h*t*dz+off*dx];
-      const top=at(0,0,1),mid=at(.27,0,1.12),l=at(.30,.51,1.04),r=at(.30,-.51,1.04),tip=at(.62,0,.81);
-      g.tri(top,l,mid,'#548653');g.tri(mid,r,top,'#3b7155');g.tri(mid,l,tip,'#679451');g.tri(r,mid,tip,'#457851');
-      for(let j=0;j<4;j++){const t=.18+.086*j,lv=1.09-.48*Math.max(0,t-.27);
-        for(const s of [-1,1])g.tri(at(t,0,lv),at(t+.09,0,lv-.04),at(t+.17,s*(.67-j*.06),lv-.14),s<0?'#477951':'#649452');}
-    }
+    coastalPalm(g,p.x,p.z,h,random()*6);
   };
   // At side-street mouths the crossing road owns the pavement. Continue
   // the sidewalk on the far side, including where the boulevard changes width.

@@ -1,3 +1,4 @@
+import {bakeRoomLighting} from './room-lighting.js';
 const colors=new Map();
 export function roomColor(css){
   if(colors.has(css))return colors.get(css);
@@ -12,17 +13,28 @@ export function roomColor(css){
 const vert=`
 attribute vec3 aPosition; attribute vec4 aColor; attribute vec2 aUV;
 uniform mat4 uView; uniform vec3 uOrigin; uniform vec2 uAxis;
-varying lowp vec4 vColor; varying mediump vec2 vUV;
+varying lowp vec4 vColor; varying mediump vec2 vUV; varying mediump vec3 vRoom;
 void main(){
- vec3 p=aPosition;
+ vRoom=aPosition;vec3 p=aPosition;
  p.xz=vec2(p.x*uAxis.x-p.z*uAxis.y,p.x*uAxis.y+p.z*uAxis.x);
  gl_Position=uView*vec4(p+uOrigin,1.0);vColor=aColor;vUV=aUV;
 }`;
 const frag=`
 precision mediump float;
-uniform sampler2D uArt; uniform bool uTextured;
-varying lowp vec4 vColor; varying mediump vec2 vUV;
-void main(){gl_FragColor=uTextured?texture2D(uArt,vUV)*vColor:vColor;}
+uniform sampler2D uArt,uLighting; uniform bool uTextured;uniform vec4 uMap;
+varying lowp vec4 vColor; varying mediump vec2 vUV; varying mediump vec3 vRoom;
+void main(){
+ vec4 color=vColor;
+ if(uTextured)color*=texture2D(uArt,vUV);
+ else if(uMap.z>0.){
+   vec4 light=texture2D(uLighting,(vRoom.xz-uMap.xy)*uMap.zw);
+   float floorWeight=1.-smoothstep(.04,.86,abs(vRoom.y));
+   float bounce=1.-smoothstep(.1,2.8,abs(vRoom.y-1.9));
+   color.rgb*=.94-.35*light.a*floorWeight;
+   color.rgb+=light.rgb*(.105+.17*bounce)*(.55+color.rgb);
+ }
+ gl_FragColor=color;
+}
 `;
 export function createRoomMeshes(gl,createProgram,bindProgram){
   const program=createProgram(gl,vert,frag),resident=new Map(),white=gl.createTexture();
@@ -48,15 +60,30 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,g.tex);
+      // WebGL 1 only supports mipmaps on power-of-two artwork.
+      const {width,height}=g.tex;
+      g.mips=width>0&&height>0&&!(width&(width-1))&&!(height&(height-1));
+      if(g.mips){
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      }
     }
-    return {groups:[...groups.values()],stamp:room.lastAnimation};
+    const map=bakeRoomLighting(room.scene),lighting=map?gl.createTexture():null;
+    if(map){
+      gl.bindTexture(gl.TEXTURE_2D,lighting);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,map.size,map.size,0,gl.RGBA,gl.UNSIGNED_BYTE,map.pixels);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    }
+    return {groups:[...groups.values()],stamp:room.lastAnimation,lighting,uv:map?.uv||[0,0,0,0]};
   }
-  function drop(mesh){for(const g of mesh.groups){gl.deleteBuffer(g.buffer);if(g.texture)gl.deleteTexture(g.texture)}}
-  function draw(rooms,view){
+  function drop(mesh){if(mesh.lighting)gl.deleteTexture(mesh.lighting);for(const g of mesh.groups){gl.deleteBuffer(g.buffer);if(g.texture)gl.deleteTexture(g.texture)}}
+  function draw(rooms,view,eye=[0,0,0]){
     for(const [room,mesh] of resident)if(!rooms.includes(room)){drop(mesh);resident.delete(room)}
     if(!rooms.length)return;
     const {a,u}=program;bindProgram(program);gl.uniformMatrix4fv(u.uView,false,view);
-    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.uArt,0);
+    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.uArt,0);gl.uniform1i(u.uLighting,1);
     for(const room of rooms){
       if(!resident.has(room))resident.set(room,build(room));
       const mesh=resident.get(room);
@@ -66,6 +93,7 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
         if(g.texture&&g.tex.artVersion!==g.version){
           g.version=g.tex.artVersion;gl.bindTexture(gl.TEXTURE_2D,g.texture);
           gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,g.tex);
+          if(g.mips)gl.generateMipmap(gl.TEXTURE_2D);
         }
         let dirty=false;
         for(const run of g.colors)if(run.css!==run.face.col){
@@ -83,8 +111,11 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
     for(const transparent of [false,true]){
       if(transparent){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
       for(const room of rooms){
-        gl.uniform3f(u.uOrigin,room.x,room.y,room.z);gl.uniform2f(u.uAxis,room.c,room.s);
-        for(const g of resident.get(room).groups){
+        gl.uniform3f(u.uOrigin,room.x-eye[0],room.y-eye[1],room.z-eye[2]);gl.uniform2f(u.uAxis,room.c,room.s);
+        const mesh=resident.get(room);
+        gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mesh.lighting||white);
+        gl.uniform4fv(u.uMap,mesh.uv);gl.activeTexture(gl.TEXTURE0);
+        for(const g of mesh.groups){
           if(!!g.transparent!==transparent)continue;
           gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);
           gl.vertexAttribPointer(a.aPosition,3,gl.FLOAT,false,36,0);gl.vertexAttribPointer(a.aColor,4,gl.FLOAT,false,36,12);gl.vertexAttribPointer(a.aUV,2,gl.FLOAT,false,36,28);

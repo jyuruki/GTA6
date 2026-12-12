@@ -89,7 +89,26 @@ export function drawTownBuilding(g,c,details=false){
   }else{
     m.box(0,1.62,d*.5+.04,w*.78,2.12,.15,'#456475',2);
     m.box(0,2.94,d*.5+.58,w*.85,.18,1.45,district==='beach'?'#d99d92':'#98a89c');
-    if(h>13)for(let y=5.6;y<h-1;y+=4.8)m.box(0,y,d*.5+.12,w*.89,.24,.48,'#bdc5ba');
+    for(const side of [-1,1]){
+      m.box(side*w*.37,1.46,d*.5+.19,.24,2.88,.44,'#dfdac6');
+      m.box(side*.72,1.27,d*.5+.15,.075,2.47,.12,'#b8c1b5');
+    }
+    if(h>13){
+      for(let y=5.6;y<h-1;y+=4.8){
+        m.box(0,y,d*.5+.12,w*.89,.24,.48,'#bdc5ba');
+        m.box(w*.5+.12,y,0,.48,.24,d*.85,'#bdc5ba');
+      }
+      for(let k=-2;k<=2;k++){
+        m.box(k*w*.157,h*.53,d*.5+.14,.12,h*.78,.16,'#a1b4b3');
+        m.box(w*.5+.14,h*.53,k*d*.151,.16,h*.78,.12,'#a1b4b3');
+      }
+    }else for(let y=4.5;y<h-.8;y+=3.05){
+      for(const side of [-1,1]){
+        m.box(side*w*.24,y,d*.5+.05,w*.31,1.35,.14,'#507883',2);
+        m.box(side*w*.24,y-.72,d*.5+.13,w*.35,.12,.36,'#e2d9bc');
+        m.box(side*w*.24,y,d*.5+.15,.09,1.35,.081,'#d4d6c8');
+      }
+    }
   }
 }
 

@@ -268,3 +268,19 @@ Run the regression suite with Node.js 20 or newer. It uses Node's built-in test 
 ```sh
 npm test
 ```
+
+### Visual regression checks
+
+Run `node --test tests/visual-quality.mjs` for the shared rig, packed meshes, shadow grid, scenery streaming, room lighting and palm geometry. After editing client modules, run `npm run release:assets` to refresh the import map in `index.html`.
+
+The optional street benchmark needs Python 3, the Python Playwright package and Chromium. It starts a temporary local server for the checkout being measured. It does not load a player save.
+
+```sh
+python3 scripts/visual-benchmark.py
+python3 scripts/visual-benchmark.py --no-multi-draw
+python3 scripts/visual-benchmark.py /path/to/another/checkout
+```
+
+The camera moves sideways in twelve 2 mm steps at a fixed time of day. Each frame samples the same 200 × 132 pixel area of asphalt and lane paint at 960 × 540. Compare the mean absolute RGB channel change and fraction of channel changes greater than 12 on the same browser and machine. Motion and visible texture both affect these numbers. Inspect the pavement and lane lines as well.
+
+Initial buffer bytes count WebGL buffer allocations during renderer creation. Textures, later scenery uploads and render targets are excluded. Draw calls count API submissions in the final frame, including the shadow pass when it runs. The timing includes a synchronous pixel readback and depends on browser and GPU load.

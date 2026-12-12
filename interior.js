@@ -68,11 +68,15 @@ function geometry(club,live=false){
     const n=norm(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0])));
     let paint=col;
     if(col[0]==='#'&&!opt.emit){
-      const basic=club?.71:.89,light=basic+(n[1]*.13)+(n[0]*.065)-n[2]*.072;
+      // Bake the ceiling fill and floor bounce once per face. Both renderers
+      // use this palette while lit signs and artwork keep their own colours.
+      const bounce=Math.max(0,-n[1]),sky=Math.max(0,n[1]);
+      const foot=Math.max(0,1-Math.abs(ctr[1])/.65)*(1-Math.abs(n[1]));
+      const light=(club?.68:.86)+sky*.16+n[0]*.071-n[2]*.085-foot*.15;
       const glow=club?Math.max(0,1-Math.hypot(ctr[0]+3,ctr[2]+6)/12):0;
-      paint=css(color(col).map((v,i)=>v*light+[19,0,19][i]*glow));
+      paint=css(color(col).map((v,i)=>v*(light+[.013,.002,-.02][i]*sky-[.045,.086,.12][i]*bounce)+[29,2,25][i]*glow));
     }
-    (opt.shell?walls:faces).push({pts,col:paint,ctr,n,order:opt.order||0,tex:opt.tex||null,uv:opt.uv||null,back:opt.back||false});
+    (opt.shell?walls:faces).push({pts,col:paint,ctr,n,emit:!!opt.emit,order:opt.order||0,tex:opt.tex||null,uv:opt.uv||null,back:opt.back||false});
   }
   function box(x,y,z,w,h,d,col,opt={}){
     const xs=[x-w/2,x+w/2],ys=[y-h/2,y+h/2],zs=[z-d/2,z+d/2],p=(a,b,e)=>[xs[a],ys[b],zs[e]];

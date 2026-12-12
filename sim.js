@@ -1646,7 +1646,9 @@ export function createGame(world, callbacks={}) {
     const lastSpeed=footPerson.speed||0;
     footPerson.speed=lastSpeed+(player.speed-lastSpeed)*(1-Math.exp(-dt*14));
     const moving=footPerson.speed>.12;
-    feet+=moving?footPerson.speed*dt*(isWater(player)?2.5:1.55):0;
+    // Short strides at a stroll, longer steps as the hips open into a run.
+    const cadence=3.75-2.12*clamp((footPerson.speed-1.5)/5,0,1);
+    feet+=moving?footPerson.speed*dt*(isWater(player)?2.5:cadence):0;
     footPerson.gaitBlend=Math.min(1,footPerson.speed/1.6);
     const aiming=attack?.pose==='fire'||attack?.pose==='aim';
     footPerson.strideAngle=aiming&&player.speed>.1?turn(travelYaw-attack.a):0;

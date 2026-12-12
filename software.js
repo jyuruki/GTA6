@@ -404,7 +404,16 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const gw=Math.max(4,Math.round(w*.83)),gh=Math.max(4,Math.round(h*.83));
   if(!lowRes||lowRes.width!==gw||lowRes.height!==gh){shot.width=gw;shot.height=gh;lowRes=groundCtx.createImageData(gw,gh);packed=new Uint32Array(lowRes.data.buffer)}
   const minRow=clamp(Math.floor(horizonY*gh/h),0,gh),scalePer=2*xlim/gw,sharp=materials.length;
-  const tile=materialTile.data,waterClock=Math.floor((frame.time||0)*5);
+  const tile=materialTile.data,waterTime=(frame.time||0)*5;
+  // Sample the repeating tile continuously on both sides of its seam.
+  function sampleTile(x,z,channel){
+    const u=Math.floor(x),v=Math.floor(z),fx=x-u,fz=z-v;
+    const left=(u&127)*4+channel,right=((u+1)&127)*4+channel;
+    const top=(v&127)*512,bottom=((v+1)&127)*512;
+    const a=tile[top+left]*(1-fx)+tile[top+right]*fx;
+    const b=tile[bottom+left]*(1-fx)+tile[bottom+right]*fx;
+    return a*(1-fz)+b*fz;
+  }
   const localReach=98/Math.sqrt(1+xlim*xlim);
   const spotlights=(frame.airUnits||[]).map(u=>u.beam).filter(b=>b&&Math.hypot(b.x-cam.x,b.z-cam.z)<160);
   const blastLight=explosionLights(frame.sky,camPos);
@@ -432,7 +441,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const {indices:ti,types,w:tw,h:th,s:sc,sea}=current,texScale=8/sc;
    const dx=t*right[0]*scalePer*sc,dz=t*right[2]*scalePer*sc;
    let xx=(cam.x-current.x+t*(forward[0]-right[0]*xlim+up[0]*ny))*sc,zz=(cam.z-current.z+t*(forward[2]-right[2]*xlim+up[2]*ny))*sc;
-   const nearTexture=clamp((90-t)/68,0,1),seaDepth=clamp((t-4)/240,0,1);
+   // Fade grain when a pixel spans several texels on a grazing surface.
+   const footprint=t*scalePer*8/Math.max(.035,-ry);
+   const nearTexture=clamp((4-footprint)/3,0,1),seaDepth=clamp((t-4)/240,0,1);
    for(let j=0;j<gw;j++,xx+=dx,zz+=dz){
     const ix=Math.floor(xx),iz=Math.floor(zz);const idx=ix>=0&&iz>=0&&ix<tw&&iz<th?ti[iz*tw+ix]:sea;
     let packedColor=shades[base+idx];
@@ -450,19 +461,18 @@ export function createSoftwareRenderer(canvas,buildWorld){
     }
     const mat=types[idx];
     if(mat===3||nearTexture>0&&mat){
-     const u=Math.floor(xx*texScale+current.x*8),v=Math.floor(zz*texScale+current.z*8);
-     const sample=4*((v&127)*128+(u&127));
+     const tx=xx*texScale+current.x*8,tz=zz*texScale+current.z*8;
      let offset=0;
      if(mat===3){
-      const a=tile[(((v+waterClock)&127)*128+((u+waterClock)&127))*4+2]-128;
-      const b=tile[(((v>>1)&127)*128+(((u>>1)-waterClock)&127))*4+2]-128;
+      const a=sampleTile(tx+waterTime,tz+waterTime,2)-128;
+      const b=sampleTile(tx*.5-waterTime,tz*.5,2)-128;
       offset=(a*.13+b*.10+Math.max(0,a+b-115)*.39)*(1-seaDepth);
-     }else if(mat===8)offset=(tile[sample]-128)*.16*nearTexture;
-     else if(mat===9||mat===16)offset=(tile[sample+1]-128)*.16*nearTexture;
-     else if(mat===17)offset=((tile[sample]-128)*.048-((u%22===0||v%22===0)?12:0))*nearTexture;
+     }else if(mat===8)offset=(sampleTile(tx,tz,0)-128)*.16*nearTexture;
+     else if(mat===9||mat===16)offset=(sampleTile(tx,tz,1)-128)*.16*nearTexture;
+     else if(mat===17)offset=((sampleTile(tx,tz,0)-128)*.048-(12*Math.max(0,1-Math.min(Math.abs(tx-22*Math.round(tx/22)),Math.abs(tz-22*Math.round(tz/22))))))*nearTexture;
      let r=(packedColor&255)+offset,g=(packedColor>>8&255)+offset,b=(packedColor>>16&255)+offset;
      if(mat===8&&wet>.01){
-      const patch=tile[4*((v>>3&127)*128+(u>>3&127))+1]/255;
+      const patch=sampleTile(tx*.125,tz*.125,1)/255;
       const puddle=clamp((patch-.31)*2.25,0,1);
       const mirror=wet*(.16+.84*puddle)*(.09+.44*clamp((t-2)/26,0,1));
       const dark=(1-wet*.32)*(1-mirror);
@@ -484,7 +494,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const source=materials[id],scatter=shadeBin/15,exposure=(.67+.39*scatter)*(.66+.36*light);
    let base=source.map((v,i)=>(v*exposure+(1-light)*[3,5,8][i])*(1+[.08,.010,-.035][i]*dusk)*(1-cloud*[.36,.32,.27][i])+flash*39);
    if(mat===8&&wet>.01)base=mix(base.map(v=>v*(1-.33*wet)),horizon,wet*(.14+.11*scatter));
-   if(mat===1||mat===24)base=mix(base,mix(lighting.zenith,horizon,.3),.03+.055*scatter);
+   if(mat===1||mat===24||mat===34)base=mix(base,mix(lighting.zenith,horizon,.53),.045+.12*scatter);
    if(mat===2)base=mix(base,mix(lighting.zenith,horizon,.33+.30*scatter),.19+.15*scatter);
    if(mat===14||mat===18){
     base=mix(base,mix(lighting.zenith,horizon,.59),.14+.22*scatter);
@@ -519,11 +529,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
    for(let i=0;i<points3.length;i++){const v=points3[i],inv=lens/v[2];xy[i*2]=w*.5+v[0]*inv;xy[i*2+1]=h*.5-v[1]*inv;iz[i]=1/v[2];depth+=v[2]}
    let area2=0;for(let i=0,j=xy.length-2;i<xy.length;j=i,i+=2)area2+=xy[j]*xy[i+1]-xy[i]*xy[j+1];
    if(Math.abs(area2)<(mat>=40?.065:cut) || solid&&area2>0)return;
-   const nd=solid?dot(n,sun):Math.abs(dot(n,sun));
+   const incidence=dot(n,sun);
+   const facing=solid?incidence:Math.abs(incidence);
+   const nd=.83*facing+.17*Math.max(0,n[1]);
    const fog=clamp(Math.floor(Math.max(0,cz-30)/(17-rain*7)),0,12);
    let color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat),middle=points[0];
    if(blastLight[3]||blastLight[7])color=warmBlast(color,middle[0],middle[1],middle[2]);
-   const alpha=glassMaterial(mat)?.22:1;
+   const alpha=glassMaterial(mat)?.36:1;
    (alpha<1?glazing:queue).push({xy,iz,depth:depth/points3.length+depthBias,color,alpha,coverage:carCoverage,earth:(mat===36||mat===37)&&cz<110});
   }
   // Project roads and their paint at screen resolution. Stripes are thinner than a texel.
@@ -578,6 +590,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   foliage?.update(cam.x,cam.z);
+  const breeze=frame.reducedMotion?0:1+rain;
   function renderTile(tile){
    const xx=tile.x-cam.x,zz=tile.z-cam.z,zFlat=xx*forward[0]+zz*forward[2],side=xx*right[0]+zz*right[2];
    if(zFlat< -44||zFlat>far+47||Math.abs(side)>Math.max(0,zFlat)*xlim+47)return;
@@ -586,7 +599,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
     if(d+r<near||d-r>far||Math.abs(x*right[0]+z*right[2])>Math.max(0,d)*xlim+r*(1+xlim))continue;
     if(p.mat<40&&p.area*lens*lens/Math.max(1,d*d)<cut*(d>80?4:1))continue;
     const side=p.n[0]*x+p.n[1]*y+p.n[2]*z;if(p.solid&&side>=.0001)continue;
-    emit(p.points,p.id,p.n,p.mat,d,p.area,p.solid);
+    if(p.mat===28&&breeze){
+      const points=p.points.map(([x,y,z])=>{
+        const air=x*.58+z*.32+(frame.time||0)*1.34,s=Math.sin(air)*breeze;
+        return [x+.073*s,y+.042*Math.sin(air*1.62+y)*breeze,z+.039*s];
+      });
+      emit(points,p.id,p.n,p.mat,d,p.area,p.solid);
+    }else emit(p.points,p.id,p.n,p.mat,d,p.area,p.solid);
    }
   }
   for(const tile of nearbyCells)renderTile(tile);
@@ -617,7 +636,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if(Math.hypot(cam.x-v.x,cam.z-v.z)<(v.occupied||v.boarding?38:25)){
     const model=vehicleModel(v,true),a=v.a||0,co=Math.cos(a),si=Math.sin(a);
     const plane=v.style==='seaplane'||v.style==='plane',af=plane&&v.occupied?(frame.time||0)*(19+Math.abs(v.speed||0)*.13):0,cf=Math.cos(af),sf=Math.sin(af);
-    const bank=plane?(v.bank||0):-(v.roll||0),pitch=plane?(v.pitch||0):(v.bodyPitch||0),cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const boat=v.style==='boat',wave=boat&&!frame.reducedMotion?(frame.time||0)*1.65+v.x*.1+v.z*.17:0;
+    const bank=plane?(v.bank||0):boat?.041*Math.sin(wave):-(v.roll||0),pitch=plane?(v.pitch||0):boat?.028*Math.sin(wave*.7):(v.bodyPitch||0),cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch);
     const yy=baseY+(plane||v.style==='boat'?-.38:.014);
     const wheel=wheelPose(v,frame.time||0),cw=Math.cos(wheel[0]),sw=Math.sin(wheel[0]),ct=Math.cos(wheel[1]),st=Math.sin(wheel[1]);
     const bc=Math.cos(pose.bank),bs=Math.sin(pose.bank),pcos=Math.cos(pose.pitch),psin=Math.sin(pose.pitch);

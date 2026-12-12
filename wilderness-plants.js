@@ -145,3 +145,44 @@ export function baldCypress(g,t,lod){
     g.tri([sx+Math.cos(a2)*r,y+h*.86,sz+Math.sin(a2)*r],[sx+Math.cos(a1)*r,y+h*.86,sz+Math.sin(a1)*r],[sx,y+h*1.015,sz],shade[2]);
   }
 }
+
+// Fold the two halves of each frond along a curved central rib. Varying
+// elevation by age gives the crown an upright heart and drooping outer skirt.
+export function coastalPalm(g,x,z,h,phase){
+  const ring=(t,r)=>Array.from({length:9},(_,i)=>{
+    const a=phase+i*tau/9;
+    return [x+r*Math.cos(a)+.034*h*t*t*Math.cos(phase),h*t,z+r*Math.sin(a)+.034*h*t*t*Math.sin(phase)];
+  });
+  let base=ring(0,.29);
+  for(const [t,r,color] of [[.1,.225,'#806650'],[.48,.173,'#9e8062'],[.89,.14,'#af9370'],[.94,.19,'#807653'],[1,.15,'#667645']]){
+    const top=ring(t,r);
+    for(let i=0;i<9;i++){
+      const j=(i+1)%9;
+      g.quad(base[i],top[i],top[j],base[j],color);
+    }
+    base=top;
+  }
+  const cx=x+.034*h*Math.cos(phase),cz=z+.034*h*Math.sin(phase);
+  const greens=['#386d50','#528747','#6e994a','#77a654'];
+  for(let i=0;i<13;i++){
+    const a=phase+i*2.39996,dx=Math.cos(a),dz=Math.sin(a);
+    const tier=i/12,len=h*(.52-.31*tier*tier+.046*Math.sin(a*4));
+    const point=(t,s,drop=0)=>{
+      const reach=t*len,bend=.42*t-(.69-.56*tier)*t*t;
+      const offset=s+t*t*.28*Math.sin(phase+i);
+      return [cx+dx*reach-dz*offset,h*(.984+bend)-drop,cz+dz*reach+dx*offset];
+    };
+    const n=7,shade=Math.floor(tier*2.99);
+    for(let j=0;j<n;j++){
+      const t=j/n,next=(j+1)/n,w=.095+len*.096*Math.sin(Math.PI*(t+.045));
+      const start=point(t,0),end=point(next,0);
+      for(const side of [-1,1]){
+        const tip=point(Math.min(1,t+.26),w*side,w*.83);
+        const edge=point(Math.min(1,t+.12),w*side*.87,w*.57);
+        const color=greens[shade+(side>0?1:0)];
+        g.tri(start,edge,end,color,28);
+        if(j<n-1)g.tri(edge,tip,end,color,28);
+      }
+    }
+  }
+}

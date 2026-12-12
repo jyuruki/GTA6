@@ -27,8 +27,14 @@ function crown(g,t,lod){
       for(let i=0;i<sides;i++)g.tri(edge[i],edge[(i+1)%sides],bottom,color);
     }
   }
-  if(!lod){
-    const base=ring(0,t.r),upper=ring(h*.59,t.r*.57);
+  const trunkHeight=kind==='cypress'?.93:kind==='pine'?.76:.84;
+  if(lod){
+    // Crossed strips retain the trunk silhouette in both viewing axes.
+    const r=t.r,top=y+h*trunkHeight;
+    g.quad([x-r,y,z],[x-r*.5,top,z],[x+r*.5,top,z],[x+r,y,z],'#765f48');
+    g.quad([x,y,z-r],[x,top,z-r*.5],[x,top,z+r*.5],[x,y,z+r],'#806b54');
+  }else{
+    const base=ring(0,t.r),upper=ring(h*trunkHeight,t.r*.44);
     for(let i=0;i<sides;i++){const next=(i+1)%sides;g.quad(base[i],upper[i],upper[next],base[next],kind==='cypress'?'#807764':'#725f4e');}
   }
   if(kind==='hardwood'||kind==='mangrove'){broadleafCrown(g,t,lod);return;}
@@ -160,18 +166,22 @@ export function createSceneryStream(world,build,release,radius){
     if(tx!==cx||tz!==cz){
       cx=tx;cz=tz;pending=[];
       for(const [key,q] of cache){
-        const d=Math.hypot(q.x-tx,q.z-tz),lod=d<1.66?0:1;
-        if(d>radius+.01||q.lod!==lod){release(q.value);cache.delete(key);}
+        const d=Math.hypot(q.x-tx,q.z-tz);
+        if(d>radius+.01){release(q.value);cache.delete(key);}
       }
       for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
         const dist=Math.hypot(i,j),x=tx+i,z=tz+j,key=x+','+z;
-        if(dist<=radius+.01&&!cache.has(key))pending.push({x,z,key,dist,lod:dist<1.66?0:1});
+        const lod=dist<1.66?0:1;
+        if(dist<=radius+.01&&cache.get(key)?.lod!==lod)pending.push({x,z,key,dist,lod});
       }
       pending.sort((a,b)=>a.dist-b.dist);
     }
     for(let n=0;n<2&&pending.length;n++){
       const item=pending.shift();
-      cache.set(item.key,{...item,version:world.roadProps?.tileRevision(item.key),value:build(item.x,item.z,item.lod)});
+      // Keep the old crown visible until the replacement is ready.
+      const prior=cache.get(item.key),value=build(item.x,item.z,item.lod);
+      cache.set(item.key,{...item,version:world.roadProps?.tileRevision(item.key),value});
+      if(prior)release(prior.value);
     }
   }
   return {update,forEach(fn){for(const item of cache.values())fn(item.value);},dispose(){for(const item of cache.values())release(item.value);cache.clear();pending=[];}};
