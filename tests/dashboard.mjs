@@ -57,7 +57,7 @@ test('on sloped streets each driver rotates with their steering column',()=>{
         const motion=seatedMotion(p,actorMovement(p,3,mesh));
         const column=steeringColumn(spec,turn*.52);
         for(const sign of [-1,1]){
-          const bone=sign<0?16:17;
+          const bone=sign<0?39:40;
           const grip=articulatePoint([...gripSocket(mesh,sign),bone],motion);
           const [x,y,z]=steeringTarget({...p,steer:0},sign);
           const [u,h,w]=turnSteeringWheel(x+seatX,y+seatY,z+seatZ,column);

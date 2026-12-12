@@ -1,6 +1,7 @@
 import {skinTag,fitBlend,parents,jointIndex} from './actor-skin.js';
 import company from './studio-company.js';
 import residents from './studio-residents.js';
+import grips from './studio-grips.js';
 import cast from './studio-actors.js';
 import {studioMesh} from './studio-mesh.js';
 
@@ -43,7 +44,8 @@ export function limb(a,b,lo,hi){
 export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,vertices,faces,occlusion}){
   const narrow=key?key==='Mara':costume.slim;
   const look=key?outfitFor(p.outfit):costume;
-  const fingers=pose==='driverGrip'||!detail&&pose==='fists'||pose==='armed'?'closed':'open';
+  const wheel=pose==='roadGrip'&&detail&&(key||detail!=='mid');
+  const fingers=pose==='driverGrip'||pose==='roadGrip'||!detail&&pose==='fists'||pose==='armed'?'closed':'open';
   const change={
     0:([x,y,z])=>[x,y+base,z],
     33:([x,y,z])=>[x,y+base,z+depth*Math.min(1,Math.max(0,(y-.96)/.47))],
@@ -85,12 +87,13 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     const transform=bends[child]??(bends[child]=fitBlend(change[parent],change[child]));
     return [...transform(source,t/128),id,tag];
   }
-  function apply(model,fit=null){
+  function apply(model,fit=null,hand=false){
     const colors={...model.palette,...look.colors};
     for(const part of studioMesh(model)){
       const style=part.variants;
       if(style!=='all'&&style!==fingers&&!(key?style===look.layer:costume.layers.includes(style)))continue;
       const {bone}=part;
+      if(wheel&&!hand&&bone>=39&&bone<=46)continue;
       if(p.headDestroyed&&(bone===32||bone===37||bone===38))continue;
       if(part.weights){
         // Weld the two exported halves along their shared weighted ring.
@@ -113,9 +116,10 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
       for(const {slot,ids} of part.faces)faces.push({ids:ids.map(i=>start+i),color:colors[slot]||slot,bone});
     }
   }
-  if(key)return apply(cast[key+(detail?'':'Lo')]);
   const suffix=detail==='mid'?'Md':detail?'':'Lo';
-  apply(residents[costume.body+suffix]);
+  apply(key?cast[key+(detail?'':'Lo')]:residents[costume.body+suffix]);
+  if(wheel)apply(grips[narrow?'Mara':'Ellis'],null,true);
+  if(key)return;
   const head=company[costume.face+suffix]||residents[costume.face+suffix];
   apply(head);
   // Fit every cut and spectacle frame to the corresponding sculpt. All

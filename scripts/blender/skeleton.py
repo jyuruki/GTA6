@@ -9,7 +9,7 @@ ORDER=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,37,38,39,40,41,42,43,44,45,46]
 SPACE=Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
 
 
-def skeleton(model,frames,narrow=None,fit=None):
+def skeleton(model,frames,narrow=None,fit=None,*,continuous=None):
     if narrow is None:
         narrow=model.key=='Mara'
     bones={
@@ -73,6 +73,7 @@ def skeleton(model,frames,narrow=None,fit=None):
             pose.location=location
             pose.rotation_quaternion=rotation
             for path in ('location','rotation_quaternion'):
-                pose.keyframe_insert(path,frame=1 if not k else k+11,group=name)
-    obj.animation_data.action.name=model.key+' • idle to walk'
+                frame=k+1 if continuous else 1 if not k else k+11
+                pose.keyframe_insert(path,frame=frame,group=name)
+    obj.animation_data.action.name=model.key+' • '+(continuous or 'idle to walk')
     bpy.context.scene.frame_set(1)

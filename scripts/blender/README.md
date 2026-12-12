@@ -102,10 +102,25 @@ Scrub to frames 25 and 73 to test both steering limits. The top speed shown
 during the calibration is 93 mph at frame 49. The game supplies the real
 speed, steering position and fuel level independently of this clip.
 
+[Drivers](../../art/Bayline-drivers.blend) puts Mara in the Fiore and Ellis
+in the Duval. The two armatures replay the same four-second turn. Use either
+**Quarter** camera to see the driver through the window, **Passenger** to check
+the wrists and fingers, and **Pair** to see the two cars from above. The glass
+is hidden in solid mode. It is present when rendered with Cycles.
+
+The [hand builder](driver.py) fits separate fingertips and a thumb around
+the rim. The wrist shares its weighted ten-point seam with the forearm.
+The scene reads the actual steering angle at each frame of the Motors file,
+then runs [the same arm solver as the game](../../hand-motion.js) before
+baking the two actions. Build the motors first. To regenerate only the hand
+data, set `GRIPS_ONLY=1` for the second command.
+
 ```sh
 BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/motors.py
+BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/driver.py
+blender -b art/Bayline-drivers.blend -t 4 --python-exit-code 1 -P scripts/blender/verify_motion.py
 npm run release:assets
-node --test tests/motor-catalog.mjs tests/dashboard.mjs tests/harbor.mjs tests/damage-render.mjs
+node --test tests/motor-catalog.mjs tests/dashboard.mjs tests/steering-grip.mjs tests/harbor.mjs tests/damage-render.mjs
 ```
 
 The car rental desk is on the pause menu. Use the arrows to browse each class,
@@ -384,7 +399,7 @@ node --test tests/harbor.mjs tests/key-lento-job.mjs tests/fishing.mjs tests/veh
 | Skipper | 4,742 | 510 |
 | Pipit | 2,378 | 286 |
 
-The tables count the exterior and cabin meshes. The occupants, gauges and landing pad are separate. The dial markings and needles are sent to the renderer only within the cockpit’s immediate vicinity. The rim positions in [driving-pose.js](../../driving-pose.js) and [studio-motor.js](../../studio-motor.js) are measured relative to a seated character. The same two-link solution places the hands of Mara and Ellis at the boat wheel, flight controls and road steering wheels.
+The tables count the exterior and cabin meshes. The occupants, gauges and landing pad are separate. The dial markings and needles are sent to the renderer only within the cockpit’s immediate vicinity. The rim positions in [driving-pose.js](../../driving-pose.js) and [studio-motor.js](../../studio-motor.js) are measured relative to a seated character. The boat wheel and flight controls use a two-link solve to the centre of the grip. Road drivers also align the wrist to the rim and place the elbow using the two measured arm lengths.
 
 ## Wild animals
 

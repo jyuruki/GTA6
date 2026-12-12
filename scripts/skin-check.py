@@ -16,6 +16,8 @@ CHECK = """async () => {
   const {packMesh}=await import('/mesh-buffer.js');
   const {skinShader,skinPalette,order,jointFloats}=await import('/actor-skin.js');
   const {companyCast}=await import('/company-cast.js');
+  const {seatedActors}=await import('/vehicle-cabin.js');
+  const {motorCatalog}=await import('/motor-catalog.js');
   const {outfits}=await import('/studio-actor.js');
   const gl=document.createElement('canvas').getContext('webgl2');
   if(!gl)throw Error('Transform feedback requires WebGL 2');
@@ -68,9 +70,16 @@ CHECK = """async () => {
   for(const actor of cast)for(const detail of actor.lead?[true]:[true,'mid']){
     for(const [pose,speed,walk] of [
       ['idle',0,0],['walk',1.6,.46],['walk',5.7,1.34],['walk',8,3.65],
+      ...(actor.lead?[['steering',0,0]]:[]),
       ['drive',0,0],['ride',0,0],['sit',0,0],['wave',0,0],['talk',0,0],['layup',0,0]
     ]){
-      const person={...actor,pose,speed,walk,actionT:.58,sitProgress:1};
+      let person={...actor,pose,speed,walk,actionT:.58,sitProgress:1};
+      if(pose==='steering'){
+        const {name:model,style}=motorCatalog.find(v=>v.shell==='Duval');
+        const car={model,style,occupied:true,crewLead:actor.lead,x:0,z:0,a:0};
+        person={...seatedActors(car,[0,4,0],{height:0},-.87,0,true)[0],...actor};
+        if(!person.rim?.road)throw Error('Missing steering pose');
+      }
       const mesh=actorGeometry(person,detail),state=actorMovement(person,1.87,mesh);
       const verts=mesh.vertices.filter(v=>v[4]<-32);
       if(!verts.length)throw Error('No blended vertices on '+mesh.key);

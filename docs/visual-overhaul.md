@@ -286,6 +286,21 @@ and Mesa for the four [Blender interior styles](../scripts/blender/README.md#roa
 The wheel and spoke controls rotate on the steering column. At night the
 two displays cast soft light onto the rim and hands in WebGL.
 
+Mara and Ellis turn the wheel with a separate wrist rotation. Watch this
+in the [Blender driver scene](../art/Bayline-drivers.blend) at frames
+25 and 73. The [steering test](../tests/steering-grip.mjs) checks both
+hands in 20 vehicle shells at 17 steering positions. It casts rays from
+the centre line of the rim through its triangles to the hand vertices.
+None of the 888,080 sampled points penetrated the rim. The smallest
+radial gap for each grip was under 2.5 mm. A second sweep at 65 positions
+checks joint continuity, limb length and clearance over the three digits
+of the speed display. Both checks use a level road and the standard seat.
+
+The Blender comparison covered 213,206 weighted vertex positions across
+the 97 frames of each driver's rig. The largest difference from the game
+was 0.082 mm, rounded up. These checks cover sampled vertices and poses.
+They do not measure every possible intersection between triangles.
+
 [The interior test](../scripts/coach-stability.py) also accepts
 `--dashboard`. It samples the hands, lower dash, wheel and instruments
 in a 330 × 166 rectangle of a 736 × 414 WebGL frame. It translates

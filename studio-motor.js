@@ -49,7 +49,7 @@ export function assembleMotor(g,spec,paint,compact=false,driver=false){
 // differ even between two models in the same body class.
 export function steeringRim(spec,seatY){
   const {belt,reach}=collection[spec.shell].meta;
-  return {radius:.17,up:.158879,rake:.060477,y:belt-seatY,z:reach};
+  return {road:true,radius:.17,up:.158879,rake:.060477,y:belt-seatY,z:reach};
 }
 
 // The wheel has a fixed rake in every dashboard. Its pivot is the centre of
@@ -76,11 +76,12 @@ export function roadDials(v){
 // Render the same seven strips at three positions. No buffers are rebuilt
 // for a changing speed or fuel reading. Only the dashboard camera needs it.
 export function dashboard(v,project,triangle,lights){
-  const spec=roadSpec(v),{front,belt}=collection[spec.shell].meta;
+  const spec=roadSpec(v),{front,belt,mounts}=collection[spec.shell].meta;
+  const [,display,center]=mounts[2];
   const x=steeringColumn(spec,0)[0],{mph,sweep,fuel}=roadDials(v);
   if(lights){
     // Share the two measured display positions with the lighting pass.
-    const cluster=project(x,belt,front+.41),digital=project(0,belt-.041,front+.416);
+    const cluster=project(x,belt,front+.41),digital=project(display,center-.041,front+.416);
     lights(cluster,digital);
   }
   function emit(part,u,h,z,angle=0){
@@ -96,13 +97,13 @@ export function dashboard(v,project,triangle,lights){
       emit(part,x-.087,belt,front+.41,(sweep-.5)*4.32);
       emit(part,x+.087,belt,front+.41,(fuel-.5)*4.32);
     }else if(part.variants==='mph'){
-      emit(part,.087,belt-.055,front+.416);
+      emit(part,display+.100,center-.055,front+.416);
     }else{
       const segment=1<<Number(part.variants.slice(1));
       for(let n=0;n<3;n++){
         if(n>0&&mph<10**n)break;
         const digit=Math.floor(mph/10**n)%10;
-        if(litSegments[digit]&segment)emit(part,.013-n*.053,belt-.038,front+.416);
+        if(litSegments[digit]&segment)emit(part,display+.026-n*.053,center-.038,front+.416);
       }
     }
   }

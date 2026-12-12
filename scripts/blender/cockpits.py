@@ -16,6 +16,9 @@ STYLES = {
     'Utility': ('#efaf48', '#333d45', '#272e36', '#fff0c6', '#8c785a')
 }
 NORMAL = (0, 0, 1)
+# Leave room for the driver's arm when the wheel is high on the right.
+DISPLAYS = {'Sport': (.155,.024), 'Classic': (.205,.049),
+            'Tour': (.123,.017), 'Utility': (.058,.0)}
 
 
 def style_for(model, style):
@@ -54,11 +57,12 @@ def footwell(p, model, w, belt, front, sport, tall):
     width = .47 if tall else .425
     z = (.065 if sport else -.08) + model.meta['reach']
     family = style_for(model, 'sport' if sport else 'van' if tall else 'sedan')
+    display, lift = DISPLAYS[family]
     model.meta['cabin'] = family
     model.meta['mounts'] = [
         [family+'Wheel', -width, belt, round(z,4)],
         [family+'Cluster', -width, belt, round(front+.41,4)],
-        [family+'Console', 0, belt, round(front+.41,4)]
+        [family+'Console', display, round(belt+lift,4), round(front+.41,4)]
     ]
 
 
@@ -107,11 +111,11 @@ def wheel(model, family):
     for j in range(steps):
         phase=TAU*j/steps
         c,s=cos(phase),sin(phase)
-        radius=.0174 if classic else .0201 if heavy else .0186
+        radius=.01875 if classic else .0193 if heavy else .0189
         swell=max(0, 1-abs(s-.44)*6.1)
-        rings.append([((.17+radius*cos(i*TAU/10)-.006*swell)*c,
-                       max(-.157 if sport else -.18,.17*s)+(radius*cos(i*TAU/10)-.006*swell)*s,
-                       (.0165 if classic else .0202)*sin(i*TAU/10)) for i in range(10)])
+        rings.append([((.17+radius*cos(i*TAU/10)-.0026*swell)*c,
+                       max(-.157 if sport else -.18,.17*s)+(radius*cos(i*TAU/10)-.0026*swell)*s,
+                       (.0188 if classic else .0192)*sin(i*TAU/10)) for i in range(10)])
     def leather(j,i):
         if sport and j in (13,14):
             return 'accent'
@@ -241,20 +245,19 @@ def console(model,family):
     plate(p,(0,-.041,-.005),(.321,.183,.015),'metal' if classic else 'black',.32,.004,16)
     plate(p,(0,-.041,.002),(.302,.163,.014),'ink',.31,.004,16)
     # Route a shallow crease into the passenger side for vents and trim.
-    for x,w in [(-.712,.127),(.476,.56)]:
-        plate(p,(x,-.09,-.007),(w,.108,.091),'dash' if classic else 'seal',.23,.006,12)
+    display,lift=DISPLAYS[family]
+    span=.768-display-.174
+    for x,w in [(-.712-display,.127),(.174+span*.5,span)]:
+        plate(p,(x,-.09-lift,-.007),(w,.108,.091),'dash' if classic else 'seal',.23,.006,12)
         if x>0:
-            grille(p,.619,-.083,.208,.073,-.001)
-            grille(p,.282,-.083,.141,.073,-.001)
-            for j in range(3):
-                p.box((.404+.011*j,-.079,-.002),(.006,.034,.011),'chrome' if classic else 'metal')
+            grille(p,x+.19*w,-.083-lift,.455*w,.073,-.001)
+            grille(p,x-.32*w,-.083-lift,.24*w,.073,-.001)
+            for j in (-1,0,1):
+                p.box((x-.12*w+.011*j,-.079-lift,-.002),(.006,.034,.011),'chrome' if classic else 'metal')
         else:
-            grille(p,x,-.087,.115,.078,-.001)
-    for side in (-1,1):
-        length=.582 if side>0 else .063
-        x=.481 if side>0 else -.714
-        p.box((x,-.151,-.011),(length,.022,.031),'grip')
-        lit.box((x,-.149,.005),(length-.009,.004,.002),'accent')
+            grille(p,x,-.087-lift,.115,.078,-.001)
+        p.box((x,-.151-lift,-.011),(w,.022,.031),'grip')
+        lit.box((x,-.149-lift,.005),(w-.009,.004,.002),'accent')
     for j in range(4):
         x=-.054+j*.036
         plate(p,(x,-.16,.004),(.031,.023,.011),'grid',.41,.002,8)
@@ -300,6 +303,7 @@ def add_preview(shell, meter, style):
     z=.065 if sport else -.08
     dash=shell.meta['front']+.41
     belt=shell.meta['belt']
+    _,display_x,display_y,_=shell.meta['mounts'][2]
     def at(u,v,d):
         return Vector(xyz(tuple(a+b for a,b in zip(shell.offset,(u,v,d)))))
     def copy(source,location):
@@ -325,11 +329,11 @@ def add_preview(shell, meter, style):
                 speed.rotation_euler.y=(value/140-.5)*4.32
                 speed.keyframe_insert(data_path='rotation_euler',index=1,frame=frame,group='Speed')
         elif mode=='mph':
-            copy(part,at(.087,belt-.055,dash+.006))
+            copy(part,at(display_x+.100,display_y-.055,dash+.006))
         else:
             flag=1<<int(mode[1:])
             for n in range(2):
-                bit=copy(part,at(.013-n*.053,belt-.038,dash+.006))
+                bit=copy(part,at(display_x+.026-n*.053,display_y-.038,dash+.006))
                 prev=None
                 for frame,speed in enumerate(mph,1):
                     off=(n and speed<10) or not (strips[(speed//(10**n))%10]&flag)

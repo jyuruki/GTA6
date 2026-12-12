@@ -14,8 +14,11 @@ from fabric import INFLUENCE, next_joint
 def verify():
     kind = Path(bpy.data.filepath).stem.split('-')[-1]
     module = Path(__file__).with_name('verify-motion.mjs')
-    actors = json.loads(subprocess.check_output(['node', str(module), kind]))
     scene = bpy.context.scene
+    turns = list(scene['wheel_turns']) if kind == 'drivers' else None
+    frames = range(1, len(turns)+1) if turns else [1, *range(12, 45)]
+    actors = json.loads(subprocess.check_output(
+        ['node', str(module), kind], input=json.dumps(turns) if turns else None, text=True))
     rigs = {o.name.split(' • ')[0]: o for o in scene.objects if o.type == 'ARMATURE'}
     assert rigs.keys() == actors.keys(), (rigs.keys(), actors.keys())
     tests = []
@@ -50,7 +53,7 @@ def verify():
             tests.append((ob, pairs, reference['motion']))
         assert len(found) == len(reference['rest']), (name, len(found), len(reference['rest']))
     peak = count = 0
-    for sample, frame in enumerate([1, *range(12, 45)]):
+    for sample, frame in enumerate(frames):
         scene.frame_set(frame)
         deps = bpy.context.evaluated_depsgraph_get()
         for ob, pairs, motion in tests:

@@ -72,7 +72,7 @@ test('both leads reach each wheel and yoke across the steering range',()=>{
         const motion=actorMovement(p,2.5+turn,mesh);
         for(const side of [0,1]){
           const s=side?1:-1;
-          const hand=articulatePoint([...gripSocket(mesh,s),16+side],motion);
+          const hand=articulatePoint([...gripSocket(mesh,s),(p.rim?.road?39:16)+side],motion);
           const gap=diff(hand,steeringTarget(p,s));
           assert.ok(gap<.017,lead+' seat '+p.y+' turn '+turn+' gap '+gap);
           const joint=mesh.pivots[16+side];

@@ -18,7 +18,7 @@ const poseOf=p=>p.carryParcel&&!p.swimming&&(!p.pose||p.pose==='walk'||p.pose===
 const fearPoses=new Set(['cower','startled','panicRun']);
 // Listeners relax their arms unless an insert prop needs the raised hand.
 function meshPose(p){
-  if(p.pose==='drive'&&(p.rim||p.carrier))return 'driverGrip';
+  if(p.pose==='drive'&&(p.rim||p.carrier))return p.rim?.road?'roadGrip':'driverGrip';
   if(p.cinemaProp&&p.pose==='watch')return 'talk';
   if(armedPoses.has(p.pose))return 'armed';
   if(fists.has(p.pose))return 'fists';
@@ -204,7 +204,7 @@ export function actorGeometry(p,detail=true){
   // also stretches the thigh along the actor's vertical scale.
   const contactDepth=(studio?.1165:.11895)-(slim?.002:0)+
     (costume?.build[0]||0)*(pose==='sit'?.084:.003)+.021*((costume?.build[1]||1)-1);
-  const result={vertices,faces,contactDepth,closedHand:pose==='fists',handFrames:handFrames(pivots),skinned:vertices.some(v=>v[4]<-32),headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
+  const result={vertices,faces,contactDepth,roadGrip:pose==='roadGrip',closedHand:pose==='fists',handFrames:handFrames(pivots),skinned:vertices.some(v=>v[4]<-32),headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
   if(geometry.size>=128)geometry.delete(geometry.keys().next().value);
   geometry.set(key,result);
   return result;
@@ -277,6 +277,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const glance=.72*Math.sin(time*.81+offset)+.28*Math.sin(time*1.91+offset);
   const exit=pose==='unboard',ride=pose==='ride',carShot=pose==='driveFire',drive=pose==='drive'||carShot,board=pose==='board',pull=pose==='pull',eject=pose==='eject',rising=pose==='rise',down=pose==='down',collapse=pose==='collapse';
   const fall=collapse?ramp(t,.08,.78):eject?ramp(t,.17,.85):pose==='stumble'?ramp(t,0,1):down?1:rising?1-ramp(t,.13,.94):0;
+  const seatLean=drive&&p.rim?.road ? .071 : .12;
   const seated=ride?clamp(p.sitProgress??1):drive?1:exit?1-ramp(t,.13,.92):board?ramp(t,.10,.93):eject?1-ramp(t,.05,.68):0;
   const reach=pull?ramp(t,0,.28)*(1-ramp(t,.70,1)):0;
   const tug=pull?ramp(t,.29,.62)*(1-ramp(t,.62,1)):0;
@@ -334,7 +335,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const rootPitch=-leanIn+fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,twist+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
     shift+.016*settle+.063*step,-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight+rise+.003*relaxed*breath+impact,0);
-  joint(m,33,0,j[33],-tip+.008*breath-.041*accent+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
+  joint(m,33,0,j[33],-tip+.008*breath-.041*accent+seatLean*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
   const gaze=(pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
   joint(m,32,33,j[32],.62*lean+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
     .25*seatTurn+(steps?-.69*(twist+counter):0)+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall+.012*settle);

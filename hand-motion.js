@@ -1,5 +1,6 @@
 // The hand and two rows of knuckles follow a local frame. Measure it in
 // the fitted mesh so a talking or seated actor can use the same gesture.
+import {gripSocket,steeringTarget} from './driving-pose.js';
 import {jointIndex} from './actor-skin.js';
 
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -105,6 +106,36 @@ function restHand(mesh,m,side,t,scale){
   orient(m,hand,base,{x,y,z:cross(x,y)},j[hand],end);
 }
 
+// Fit the wrist to the actual tilted rim. The knuckle line is tangent
+// to the circle. Vary the roll of the palm with reach and steering,
+// keeping the thumb above the four fingers at both steering limits.
+function wheelHand(mesh,m,p,side){
+  const j=mesh.pivots,arm=12+side,fore=16+side,hand=39+side;
+  const s=side?1:-1,base=mesh.handFrames[side],socket=gripSocket(mesh,s);
+  const shoulder=point(m,33,j[arm]),goal=steeringTarget(p,s);
+  const turn=s*Math.max(-1,Math.min(1,p.steer||0));
+  const angle=.416-turn*.75,c=Math.cos(angle),d=Math.sin(angle);
+  const normal=unit([0,p.rim.rake,p.rim.up]);
+  const tangent=[s*d,-normal[2]*c,normal[1]*c];
+  const radial=cross(normal,tangent);
+  const reach=unit(sub(shoulder,goal));
+  const roll=.53*s*dot(reach,radial)+.002+.13*turn-.22*turn*turn;
+  const y=add([0,normal[1]*Math.cos(roll),normal[2]*Math.cos(roll)],radial,s*Math.sin(roll));
+  const x=cross(y,tangent);
+  const offset=sub(j[hand],socket);
+  const aim=add(add(add(goal,x,dot(offset,base.x)),y,dot(offset,base.y)),tangent,dot(offset,base.z));
+  const upper=length(sub(j[fore],j[arm])),lower=length(sub(j[hand],j[fore]));
+  const delta=sub(aim,shoulder),axis=unit(delta);
+  const span=Math.max(Math.abs(upper-lower)+.0001,Math.min(length(delta),upper+lower-.0001));
+  const along=(upper*upper-lower*lower+span*span)/(2*span);
+  const pole=unit(reject([s*.43,-1,.29],axis));
+  const end=add(shoulder,axis,span);
+  const elbow=add(add(shoulder,axis,along),pole,Math.sqrt(Math.max(0,upper*upper-along*along)));
+  segment(m,arm,j[arm],j[fore],shoulder,elbow,axisX,0);
+  segment(m,fore,j[fore],j[hand],elbow,end,x,.91);
+  orient(m,hand,base,{x,y,z:tangent},j[hand],end);
+}
+
 const relaxed=new Set(['idle','walk','watch','wave','talk','dance','ride','sit']);
 export function animateHands(p,mesh,state,time,offset){
   const m=state.matrices,j=mesh.pivots,pose=p.pose||'idle';
@@ -121,7 +152,8 @@ export function animateHands(p,mesh,state,time,offset){
     const phase=time*1.49+offset+side*.81,breath=Math.sin(phase);
     const expressive=side&&(pose==='talk'||pose==='wave');
     const gesture=expressive?Math.sin(time*(pose==='wave'?6.8:4.1)+offset):0;
-    if(rest)restHand(mesh,m,side,rest,p.scale||1);
+    if(pose==='drive'&&p.rim?.road)wheelHand(mesh,m,p,side);
+    else if(rest)restHand(mesh,m,side,rest,p.scale||1);
     else{
       const angle=acting*(expressive?.18*gesture:.035*breath+.057*run);
       hinge(m,hand,fore,j[hand],base.x,angle);

@@ -6,6 +6,7 @@ const magnitude=a=>Math.hypot(a[0],a[1],a[2]);
 const shift=(a,b,t)=>[a[0]+b[0]*t,a[1]+b[1]*t,a[2]+b[2]*t];
 export function gripSocket(mesh,sign){
   const [x,y,z]=mesh.hands[sign<0?'left':'right'];
+  if(mesh.roadGrip)return [x-.028*sign,y-.083,z-.008];
   return [x-.021*sign,y-.083,z-.008];
 }
 export function steeringTarget(p,sign){
@@ -18,6 +19,8 @@ export function steeringTarget(p,sign){
   return [sign*rim.radius*Math.cos(angle),rim.y+rim.up*Math.sin(angle),rim.z-rim.rake*Math.sin(angle)];
 }
 export function fitDriver(p,mesh,motion,place,segment){
+  // Road drivers align an independent wrist to the rim in animateHands.
+  if(p.rim?.road)return;
   const joint=mesh.pivots;
   const world=(p,bone)=>place([p[0],p[1],p[2],bone],motion);
   for(const side of [0,1]){

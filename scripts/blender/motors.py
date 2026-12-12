@@ -243,8 +243,6 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
     dashboard.box((0,belt-.121,front+.150),(w*1.56,.237,.390),'interior')
     dashboard.box((0,belt-.104,front+.367),(w*1.54,.033,.055),'metal')
     simple=model.part('Instruments seen from outside',0,'basic')
-    simple.box((0,belt-.048,front+.389),(.311,.187,.034),'black')
-    simple.box((0,belt-.041,front+.408),(.279,.159,.01),'seal')
     dashboard.box((0,y+.497,.085),(.225,.205,1.35),'interior')
     for s in [-1,1]:
         for rows,col in [
@@ -264,6 +262,9 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
     reach=-.432 if model.key in ('Duval','Lark') else -.469
     model.meta['reach']=reach
     footwell(dashboard,model,w,belt,front,sport,tall)
+    _,display_x,display_y,_=model.meta['mounts'][2]
+    simple.box((display_x,display_y-.048,front+.389),(.311,.187,.034),'black')
+    simple.box((display_x,display_y-.041,front+.408),(.279,.159,.01),'seal')
     pivot=z+reach
     dashboard.pipe([(-x,belt-.076,front+.317),(-x,belt,pivot)],.039,'graphite',9)
     wheel=[(-x+.17*cos(i*TAU/24),belt+.158879*sin(i*TAU/24),pivot-.060477*sin(i*TAU/24)) for i in range(25)]
