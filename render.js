@@ -1,3 +1,5 @@
+import {assembleHarbor,visitInstruments} from './harbor-models.js';
+import {craftPose,deckMotion,isWatercraft} from './harbor-motion.js';
 import {actorFloor} from './walk-surfaces.js';
 import {createCastDetail} from './cast-detail.js';
 import {coastField} from './coast-field.js';
@@ -709,60 +711,6 @@ function strut(g,a,b,r,col,tag=0,segments=5){
     g.quad(at(a,u),at(b,u),at(b,v),at(a,v),col,tag);
   }
 }
-function makeSeaplane(color){
-  const g=builder(),body='#eee6ca',trim=color||'#d57048',glass='#375969',rig='#687780';
-  // The narrow bow and raised tips let both individual floats read against the water.
-  for(const side of [-1,1]){
-    const xx=side*.95;
-    const contours=[[-3.04,.035,.41,.31],[-2.65,.23,.48,.12],[-1.83,.32,.50,.04],[1.13,.32,.46,.025],[1.68,.26,.48,.12],[2.38,.10,.47,.28]];
-    const rings=contours.map(([z,w,t,b])=>[[xx-w,t,z],[xx+w,t,z],[xx+w,b+.065,z],[xx,b,z],[xx-w,b+.065,z]]);
-    for(let j=0;j<rings.length-1;j++)for(let k=0;k<5;k++)g.quad(rings[j][k],rings[j][(k+1)%5],rings[j+1][(k+1)%5],rings[j+1][k],k===0?'#a5b4b3':k===1||k===4?'#c8d3ca':'#556a70',1);
-    for(const z of [-1.62,.91]){strut(g,[side*.52,1.55,z],[xx,.48,z+.15],.075,rig,1);strut(g,[side*.48,1.66,z+.71],[xx,.49,z+.13],.041,rig,1);}
-    strut(g,[side*.52,1.63,-.28],[side*3.88,2.93,-.49],.074,rig,1,6);
-    strut(g,[side*.49,1.64,.28],[side*3.76,2.92,-1.01],.043,rig,1);
-  }
-  for(const z of [-1.41,1.09])strut(g,[-.92,.44,z],[.92,.44,z],.048,rig);
-  const frames=[[-3.02,.49,2.16,.415],[-2.78,.60,2.16,.52],[-1.53,.64,2.14,.57],[-.56,.72,2.21,.76],[.90,.70,2.20,.73],[1.39,.59,2.16,.57],[2.83,.29,2.12,.31],[3.96,.12,2.21,.19]];
-  const shells=frames.map(([z,w,y,h])=>Array.from({length:10},(_,i)=>{const a=TAU*i/10;return [Math.sin(a)*w,y+Math.cos(a)*h,z];}));
-  for(let j=0;j<shells.length-1;j++)for(let i=0;i<10;i++){
-    const k=(i+1)%10,window=j===2||j===3,sideWin=window&&(i===1||i===8),stripe=i===2||i===7;
-    const col=j===0?trim:sideWin?glass:stripe?trim:i===4||i===5?'#83938e':body;
-    g.quad(shells[j][i],shells[j][k],shells[j+1][k],shells[j+1][i],col,sideWin?2:1);
-  }
-  for(let i=0;i<10;i++)g.tri([0,2.16,-3.036],shells[0][i],shells[0][(i+1)%10],'#807f75',1);
-  g.quad([-.578,2.32,-1.65],[.578,2.32,-1.65],[.47,2.86,-.57],[-.47,2.86,-.57],glass,2);
-  strut(g,[0,2.33,-1.67],[0,2.88,-.57],.026,body);
-  for(const side of [-1,1]){
-    const cabinX=side*.689;
-    strut(g,[cabinX,2.27,-.1],[side*.45,2.87,-.1],.036,body);
-    g.box(side*.686,2.11,.03,.036,.055,.15,rig);
-    const outline=[[side*.28,2.97,-1.47],[side*4.82,2.95,-1.46],[side*5.88,2.94,-1.03],[side*5.96,2.94,-.48],[side*5.54,2.94,.08],[side*1.4,2.96,.40],[side*.28,2.97,.37]];
-    const under=outline.map(([x,y,z])=>[x,y-.115,z]);
-    for(let i=1;i<outline.length-1;i++){
-      g.tri(outline[0],outline[i],outline[i+1],i===2?trim:body,1);
-      g.tri(under[0],under[i+1],under[i],i===2?trim:'#d9d7c5',1);
-    }
-    for(let i=0;i<outline.length;i++){const k=(i+1)%outline.length;g.quad(outline[i],outline[k],under[k],under[i],i>=1&&i<=3?trim:'#b0aca0',1);}
-    g.quad([side*1.63,2.975,.21],[side*5.30,2.95,-.04],[side*5.21,2.95,.038],[side*1.62,2.975,.30],'#9ea69c',1);
-    const tail=[[side*.08,2.28,2.98],[side*1.71,2.29,3.35],[side*1.89,2.29,3.71],[side*1.69,2.28,3.96],[side*.08,2.28,3.79]];
-    for(let i=1;i<tail.length-1;i++)g.tri(tail[0],tail[i],tail[i+1],i===2?trim:body,1);
-    g.box(side*5.77,2.95,-.36,.1,.075,.14,side<0?'#ef5546':'#a8deb0',0,4);
-    for(let i=0;i<4;i++)g.box(side*.582,2.143,-2.3+i*.13,.067,.20,.039,'#5b6864');
-  }
-  g.box(0,2.92,-.54,.67,.13,1.68,body,0,1);
-  for(const s of [-1,1]){
-    const x=s*.058;
-    g.quad([x,2.30,2.79],[x,3.46,3.40],[x,3.64,3.84],[x,2.30,3.93],trim,1);
-    g.quad([x+s*.005,2.75,3.12],[x+s*.005,2.91,3.21],[x+s*.005,3.17,3.89],[x+s*.005,3.01,3.89],body,1);
-  }
-  strut(g,[0,2.16,-3.01],[0,2.16,-3.25],.123,'#c7cbbe',1,9);
-  for(const side of [-1,1]){
-    const z=-3.24,y=2.16,pt=(x,k)=>[x*side,y+k*side,z];
-    g.quad(pt(-.05,.034),pt(.095,.041),pt(.114,1.067),pt(-.075,1.04),'#37474a',20);
-    g.quad(pt(-.075,1.04),pt(.114,1.067),pt(.04,1.19),pt(-.055,1.135),'#f4ca6c',20);
-  }
-  strut(g,[0,2.16,-3.21],[0,2.16,-3.37],.11,trim,1,9);return g;
-}
 function makePackage(falling){
   const g=builder();
   g.box(0,.34,0,1.26,.67,.94,'#9b6a47');
@@ -782,29 +730,8 @@ function makePackage(falling){
 }
 
 function makeVehicle(style,color,crush,livery,distant=false) {
-  if(style==='seaplane'||style==='plane')return makeSeaplane(color);
+  if(isWatercraft(style))return assembleHarbor(builder(),style,color,distant);
   const g=builder(),steel='#a8b6c0',black='#19232c',glass='#203d4e';
-  if(style==='boat'){
-    const frames=[[-3,.06,.53],[-1.9,.92,.69],[.6,1.06,.73],[2.2,.85,.69]].map(([z,w,h])=>[[-w,h,z],[w,h,z],[w*.64,.07,z],[-w*.64,.07,z]]);
-    for(let j=0;j<frames.length-1;j++)for(let i=0;i<4;i++)g.quad(frames[j][i],frames[j][(i+1)%4],frames[j+1][(i+1)%4],frames[j+1][i],i===0?'#e4dbbf':color,1);
-    for(const s of [-1,1]){g.quad([s*.77,.75,-.9],[s*.7,1.16,-.32],[s*.70,1.14,.27],[s*.87,.75,.02],glass,2);g.box(s*.73,.75,1.12,.27,.14,1.48,'#eee3ce');}
-    g.quad([-.77,.75,-.9],[.77,.75,-.9],[.70,1.16,-.32],[-.70,1.16,-.32],glass,2);
-    // Tapered rub rail follows the hull instead of a straight box.
-    for(const side of [0,1]){
-      for(let j=1;j<frames.length;j++){
-        const a=frames[j-1][side],b=frames[j][side];
-        const edge=([x,y,z],drop)=>[x*(1.018-drop*.39),y-drop,z];
-        g.quad(edge(a,0),edge(b,0),edge(b,.055),edge(a,.055),'#273849');
-        g.quad(edge(a,.055),edge(b,.055),edge(b,.079),edge(a,.079),steel,1);
-      }
-      const x=side?.77:-.77;
-      strut(g,[x,.75,-.9],[x*.91,1.16,-.32],.022,steel,1,8);
-      strut(g,[x*.91,1.16,-.32],[x*.91,1.14,.27],.022,steel,1,8);
-    }
-    strut(g,[-.70,1.16,-.32],[.70,1.16,-.32],.024,steel,1,8);
-    for(let i=-3;i<=3;i++)g.box(i*.16,.735,1.73,.15,.022,.64,'#a97952');
-    g.box(0,1.02,.58,1.04,.51,.29,'#d7b390');g.box(0,.82,1.13,1.25,.2,.66,'#f7efdd');g.box(0,.64,2.27,.5,.73,.35,'#293844');return g;
-  }
   const suv=style==='suv'||style==='van', sports=style==='sport'||style==='coupe', van=style==='van', cop=style==='police', taxi=style==='taxi';
   const L=sports?4.62:suv?4.94:4.73, half=L/2, W=sports?1.06:suv?1.07:1.0, belt=sports?.85:suv?1.02:.95, top=sports?1.40:van?2.04:suv?1.85:1.56;
   const paint=cop?'#263443':taxi?'#f5b638':color;
@@ -1462,6 +1389,12 @@ export function createRenderer(canvas,buildWorld){
     const spec=!v.livery&&carSpec(v);
     // Use different boundaries in each direction so traffic on the threshold
     // cannot oscillate between full and reduced geometry every frame.
+    if(isWatercraft(v.style)&&!v.occupied&&range>(farVehicles.has(v)?57:69)){
+      farVehicles.add(v);
+      const lod=cached('harbor:'+key,()=>assembleHarbor(builder(),v.style,v.color,true));
+      lod.solidCount=lod.count;lod.distant=true;
+      return lod;
+    }
     if(spec&&!damage&&!v.occupied&&!v.boarding&&range>(farVehicles.has(v)?45:52)){
       farVehicles.add(v);
       const lod=cached('distance:'+spec.shell+v.color,()=>assembleMotor(builder(),spec,v.color,'far'));
@@ -1504,7 +1437,9 @@ export function createRenderer(canvas,buildWorld){
       }
     }
     world.roadProps?.drawNear(eye[0],eye[2],260,triangle);
-    visitAirSupport(frame.airUnits,eye,triangle);
+    const visible=(x,y,z,r)=>sphereVisible(planes,x,y,z,r);
+    visitAirSupport(frame.airUnits,eye,triangle,visible);
+    visitInstruments(frame,eye,triangle);
     visitSkyTraffic(frame.sky,eye,triangle);
     drawSportGuides(frame.sport,triangle);
     for(const p of frame.items||[]){
@@ -1513,7 +1448,7 @@ export function createRenderer(canvas,buildWorld){
       if(range<10000)cornerMesh(p,triangle,range>121);
     }
     for(const p of frame.items||[])if(['recreation-ball','fishing-float'].includes(p.type)&&sphereVisible(planes,p.x,p.y,p.z,.3))visitRecreationProp(p,triangle);
-    if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),triangle);
+    if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,visible,triangle);
     for(const p of frame.fx||[]){
       if(p.type==='police-round')visitPoliceRound(p,heightAt,triangle);
       else if(isBloodEffect(p)&&Math.hypot(p.x-eye[0],p.z-eye[2])<65&&sphereVisible(planes,p.x,heightAt(p.x,p.z)+.6,p.z,4))
@@ -1523,7 +1458,7 @@ export function createRenderer(canvas,buildWorld){
       if(!p.blood?.marks?.length)continue;
       const range=Math.hypot(p.x-eye[0],p.z-eye[2]),y=actorFloor(p,heightAt,world.walkHeightAt)+actorElevation(p,frame.time||0);
       if(range>29||!sphereVisible(planes,p.x,y+.9,p.z,1.5))continue;
-      const mesh=actorGeometry(p,castDetail(p,range**2+(y+.9-eye[1])**2,frame.cam)),motion=actorMovement(p,frame.time||0);
+      const mesh=actorGeometry(p,castDetail(p,range**2+(y+.9-eye[1])**2,frame.cam)),motion=deckMotion(p,actorMovement(p,frame.time||0),frame);
       const a=p.a||0,co=Math.cos(a),si=Math.sin(a);
       visitActorInjuries(p,mesh,v=>{
         const [u,h,z]=articulatePoint(v,motion);
@@ -1612,7 +1547,8 @@ export function createRenderer(canvas,buildWorld){
     }
     for(const v of f.cars||[]){
       const plane=v.style==='plane'||v.style==='seaplane', boat=v.style==='boat';
-      const pose=roadPose(v),y=pose.height+(v.y||0)+(plane||boat?-.65+(v.y>1?0:.035*Math.sin((f.time||0)*1.65+v.x)):.012);
+      const pose=roadPose(v),craft=plane||boat?craftPose(v,f):null;
+      const y=craft?craft.y:pose.height+(v.y||0)+.012;
       if(!sphereVisible(planes,v.x,y+1,v.z,plane?6.5:3.3))continue;
       if(markers&&!plane&&!boat&&Math.abs(v.y||0)<.4&&Math.abs(v.x-eye[0])<42&&Math.abs(v.z-eye[2])<42){
         const co=Math.cos(v.a||0),si=Math.sin(v.a||0);
@@ -1620,17 +1556,14 @@ export function createRenderer(canvas,buildWorld){
       }
       gl.uniform2f(u.uSlope,pose.bank,pose.pitch);
       if(!plane&&!boat)gl.uniform4fv(u.uWheel,wheelPose(v,f.time||0));
-      gl.uniform1f(u.uBodyPivot,plane?1.9:.47);
-      const wave=boat&&!f.reducedMotion?(f.time||0)*1.65+v.x*.1+v.z*.17:0;
-      gl.uniform3f(u.uFlight,plane?v.bank||0:boat?.041*Math.sin(wave):-(v.roll||0),
-        plane?v.pitch||0:boat?.028*Math.sin(wave*.7):v.bodyPitch||0,
-        plane&&v.occupied?(f.time||0)*(19+Math.abs(v.speed||0)*.13):0);
+      gl.uniform1f(u.uBodyPivot,craft?.pivot??.47);
+      gl.uniform3f(u.uFlight,craft?.bank??-(v.roll||0),craft?.pitch??(v.bodyPitch||0),craft?.spin||0);
       const range=Math.hypot(v.x-eye[0],v.z-eye[2]);
       const m=vehicleModel(v,range),door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||v.officerOnFoot?.doorAngle||v.passengerOnFoot?.doorAngle||0;
       gl.uniform4f(u.uDoor,door.hingeX,door.hingeZ,angle,v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||v.passengerOnFoot?.rightDoorAngle||0);
       if(u.uDispatch)gl.uniform1f(u.uDispatch,(v.emergencyLights||(v.driver==='police'&&v.policeDuty==='response'))?1:0);
       if(markers&&range<75&&!m.distant&&!plane&&!boat)riders.push(...seatedActors(v,eye,pose,wheelPose(v,f.time||0)[1]/.52,f.simTime));
-      if(markers&&m.count>m.solidCount)glazing.push({v,m,pose,y,door,angle,range});
+      if(markers&&m.count>m.solidCount)glazing.push({v,m,pose,y,door,angle,range,craft});
       if(markers&&range<55&&!plane&&!boat){
         const a=v.a||0,co=Math.cos(a),si=Math.sin(a);
         const size=wheelPose(v,f.time||0),back=(eye[2]-v.z)*co-(eye[0]-v.x)*si;
@@ -1654,13 +1587,14 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
     gl.uniform4f(u.uDoor,0,0,0,0);
     for(const p of [...(f.people||[]),...riders]){
+      if(f.cam.helm&&p.carrier?.pilot)continue;
       const floor=actorFloor(p,heightAt,world.walkHeightAt);
       if(!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
       const range2=(p.x-eye[0])**2+(p.z-eye[2])**2;
       if(range2>230*230)continue;
       const detail=markers&&castDetail(p,range2+(floor+(p.y||0)+.9-eye[1])**2,f.cam);
       const m=cached('p:'+actorKey(p,detail)+(p.cinemaProp||''),()=>makePerson(p,detail));
-      const motion=actorMovement(p,f.time||0);
+      const motion=deckMotion(p,actorMovement(p,f.time||0),f);
       gl.uniformMatrix4fv(u['uJoint[0]'],false,motion.matrices);
       const py=actorElevation(p,f.time||0);
       // Indoor floors and raised courts sit above the underlying street.
@@ -1685,9 +1619,10 @@ export function createRenderer(canvas,buildWorld){
     background();
     if(glazing.length){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-      for(const {v,m,pose,y,door,angle} of glazing.sort((a,b)=>b.range-a.range)){
+      for(const {v,m,pose,y,door,angle,craft} of glazing.sort((a,b)=>b.range-a.range)){
         gl.uniform2f(u.uSlope,pose.bank,pose.pitch);gl.uniform4f(u.uDoor,door.hingeX,door.hingeZ,angle,v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||v.passengerOnFoot?.rightDoorAngle||0);
-        gl.uniform1f(u.uBodyPivot,.47);gl.uniform3f(u.uFlight,-(v.roll||0),v.bodyPitch||0,0);
+        gl.uniform1f(u.uBodyPivot,craft?.pivot??.47);
+        gl.uniform3f(u.uFlight,craft?.bank??-(v.roll||0),craft?.pitch??(v.bodyPitch||0),0);
         gl.uniform4f(u.uModel,v.x,y,v.z,v.a||0);drawMesh(shader,m,m.solidCount,m.count-m.solidCount);
       }
       gl.depthMask(true);gl.disable(gl.BLEND);
@@ -1777,7 +1712,7 @@ export function createRenderer(canvas,buildWorld){
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     foliage?.update(f.cam.x,f.cam.z);
     const {cam}=f,eye=[cam.x,cam.y,cam.z],target=[cam.tx,cam.ty,cam.tz],forward=unit(sub(target,eye));
-    const right=cameraRight(forward,cam.viewHeading),up=cross(right,forward);
+    const right=cameraRight(forward,cam.viewHeading,cam.roll),up=cross(right,forward);
     const fov=clamp(cam.fov||61,cam.optics?20:32,100),aspect=width/height;
     const lens=perspective(fov,aspect,.24,world.kind==='state'?6500:2700);
     const view=multiply(lens,lookAt(eye,target,up)),planes=clipPlanes(view);

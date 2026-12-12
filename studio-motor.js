@@ -1,38 +1,6 @@
 import collection from './studio-motors.js';
-import {studioMesh} from './studio-mesh.js';
+import {studioMesh,panelShading} from './studio-mesh.js';
 import {tint} from './human-appearance.js';
-
-const normals=new WeakMap();
-const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-const unit=v=>{const k=Math.hypot(...v)||1;return v.map(a=>a/k)};
-function normal(a,b,c){
-  const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2];
-  return unit([y*w-z*v,z*u-x*w,x*v-y*u]);
-}
-// Share the smoothing work between all colours and trim levels of a shell.
-function shading(part){
-  if(normals.has(part))return normals.get(part);
-  const around=part.vertices.map(()=>[]);
-  const result=part.faces.map(({ids,slot})=>{
-    const n=normal(...ids.slice(0,3).map(i=>part.vertices[i]));
-    for(const i of ids)around[i].push({n,slot});
-    return n;
-  });
-  const faces=part.faces.map(({ids,slot},j)=>{
-    const n=result[j];
-    const corners=ids.map(i=>{
-      const sum=n.slice();
-      for(const f of around[i]){
-        if(f.n===n||f.slot!==slot||dot(f.n,n)<.56)continue;
-        for(let k=0;k<3;k++)sum[k]+=f.n[k];
-      }
-      return unit(sum);
-    });
-    return {ids,slot,corners,n};
-  });
-  normals.set(part,faces);
-  return faces;
-}
 
 export function assembleMotor(g,spec,paint,compact=false){
   const shell=collection[spec.shell],{belt,roof,mid}=shell.meta;
@@ -47,7 +15,7 @@ export function assembleMotor(g,spec,paint,compact=false){
     for(const part of studioMesh(model)){
       if(compact&&part.variants==='inside')continue;
       const vertices=part.vertices.map(([u,v,d])=>[x+s*k*u,y+k*v,z+k*d]);
-      for(const {ids,slot,corners,n} of shading(part)){
+      for(const {ids,slot,corners,n} of panelShading(part)){
         const color=colors[slot]||slot;
         for(let i=1;i+1<ids.length;i++){
           const b=s<0?i+1:i,c=s<0?i:i+1;
@@ -69,4 +37,12 @@ export function assembleMotor(g,spec,paint,compact=false){
     else emit(trim,0,belt+.063,half-.17);
   }
   return g;
+}
+
+// The rim is measured relative to the driver's rig origin. Belt heights
+// differ even between two models in the same body class.
+export function steeringRim(spec,style,seatY){
+  if(spec)return {radius:.17,up:.155,rake:.059,y:collection[spec.shell].meta.belt-seatY,z:-.469};
+  const tall=style==='suv'||style==='van',sports=style==='sport'||style==='coupe';
+  return {radius:.181,up:.164,rake:.065,y:(tall?1.02:sports?.85:.95)+.018-seatY,z:-.46};
 }

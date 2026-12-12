@@ -1,3 +1,4 @@
+import {onDeck} from './harbor-motion.js';
 import {displayName} from './crew-names.js';
 import {createCorners} from './corners.js';
 import {createNeighborhood} from './neighborhood.js';
@@ -429,6 +430,7 @@ export function createGame(world, callbacks={}) {
     // The pontoons settle on water; low speed over land holds a shallow approach.
     const level=wet?desired:Math.max(air?7:0,desired);
     v.y=altitude+clamp(level-altitude,-dt*8.8,dt*8.4);
+    v.climbRate=dt>0?(v.y-altitude)/dt:0;v.helmTurn=steer;
     const rotation=steer*(air?1.13:1.55)*clamp(Math.abs(v.speed)/4,0,1)*(v.speed<0?-1:1);
     const heading=turn(v.a+rotation*dt);v.bank=(v.bank||0)+(steer*(air?.48:.035)-(v.bank||0))*Math.min(1,dt*3.2);
     v.pitch=(v.pitch||0)+(clamp((level-v.y)*.012,-.10,.15)-(v.pitch||0))*Math.min(1,dt*2.8);
@@ -834,12 +836,18 @@ export function createGame(world, callbacks={}) {
     const withPartner=paired()||boardingCar?.boarding?.passenger||fishing()&&side.phase!==3&&side.phase!==4;
     const walkers=activeCar?[]:withPartner?[partner,footPerson]:[footPerson];
     if(standby&&!crewTogether&&!standby.vehicleRef)walkers.push(standby.actor);
-    const crewAboard=marina.crewActors().filter(actor=>crewTogether||actor.lead===crew);
-    if(coast&&fishing()&&activeCar?.style==='boat'&&!activeCar.marinaId){
-      const pilot=beside(forward(activeCar,activeCar.a,-.20),activeCar.a,.40);
-      const deck=beside(forward(activeCar,activeCar.a,.55),activeCar.a,-.39);
-      crewAboard.push({...pilot,y:.10,a:activeCar.a,lead:'Jason',color:crewColors.Jason,pose:'helm'},
-        {...deck,y:.10,a:activeCar.a-.36,company:'Cal',role:'deckhand',color:'#c6aa79',pose:side.phase<3?'line':'watch'});
+    let crewAboard=[];
+    if(activeCar&&!isRoadVehicle(activeCar)){
+      const aboard=marina.crewActors().filter(actor=>crewTogether||actor.lead===crew);
+      if(!aboard.length){
+        aboard.push({lead:crew,color:crewColors[crew],pose:'helm'});
+        if(fishing()){
+          const boat=activeCar.style==='boat';
+          aboard.push(boat?{company:'Cal',role:'deckhand',color:'#c6aa79',pose:side.phase<3?'line':'watch'}:
+            {company:'Denny',color:'#bac9aa',pose:'sit'});
+        }else if(paired())aboard.push({lead:otherLead(),pose:'sit'});
+      }
+      crewAboard=aboard.map((actor,i)=>onDeck(activeCar,actor,i));
     }
     const offer=storyOffer();
     if(offer&&!building)walkers.push(storyContactActor(offer,player,s.time));
@@ -1640,6 +1648,7 @@ export function createGame(world, callbacks={}) {
     const startA=v.a,speed=Math.abs(v.speed);
     let desiredA,vx,vz;
     if(boat){
+      v.helmTurn=steerNow;
       desiredA=startA+steerNow*stats[2]*clamp(speed/3.4,0,1)/(1+.033*speed)*Math.sign(v.speed)*dt;
       skidAngle=turn(skidAngle+turn(desiredA-skidAngle)*Math.min(1,dt*5.5));
       vx=Math.sin(skidAngle)*v.speed;vz=-Math.cos(skidAngle)*v.speed;
@@ -2051,7 +2060,7 @@ export function createGame(world, callbacks={}) {
       tickFoot(dt,hiking.controls(dt,input));
       hiking.step(dt);
     }
-    if(activeCar?.marinaId==='boat'||coast&&fishing()&&activeCar?.style==='boat')refreshPeople();
+    if(activeCar&&!isRoadVehicle(activeCar))refreshPeople();
     if(incidents.update(s.time,player,fleet,p=>safe(p,.4)&&!isWater(p)&&!insideVehicle(p,.4)))refreshPeople();
     citizens(dt);tickHeat(dt);checkTrafficImpact(dt);
     if(s.status!=='play')return;

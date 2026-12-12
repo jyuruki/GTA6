@@ -1,4 +1,5 @@
 import {displayName} from './crew-names.js';
+import {helmCamera} from './harbor-motion.js';
 import {stageCorner} from './corner-art.js';
 import {cornerJournal,drawCornerMeter} from './corner-ui.js';
 import {neighborScene,neighborJournal,stageNeighbor} from './neighborhood-ui.js';
@@ -1409,8 +1410,8 @@ function camera(dt,scene){
    if(speaker){
      const other=game.people.find(q=>q.lead&&q.lead!==speaker.lead);
      const x=speaker.x*.82+(other?.x??speaker.x)*.18,z=speaker.z*.82+(other?.z??speaker.z)*.18;
-     const y=(speaker.y||0)+(speaker.pose==='helm'||speaker.pose==='sit'?1.05:1.41);
-     const a=p.a+(speaker.pose==='helm'?-1:1)*1.15;
+     const y=(speaker.seatFloor||0)+(speaker.y||0)+(['drive','ride'].includes(speaker.pose)?1.19:1.49);
+     const a=p.a+(speaker.pose==='drive'?-1:1)*1.15;
      cam={x:x+Math.sin(a)*3.15,y:y+.65,z:z-Math.cos(a)*3.15,tx:x,ty:y,tz:z,fov:54};
      return cam;
    }
@@ -1424,6 +1425,10 @@ function camera(dt,scene){
  if(orbitGrace>0)orbitGrace-=dt;else if((isCar||game.hiking.guide)&&!drag&&v>.6){
    const moving=clamp((v-.6)/2,0,1);
    orbit-=dir(0,orbit)*(1-Math.exp(-dt*2.6*moving));orbitPitch*=Math.exp(-dt*2*moving);
+ }
+ if(!scene&&camMode===1&&(plane||game.vehicle?.style==='boat')){
+   cam=helmCamera(game.vehicle,{time:clock,reducedMotion:motionPreference.matches},orbit,innerWidth/innerHeight);
+   return aimWithPitch(cam,orbitPitch);
  }
  let a=yaw+orbit,back=isCar?(camMode===2?12:7.7)+Math.min(v*.07,2.7):5.1,height=isCar?(camMode===2?7.4:3.3):2.5,lead=isCar?4.2:1.1,ty=isCar?1.0:1.2;
  if(scene){const i=game.scene?.index||1;a=p.a+(i%2?-.97:2.32)+Math.sin(sceneClock*.25)*.15;back=(isCar?6.6:3.6)+Math.min(1.4,sceneClock*.08);height=i%2?2.2:1.65;lead=0;ty=isCar?.9:1.1}

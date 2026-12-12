@@ -1,3 +1,6 @@
+import {carSpec} from './motor-catalog.js';
+import {steeringRim} from './studio-motor.js';
+
 // Road vehicles use the same local axes as the body mesh. -X is the driver's
 // side and -Z points through the windscreen.
 const shirts=['#b2604e','#648d88','#af945f','#6a769d','#9b6885','#7b8563','#b99886','#6a8190'];
@@ -35,6 +38,7 @@ export function seatedActors(v,eye,surface,steer=0,time=Infinity){
     if(Math.hypot(p.x-eye[0],p.z-eye[2])<.58&&Math.abs(eye[1]-floor-seatY-1.30)<.62)return [];
     const elapsed=time-v.shotTime,shooting=i===0&&v.occupied&&elapsed>=0&&elapsed<.68;
     return [{...id,...p,...(id.lead?{outfit:v.wardrobe?.[id.lead]}:{}),a:v.a,pose:i?'ride':v.deadDriver?'down':shooting?'driveFire':'drive',
+      rim:!i&&steeringRim(!v.livery&&carSpec(v),v.style,seatY),
       actionT:shooting?elapsed/.68:0,aimYaw:shooting?v.shotHeading:0,aimPitch:shooting?v.shotPitch:0,seatFloor:floor,y:seatY,steer:Math.max(-1,Math.min(1,steer)),walk:0}];
   });
 }

@@ -1,3 +1,5 @@
+import {assembleHarbor,visitInstruments} from './harbor-models.js';
+import {craftPose,craftPoint,deckMotion,isWatercraft} from './harbor-motion.js';
 import {actorFloor} from './walk-surfaces.js';
 import {actorColor} from './human-appearance.js';
 import {createCastDetail} from './cast-detail.js';
@@ -160,6 +162,10 @@ function distantVehicle(car,crush){
  const face=(points,col,bodywork=true)=>faces.push({
   pts:crush&&bodywork?points.map(p=>deformVehiclePoint(p,crush)):points,col
  });
+ if(isWatercraft(car.style)){
+  assembleHarbor({tri:(a,b,c,col,mat)=>faces.push({pts:[a,b,c],col,mat})},car.style,car.color,true);
+  return faces;
+ }
  const spec=!car.livery&&!crush&&carSpec(car);
  if(spec){
   assembleMotor({tri:(a,b,c,col)=>face([a,b,c],col)},spec,body,'far');
@@ -186,16 +192,7 @@ function distantVehicle(car,crush){
   }
  };
  const ring=(w,z0,z1,h,bevel=.15)=>[[-w+bevel,h,z0],[w-bevel,h,z0],[w,h,z0+bevel],[w,h,z1-bevel],[w-bevel,h,z1],[-w+bevel,h,z1],[-w,h,z1-bevel],[-w,h,z0+bevel]];
- if(car.style==='seaplane'){
-  for(const s of [-1,1]){block(s*1.05,.22,.1,.42,.40,4.15,'#a5bac0');block(s*1.05,.89,.07,.13,1.13,.14,'#667983');}
-  connect(ring(.56,-2.1,2.4,1.00),ring(.58,-2.5,2.4,1.80),'#eff0db');face(ring(.58,-2.5,2.4,1.80),'#f7eddf');
-  connect(ring(.47,-1.52,.59,1.81),ring(.42,-1.03,.41,2.45),glass);face(ring(.42,-1.03,.41,2.45),'#f2e4cc');
-  block(0,2.46,.05,8.5,.15,1.27,'#ece8cf');block(0,1.72,2.1,3,.15,.67,'#e4dec8');block(0,2.14,2.12,.16,1.02,.91,'#d28478');
- }else if(car.style==='boat'){
-  const keel=ring(.40,-2.6,2,-.57),rail=ring(1.13,-2.50,2.24,.37,.85);connect(keel,rail,body);face(rail,'#e7dac1');
-  connect(ring(.82,-1.12,.35,.39),ring(.69,-.59,.30,.98),glass);face(ring(.69,-.59,.30,.98),'#b6cecf');
-  block(0,.55,1.13,1.53,.46,.48,'#f5d5a8');block(0,.43,2.33,.55,.93,.66,'#414b5a');
- }else{
+ {
   const van=car.style==='van',suv=car.style==='suv',sport=car.style==='sport'||car.style==='coupe',w=van||suv?1.07:sport?1.06:1,L=van||suv?2.47:sport?2.31:2.365,belt=van||suv?1.02:sport?.85:.95;
   const r0=ring(w*.9,-L+.10,L-.12,.28,.25),r1=ring(w,-L,L,belt-.10,.25),r2=ring(w*.94,-L+.06,L-.05,belt,.29);
   connect(r0,r1,body);connect(r1,r2,body);
@@ -296,6 +293,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
  }
+ const nearWatercraft=new WeakSet();
  const near=.24,queue=[],glazing=[],timeNow=()=>performance.now(),vehicles=new Map(),damagedVehicles=new WeakMap();
  function detailedVehicle(style,color,crush,livery,model){
   const raw=getSoftwareVehicleGeometry(style,color||'#ab7972',crush,livery,model),vertices=[],faces=[],ids=new Map();
@@ -424,9 +422,16 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const {cam}=frame,camPos=[cam.x,cam.y,cam.z],forward=unit([cam.tx-cam.x,cam.ty-cam.y,cam.tz-cam.z]);
   const right=cameraRight(forward,cam.viewHeading),up=cross(right,forward);
   const cw=Math.max(1,canvas.clientWidth||canvas.width),ch=Math.max(1,canvas.clientHeight||canvas.height),size=Math.min(1.12,Math.sqrt(410000/(cw*ch)))*performanceScale;
-  const w=Math.max(4,Math.round(cw*size)),h=Math.max(4,Math.round(ch*size));
-  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-  const fov=clamp(cam.fov||64,cam.optics?20:32,100),lens=h/(2*Math.tan(fov*Math.PI/360)),xlim=w/(2*lens),ylim=h/(2*lens);
+  const vw=Math.max(4,Math.round(cw*size)),vh=Math.max(4,Math.round(ch*size));
+  if(canvas.width!==vw||canvas.height!==vh){canvas.width=vw;canvas.height=vh}
+  // The ground rasterizer samples one horizontal line at a time. Bank
+  // its output together with the 3D objects and weather. A fixed margin
+  // for the whole flight avoids allocating new buffers during each turn.
+  const margin=cam.overscan||0,w=vw+2*Math.ceil(.5*vh*margin),h=vh+2*Math.ceil(.5*vw*margin);
+  if(margin){
+    ctx.save();ctx.translate(.5*vw,.5*vh);ctx.rotate(-cam.roll);ctx.translate(-.5*w,-.5*h);
+  }
+  const fov=clamp(cam.fov||64,cam.optics?20:32,100),lens=vh/(2*Math.tan(fov*Math.PI/360)),xlim=w/(2*lens),ylim=h/(2*lens);
   const horizonY=h*.5+lens*forward[1]/Math.max(.08,up[1]);
   const day=Number.isFinite(frame.day)?frame.day:.72,cloud=cloudCover(frame),rain=frame.weather?.rain||0,wet=frame.weather?.wetness||0,flash=skyFlash(frame);
   refreshLocalGround(cam.x,cam.z);lightingFor(day,cloud,flash);
@@ -674,7 +679,12 @@ export function createSoftwareRenderer(canvas,buildWorld){
   world.roadProps?.drawNear(cam.x,cam.z,far,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   visitSkyTraffic(frame.sky,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   drawSportScene(frame.sport,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat),true);
-  visitAirSupport(frame.airUnits,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
+  const visible=(x,y,z,r)=>{
+   const [side,high,depth]=cameraPoint([x,y,z]);
+   return depth+r>=near&&depth-r<=far&&Math.abs(side)<=Math.max(0,depth)*xlim+r*(1+xlim)&&Math.abs(high)<=Math.max(0,depth)*ylim+r*(1+ylim);
+  };
+  visitAirSupport(frame.airUnits,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat),visible);
+  visitInstruments(frame,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam},queue,glazing);
   const riders=[];
   if(frame.flight)projectFlight(frame.flight,dynamic,cam.cabin);
@@ -688,17 +698,21 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const pose=roadPose(v),baseY=pose.height+(v.y||0);
    const pc=cameraPoint([v.x,baseY,v.z]);if(pc[2]<-8||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+6)continue;
    carCoverage=clamp((far-pc[2])/(far*.42),0,1);
-   if(pc[2]<100&&v.style!=='seaplane'&&v.style!=='boat')riders.push(...seatedActors(v,camPos,pose,wheelPose(v,frame.time||0)[1]/.52,frame.simTime));
-   if(pc[2]<90&&v.style!=='boat'&&(v.y||0)<2){
+   const craft=isWatercraft(v.style)?craftPose(v,frame):null;
+   if(pc[2]<100&&!craft)riders.push(...seatedActors(v,camPos,pose,wheelPose(v,frame.time||0)[1]/.52,frame.simTime));
+   if(pc[2]<90&&!craft&&(v.y||0)<2){
     shadow(v.x-sun[0]*.38,v.z-sun[2]*.38,1.23,2.43,v.a||0,.14+.08*light);
     shadow(v.x,v.z,1.01,2.16,v.a||0,.28);
    }
-   if(Math.hypot(cam.x-v.x,cam.z-v.z)<(v.occupied||v.boarding?38:25)){
+   const distance=Math.hypot(cam.x-v.x,cam.z-v.z);
+   const close=craft?v.occupied||distance<(nearWatercraft.has(v)?42:35):distance<(v.occupied||v.boarding?38:25);
+   if(craft){if(close)nearWatercraft.add(v);else nearWatercraft.delete(v)}
+   if(close){
     const model=vehicleModel(v,true),a=v.a||0,co=Math.cos(a),si=Math.sin(a);
-    const plane=v.style==='seaplane'||v.style==='plane',af=plane&&v.occupied?(frame.time||0)*(19+Math.abs(v.speed||0)*.13):0,cf=Math.cos(af),sf=Math.sin(af);
-    const boat=v.style==='boat',wave=boat&&!frame.reducedMotion?(frame.time||0)*1.65+v.x*.1+v.z*.17:0;
-    const bank=plane?(v.bank||0):boat?.041*Math.sin(wave):-(v.roll||0),pitch=plane?(v.pitch||0):boat?.028*Math.sin(wave*.7):(v.bodyPitch||0),cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch);
-    const yy=baseY+(plane||v.style==='boat'?-.38:.014);
+    const af=craft?.spin||0,cf=Math.cos(af),sf=Math.sin(af);
+    const bank=craft?.bank??-(v.roll||0),pitch=craft?.pitch??(v.bodyPitch||0);
+    const cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const yy=craft?craft.y:baseY+.014;
     const wheel=wheelPose(v,frame.time||0),cw=Math.cos(wheel[0]),sw=Math.sin(wheel[0]),ct=Math.cos(wheel[1]),st=Math.sin(wheel[1]);
     const bc=Math.cos(pose.bank),bs=Math.sin(pose.bank),pcos=Math.cos(pose.pitch),psin=Math.sin(pose.pitch);
     const door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||v.officerOnFoot?.doorAngle||v.passengerOnFoot?.doorAngle||0;
@@ -718,13 +732,15 @@ export function createSoftwareRenderer(canvas,buildWorld){
       }
      }
      if(prop===1){h-=2.16;[u,h]=[cf*u-sf*h,sf*u+cf*h];h+=2.16}
-     if(prop!==2&&(bank||pitch)){const pivot=plane?1.9:.47;h-=pivot;[u,h]=[cb*u+sb*h,-sb*u+cb*h];[h,z]=[cp*h-sp*z,sp*h+cp*z];h+=pivot}
+     if(prop!==2&&(bank||pitch)){const pivot=craft?.pivot??.47;h-=pivot;[u,h]=[cb*u+sb*h,-sb*u+cb*h];[h,z]=[cp*h-sp*z,sp*h+cp*z];h+=pivot}
      if(pose.bank||pose.pitch){[u,h]=[bc*u+bs*h,-bs*u+bc*h];[h,z]=[pcos*h-psin*z,psin*h+pcos*z]}
      return [v.x+u*co-z*si,yy+h,v.z+u*si+z*co];
     });
     const blink=v.hazards&&Math.floor((frame.simTime??frame.time??0)*2.6)%2===0;
     for(const f of model.faces){
-     const p=f.idx.map(i=>pts[i]),nn=f.n,n=[nn[0]*co-nn[2]*si,nn[1],nn[0]*si+nn[2]*co];
+     const p=f.idx.map(i=>pts[i]),nn=f.n;
+     const n=craft?unit(cross(minus(p[1],p[0]),minus(p[2],p[0]))):
+       [nn[0]*co-nn[2]*si,nn[1],nn[0]*si+nn[2]*co];
      // The mesh includes two-sided glazing, wing plates, spokes and coachwork.
      // Per-pixel depth selects their visible side, as in the GPU path.
      const flashing=(v.emergencyLights||(v.driver==='police'&&v.policeDuty==='response'));
@@ -736,27 +752,32 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }else{
     const a=v.a||0,co=Math.cos(a),si=Math.sin(a),y=baseY;
     const sx=Math.tan(pose.bank),sz=Math.tan(pose.pitch);
-    const worldPoint=([u,h,w])=>[v.x+u*co-w*si,y+h-u*sx-w*sz,v.z+u*si+w*co];
+    let rotating=false;
+    const cf=craft&&Math.cos(craft.spin),sf=craft&&Math.sin(craft.spin);
+    const worldPoint=craft?([x,b,z])=>{
+     if(rotating)[x,b]=[cf*x-sf*(b-2.16),sf*x+cf*(b-2.16)+2.16];
+     const [u,h,w]=craftPoint(craft,x,b,z);
+     return [v.x+u*co-w*si,craft.y+h,v.z+u*si+w*co];
+    }:([u,h,w])=>[v.x+u*co-w*si,y+h-u*sx-w*sz,v.z+u*si+w*co];
     const responding=(v.emergencyLights||(v.driver==='police'&&v.policeDuty==='response')),beacon=Math.sin((frame.time||0)*13);
     for(const face of vehicleModel(v,false)){
+     rotating=face.mat===20;
      const col=face.col==='policeRed'?(responding&&beacon>0?'#ff6378':'#733944'):
       face.col==='policeBlue'?(responding&&beacon<0?'#80c2ff':'#394e69'):face.col==='hazardAmber'?
        (v.hazards&&Math.floor((frame.simTime??frame.time??0)*2.6)%2===0?'#ffc04b':'#97632e'):face.col;
      const glass=face.col==='#587c92'||face.col==='#456477'||face.col==='#24313a';
-     dynamic(face.pts.map(worldPoint),col,glass&&v.style!=='boat'&&v.style!=='seaplane'?38:0);
+     dynamic(face.pts.map(worldPoint),col,craft?face.mat:glass?38:0);
     }
    }
   }
   carCoverage=1;
-  drawWildlife(frame.wildlife,[cam.x,cam.y,cam.z],(x,y,z,r)=>{
-   const [side,high,depth]=cameraPoint([x,y,z]);
-   return depth+r>=near&&depth-r<=far&&Math.abs(side)<=Math.max(0,depth)*xlim+r*(1+xlim)&&Math.abs(high)<=Math.max(0,depth)*ylim+r*(1+ylim);
-  },(a,b,c,color)=>dynamic([a,b,c],color),true);
+  drawWildlife(frame.wildlife,camPos,visible,(a,b,c,color)=>dynamic([a,b,c],color),true);
   for(const p of [...(frame.people||[]),...riders]){
+   if(cam.helm&&p.carrier?.pilot)continue;
    const y=actorFloor(p,heightAt,world.walkHeightAt)+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
    const a=p.a||0,co=Math.cos(a),si=Math.sin(a),range=Math.hypot(p.x-cam.x,p.z-cam.z);
    const detail=castDetail(p,range**2+(y+.9-cam.y)**2,cam);
-   const mesh=cinematicActorGeometry(p,detail),motion=actorMovement(p,frame.time||0);
+   const mesh=cinematicActorGeometry(p,detail),motion=deckMotion(p,actorMovement(p,frame.time||0),frame);
    const worldPoint=v=>{
     const [x,h,z]=articulatePoint(v,motion);
     return [p.x+x*co-z*si,y+h,p.z+x*si+z*co];
@@ -940,12 +961,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
         else{fade.addColorStop(0,'rgba('+rgb+',.91)');fade.addColorStop(.52,'rgba('+rgb+',.55)');fade.addColorStop(1,'rgba('+rgb+',0)')}
         paint.fillStyle=fade;paint.fillRect(0,0,40,40);softStamps.set(stampKey,stamp);
       }
-      ctx.setTransform(du,dv,lu,lv,sx,sy);ctx.drawImage(stamp,-1,-1,2,2);ctx.setTransform(1,0,0,1,0,0);
+      ctx.save();ctx.transform(du,dv,lu,lv,sx,sy);ctx.drawImage(stamp,-1,-1,2,2);ctx.restore();
     }
   };
   visitExplosionParticles(frame.sky,camPos,right,up,paintEffect);
   visitWeather(frame,forward,right,up,light,paintEffect);
   ctx.restore();
+  if(margin)ctx.restore();
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;
   if(++frames%35===0){if(average>33)performanceScale=Math.max(.65,performanceScale-.10);else if(average<18)performanceScale=Math.min(1,performanceScale+.045)}
  }

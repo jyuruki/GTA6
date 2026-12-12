@@ -1,3 +1,4 @@
+import {fitDriver} from './driving-pose.js';
 import {castKey,appendCast,outfitFor,limb} from './studio-actor.js';
 import {applyVehicleRagdoll} from './vehicle-ragdoll.js';
 import {fitResident,residentIdentity,residentStyle} from './resident-style.js';
@@ -13,7 +14,7 @@ const fists=new Set(['punch','jab','cross','hook','bodyshot','uppercut','frontki
 const poseOf=p=>p.carryParcel&&!p.swimming&&(!p.pose||p.pose==='walk'||p.pose==='idle'||p.pose==='watch')?'carry':p.pose||'idle';
 const fearPoses=new Set(['cower','startled','panicRun']);
 // Listeners relax their arms unless an insert prop needs the raised hand.
-const meshPose=p=>p.cinemaProp&&p.pose==='watch'?'talk':fearPoses.has(p.pose)?'idle':armedPoses.has(p.pose)?'armed':fists.has(p.pose)?'fists':actionPoses.has(p.pose)?'idle':poseOf(p);
+const meshPose=p=>p.pose==='drive'&&(p.rim||p.carrier)?'driverGrip':p.cinemaProp&&p.pose==='watch'?'talk':fearPoses.has(p.pose)?'idle':armedPoses.has(p.pose)?'armed':fists.has(p.pose)?'fists':actionPoses.has(p.pose)?'idle':poseOf(p);
 const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const unit=a=>{const l=Math.hypot(...a)||1;return a.map(n=>n/l)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -236,7 +237,8 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
       joint(m,bone,parents[i],j[bone],clip[base],sign*clip[base+1],sign*clip[base+2],
         i===0?clip[39]:0,i===0?clip[40]:0,i===0?clip[41]:0);
     }
-    joint(m,36,33,j[36],0,0,0);
+    if(pose==='drive'&&(p.rim||p.carrier))fitDriver(p,mesh,state,articulatePoint,segmentMatrix);
+  joint(m,36,33,j[36],0,0,0);
     plantFeet(mesh,m,.014);
     state.lastFallen=Math.max(0,p.fallen||0);
     return finishImpactPose(p,mesh,state,time);
@@ -415,6 +417,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
     joint(m,12+side,33,j[12+side],upper,inward,spread);
     joint(m,16+side,12+side,j[16+side],elbow,sign*.16*seated,0);
   }
+  if(pose==='drive'&&(p.rim||p.carrier))fitDriver(p,mesh,state,articulatePoint,segmentMatrix);
   joint(m,36,33,j[36],0,0,0);
   if((braced||carShot)&&!p.swimming)constrainWeaponRig(mesh,m,p,{load,recoil,aimPitch,carShot,seatTurn,carrying,longGun,launcher});
   // Plant the supporting shoe as the opposite knee lifts, including during

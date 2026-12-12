@@ -185,6 +185,8 @@ Open **Journal → Jobs → Late Checkout · Palm Court Hotel** to mark the appr
 
 ## A working afternoon in the Keys
 
+The marina launch and floatplane have Blender-built hulls, crew seats and working instruments. Cycle the camera for the view from the helm. Reduced motion keeps the horizon level and removes idle rocking. The helicopter and both sets of moving blades are in the same [Blender file](art/Bayline-harbor.blend).
+
 [Mark Low Tide in Key Lento](https://jyuruki.github.io/GTA6/?job=lowtide) or select **Journal → Jobs → Low Tide · Boat Yard**. The route starts where you are. On arrival, park and tap **Exit**. Follow the gold marker to the signed marina office. Walk to the counter, speak to Nora, then take the launch at Slip 1. The crew trades jobs at the buoy. Tie up at the pier and bring the sample back to Mara for $260. The launch and floatplane are also available for free roam.
 
 [Meet Cal for Gone Fishing](https://jyuruki.github.io/GTA6/?place=keyquay&job=gonefishing). Start on foot at the office or Slip 1 using **Gone Fishing · Cast off**. Follow the airdrops, go ashore at the creek camp, and fly a floatplane back to unlock the crew cottage. Both waterfront outings save their progress.

@@ -283,3 +283,23 @@ done
 Remove a frame from the output directory to render it again when `RESUME` is set. Preview a few cuts in a different directory with `FRAMES=47,144,216,337,568` and `SIZE=40`.
 
 The [score](../music/supper.py) generates both the dock chorus and junior orchestra mixes. It uses modal synthesis, bowed strings, filtered noise and vocal formants, without recordings of individual singers. The same ticket punch, ensemble parts and street sounds are available in a separate field recorder bank. With NumPy, SciPy and FFmpeg installed, run `python scripts/music/supper.py`.
+
+## Harbor craft
+
+[Bayline Harbor](../../art/Bayline-harbor.blend) contains the Gull 18 launch, Skipper floatplane, Pipit helicopter, landing disc and analog gauge. Each craft has a hidden low-detail collection ending in `Lo`. Play frames 1–120 in Blender to check the spindles. At runtime, the boat and aircraft share their bank, pitch, waterline and window transform with the crew. The pilot camera and animated instruments can be seen by cycling the camera from the marina launch or floatplane at Key Lento.
+
+From the project root, run the following commands. Set `RENDER=1` before the Blender command to render the complete lineup to `/tmp/harbor-lineup.png`. Set `DENOISE=1` if Blender includes Open Image Denoise.
+
+```bash
+BLENDER_OUT="$PWD/art" blender --background --factory-startup --python-exit-code 1 -P scripts/blender/harbor.py
+npm run release:assets
+node --test tests/harbor.mjs tests/key-lento-job.mjs tests/fishing.mjs tests/vehicle-boarding.mjs
+```
+
+| Model | Close triangles | Distant triangles |
+| --- | ---: | ---: |
+| Gull 18 | 3,136 | 176 |
+| Skipper | 4,742 | 510 |
+| Pipit | 2,378 | 286 |
+
+The tables count the exterior and cabin meshes. The occupants, gauges and landing pad are separate. The dial markings and needles are sent to the renderer only within the cockpit’s immediate vicinity. The rim positions in [driving-pose.js](../../driving-pose.js) and [studio-motor.js](../../studio-motor.js) are measured relative to a seated character. The same two-link solution places the hands of Mara and Ellis at the boat wheel, flight controls and road steering wheels.

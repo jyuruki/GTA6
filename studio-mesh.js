@@ -36,3 +36,35 @@ export function studioMesh(source){
   decoded.set(source,parts);
   return parts;
 }
+
+const normals=new WeakMap();
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const unit=v=>{const k=Math.hypot(...v)||1;return v.map(a=>a/k)};
+function normal(a,b,c){
+  const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2];
+  return unit([y*w-z*v,z*u-x*w,x*v-y*u]);
+}
+// Smooth neighbouring panels of a single material and preserve hard creases.
+export function panelShading(part){
+  if(normals.has(part))return normals.get(part);
+  const around=part.vertices.map(()=>[]);
+  const result=part.faces.map(({ids,slot})=>{
+    const n=normal(...ids.slice(0,3).map(i=>part.vertices[i]));
+    for(const i of ids)around[i].push({n,slot});
+    return n;
+  });
+  const faces=part.faces.map(({ids,slot},j)=>{
+    const n=result[j];
+    const corners=ids.map(i=>{
+      const sum=n.slice();
+      for(const f of around[i]){
+        if(f.n===n||f.slot!==slot||dot(f.n,n)<.56)continue;
+        for(let k=0;k<3;k++)sum[k]+=f.n[k];
+      }
+      return unit(sum);
+    });
+    return {ids,slot,corners,n};
+  });
+  normals.set(part,faces);
+  return faces;
+}

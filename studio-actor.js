@@ -39,7 +39,7 @@ export function limb(a,b,lo,hi){
 export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,vertices,faces,occlusion}){
   const narrow=key?key==='Mara':costume.slim;
   const look=key?outfitFor(p.outfit):costume;
-  const fingers=pose==='fists'||pose==='armed'?'closed':'open';
+  const fingers=pose==='driverGrip'||pose==='fists'||pose==='armed'?'closed':'open';
   const change={
     0:([x,y,z])=>[x,y+base,z],
     33:([x,y,z])=>[x,y+base,z+depth*Math.min(1,Math.max(0,(y-.96)/.47))],

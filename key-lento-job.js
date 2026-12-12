@@ -159,10 +159,8 @@ export function createMarinaOuting(site,game){
     crewActors(){
       if(!boat||game.vehicle()!==boat)return [];
       const driver=phase===3?helm:game.crew(),deck=phase===3;
-      const actor=(name,u,f,pose)=>({x:boat.x+Math.cos(boat.a)*u+Math.sin(boat.a)*f,
-        z:boat.z+Math.sin(boat.a)*u-Math.cos(boat.a)*f,a:boat.a+(pose==='line'?1.0:0),y:.10,
-        lead:name,pose,color:name==='Lucia'?'#cb5369':'#667950',walk:0});
-      return [actor(driver,.40,-.20,'helm'),actor(other(driver),deck?-.36:-.4,deck?1.1:-.68,deck?'line':'sit')];
+      const actor=(lead,pose)=>({lead,pose,color:lead==='Lucia'?'#cb5369':'#667950'});
+      return [actor(driver,'helm'),actor(other(driver),deck?'line':'sit')];
     },
     tick(dt){if(phase===3&&hooked)haulTime=Math.min(2,haulTime+dt)},
     recover(){
