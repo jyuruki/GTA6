@@ -44,20 +44,20 @@ test('one Leonida campaign opens inside its surveyed venues, unlocks free play, 
     game.act('interact');assert.equal(game.scene.beat,beat);assert.equal(game.interior.id,kind);
     const earned=game.cash;reload();assert.equal(game.interior.id,kind);assert.equal(game.cash,earned);
     assert.ok(gap(game.player,pose)<.02);skip();
-    if(kind==='apartment'){assert.equal(game.missionTitle,'Getaway Driver');skip()}
+    if(kind==='apartment'){assert.equal(game.missionTitle,'Night Freight');skip()}
     assert.ok(gap(game.player,pose)<.02);
     game.leaveInterior(site.exteriorDoor);
     const parked=game.cars.find(c=>c.style===car.style&&gap(c,car)<3&&!c.driver);
     assert.ok(parked,'the car is outside '+kind);board(parked);
   }
-  game.start();assert.equal(game.scene.title,'Welcome to Vice City');
+  game.start();assert.equal(game.scene.title,'Spare Keys');
   assert.equal(game.availableEpisodes.length,15);assert.equal(game.fieldJobs.offers.length,3);
   assert.equal(game.items.filter(p=>p.type==='film').length,8);
   assert.ok(game.serviceVehicle('#833445'));skip();
   indoor('club','meeting');indoor('apartment','outro');
   assert.equal(game.cash,480);assert.equal(game.vehicle.color,'#833445');
   drive(game.target);skip();drive(game.target);assert.equal(game.stageIndex,2);
-  const van=game.target;assert.ok(gap(van,world.transferBay)<1,'Raul stages his van in the loading bay');
+  const van=game.target;assert.ok(gap(van,world.transferBay)<1,'Rafe stages his van in the loading bay');
   out();board(van);assert.equal(game.stageIndex,3);drive(game.target);skip();
   assert.equal(game.completed,2);assert.equal(game.missionActive,false);assert.equal(game.cash,1180);
   reload();assert.equal(game.vehicle.style,'van');assert.equal(game.cash,1180);

@@ -1,3 +1,4 @@
+import {displayName} from './crew-names.js';
 // One ticket stays with one car, including when the player goes inside, leaves it
 // parked, or reloads a save several hundred metres away at the ferry.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -177,7 +178,7 @@ export function createValetJob(site,game){
     get objective(){
       if(phase===0)return 'Park at the Palm Court Hotel on Ocean Beach. Walk into the lobby and speak to Inez.';
       if(phase===1)return 'Meet the guest by the luggage cart and tag both cases.';
-      if(phase===2)return 'Retrieve the pearl coupe from the north motor court. '+porter+' is waiting with the bags.';
+      if(phase===2)return 'Retrieve the pearl coupe from the north motor court. '+displayName(porter)+' is waiting with the bags.';
       if(phase===3&&!isGuestCar()||phase===5&&!isGuestCar())return 'Get back in the guest’s pearl coupe to continue the trip.';
       if(phase===3)return 'Bring the coupe into the marked Palm Court loading bay. Stop alongside the curb.';
       if(phase===4)return stowing>=0?'Settle the case in the trunk.':carrying?'Walk to the back of the pearl coupe and stow the suitcase.':'Take the '+(loaded?'second':'first')+' tagged suitcase from the cart.';

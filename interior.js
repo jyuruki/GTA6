@@ -149,11 +149,11 @@ function clubScene(live=false){
     for(const yy of [.89,1.69]){B(s*4.16,yy,-7.816,.79,.65,.045,'#6b5c71');B(s*4.16,yy,-7.781,.54,.48,.034,'#332e41');B(s*4.16,yy,-7.754,.22,.20,.025,'#766b7c');}
     B(s*4.14,4.78,-8.0,.52,.38,.44,'#534455');B(s*4.14,4.57,-7.91,.32,.055,.28,s<0?'#f9b4c9':'#84e8df',neon);
   }
-  node(storyRoomMarks.club.x,storyRoomMarks.club.z,2.32,'goal','Meet Dre’Quan');node(-4.93,2.44,1.62,'music','Cue a record');
+  node(storyRoomMarks.club.x,storyRoomMarks.club.z,2.32,'goal','Meet Sol');node(-4.93,2.44,1.62,'music','Cue a record');
   for(const s of [-1,1])plant(s*5.67,8.6,1.62);
   P(-7.9,2.85,6.0,1.66,1.66,recordCover(0),{side:'left'});
   P(-7.9,2.85,8.28,1.66,1.66,recordCover(2),{side:'left'});
-  // The central aisle stays open from the threshold to Dre’Quan.
+  // The central aisle stays open from the threshold to Sol.
   const crowd=[
     ['bartender',-6.57,.87,0,Math.PI/2,'#6aa69e','talk'],
     ['dj',1.89,-9.41,.36,Math.PI,'#be9f6d','talk'],
@@ -166,7 +166,7 @@ function clubScene(live=false){
     ['guest',6.80,.32,.08,-Math.PI/2,'#e2ad77','sit'],
     ['guest',6.78,4.70,.08,-Math.PI/2,'#8b9aab','sit']
   ].map(args=>roomActor(g,...args,false));
-  crowd.push(roomActor(g,'performer',-1.09,-7.76,.36,Math.PI,'#67547b','talk'));
+  crowd.push(roomActor(g,'performer',-1.09,-7.76,.36,Math.PI,'#67547b','talk',true,null,1,'Sol'));
   for(const [x,z] of [[-3.4,6.18],[3.5,6.25]]){
     T(x,.02,z,.37,.09,'#725667');T(x,.10,z,.065,.91,'#a08896');T(x,1.01,z,.53,.10,'#c78e94');
     T(x+.11,1.11,z,.067,.18,'#ceb890');T(x-.14,1.11,z+.11,.06,.15,'#83bfb6');C(x,z,1.06,1.06);
@@ -422,7 +422,7 @@ export function enterInterior(kind,onClose,options={}){
   let closed=false,departing=null,chatting=false,reply='',song=0,tone=null,mute=false,saveIn=8;
   try{mute=localStorage.getItem('ld-muted')==='1'}catch{}
   const storyRoom=club||kind==='apartment',meeting=()=>storyRoom&&options.storyMeeting();
-  const objective=()=>hotel?'Meet Inez at the front desk':marina?'Find Mara at the counter':club?'Meet Dre’Quan':'Collect the keys';
+  const objective=()=>hotel?'Meet Inez at the front desk':marina?'Find Nora at the counter':club?'Meet Sol':'Collect the keys';
   const headingOut=()=>storyRoom&&!meeting()&&options.onMission();
   function action(){
     if(departing)return '';
@@ -430,7 +430,7 @@ export function enterInterior(kind,onClose,options={}){
     const node=nearest(scene,p);
     if(node?.kind==='goal'&&storyRoom&&!meeting()){
       if(headingOut())return 'Walk to the front door';
-      return club?'Talk to Dre’Quan':options.canRest()?'Rest at home':'Check the key tray';
+      return club?'Talk to Sol':options.canRest()?'Rest at home':'Check the key tray';
     }
     return node?.label||'';
   }
@@ -476,19 +476,19 @@ export function enterInterior(kind,onClose,options={}){
         options.phase>0?'Your claim tags are on the curbside ticket. The guest is going to Pelican Pier.':'Come back after your current job. We can always use another pair of hands on the curb.';
       announce('Inez · '+message,12);
       reply=available?'Take the valet job':'Back to the hotel entrance';
-      if(available)options.speak?.('hotel-inez');
+      if(available)options.speak?.('Inez',message);
       return;
     }
     if(marina&&n?.kind==='chart'){announce('Follow the marked channel from the pier to the sample buoy.');return}
     if(marina&&n?.kind==='goal'){
-      if(options.available===false){announce('Mara · Come back when you’ve finished your current job.');return}
+      if(options.available===false){announce('Nora · Come back when you’ve finished your current job.');return}
       if(chatting){close(true);return}
       chatting=true;
       const onJob=options.phase>0&&!returning;
       const words=returning?'That will do it. I can get this over to the lab before they close. Your pay is on the counter.':onJob?'The launch is yours. Bring the channel sample back here when you’re finished.':'Good, there are two of you. I need a sample from the channel buoy. One of you keep the launch steady. The other can take the line.';
-      announce('Mara · '+words,12);
+      announce('Nora · '+words,12);
       reply=returning?'Collect $260':onJob?'Back to the dock':'Take the job';
-      if(!onJob)options.speak?.(returning?'office-return':'office-outbound');
+      if(!onJob)options.speak?.('Nora',words);
       return;
     }
     if(kind==='apartment'&&['sleep','meal','outing'].includes(n?.kind)){
@@ -498,7 +498,7 @@ export function enterInterior(kind,onClose,options={}){
     if(n?.kind==='goal'){
       if(meeting()){sync();options.completeMeeting();return}
       if(headingOut()){close(false);return}
-      if(club)announce('Dre’Quan · Enjoy the music.');
+      if(club)announce('Sol · Enjoy the music.');
       else if(options.canRest())options.rest();
       else announce('Your spare keys are on the kitchen counter.');
     }else if(n?.kind==='music')cue();else announce(headingOut()?'The front door leads back to the street.':objective()+' · follow the gold diamond');}

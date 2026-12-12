@@ -102,7 +102,7 @@ export function buildHotelLobby(g,texture,day=.5){
   box(-5.61,1.62,-5.82,1.42,1.13,.15,'#89725b');
   for(let r=0;r<3;r++)for(let k=0;k<5;k++){const x=-6.10+k*.24,y=1.26+r*.31;box(x,y,-5.70,.017,.11,.020,gold);if((r+k)%3)box(x,y-.085,-5.687,.068,.13,.032,k%2?'#bd7868':'#84a59a');}
   plant(2.60,-4.25,2.33);block(2.6,-4.25,.61,.61);
-  const inez=roomActor(g,'concierge',-.92,-4.02,0,Math.PI,'#355c62','talk');
+  const inez=roomActor(g,'concierge',-.92,-4.02,0,Math.PI,'#355c62','talk',true,null,1,'Inez');
   // A bell cart holds the night arrivals' bags. The job's tagged cases are waiting outdoors.
   for(const x of [-6.49,-5.12]){
     tube(x,.15,-.69,.043,1.5,gold,7);box(x,.075,-.69,.16,.15,.15,'#464b49');

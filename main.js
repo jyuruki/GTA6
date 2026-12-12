@@ -1,3 +1,4 @@
+import {displayName} from './crew-names.js';
 import {stageCorner} from './corner-art.js';
 import {cornerJournal,drawCornerMeter} from './corner-ui.js';
 import {neighborScene,neighborJournal,stageNeighbor} from './neighborhood-ui.js';
@@ -28,7 +29,7 @@ import {createGame} from './sim.js';
 import {createMaps,createAerial} from './maps.js';
 import {bindVenueMapControls} from './venue-map-controls.js';
 import {createSound} from './sound.js';
-import {voicedLine} from './dialogue-audio.js';
+import {voicedLine,companyVoice} from './dialogue-audio.js';
 import {stageValetScene,walkingDirection} from './hotel-presentation.js';
 import {coastalRegion} from './coastal-audio.js';
 import {projectStreetView,pickStreetFocus,groundedActor,bodyHeight} from './combat-view.js';
@@ -203,6 +204,10 @@ function transitMenu(id){
 $('ridePause').onclick=openMenu;
 $('rideView').onclick=()=>{if(game.airline.active)flightView=(flightView+1)%4;else rideForward=!rideForward;refresh()};
 $('rideSkip').onclick=()=>{game.act('skip');refresh()};
+function speakLine(speaker,text){
+ const line=companyVoice(speaker,text);
+ if(line)return audio.speak(line.clip,line.take);
+}
 function gameEvent(name){
  if(name==='corner-start'){
    clearInput();cam=null;journalMarker=null;clearWaypoint();orbit=orbitPitch=0;
@@ -336,7 +341,7 @@ function radioUpdate(){
  if(!audio.ready||game.heat>0||clock<radioDue)return;
  if(world.oceanHotel){
    if(!heardCurb&&game.valetPhase===0&&dist(game.player,world.oceanHotel.door)<95){
-     heardCurb=true;radioDue=clock+18;audio.speak('hotel-call');info('Inez · The ferry guest is ready. Meet me at the front desk.');return;
+     heardCurb=true;radioDue=clock+18;speakLine('Inez','The ferry guest is ready. Meet me at the front desk.');info('Inez · The ferry guest is ready. Meet me at the front desk.');return;
    }
    if(!heardPier&&coast?.kind==='ferry'&&dist(game.player,world.oceanHotel.dropoff)<60){
      heardPier=true;radioDue=clock+28;audio.speak('pelican-boarding');info('Pelican Pier · Passengers for the crossing, have your tickets ready.');return;
@@ -345,7 +350,7 @@ function radioUpdate(){
  const near=dist(game.player,world.keyLento.office)<820;
  if(!fishingTracked&&!game.fishingActive&&!heardMarina&&near&&!game.marinaCompletions&&game.marinaPhase<1&&(audio.station==='Keys FM'||game.marinaPhase===0||!game.vehicle&&dist(game.player,world.keyLento.office)<75)){
    heardMarina=true;radioDue=clock+50;
-   audio.speak('keys-broadcast');info('Keys FM · Mara needs two hands on the water. Ask at Key Lento marina.');return;
+   speakLine('Keys FM','Keys FM. Nora needs two hands on the water. Ask at Key Lento marina.');info('Keys FM · Nora needs two hands on the water. Ask at Key Lento marina.');return;
  }
  if(!game.vehicle||game.vehicle.style==='boat'||game.vehicle.style==='seaplane')return;
  if(!heardUpdate&&game.marinaCompletions&&near&&audio.station!=='Radio off'){
@@ -524,7 +529,7 @@ function apartmentLocked(){return !freePlaySlot&&game.completed===0&&!storyMeeti
 function visiting(crossing=false){
  if(game.vehicle||game.recoveringFromImpact)return null;
  const venue=localVenue();if(venue&&dist(game.player,venue.threshold)<3.5)return [venue,false];
- if(game.actionLabel==='Meet Dre’Quan'&&storyMeeting('club'))return ['club',true];
+ if(game.actionLabel==='Meet Sol'&&storyMeeting('club'))return ['club',true];
  if(game.actionLabel==='Take keys'&&storyMeeting('apartment'))return ['apartment',true];
  if(game.valetAtHotel&&(!game.valetActive||game.valetPhase===0||!game.actionLabel))return ['hotel',true];
  if(!game.fishingActive&&!game.valetActive&&game.marinaAtOffice)return ['marina',true];
@@ -632,7 +637,7 @@ async function goInside(kind,objective,resume=null){
        if(action==='sleep'){game.health=100;game.day=(game.day+.25)%1;info('Six hours of sleep · health restored · progress saved')}
        if(action==='meal'){pauseAction();food().home();return}
        game.save();refresh();
-     },entryWorld:{...game.player,...(arrival&&{a:arrival.a,pitch:arrival.pitch})},day:game.day,phase:kind==='hotel'?game.valetPhase:game.marinaPhase,completed:game.valetCompletions,available,canRest,canFish:!!game.canStartFishing&&!game.marinaActive,speak:clip=>audio.speak(clip)});
+     },entryWorld:{...game.player,...(arrival&&{a:arrival.a,pitch:arrival.pitch})},day:game.day,phase:kind==='hotel'?game.valetPhase:game.marinaPhase,completed:game.valetCompletions,available,canRest,canFish:!!game.canStartFishing&&!game.marinaActive,speak:speakLine});
    if(resume)bridge.look(legacyPlacement(world,kind).toWorld(game.interior).a,game.interior.pitch||0);
  }
  catch(err){console.error(err);if(game.interior){const d=typeof kind==='object'?kind.exteriorDoor:legacyPlacement(world,kind)?.exteriorDoor;if(d){if(bridge)bridge.leave(d);else game.leaveInterior(d)}}closeAll();if(typeof kind==='object')info('The entrance could not open. Tap again to retry.');else if(kind==='hotel')info('The lobby could not open. Tap the entrance to try again.');else if(kind==='marina')info('The office could not open. Tap the door to try again.');else info('The entrance could not open. Tap again to retry.');refresh()}
@@ -716,7 +721,7 @@ function counterMenu(){
  setText('menuTitle',gear.shop.name);
  const row=$('menuItems');row.replaceChildren();
  const balance=()=>Math.floor(game.cash);
- setText('menuStatus',game.protagonist+' · $'+balance());
+ setText('menuStatus',displayName(game.protagonist)+' · $'+balance());
  if(gear.stage==='shop'&&gear.owned.includes('moreland')){
    button(row,'Collect Moreland 850 for Gear Up',()=>{if(gear.purchase('moreland')){closeAll();info('The Kingfishers are outside.')}});
  }
@@ -801,7 +806,7 @@ function markKitchen(){
  const wasInside=!!game.interior;
  choosePin(game.snapToRoad(home),{...home,id:'home-bayside',name:'Bayside safehouse',walkUp:true});
  closeAll();
- info(apartmentLocked()?'Collect your apartment keys in Welcome to Vice City.':'Bayside safehouse · walk through the front door.');
+ info(apartmentLocked()?'Collect your apartment keys in Spare Keys.':'Bayside safehouse · walk through the front door.');
  if(wasInside&&game.interior?.id!=='apartment')indoorHUD?.walkOutside();
 }
 function food(){
@@ -901,7 +906,7 @@ function cityBag(){
 }
 function menu(){
  overlay='menu';backPage=null;$('menu').dataset.page='pause';const row=$('menuItems');row.replaceChildren();
- setText('menuTitle',game.status==='failed'?'Checkpoint':'Paused');setText('menuStatus',game.status==='failed'?game.toast:game.district+' · '+game.protagonist);
+ setText('menuTitle',game.status==='failed'?'Checkpoint':'Paused');setText('menuStatus',game.status==='failed'?game.toast:game.district+' · '+displayName(game.protagonist));
  if(game.status==='failed'){button(row,'Retry checkpoint',()=>{game.act('retry');closeAll();if(game.interior)void resumeBuilding()},'strong');return}
  button(row,'Resume',closeAll,'strong');
  if(game.sports.active){
@@ -973,15 +978,15 @@ function motorPool(){
  refresh();
 }
 function wardrobe(back){
- const row=page('Wardrobe',game.protagonist,back);
+ const row=page('Wardrobe',displayName(game.protagonist),back);
  $('menu').dataset.page='wardrobe';
  showWardrobe(row,game,button,back);
  refresh();
 }
 function playerPage(){
- const row=page('Player',game.protagonist+' · $'+Math.floor(game.cash).toLocaleString(),journal);
+ const row=page('Player',displayName(game.protagonist)+' · $'+Math.floor(game.cash).toLocaleString(),journal);
  const dest=game.switchDestination;
- const choice=button(row,'Switch to '+game.otherProtagonist+(dest?.place?' · '+dest.place:''),switchCharacter);
+ const choice=button(row,'Switch to '+displayName(game.otherProtagonist)+(dest?.place?' · '+dest.place:''),switchCharacter);
  choice.disabled=!game.canSwitchCharacter;
  if(dest&&dist(dest,game.player)>3)button(row,'Find '+dest.name+' on the map',()=>{openMap();maps.focusPlayer(dest);mapPaint()});
  button(row,'Wardrobe',()=>wardrobe(playerPage));button(row,'Loadout',loadoutMenu);
@@ -1027,7 +1032,7 @@ function showHelp(){
  finishPage(r,settings);
 }
 function sources(){overlay='sub';backPage=showLog;setText('menuTitle','About this build');setText('menuStatus','An unofficial mobile interpretation of GTA VI’s Leonida.');const r=$('menuItems');r.replaceChildren();const notes=document.createElement('p');notes.className='helpText';notes.textContent='Leonida’s regions and characters follow Rockstar’s descriptions. The story follows the charted coast, cities and island chain of Leonida. Elevation and individual buildings are reconstructed. The episode log labels the adapted sequences and original stories.';r.append(notes);
- for(const [label,url] of [['GTA Wiki · Grand Theft Auto VI','https://gta.wiki/w/Grand_Theft_Auto_VI'],['Rockstar Games · Leonida','https://www.rockstargames.com/VI'],['GTA Wiki · An Extended Look','https://gta.wiki/w/Grand_Theft_Auto_VI:_An_Extended_Look'],['PowerPyx · Welcome to Vice City','https://www.powerpyx.com/gta-6-welcome-to-vice-city-walkthrough/'],['PowerPyx · Gone Fishing','https://www.powerpyx.com/gta-6-gone-fishing-walkthrough/'],['PowerPyx · Just a Scratch','https://www.powerpyx.com/gta-6-just-a-scratch-fix-your-car-walkthrough/'],['PowerPyx · Gear Up','https://www.powerpyx.com/gta-6-gear-up-pick-up-another-gun-walkthrough/']]){const a=document.createElement('a');a.textContent=label;a.href=url;a.rel='noopener';a.target='_blank';r.append(a)}
+ for(const [label,url] of [['GTA Wiki · Grand Theft Auto VI','https://gta.wiki/w/Grand_Theft_Auto_VI'],['Rockstar Games · Leonida','https://www.rockstargames.com/VI'],['GTA Wiki · An Extended Look','https://gta.wiki/w/Grand_Theft_Auto_VI:_An_Extended_Look'],['PowerPyx · Spare Keys','https://www.powerpyx.com/gta-6-welcome-to-vice-city-walkthrough/'],['PowerPyx · Gone Fishing','https://www.powerpyx.com/gta-6-gone-fishing-walkthrough/'],['PowerPyx · Just a Scratch','https://www.powerpyx.com/gta-6-just-a-scratch-fix-your-car-walkthrough/'],['PowerPyx · Gear Up','https://www.powerpyx.com/gta-6-gear-up-pick-up-another-gun-walkthrough/']]){const a=document.createElement('a');a.textContent=label;a.href=url;a.rel='noopener';a.target='_blank';r.append(a)}
  button(r,'Back',showLog);refresh()}
 function storyLead(){
  const lead=game.storyContact;if(!lead){showLog();return}
@@ -1296,7 +1301,7 @@ function refresh(){
    $('scene').classList.toggle('campaign-film',directed);
    visible('skipScene',directed||sc.neighbor);setText('skipScene',sc.neighbor?sc.call?'Hang up':'Leave':'Skip scene');
    setText('sceneTitle',directed||sc.neighbor?sc.title:sc.title+'  /  '+sc.index+' OF '+sc.count);
-   setText('speaker',sc.speaker);setText('line',sc.text);setText('next',sc.neighbor||sc.index===sc.count?'Continue':'Next');return;
+   setText('speaker',displayName(sc.speaker));setText('line',sc.text);setText('next',sc.neighbor||sc.index===sc.count?'Continue':'Next');return;
  }
  if(overlay==='photo')watch?.updateControls();
  if(overlay||!play)return;
@@ -1314,13 +1319,13 @@ function refresh(){
  const custom=meetingGoal()||venueDoorGoal()||pin||hikeGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace;let message=game.objective;
  const free=inFreePlay(),following=free&&!hike&&!cityFocus&&watch?.tracked&&!pin;
  const nearOffice=world.keyLento&&dist(game.player,world.keyLento.office)<250;
- if(free&&nearOffice)message=game.marinaCompletions?'The marina launch is available at the pier.':'Mara is hiring at the Key Lento marina office.';
+ if(free&&nearOffice)message=game.marinaCompletions?'The marina launch is available at the pier.':'Nora is hiring at the Key Lento marina office.';
  const nearHotel=world.oceanHotel&&dist(game.player,world.oceanHotel.door)<128;
  if(free&&nearHotel&&!pin&&!fishingTracked)message=game.valetCompletions?'Palm Court Hotel · Visit the front desk for another fare.':'Inez is looking for a valet at Palm Court Hotel.';
  visible('hotelOffer',free&&!following&&nearHotel&&!fishingTracked&&!pin&&!game.valetAtHotel&&!game.valetCompletions);
  visible('marinaOffer',free&&!following&&nearOffice&&!fishingTracked&&!pin&&!game.marinaCompletions&&!game.marinaAtOffice);
  visible('dockFishing',free&&!following&&!!game.canStartFishing);
- if(garage)message=game.protagonist!=='Jason'?'Switch to Jason under Journal → Player.':garageEligible()?'Stop at Joey’s garage and choose a finish.':'Drive a car to Coastal Auto Care in Key Lento.';
+ if(garage)message=game.protagonist!=='Jason'?'Switch to Ellis under Journal → Player.':garageEligible()?'Stop at Joey’s garage and choose a finish.':'Drive a car to Coastal Auto Care in Key Lento.';
  if(gear.active)message=gear.objective;
  if(game.courier.active){setText('missionTitle',game.courier.title.toUpperCase());message=game.heat?'Lose the wanted level before meeting the contact.':game.courier.objective}
  if(pin&&!game.missionActive&&!game.sideActive&&!garage&&!gear.active)message=pin.name;
@@ -1371,7 +1376,7 @@ function refresh(){
      if(!game.vehicle&&dist(hint.target,game.player)>2.5)message+='  ·  '+Math.round(dist(hint.target,game.player))+' m';
    }
  }
- setText('objective',cue?'Press the action button when the requested card appears.':message);setText('region',game.streetName||game.district);setText('cash','$'+Math.round(game.cash).toLocaleString());setText('leadName',game.protagonist);$('protag').disabled=!game.canSwitchCharacter;$('protag').setAttribute('aria-label','Switch to '+game.otherProtagonist);
+ setText('objective',cue?'Press the action button when the requested card appears.':message);setText('region',game.streetName||game.district);setText('cash','$'+Math.round(game.cash).toLocaleString());setText('leadName',displayName(game.protagonist));$('protag').disabled=!game.canSwitchCharacter;$('protag').setAttribute('aria-label','Switch to '+displayName(game.otherProtagonist));
  updateWanted(game);$('health').style.width=clamp(game.health,0,100)+'%';
  setText('speed',Math.round(game.speedKmh*.621371));setText('carname',game.vehicleLabel+(game.fuel!==null?' · '+game.fuel+'% fuel':''));
  const room=!game.interior&&visiting(),pump=!game.interior&&pumpSite();visible('pumpFuel',!!pump);if(pump)setText('pumpFuel',game.fuel<100?'Fill tank · $'+game.city.price('fuel',pump):'Tank full');$('pumpFuel').disabled=game.fuel===100;const action=game.interior?(indoorHUD?.action||''):fieldJobAction()||(game.courier.active&&game.actionLabel===game.courier.label?game.courier.label:'')||(nearJournalMarker()?journalMarker.label:'')||(game.canMeetStory&&!gear.active&&!garage?'Meet '+game.storyContact.name:'')||(garageEligible()?'Talk to Joey':room?(typeof room[0]==='object'?'Enter '+venueNames[room[0].type].toLowerCase():room[0]==='hotel'?'Enter hotel lobby':room[0]==='marina'?'Enter marina office':room[0]==='club'?'Enter club':apartmentLocked()?'Check apartment door':'Enter apartment'):game.actionLabel||(game.nearbyPerson()?'Talk':''));setText('action',action||'Interact');visible('action',!!action&&!game.boarding&&!game.surrendering&&!game.recoveringFromImpact);

@@ -1,3 +1,4 @@
+import {displayName} from './crew-names.js';
 import {createCorners} from './corners.js';
 import {createNeighborhood} from './neighborhood.js';
 import {createHiking} from './hiking.js';
@@ -308,14 +309,14 @@ export function createGame(world, callbacks={}) {
     model:carSpec({style,model:p.model})?.name||seriesFor(style),hiredBy:hiredDriver(p),speed:0,occupied:false,damaged:0,braking:false,driver:null});
   // Water and air routes use charted coordinates independently of the road GPS.
   const fishingSteps=[
-    {x:-112,z:311,name:'First airdrop',text:'Follow Donnie’s plane and slow by the first floating package.'},
+    {x:-112,z:311,name:'First airdrop',text:'Follow Denny’s plane and slow by the first floating package.'},
     {x:-151,z:298,name:'Second airdrop',text:'Collect the second floating package with Cal.'},
     {x:-188,z:272,name:'Third airdrop',text:'Collect the final package before heading for the camp.'},
     {x:-192,z:250,name:'Pelican Valley landing',text:'Take the boat to the camp landing. Stop and go ashore.'},
-    {x:-204,z:223,name:'Donnie’s camp',text:'Search the camp on foot and free Donnie at the marker.'},
-    {x:-207,z:252,name:'Donnie’s seaplane',text:'Walk or swim to Donnie’s seaplane. Board it at the marker.'},
+    {x:-204,z:223,name:'Denny’s camp',text:'Search the camp on foot and help Denny at the marker.'},
+    {x:-207,z:252,name:'Denny’s seaplane',text:'Walk or swim to Denny’s seaplane. Board it at the marker.'},
     {x:-231,z:386,name:'Keys flight corridor',text:'Hold gas to take off. Fly through the marker over the Keys.'},
-    {x:-83,z:313,name:'Brian’s marina',text:'Fly to Brian’s marina. Hold brake over the water to land, then stop.'}
+    {x:-83,z:313,name:'Benji’s marina',text:'Fly to Benji’s marina. Hold brake over the water to land, then stop.'}
   ];
   const coast=regional?world.keyLento?.fishingRoute:null;
   if(coast)for(let i=0;i<fishingSteps.length;i++)Object.assign(fishingSteps[i],coast.stages[i]);
@@ -342,7 +343,7 @@ export function createGame(world, callbacks={}) {
   function setFishingTarget(){
     const st=fishingSteps[side.phase];side.text=st.text;
     target=st;targetName=st.name;mapTimer=0;routeTo(st);
-    if(side.phase===4)encounterActors=[{x:st.x,z:st.z,a:.7,color:'#bac9aa',walk:0,contact:true}];else encounterActors=[];
+    if(side.phase===4)encounterActors=[{x:st.x,z:st.z,a:.7,color:'#bac9aa',walk:0,contact:true,company:'Denny'}];else encounterActors=[];
     makePartner();refreshPeople();
   }
   function setupFishingPhase(){
@@ -368,14 +369,14 @@ export function createGame(world, callbacks={}) {
     if(coast)boat.fishingBoat=true;
     Object.assign(boat,point(fishingStart),{a:angleTo(fishingStart,fishingSteps[0]),speed:0});sit(boat);
     setupFishingPhase();markCheckpoint();save();
-    makeScene('Gone Fishing',[['Cal','Look up. Donnie is lining up the first drop.'],['Jason','I’ll bring us alongside. You take the rope.']],()=>notify(s.objective,4));
+    makeScene('Gone Fishing',[['Cal','Look up. Denny is lining up the first drop.'],['Jason','I’ll bring us alongside. You take the rope.']],()=>notify(s.objective,4));
   }
   function nextFishing(talk=null){
     if(!fishing())return;
     const phase=side.phase;
     if(phase===7){
       const title=side.title;side=null;checkpoint=null;fishingComplete=true;cleanupFishing();chooseTarget();
-      signal('reward');save();makeScene(title,[['Brian','That landing was loud enough to wake the whole marina. Good to see you both.'],['Jason','Save me a key, Brian. I think I’m staying in Key Lento tonight.']],()=>notify('Gone Fishing complete · Key Lento safehouse unlocked',4));
+      signal('reward');save();makeScene(title,[['Benji','That landing was loud enough to wake the whole marina. Good to see you both.'],['Jason','Save me a key, Benji. I think I’m staying in Key Lento tonight.']],()=>notify('Gone Fishing complete · Key Lento safehouse unlocked',4));
       return;
     }
     side.phase++;setupFishingPhase();markCheckpoint();save();signal('checkpoint');
@@ -394,7 +395,7 @@ export function createGame(world, callbacks={}) {
       if(travel>=0&&!packageDrop){packageDrop={...point(st),type:'package',y:13.7};signal('drop');}
       if(packageDrop)packageDrop.y=Math.max(0,packageDrop.y-dt*9);
       if(packageDrop?.y===0&&activeCar?.style==='boat'&&d<8&&Math.abs(player.speed)<5){
-        landedTime+=dt;if(landedTime>.65){nextFishing(phase===2?[['Cal','That’s all three. The plane is down by the camp. I don’t see Donnie.']]:null);}
+        landedTime+=dt;if(landedTime>.65){nextFishing(phase===2?[['Cal','That’s all three. The plane is down by the camp. I don’t see Denny.']]:null);}
       }else landedTime=0;
       return;
     }
@@ -411,7 +412,7 @@ export function createGame(world, callbacks={}) {
       nextFishing([['Cal','I’ll stay with the boat. That’s his jacket by the camp.']]);return true;
     }
     if(phase===4&&!activeCar&&d<7){
-      nextFishing([['Donnie','Thought I’d spend the night tied to that post. My plane is still in the inlet.'],['Jason','I’ll fly. Stay close.']]);return true;
+      nextFishing([['Denny','My ankle went out on those steps. The plane is still in the inlet.'],['Jason','I’ll fly. Stay close.']]);return true;
     }
     if(phase===5&&!activeCar&&d<7.5&&missionPlane){sit(missionPlane);signal('enter');nextFishing();return true;}
     return false;
@@ -503,7 +504,7 @@ export function createGame(world, callbacks={}) {
     get freePlaySlot(){return !!callbacks.freePlay},get missionIndex(){return story;},get completed(){return story;},get sideCount(){return completedSide;},get filmsFound(){return found.size;},
     get progress(){if(fieldJobs.active)return fieldJobs.progress;if(valet.active)return (valet.phase+1)+' / 6';if(marina.active)return (marina.phase+1)+' / 6';if(fishing())return (side.phase+1)+' / '+fishingSteps.length;return missionOn?(stage+1)+' / '+campaigns[story].steps.length:'';},
     get missionTitle(){if(fieldJobs.active)return fieldJobs.title;if(courier.active)return courier.title;return valet.active?'Late Checkout':marina.active?'Low Tide':side?side.title:missionOn?campaigns[story].title:'Free roam';},
-    get episodeType(){if(fishing())return 'Adapted episode';return missionOn?campaigns[story].kind:'Free roam';},get stageIndex(){return stage;},get missionActive(){return missionOn;},
+    get episodeType(){if(fishing())return 'Waterfront job';return missionOn?campaigns[story].kind:'Free roam';},get stageIndex(){return stage;},get missionActive(){return missionOn;},
     get objective(){
       if(recreation.active)return recreation.objective;
       if(fieldJobs.active)return fieldJobs.objective;if(courier.active)return courier.objective;if(valet.active)return valet.objective;if(marina.active)return marina.objective;
@@ -821,13 +822,13 @@ export function createGame(world, callbacks={}) {
     if(!pos){const q=forward(v,v.a,-3.6);if(safe(q)&&!insideVehicle(q,.35))pos=q;}
     if(!pos){notify('Find a clear spot to get out.');return;}
     stopAutoDrive();parkedCar=v.style==='boat'||v.style==='seaplane'?null:v;
-    activeCar=null;v.occupied=false;v.speed=0;v.lateral=0;v.roll=0;v.bodyPitch=0;v.skid=0;v.driver=null;v.braking=false;setPlayer(pos,v.a);makePartner();refreshPeople();notify('On foot · '+crew,1.4);signal('exit');}
+    activeCar=null;v.occupied=false;v.speed=0;v.lateral=0;v.roll=0;v.bodyPitch=0;v.skid=0;v.driver=null;v.braking=false;setPlayer(pos,v.a);makePartner();refreshPeople();notify('On foot · '+displayName(crew),1.4);signal('exit');}
   function refreshPeople(){
     syncCompanions();
     if(activeCar&&isRoadVehicle(activeCar)){activeCar.crewLead=crew;activeCar.companion=paired()?otherLead():null;}
     if(partner){
       const other=crew==='Lucia'?'Jason':'Lucia';
-      partner.lead=fishing()?null:other;partner.color=fishing()?(side.phase>=5?'#bac9aa':'#b9a06f'):crewColors[other];
+      partner.lead=fishing()?null:other;partner.company=fishing()?(side.phase>=5?'Denny':'Cal'):undefined;partner.color=fishing()?(side.phase>=5?'#bac9aa':'#b9a06f'):crewColors[other];
     }
     if(footPerson&&!footPerson.duel?.rig&&!boardingCar)footPerson.pose=s.surrendering?'surrender':recordTime!==null?'phone':valet.handling?'handlebags':undefined;
     const withPartner=paired()||boardingCar?.boarding?.passenger||fishing()&&side.phase!==3&&side.phase!==4;
@@ -838,7 +839,7 @@ export function createGame(world, callbacks={}) {
       const pilot=beside(forward(activeCar,activeCar.a,-.20),activeCar.a,.40);
       const deck=beside(forward(activeCar,activeCar.a,.55),activeCar.a,-.39);
       crewAboard.push({...pilot,y:.10,a:activeCar.a,lead:'Jason',color:crewColors.Jason,pose:'helm'},
-        {...deck,y:.10,a:activeCar.a-.36,role:'deckhand',color:'#c6aa79',pose:side.phase<3?'line':'watch'});
+        {...deck,y:.10,a:activeCar.a-.36,company:'Cal',role:'deckhand',color:'#c6aa79',pose:side.phase<3?'line':'watch'});
     }
     const offer=storyOffer();
     if(offer&&!building)walkers.push(storyContactActor(offer,player,s.time));
@@ -871,13 +872,13 @@ export function createGame(world, callbacks={}) {
       const episode=campaigns[story],place=locations.get(st.id);
       if(st.name&&['record','foot','cue'].includes(st.mode)){
         const spot=stageSpot(st.id,st.name);
-        encounterActors=[storyContactActor({...spot,name:st.name,color:st.name==='Captain Ellis'?'#476a86':episode.color},player)];
+        encounterActors=[storyContactActor({...spot,name:st.name,color:st.name==='Captain Ward'?'#476a86':episode.color},player)];
       }else if(st.mode==='crewChoice'){
         const first=stageSpot(st.id,st.name+' · '+place.name),other=alternateStop();
         encounterActors=[storyContactActor({...first,name:st.name,color:episode.color},player),storyContactActor({...other,name:st.alternateName,color:'#428e89'},player)];
       }else if(st.mode==='edition'){
         const dock=stageSpot(st.id,'Pier crew · '+place.name),market=alternateStop();
-        encounterActors=[storyContactActor({...dock,name:'Captain Ellis',color:'#476a86'},player),storyContactActor({...market,name:'Inez',color:'#428e89'},player)];
+        encounterActors=[storyContactActor({...dock,name:'Captain Ward',color:'#476a86'},player),storyContactActor({...market,name:'Inez',color:'#428e89'},player)];
       }
     }
     refreshPeople();
@@ -1240,7 +1241,7 @@ export function createGame(world, callbacks={}) {
       delete v.boarding;boardingCar=null;v.braking=false;
       if(b.mode==='exit'){
         for(const p of [footPerson,partner]){delete p.doorSide;delete p.doorReach;delete p.passenger;delete p.actionT;delete p.y;p.pose=undefined;p.walk=p.speed=0}
-        feet=0;mapTimer=0;refreshPeople();signal('exit');notify('On foot · '+crew,1.4);
+        feet=0;mapTimer=0;refreshPeople();signal('exit');notify('On foot · '+displayName(crew),1.4);
       }else{
         sit(v);signal('enter');
         if(b.transfer){setHeat(0);completeStep()}else notify(labelFor(v),1.5);
@@ -1326,7 +1327,7 @@ export function createGame(world, callbacks={}) {
     }
     targetName=target?(returnToVan?ep.truckName||'Broadcast van':st.mode==='van'?ep?.truckName||'Marked van':target.name||getPlace(st.id).name):'';mapTimer=0;routeTo(target);refreshEncounters();
   }
-  // Stage Raul's transfer vehicle while the crew is still on the way to the
+  // Stage Rafe's transfer vehicle while the crew is still on the way to the
   // lot. A save made during that drive builds the same scene before rendering.
   function needsTransfer(st){
     return st&&(st.mode==='van'||missionOn&&!side&&campaigns[story]?.steps[stage+1]?.mode==='van');
@@ -1880,7 +1881,7 @@ export function createGame(world, callbacks={}) {
     else if(!fieldJobs.active&&!missionOn&&!courier.active&&!side&&!valet.active&&marina.action)currentAction=marina.action;
     else if(fishing()&&target&&distance(player,target)<8&&side.phase<3&&activeCar?.style==='boat'&&packageDrop?.y===0)currentAction='Lift package';
     else if(fishing()&&near&&distance(player,target)<11&&side.phase===3&&activeCar?.style==='boat')currentAction='Go ashore';
-    else if(fishing()&&near&&side.phase===4&&!activeCar&&distance(player,target)<7)currentAction='Free Donnie';
+    else if(fishing()&&near&&side.phase===4&&!activeCar&&distance(player,target)<7)currentAction='Help Denny';
     else if(fishing()&&near&&side.phase===5&&!activeCar&&distance(player,target)<7.5)currentAction='Board plane';
     else if(fishingComplete&&!missionOn&&!side&&!activeCar&&distance(player,fishingHome())<(coast?4.5:8))currentAction='Rest at home';
     else if(!activeCar&&near&&st?.mode==='foot')currentAction=st.label;
@@ -2147,7 +2148,7 @@ export function createGame(world, callbacks={}) {
     const v=boardTransfer||returnToTruck?missionVan:nearestCar;
     if(valet.phase===4&&v){notify('Finish loading the guest’s luggage first.',2);return;}
     if(!v){notify('Move alongside a vehicle to enter.',2);return;}
-    if(fishing()&&v===missionPlane&&side.phase<5){notify('Find Donnie before taking the plane.',2);return;}
+    if(fishing()&&v===missionPlane&&side.phase<5){notify('Find Denny before taking the plane.',2);return;}
     if(!boardTransfer&&hasSeatedDriver(v)){
       const scene=beginBoarding(v,player,q=>safe(q,.30)&&!isWater(q)&&!insideVehicle(q,.27));
       if(!scene){notify('The driver’s door is blocked.',2);return}
@@ -2305,7 +2306,7 @@ export function createGame(world, callbacks={}) {
     if(!canSwitchCharacter()){
       if(valet.phase>0)notify('The crew swaps places at the ticket and the loading bay.',2);
       else if(marina.busy)notify('Finish hauling the sample to swap places.',2);
-      else if(fishing())notify('Jason is leading this episode.',2);
+      else if(fishing())notify('Ellis is leading this episode.',2);
       return;
     }
     if(crewTogether){
@@ -2331,7 +2332,7 @@ export function createGame(world, callbacks={}) {
       if(regional)populateRegion(true);
       chooseTarget();refreshPeople();refreshContext();signal('switch');
     }
-    notify('Playing as '+crew,2);save();
+    notify('Playing as '+displayName(crew),2);save();
   }
   function rentalIssue(){
     if(sports.active||airline.active||transit.active||!['pause','play'].includes(s.status)||missionOn||side||marina.active||valet.active||courier.active||fieldJobs.active||recreation.active||callbacks.storyAvailable?.()===false)return 'Finish the current activity first.';

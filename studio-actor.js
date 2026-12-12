@@ -1,10 +1,9 @@
+import company from './studio-company.js';
 import residents from './studio-residents.js';
 import cast from './studio-actors.js';
 import {studioMesh} from './studio-mesh.js';
 
-// Keep the two save-slot IDs stable across the art change. Neither model
-// depends on an external texture, download, or particular renderer.
-export const castKey=lead=>lead==='Lucia'?'Mara':lead==='Jason'?'Ellis':null;
+export {castKey} from './crew-names.js';
 export const outfits=[
   {id:'coast',name:'Harbour jacket',layer:'jacket',colors:{}},
   {id:'court',name:'Court whites',layer:'tee',colors:{coat:'#ece4ce',hem:'#307777',stripe:'#de7034',pants:'#31444b',wash:'#3c5458',seam:'#242b38',shoe:'#dedacf'}},
@@ -74,7 +73,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
   if(key)return apply(cast[key+(detail?'':'Lo')]);
   const suffix=detail==='mid'?'Md':detail?'':'Lo';
   apply(residents[costume.body+suffix]);
-  const head=residents[costume.face+suffix];
+  const head=company[costume.face+suffix]||residents[costume.face+suffix];
   apply(head);
   // Fit every cut and spectacle frame to the corresponding sculpt. All
   // take the head transform, including when the rider is leaning forward.

@@ -13,6 +13,21 @@ ROOT=Path(__file__).resolve().parents[2]
 RATE=24000
 # Mix stock style embeddings. No recordings, voice cloning or external APIs.
 STYLES={
+    'sol':('am_puck','am_echo',.51,1.01),
+    'cleo':('af_sarah','af_river',.31,1.03),
+    'rafe':('am_eric','am_puck',.35,1.05),
+    'ward':('bm_george','bm_lewis',.21,.96),
+    'alma':('af_heart','af_kore',.31,1.00),
+    'inez':('af_nova','af_sky',.37,1.04),
+    'june':('bf_lily','bf_isabella',.53,.98),
+    'nell':('bf_emma','bf_lily',.35,1.01),
+    'rosa':('af_bella','af_jessica',.62,1.00),
+    'birdie':('af_sarah','af_jessica',.32,.94),
+    'nora':('af_sky','af_nova',.32,1.04),
+    'adrian':('am_liam','am_fenrir',.45,1.02),
+    'cal':('am_echo','am_michael',.5,1.02),
+    'denny':('am_puck','am_liam',.53,1.05),
+    'benji':('am_onyx','am_michael',.46,.98),
     'mara':('af_kore','af_bella',.43,1.06),
     'ellis':('am_michael','am_fenrir',.42,1.03),
     'f0':('af_heart','af_nova',.36,1.04),

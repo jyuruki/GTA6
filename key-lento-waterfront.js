@@ -237,7 +237,7 @@ export function buildKeyLentoWaterfront(g,dock,{blocks,solids,index}){
     box(u,.18,-5.26,.14,.29,.32,'#394549');
   }
   crate(6.42,-5.56,.21,.55);
-  // Brian's crew cottage and the field camp are part of the same coastline.
+  // Benji's crew cottage and the field camp are part of the same coastline.
   // The field camp sits beside the natural inlet the rescue boat can reach.
   const camp={landing:at(155,8),mate:at(155,-3),plane:at(166,27)};
   for(const [u,v] of [[148,-4],[164,-8]]){

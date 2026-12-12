@@ -25,7 +25,7 @@ const go=()=>{
   }else if(!s.vehicle){const options=s.cars.filter(c=>c.driver===null&&!c.waitingDriver&&!c.inactiveLead&&!c.officerOnFoot);const c=options.reduce((a,b)=>Math.hypot(a.x-s.player.x,a.z-s.player.z)<Math.hypot(b.x-s.player.x,b.z-s.player.z)?a:b);footTo(c);s.act('interact');finishVehicleTransition(s);}
   else driveTo(s.target);
 };
-assert.equal(s.status,'ready');s.start('story');assert.equal(s.missionTitle,'Welcome to Vice City');skip();
+assert.equal(s.status,'ready');s.start('story');assert.equal(s.missionTitle,'Spare Keys');skip();
 for(let i=0;i<60;i++)tick(16,{throttle:1});
 assert(s.vehicle.speed>4);
 const orig=s.vehicle.color;assert(s.serviceVehicle('#443322'));assert.equal(s.vehicle.color,'#443322');

@@ -83,7 +83,7 @@ test('club meeting and apartment keys play in place, survive a mid-scene reload 
  globalThis.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
  try{
   let g=createGame(campaign);g.start('story');g.act('skip');
-  for(const [kind,label,index] of [['club','Meet Dre’Quan',1],['apartment','Take keys',3]]){
+  for(const [kind,label,index] of [['club','Meet Sol',1],['apartment','Take keys',3]]){
    if(!g.vehicle){
     const v=g.cars.filter(c=>c.driver===null).sort((a,b)=>distance(a,g.player)-distance(b,g.player))[0];
     Object.assign(g.player,{x:v.x,z:v.z});g.act('interact');finishVehicleTransition(g);assert(g.vehicle);
@@ -110,7 +110,7 @@ test('club meeting and apartment keys play in place, survive a mid-scene reload 
    assert.equal(g.interior.id,kind);assert.equal(g.status,'scene');assert(distance(g.player,pose)<.01);
    g.act('skip');
    if(kind==='club')assert.equal(g.stageIndex,2);
-   else{assert.equal(g.scene.title,'Getaway Driver');g.act('skip');assert.equal(g.completed,1)}
+   else{assert.equal(g.scene.title,'Night Freight');g.act('skip');assert.equal(g.completed,1)}
    assert.equal(g.status,'play');assert.equal(g.cash,money);
    assert.equal(g.interior.id,kind);assert(distance(g.player,pose)<.01);
    g.leaveInterior(site.exteriorDoor);

@@ -33,7 +33,7 @@ export function createWalkableWorld(world){
         for(const actor of scene.liveActors){
           const at=actor.route?.(time)||actor,pose=place.toWorld({x:at.x,z:at.z,a:at.a??actor.a,y:actor.y});
           if(Math.hypot(player.x-pose.x,player.z-pose.z)>65)continue;
-          result.push({id:venue+'/'+section+'/'+actor.id,role:actor.role,color:actor.color,
+          result.push({id:venue+'/'+section+'/'+actor.id,company:actor.company,role:actor.role,color:actor.color,
             pose:at.pose||actor.pose,actionT:at.actionT,officer:actor.officer,indoorSite:venue,
             groundY:pose.y+lift-(actor.y||0),roomSection:section,scale:actor.scale,
             x:pose.x,z:pose.z,y:pose.y+lift-(world.heightAt?.(pose.x,pose.z)||0),a:pose.a,

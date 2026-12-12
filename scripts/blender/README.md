@@ -244,3 +244,17 @@ node --test tests/corner-encounters.mjs
 ```
 
 The walking surface index takes the vertices of raised decks, sidewalks and public forecourts when the map loads. Both renderers query the upper surface under each actor and prop. Narrow stripes and expansion joints are excluded. Adjacent slabs meet at a shared edge so their top faces cannot fight for depth. Vehicle suspension still uses the road profile.
+
+## Recurring cast
+
+[Bayline Company](../../art/Bayline-company.blend) contains 16 rigged principals. The first two collections are the two rows of performers. An expanded portrait library holds 48 sculpts. The lower detail versions keep the distinctive proportions of each jaw, brow and skull. The close versions include eyelids, lips, ears, age lines and hair fitted to those proportions. The people in the club, hotel and marina use the same casting records as the story cameras.
+
+Run these commands from the game root. Blender invokes Node to sample the poses in `company.mjs`. When rebuilding from a missing portrait export, first run the Blender command with `KIT_ONLY=1`. Add `RENDER=1` to the second run to render both rows.
+
+```bash
+BLENDER_OUT="$PWD/art" blender --background --factory-startup --python-exit-code 1 -P scripts/blender/company.py
+npm run release:assets
+node --test tests/company-cast.mjs
+```
+
+Mara and Ellis still use the two original, persistent save slots. [crew-names.js](../../crew-names.js) translates the slot keys for menus, speech and the map. Keep the slot keys unchanged to preserve each character’s progress.

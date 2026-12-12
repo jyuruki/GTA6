@@ -18,7 +18,7 @@ The new overhaul adds steadier two-handed weapon animations, larger zoo and Ocea
 
 ## Where to start
 
-Choose **Start campaign** to join Lucia and Jason at Ocean Beach. All fifteen story episodes take place on the same 124.93 km² map. In *Welcome to Vice City*, drive to Jack of Hearts, walk inside to meet Dre’Quan, then pick up your apartment keys at Bayside. *Getaway Driver* starts with Raul’s call. After its payout, you can keep driving, return to the apartment, take a side job or meet the next story contact. All campaign chapters and the time spent exploring between episodes use your campaign save.
+Choose **Start campaign** to join Mara and Ellis at Ocean Beach. All fifteen story episodes take place on the same 124.93 km² map. In *Spare Keys*, drive to Jack of Hearts, walk inside to meet Sol, then pick up your apartment keys at Bayside. *Night Freight* starts with Rafe’s call. After its payout, you can keep driving, return to the apartment, take a side job or meet the next story contact. All campaign chapters and the time spent exploring between episodes use your campaign save.
 
 Choose **Free play** on the title or pause menu to start directly at Ocean Beach with side jobs, both characters and eight weapons. Free play saves its own position, wallet, vehicles and inventory. **Pause → Return to campaign** restores your campaign checkpoint. [Open Free play](https://jyuruki.github.io/GTA6/?mode=free)
 
@@ -26,15 +26,20 @@ Use **Map** to set a waypoint, **Journal → Story** to find your next contact, 
 
 ## Story chapters
 
+![Birdie, Alma, Rosa and Inez on Ocean Beach Boulevard](docs/company.webp)
+
+**First nights** introduces Mara and Ellis in *Spare Keys* and *Night Freight*. The small key on the kitchen counter has a chair scratched into the brass. **City stories** continues with *Dead Air*, *High Water*, *Sugar Glass* and *Last Light*. Help Alma get her station back on air, bring water upriver, deliver a shop window and take a photograph with Captain Ward’s camera.
+
+
 **On the Air** is an original three-episode story about a waterfront radio station and the people who want one last record of its harbor. It follows the first six episodes and takes you through Port Gellhorn and North County. Start by meeting Alma in Little Cuba. [Mark the next available story contact](https://jyuruki.github.io/GTA6/?job=onair)
 
 | Episode | What you do |
 | --- | --- |
-| The Last Broadcast | Take Alma’s field recorder to the waterfront. Stand still for the harbor bell, record Captain Ellis, and bring the takes back. |
+| The Last Broadcast | Take Alma’s field recorder to the waterfront. Stand still for the harbor bell, record Captain Ward, and bring the takes back. |
 | Borrowed Time | Pick up Inez’s van and work its FM dial from the driver’s seat. Send the recording from two relays before the ridge broadcast window closes. |
 | The Morning Edition | Pick up Rosa’s papers and decide where the first bundle goes. The delivery order changes the remaining stop, final conversation, and pay. |
 
-**Second Exposure** follows *The Morning Edition* on the same map. A fourth window drawn onto Rosa’s photograph leads Lucia and Jason to two sisters, a floating cinema and a piece of film someone cut out of the official record. Meet Rosa at Cypress Square. The first lead depends on who received the early newspaper bundle.
+**Second Exposure** follows *The Morning Edition* on the same map. A fourth window drawn onto Rosa’s photograph leads Mara and Ellis to two sisters, a floating cinema and a piece of film someone cut out of the official record. Meet Rosa at Cypress Square. The first lead depends on who received the early newspaper bundle.
 
 | Episode | What the crew does |
 | --- | --- |
@@ -98,7 +103,7 @@ The game chooses from 83 surveyed locations, checks for new obstacles, favors un
 
 Tap **Melee** to start a combo and tap again to queue the next move. Standing moves include jabs, crosses, hooks, body shots, shoves, uppercuts, tackles and front kicks. In reach of a grounded opponent the same button becomes **Stomp** and cycles between three animations. Hold **Guard** to block. The camera frames both people during a combo. Drag or use the right stick to look away.
 
-Free play supplies the Sidearm, Moreland 850, Mediator, Sandbar Revolver, Vice Compact SMG, Palmetto Carbine, Lookout Rifle and RPG. The campaign grants the same kit after *Getaway Driver*. On foot, tap **Weapon**, press **Z** or press **B / Circle** to cycle. Tap the weapon name beside your wallet to pick directly, or use keys **1–8**. The same list is under **Pause → Journal → Player → Loadout**. Each character keeps their own ammunition and equipped weapon. Uncrewed display planes fly circuits over Ocean Beach and Mile Zero. In Free play the RPG fires a visible projectile that can hit those planes, police helicopters, vehicles and scenery. On foot or in chase view you can look all the way overhead with touch or the right stick.
+Free play supplies the Sidearm, Moreland 850, Mediator, Sandbar Revolver, Vice Compact SMG, Palmetto Carbine, Lookout Rifle and RPG. The campaign grants the same kit after *Night Freight*. On foot, tap **Weapon**, press **Z** or press **B / Circle** to cycle. Tap the weapon name beside your wallet to pick directly, or use keys **1–8**. The same list is under **Pause → Journal → Player → Loadout**. Each character keeps their own ammunition and equipped weapon. Uncrewed display planes fly circuits over Ocean Beach and Mile Zero. In Free play the RPG fires a visible projectile that can hit those planes, police helicopters, vehicles and scenery. On foot or in chase view you can look all the way overhead with touch or the right stick.
 
 Tap **Shoot** to fire the starter sidearm and **Reload** to transfer spare ammunition into the magazine. Hits briefly show the person's remaining health. A surviving pedestrian can get back up with their injuries. At zero health they stay down, including after saving and reloading. Wounds follow the person as they move. Droplets land on the pavement and blood can pool beside a downed pedestrian. To buy ammunition, choose **Journal → Player → Loadout → Map nearest gun store**. Walk inside, approach the staffed register and tap **Browse ammunition**. Each $25 box adds 36 sidearm rounds, 18 Moreland rounds or 54 Mediator rounds to the buyer’s spare ammunition. The two protagonists keep separate wallets and inventories.
 
@@ -140,7 +145,7 @@ The zoo and aquarium each have 14 modeled species. The two zoo habitat wings cov
 
 All 17 public venues occupy ground-level plots on their own streets. Keep walking through the front door, the connecting hall and into the next gallery or garden. The street camera stays behind your character. You can turn around in a passage and look back the way you came. The hotel, marina office, club and apartment use the same street view. Open **Map** to see your position, or choose **Floor plan** to find a counter, exhibit or connecting passage. [Watch the walk from the street to the reef gallery](docs/aquarium-walk.mp4) · [Mall, hospital and precinct floor plans](docs/civic-floor-plans.webp)
 
-Keep using the street controls as you cross a doorway. The stick, **Run**, **Shoot**, **Melee**, **Guard**, minimap and camera stay in place. On a keyboard, hold W to walk forward, F to fire while moving, Q for melee and E to use the nearby counter or exhibit. Use V to switch between Jason and Lucia. Either can return to the room where you left them.
+Keep using the street controls as you cross a doorway. The stick, **Run**, **Shoot**, **Melee**, **Guard**, minimap and camera stay in place. On a keyboard, hold W to walk forward, F to fire while moving, Q for melee and E to use the nearby counter or exhibit. Use V to switch between Ellis and Mara. Either can return to the room where you left them.
 
 **Floor plan** shows the paths, obstacles, activities and doorways in the current room. **Wing map** shows how neighboring sections connect. **Follow signs** walks to another section and **Walk there** guides you to a particular shop, counter or exhibit.
 
@@ -152,7 +157,7 @@ Road cars use fuel while moving. The dashboard shows the tank percentage. A full
 
 ## Vice City International Airport
 
-The departure board and check-in kiosks face the curbside entrance. Check in for Coast Air LC 482, drop a bag if you like, then present your pass at the TSA checkpoint. Concourse A has gates A1–A8. The transfer tunnel has two moving walkways traveling in opposite directions and a fixed aisle between them. It connects Concourse A to gates B1–B8 in Concourse B. Ask the agent at B8 to scan your pass and walk down the jet bridge to the aircraft door to complete boarding. Jason and Lucia each keep their own boarding pass when you switch or reload.
+The departure board and check-in kiosks face the curbside entrance. Check in for Coast Air LC 482, drop a bag if you like, then present your pass at the TSA checkpoint. Concourse A has gates A1–A8. The transfer tunnel has two moving walkways traveling in opposite directions and a fixed aisle between them. It connects Concourse A to gates B1–B8 in Concourse B. Ask the agent at B8 to scan your pass and walk down the jet bridge to the aircraft door to complete boarding. Ellis and Mara each keep their own boarding pass when you switch or reload.
 
 Arrivals has a working baggage carousel and a lost-property desk. Match the red case to its claim tag and return it for $18. The airport also has family and accessible restrooms, food and retail counters, passenger lounges, taxi stands and parking. The windows look directly onto the apron, where you can see parked airliners and ground equipment. [Check-in and arrivals](docs/airport-checkin.webp) · [View from the gate](docs/airport-gates.webp)
 
@@ -180,7 +185,7 @@ Open **Journal → Jobs → Late Checkout · Palm Court Hotel** to mark the appr
 
 ## A working afternoon in the Keys
 
-[Mark Low Tide in Key Lento](https://jyuruki.github.io/GTA6/?job=lowtide) or select **Journal → Jobs → Low Tide · Boat Yard**. The route starts where you are. On arrival, park and tap **Exit**. Follow the gold marker to the signed marina office. Walk to the counter, speak to Mara, then take the launch at Slip 1. The crew trades jobs at the buoy. Tie up at the pier and bring the sample back to Mara for $260. The launch and floatplane are also available for free roam.
+[Mark Low Tide in Key Lento](https://jyuruki.github.io/GTA6/?job=lowtide) or select **Journal → Jobs → Low Tide · Boat Yard**. The route starts where you are. On arrival, park and tap **Exit**. Follow the gold marker to the signed marina office. Walk to the counter, speak to Nora, then take the launch at Slip 1. The crew trades jobs at the buoy. Tie up at the pier and bring the sample back to Mara for $260. The launch and floatplane are also available for free roam.
 
 [Meet Cal for Gone Fishing](https://jyuruki.github.io/GTA6/?place=keyquay&job=gonefishing). Start on foot at the office or Slip 1 using **Gone Fishing · Cast off**. Follow the airdrops, go ashore at the creek camp, and fly a floatplane back to unlock the crew cottage. Both waterfront outings save their progress.
 
@@ -218,7 +223,7 @@ In the atlas, move the cursor with the left stick, pan with the right stick, and
 | Enter, exit or interact | Stop and tap the contextual action button | E |
 | Shoot while walking or running | Use the stick with one thumb and hold **Shoot** with the other. Tap a person to select them or drag to aim. Tap **Reload** to change magazines. | Move with WASD or arrows and hold F. R reloads. |
 | Shoot from a road car | Hold **Shoot** while using the pedals or steering. The driver uses their sidearm. | Hold X while driving. |
-| Switch between Jason and Lucia | Tap the active character’s name on the HUD, or **Switch** inside a building. **Journal → Player** shows the other character’s location and can find their initial on the map. | V |
+| Switch between Ellis and Mara | Tap the active character’s name on the HUD, or **Switch** inside a building. **Journal → Player** shows the other character’s location and can find their initial on the map. | V |
 | Melee combo or stomp | Tap **Melee** in succession. The button changes to **Stomp** near a grounded opponent. | Q |
 | Guard / change weapon | Hold **Guard** / tap **Weapon** | Hold G / Z or 1–8 |
 | Talk to a nearby resident | Tap **Talk** beside the person | T |
@@ -255,7 +260,7 @@ Pedestrians, venue visitors and vehicle occupants share an articulated human mod
 
 Approach an occupied car on foot and tap **Enter**. The vehicle slows, your character moves to the driver’s door, pulls the driver out and gets behind the wheel. The displaced driver falls, gets up and moves off. [Watch the in-game takeover](docs/vehicle-takeover.mp4).
 
-Jason and Lucia start free roam in different places. Switching hands control to the other character at their own location. Each keeps their vehicle, health, wallet, ammunition and wanted case across switches and reloads. In shared story scenes they can travel together. When you park and exit, everyone riding along reaches for their own door, swings their legs out and stands beside the car. The animation checks for space beside the car. The latch sound was created with ElevenLabs Sound Effects through fal. [Watch the in-game exit and re-entry](docs/vehicle-doors.mp4).
+Ellis and Mara start free roam in different places. Switching hands control to the other character at their own location. Each keeps their vehicle, health, wallet, ammunition and wanted case across switches and reloads. In shared story scenes they can travel together. When you park and exit, everyone riding along reaches for their own door, swings their legs out and stands beside the car. The animation checks for space beside the car. The latch sound was created with ElevenLabs Sound Effects through fal. [Watch the in-game exit and re-entry](docs/vehicle-doors.mp4).
 
 Police patrol the streets before a crime is reported. The first assignment follows a seven-second radio delay. A patrol within 500 metres by road gets priority. Otherwise, dispatch considers the drive from the other available units, including reserves at precincts. Watch the minimap for responding cruisers. They drive to the call, and passing patrols can relay a fresh sighting. After losing contact, responders visit the last reported street and search nearby connected blocks. The uninterrupted search lasts 32, 46, 64, 85 or 110 seconds, according to the wanted level. A fresh sighting resets it. A pursuing cruiser can accelerate on an open road, slow for a corner and pick up the route again after the turn.
 

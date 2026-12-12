@@ -54,7 +54,7 @@ test('crew and working actors have finite, distinct meshes and seated/handheld p
 import {stageCrewConversation} from '../crew-conversation.js';
 test('the opening camera shows both partners and cuts to the responding speaker',()=>{
   const parked={x:85,z:31,a:.7},frame={people:[{x:33,z:15}],cam:{x:0}};
-  const intro={title:'Welcome to Vice City',count:2,speaker:'Lucia'};
+  const intro={title:'Spare Keys',count:2,speaker:'Lucia'};
   stageCrewConversation(frame,intro,parked,0,1,()=>4);
   assert.equal(frame.people.length,3);assert.equal(frame.people.find(p=>p.pose==='talk').lead,'Lucia');
   const first=frame.cam;

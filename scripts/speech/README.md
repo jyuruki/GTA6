@@ -61,3 +61,15 @@ python scripts/speech/audit.py scripts/speech/corners.mjs corner-takes.js
 npm run release:assets
 node --test tests/corner-encounters.mjs
 ```
+
+## Company recordings
+
+The recurring cast uses one audio bank per performer. [The script plan](company.mjs) collects all story subtitles, alternate choices and meetings, as well as the two possible lead performances of each shared waterfront job. The game resolves a take by the exact combination of speaker and subtitle. `Keys FM` and the desk scenes share that lookup.
+
+```bash
+python scripts/speech/render.py scripts/speech/company.mjs company-takes.js \
+  --models /tmp/ld-weights --cache /tmp/ld-lines --threads 3
+python scripts/speech/audit.py scripts/speech/company.mjs company-takes.js
+npm run release:assets
+node --test tests/company-cast.mjs tests/story-audio.mjs
+```

@@ -30,6 +30,11 @@ def crown(p,n,high,cut):
                 base+=.017+.008*sin(a+.5)
             if cut=='Shag':
                 base-=.038*max(0,c)**2
+            if length:
+                # Sweep the bangs off the eyelids. The old temple falloff
+                # reached the pupil on the cheek side of a narrow head.
+                u=max(0,min(1,(c-.59)/.21))
+                base=max(base,(.158+.01*sin(5*a))*u*u*(3-2*u))
             if cut in ('Ballcap','Visor','Field'):
                 base-=.023*max(0,c)
             h=[base,.164+.037*c,.194+.015*c,.218,.239,.249][k]
@@ -163,6 +168,7 @@ def cut_mesh(model,cut,level):
                 start+=.025-.015*abs(s)
             if cut=='Shag':
                 start-=.064+.018*cos(7*t+.3)
+                if c>.65:start=max(start,.149+.009*sin(t*4))
                 reach=.019
             if cut=='Silver':
                 start+=.045
@@ -211,9 +217,9 @@ def headwear(model,cut,level):
         count=[13,8,4][level]
         for j in range(count+1):
             t=j/count*2-1
-            x,h,z=t*.101,.176-.028*t*t,-.094+.051*t*t
-            q=[point(x,h,z),point(x*1.036,h-.013,z-.105+.059*t**4),
-               point(x*1.036,h-.020,z-.105+.059*t**4),point(x,h-.007,z)]
+            x,h,z=t*.101,.18-.028*t*t,-.094+.051*t*t
+            q=[point(x,h,z),point(x*1.036,h-.006,z-.105+.059*t**4),
+               point(x*1.036,h-.013,z-.105+.059*t**4),point(x,h-.007,z)]
             if prev:
                 for k,col in enumerate(['cap','stripe','hem']):
                     p.face([prev[k],q[k],q[k+1],prev[k+1]],col)

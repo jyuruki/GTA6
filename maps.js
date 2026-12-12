@@ -1,3 +1,4 @@
+import {displayName} from './crew-names.js';
 import {storyMapSymbols,drawStoryMapSymbol,drawStoryMapLabels} from './story-map.js';
 import {streetLabelRuns,drawStreetNames,drawAtlasScale} from './atlas-cartography.js';
 import {deformVehiclePoint,panelDepth,vehicleDamageProfile} from './bodywork.js';
@@ -320,7 +321,7 @@ export function createMaps(world, mini, big){
           ctx.fillStyle=other.name==='Jason'?'#296859':'#894269';ctx.fill();
           ctx.strokeStyle='#fff2d7';ctx.lineWidth=1.5;ctx.stroke();
           ctx.fillStyle='#fff7ed';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-          ctx.fillText(other.name[0],x,y);ctx.restore();
+          ctx.fillText(displayName(other.name)[0],x,y);ctx.restore();
         }
       }
     }

@@ -20,8 +20,11 @@ def profile(model,i,level):
     keys=['jaw','width','height','cheek','chin','bridge','nose','eyes','tilt','brow','mouth','lip']
     f=dict(zip(keys,PROFILES[i]))
     f.update(freckles=i in (0,3),earring=i in (0,2,3),fold=i in (1,5,6),beard=i in (5,7))
-    narrow=i<4
-    model.meta={'width':f['width'],'height':f['height'],'slim':narrow,'name':NAMES[i]}
+    sculpt(model,f,i<4,NAMES[i],level)
+
+
+def sculpt(model,f,narrow,name,level):
+    model.meta={'width':f['width'],'height':f['height'],'slim':narrow,'name':name}
     if level==2:
         # Keep the chin, eye line and temple silhouette at street distance.
         p=model.part('Distant profile',32)

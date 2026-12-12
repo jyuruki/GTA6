@@ -1,8 +1,8 @@
 // The same skinned mesh supplies street, vehicle and room actors.
 import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 
-export function roomActor(g,role,x,z,y,yaw,color,pose,detail=true,route=null,scale=1){
-  const person={id:'room-'+role+'-'+x+'-'+z,role,x,z,color,pose,walk:0,officer:role==='officer'};
+export function roomActor(g,role,x,z,y,yaw,color,pose,detail=true,route=null,scale=1,company){
+  const person={id:'room-'+role+'-'+x+'-'+z,company,role,x,z,color,pose,walk:0,officer:role==='officer'};
   if(g.liveActors){
     g.liveActors.push({...person,a:yaw,y,scale,route});
     return ()=>{};

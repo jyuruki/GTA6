@@ -23,7 +23,7 @@ for(let phase=0;phase<8;phase++){
   s.update(1/60,ctrl);
   const pack=s.items.find(i=>i.type==='package');if(pack?.y>0)airDrops++;if(pack?.y===0)groundDrops++;
   if(phase===3&&s.actionLabel==='Go ashore')s.act('interact');
-  if(phase===4&&s.actionLabel==='Free Donnie')s.act('interact');
+  if(phase===4&&s.actionLabel==='Help Denny')s.act('interact');
   if(phase===5&&s.actionLabel==='Board plane')s.act('interact');
   if(phase===7&&d<13&&v?.y<.95)s.act('anchor');
   maxY=Math.max(maxY,s.vehicle?.y||0);

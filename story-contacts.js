@@ -1,3 +1,4 @@
+import {castName} from './company-cast.js';
 // The person and their GPS approach live on opposite sides of the curb. Use the
 // same surveyed positions for the street actor, map, GPS and interaction prompt.
 function closestOnRoad(road, place) {
@@ -52,8 +53,8 @@ export function locateStoryContact(world, spatial, place, spec) {
 const cast = new WeakMap();
 const missionProps = {lastbroadcast:'recorder', borrowedtime:'key', morningedition:'paper', lastlight:'camera',bentcorner:'print',houselights:'paper',pictureshow:'reel',carboncopy:'paper',floatingpalace:'paper',returnaddress:'letter'};
 const wardrobe = {
-  'Dre’Quan': ['performer','phone'], Raul:['owner','watch'], Alma:['performer','readPass'],
-  Inez:['concierge','phone'], Rosa:['owner','readPass'], 'Captain Ellis':['deckhand','watch'],Nell:['performer','readPass'],June:['deckhand','watch']
+  'Sol': ['performer','phone'], Rafe:['owner','watch'], Alma:['performer','readPass'],
+  Inez:['concierge','phone'], Rosa:['owner','readPass'], 'Captain Ward':['deckhand','watch'],Nell:['performer','readPass'],June:['deckhand','watch']
 };
 export function storyContactActor(contact, player, time = 0) {
   if (!contact) return null;
@@ -61,7 +62,7 @@ export function storyContactActor(contact, player, time = 0) {
   const [role, waitingPose] = wardrobe[contact.name] || ['resident','watch'];
   const prop = missionProps[contact.id];
   if (!actor) {
-    actor = {id:'story-contact/'+contact.name, name:contact.name, x:contact.x, z:contact.z,
+    actor = {id:'story-contact/'+contact.name, company:castName(contact.name), name:contact.name, x:contact.x, z:contact.z,
       a:contact.a, color:contact.color, role, cinemaProp:prop, pose:waitingPose, walk:0, protected:true, contact:true, storyContact:true};
     cast.set(contact,actor);
   }

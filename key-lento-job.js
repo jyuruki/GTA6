@@ -1,9 +1,10 @@
+import {displayName} from './crew-names.js';
 // A dock reservation belongs to this outing only while the crew is on the job.
 // The boat and floatplane remain usable between runs and retain their positions.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const other=name=>name==='Lucia'?'Jason':'Lucia';
 const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z);
-const phaseNames=['Mara’s dock office','Marina launch','Channel sample buoy','Sample winch','Key Lento berth','Mara’s dock office'];
+const phaseNames=['Nora’s dock office','Marina launch','Channel sample buoy','Sample winch','Key Lento berth','Nora’s dock office'];
 
 export function createMarinaOuting(site,game){
   let phase=-1,completed=0,helm='Jason',hooked=false,haulTime=0;
@@ -61,13 +62,13 @@ export function createMarinaOuting(site,game){
     get roadApproach(){return phase===0&&game.vehicle()&&game.roadCar(game.vehicle())},
     get objective(){
       if((phase===2||phase===4)&&!seaCar())return 'Return to the marina launch and board with your partner.';
-      if(phase===0)return 'Park at Key Lento Boat Yard. Walk into the office and talk to Mara.';
+      if(phase===0)return 'Park at Key Lento Boat Yard. Walk into the office and talk to Nora.';
       if(phase===1)return 'Follow the boardwalk to the launch. Board with your partner.';
       if(phase===2)return 'Take the launch to the channel buoy. Slow down and hand over the helm.';
-      if(phase===3)return !hooked?'Hook the sample line from the foredeck while '+helm+' holds the launch steady.':
-        haulTime<1.6?'Keep the boat steady while the sampler rises.':'Haul the sample aboard and give the helm back to '+helm+'.';
+      if(phase===3)return !hooked?'Hook the sample line from the foredeck while '+displayName(helm)+' holds the launch steady.':
+        haulTime<1.6?'Keep the boat steady while the sampler rises.':'Haul the sample aboard and give the helm back to '+displayName(helm)+'.';
       if(phase===4)return 'Bring the launch back beside the pier. Slow down and tie up.';
-      if(phase===5)return 'Carry the sample to Mara in the dock office to collect $260.';
+      if(phase===5)return 'Carry the sample to Nora in the dock office to collect $260.';
       return '';
     },
     get target(){
@@ -148,10 +149,10 @@ export function createMarinaOuting(site,game){
       }else if(action==='Haul sample'){
         phase=4;hooked=false;haulTime=0;
         game.setCrew(helm);game.signal('deck');stageNotice();
-        game.scene('Sample aboard',[[other(helm),'Bottle’s sealed. Mara owes us lunch.'],[helm,'I’ll bring us in. You take the bow line.']]);
+        game.scene('Sample aboard',[[other(helm),'I sealed the bottle. Lunch is on Nora today.'],[helm,'I’ll bring us in. You take the bow line.']]);
       }else if(action==='Tie up'){
         game.anchor();setBoatHome();game.land(site.boarding);phase=5;game.signal('deck');stageNotice();
-        game.scene('Back at the boat yard',[[other(helm),'Bow line’s on. I’ve got the sample.'],[helm,'Let’s get it to Mara before the next boat comes in.']]);
+        game.scene('Back at the boat yard',[[other(helm),'Bow line’s on. I’ve got the sample.'],[helm,'Let’s get it to Nora before the next boat comes in.']]);
       }
       game.save();return true;
     },

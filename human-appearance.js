@@ -5,7 +5,7 @@ export function appearanceVariant(p){
   if(p.lead==='Jason')return 2;
   if(p.life)return (p.life.key>>>8)&3;
   // Identities stay stable when a resident walks or a driver leaves their car.
-  const id=p.id||p.name;
+  const id=p.company||p.id||p.name;
   if(!id)return 0;
   const text=String(id);let hash=0;
   for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);

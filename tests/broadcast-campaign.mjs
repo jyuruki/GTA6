@@ -92,7 +92,7 @@ test('the first two episodes hand off once and a legacy free-roam save stays in 
   const mark={...storyRoomMarks.apartment,a:0};
   g.syncInterior(legacyPlacement(world,'apartment').toWorld(mark),{...mark,id:'apartment',section:'entry',legacy:true});g.act('interact');
   assert.equal(g.scene.beat,'outro');g.destroy();g=createGame(world);g.start('story');g.act('skip');
-  assert.equal(g.scene.title,'Getaway Driver');assert.equal(g.scene.beat,'intro');g.destroy();
+  assert.equal(g.scene.title,'Night Freight');assert.equal(g.scene.beat,'intro');g.destroy();
   values.set(key,JSON.stringify({...base,missionOn:false,story:2}));
   g=createGame(world);g.start('story');assert.equal(g.missionActive,false);assert.equal(g.storyContact.title,'Dead Air');
   walkTo(g,g.storyContact);roll(g,.2);assert.equal(g.missionActive,false);

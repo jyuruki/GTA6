@@ -6,12 +6,12 @@ import {storyContactActor} from './story-contacts.js';
 
 const leads=['Lucia','Jason'];
 const wardrobe={
-  Lucia:'#b1574c',Jason:'#b5b99e',Raul:'#879252','Dre’Quan':'#773397',Boobie:'#c86c38',
+  Lucia:'#b1574c',Jason:'#b5b99e',Rafe:'#879252','Sol':'#773397',Cleo:'#c86c38',
   Host:'#bd9147',Dockhand:'#7e664d',Glassmaker:'#ac6860',Alma:'#bd9147',Inez:'#428e89',Rosa:'#ac6860',
-  'Captain Ellis':'#476a86',Nell:'#765d85',June:'#426e88'
+  'Captain Ward':'#476a86',Nell:'#765d85',June:'#426e88'
 };
 const actions={
-  'Welcome to Vice City':{outro:'key'},
+  'Spare Keys':{outro:'key'},
   'Dead Air':{outro:'recorder'},
   'Last Light':{intro:'camera',outro:'camera'},
   'The Last Broadcast':{intro:'recorder',meeting:'recorder',outro:'recorder'},
@@ -57,7 +57,7 @@ function clipEye(focus,eye,clip,world){
 function chooseSet(world,game,names,remote,clip){
   const player=game.player,car=remote?null:game.vehicle;
   const anchor=remote||player,room=!remote&&game.interior&&world.streamedRoom?.(game.interior);
-  const floor=p=>room?(player.worldY??room.y):(world.heightAt?.(p.x,p.z)||0);
+  const floor=p=>room?(player.worldY??room.y):((world.walkHeightAt||world.heightAt)?.(p.x,p.z)||0);
   const solids=room?[]:[...(world.blocks||[]),...(world.solids||[])].filter(b=>
     distance(b,anchor)<14+(b.r||Math.hypot(b.w,b.d)*.5));
   const parked=(game.cars||[]).filter(c=>distance(c,anchor)<11).map(c=>({...c,w:2.08,d:c.style==='van'?5.1:4.7}));
@@ -108,12 +108,12 @@ export function createCampaignCinema(world,clip){
     const direction=scene?.direction;
     if(!direction){last=null;return false}
     const episode=direction.episode||scene.title,beat=direction.beat||'meeting';
-    const phone=episode==='Getaway Driver'&&beat==='intro';
-    const caller=phone&&scene.speaker==='Raul';
+    const phone=episode==='Night Freight'&&beat==='intro';
+    const caller=phone&&scene.speaker==='Rafe';
     const destination=caller?'beach':direction.cutaway;
     const remote=typeof destination==='string'?world.places.find(p=>p.id===destination):destination;
-    const names=caller?['Raul']:Array.from(new Set([...(direction.cast||[scene.speaker]),...leads]))
-      .filter(name=>!phone||name!=='Raul').slice(0,4);
+    const names=caller?['Rafe']:Array.from(new Set([...(direction.cast||[scene.speaker]),...leads]))
+      .filter(name=>!phone||name!=='Rafe').slice(0,4);
     const here=remote||game.player;
     const key=[episode,beat,direction.place,here.x,here.z,names.join(),game.interior?.id].join('|');
     if(!last||last.key!==key||last.game!==game){
@@ -145,7 +145,7 @@ export function createCampaignCinema(world,clip){
     frame.people=frame.people.filter(p=>!leads.includes(p.lead)&&
       !cast.some(a=>distance(p,a)<.95)&&
       !(p.contact&&distance(p,set.origin)<7)&&
-      !(p.role==='performer'&&cast.some(a=>a.cinemaName==='Dre’Quan')&&distance(p,set.origin)<6))
+      !(p.role==='performer'&&cast.some(a=>a.cinemaName==='Sol')&&distance(p,set.origin)<6))
       .concat(cast);
     // Removing occupancy from a render-only copy prevents a second lead from
     // appearing through the window while the same person stands at the curb.
