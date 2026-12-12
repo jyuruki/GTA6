@@ -60,14 +60,24 @@ driver's balance.
 
 ## Transit
 
-[Bayline Transit](../../art/Bayline-transit.blend) contains the two vehicles,
-station lift and street shelter. Scrub frames 1–71 to preview the sliding doors.
-The two hidden collections contain the distant vehicle bodies.
+[Bayline Transit](../../art/Bayline-transit.blend) contains both vehicle bodies,
+the two seating plans, standing rails, operator controls and street shelter.
+Scrub frames 1–71 for the sliding doors and the coach's retractable steps.
+The hidden street interiors and distant bodies share the same reference points.
+
+[Elevated stations](../../art/Bayline-stations.blend) opens on the Ocean Beach crossing.
+The opposite platform and arches link to their originals. Other headsigns,
+the narrow arch, single sleeper and bus stop marker are in hidden collections.
+The example track is for the Blender scene. The game sweeps the same cross
+section around the rail survey and fits individual sleepers on bends. Rebuild
+both files after changing the vehicle models. See the [recording notes](../speech/README.md)
+for the separate announcement bank.
 
 ```sh
 BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/transit.py
+BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/streets/rail_build.py
 npm run release:assets
-node --test tests/transit.mjs
+node --test tests/transit.mjs tests/transit-cabin.mjs
 ```
 
 Choose **Transit** from the pause menu to find a stop and inspect departures.

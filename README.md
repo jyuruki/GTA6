@@ -169,6 +169,24 @@ The original fictional layouts draw on real visitor planning conventions. Mall o
 
 Road cars use fuel while moving. The dashboard shows the tank percentage. A full tank stops further charges, and an empty tank unlocks **Call roadside assistance** under **Journal → Player** for a 12% reserve. **Journal → Bag & visits** lets you use provisions, check purchases and review your visit totals.
 
+## Bayline rail and buses
+
+![Ocean Beach platform, cab, open steps and passenger cabin](docs/bayline.webp)
+
+Choose **Pause → Transit → All stops** to see the 12 stops, next departures and transfers. Select **Route here** for directions. On foot at a marked street entrance, choose **Transit** and pick a destination. The fare covers each leg shown and comes out of your wallet once. Free play covers the fare. A **+1** beside a time means the following day.
+
+| Line | Stops in travel order | Interval in game minutes | Campaign fare |
+| --- | --- | ---: | ---: |
+| R · Bayline | International Airport · Little Cuba · Downtown · Hearts Island · Ocean Beach | 30 | $4 |
+| 1 · Ocean Drive | Ocean Beach · Art Deco · Washington Beach | 30 | $2 |
+| 2 · Cross Bay | Art Deco · North Point · Bayside | 30 | $2 |
+| 3 · Island Local | Vice Beach · North Point | 30 | $2 |
+| 4 · Market Express | Downtown · Rockridge · Flea Market · International Airport | 60 | $2 |
+
+Every line runs in both directions. The timetable advances through the wait, then shows boarding and the ride. Blue-green lettering on the stop board marks a vehicle at the platform. Spoken and captioned announcements tell you when to change and where to get off.
+
+Use **V** or the upper controller button to cycle through chase, cab, aisle and window views. The view button on screen names the next camera. **Space**, the lower controller button or **Skip ride** completes the whole trip. Resume a saved trip to continue from the same vehicle position.
+
 ## Vice City International Airport
 
 The departure board and check-in kiosks face the curbside entrance. Check in for Coast Air LC 482, drop a bag if you like, then present your pass at the TSA checkpoint. Concourse A has gates A1–A8. The transfer tunnel has two moving walkways traveling in opposite directions and a fixed aisle between them. It connects Concourse A to gates B1–B8 in Concourse B. Ask the agent at B8 to scan your pass and walk down the jet bridge to the aircraft door to complete boarding. Ellis and Mara each keep their own boarding pass when you switch or reload.

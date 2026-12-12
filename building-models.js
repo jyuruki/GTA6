@@ -2,9 +2,10 @@
 // and kit widths/depths refer to the original 14 by 12 metre plot.
 import streets from './studio-boulevard.js';
 import shops from './studio-arcade.js';
-const blocks={...streets,...shops};
+import stations from './studio-stations.js';
 import {studioMesh} from './studio-mesh.js';
 
+const blocks={...streets,...shops,...stations};
 const city=['#d5be9b','#abbfc3','#c3b3a3','#d6d2c1','#cead91','#afc7ba'];
 const seaside=['#f1b49e','#a7cbbb','#edd2a4','#a3bcc9','#c2b4ce','#e99fa1'];
 const forest=['#987051','#ac805e','#af7752','#bca17d','#916647','#ae9270'];
@@ -66,6 +67,10 @@ export function townBuilding(b){
 export function buildingLevel(site,x,y,z){
   const r=site.root;
   const d2=(x-r[0])**2+Math.max(0,r[1]-y,y-site.top)**2+(z-r[2])**2;
+  if(site.fitting==='ties'){
+    if(y<r[1]||d2>93**2)return 3;
+    return d2<24**2?0:d2<52**2?1:2;
+  }
   if(site.fitting==='stock'||site.fitting==='merch'){
     if(d2>(site.r+(site.fitting==='merch'?34:46))**2)return 3;
     return d2<(site.r+16)**2?0:d2<(site.r+27)**2?1:2;

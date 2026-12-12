@@ -14,7 +14,17 @@ const fists=new Set(['punch','jab','cross','hook','bodyshot','uppercut','frontki
 const poseOf=p=>p.carryParcel&&!p.swimming&&(!p.pose||p.pose==='walk'||p.pose==='idle'||p.pose==='watch')?'carry':p.pose||'idle';
 const fearPoses=new Set(['cower','startled','panicRun']);
 // Listeners relax their arms unless an insert prop needs the raised hand.
-const meshPose=p=>p.pose==='drive'&&(p.rim||p.carrier)?'driverGrip':p.cinemaProp&&p.pose==='watch'?'talk':fearPoses.has(p.pose)?'idle':armedPoses.has(p.pose)?'armed':fists.has(p.pose)?'fists':actionPoses.has(p.pose)?'idle':poseOf(p);
+function meshPose(p){
+  if(p.pose==='drive'&&(p.rim||p.carrier))return 'driverGrip';
+  if(p.cinemaProp&&p.pose==='watch')return 'talk';
+  if(armedPoses.has(p.pose))return 'armed';
+  if(fists.has(p.pose))return 'fists';
+  if(fearPoses.has(p.pose)||actionPoses.has(p.pose))return 'idle';
+  // The walk, standing and seated ride use the same rest mesh. Only the
+  // joint matrices change. Switching between them need not upload a body.
+  const pose=poseOf(p);
+  return pose==='walk'||pose==='watch'?'idle':pose;
+}
 const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const unit=a=>{const l=Math.hypot(...a)||1;return a.map(n=>n/l)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -250,7 +260,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const glance=.72*Math.sin(time*.81+offset)+.28*Math.sin(time*1.91+offset);
   const exit=pose==='unboard',ride=pose==='ride',carShot=pose==='driveFire',drive=pose==='drive'||carShot,board=pose==='board',pull=pose==='pull',eject=pose==='eject',rising=pose==='rise',down=pose==='down',collapse=pose==='collapse';
   const fall=collapse?ramp(t,.08,.78):eject?ramp(t,.17,.85):pose==='stumble'?ramp(t,0,1):down?1:rising?1-ramp(t,.13,.94):0;
-  const seated=drive||ride?1:exit?1-ramp(t,.13,.92):board?ramp(t,.10,.93):eject?1-ramp(t,.05,.68):0;
+  const seated=ride?clamp(p.sitProgress??1):drive?1:exit?1-ramp(t,.13,.92):board?ramp(t,.10,.93):eject?1-ramp(t,.05,.68):0;
   const reach=pull?ramp(t,0,.28)*(1-ramp(t,.70,1)):0;
   const tug=pull?ramp(t,.29,.62)*(1-ramp(t,.62,1)):0;
   const fear=pose==='cower'?t:0,startle=pose==='startled'?t:0,panic=pose==='panicRun';
@@ -273,7 +283,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const gait=walking&&!swim?(p.gaitBlend??1)*Math.min(1.38,Math.max(.72,Math.abs(p.speed||2)*.42))*(pose==='carry'?.64:aiming||guard?.55:1):0;
   // With a low seat the knees rise and the shins extend towards the
   // pedals. Counter-rotate the ankle to keep the sole on the cabin floor.
-  const lowSeat=Number.isFinite(p.y)?seated*clamp((.359-p.y)/.441):0;
+  const lowSeat=Number.isFinite(p.y)&&p.sitProgress==null?seated*clamp((.359-p.y)/.441):0;
   // Set the pelvis on the seat. A long-legged rider keeps the knee a
   // little higher to keep both shoes above the footwell in a tall cabin.
   const height=mesh.stature||0;
@@ -291,10 +301,17 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   // Fold the thigh and shin equally so the shoes stay under the hips
   // while the lead leans in to greet Pebble. Plant the soles after posing.
   const pet=clamp(p.dogPat||0),fold=1.14*pet,leanIn=.75*pet;
+  // On a bench, the hips drop as the thighs rotate around stationary
+  // knees. A linear drop would push the shoes through the cabin floor.
+  const settling=ride&&p.sitProgress!=null;
+  // Longer legs require less extension below the knee at the same seat height.
+  const legFold=settling?1.366+height*.786-(p.lead?.055:0):1.49;
+  const descent=settling?(1-Math.cos(seated*legFold))/(1-Math.cos(legFold)):seated;
+  const tip=settling?.21*Math.sin(seated*Math.PI):0;
   const rootPitch=-leanIn+fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,.032*torsoGait*beat+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
-    .019*gait*Math.cos(phase)+.016*settle+.063*step,-.079*step*step-.371*seated+seatFit-.68*fall-.22*crouch-.045*reach-weight-.017*gait*(1+Math.cos(phase*2))+.003*relaxed*breath+impact,0);
-  joint(m,33,0,j[33],.008*breath-.041*accent+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn-.075*torsoGait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
+    .019*gait*Math.cos(phase)+.016*settle+.063*step,-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight-.017*gait*(1+Math.cos(phase*2))+.003*relaxed*breath+impact,0);
+  joint(m,33,0,j[33],-tip+.008*breath-.041*accent+.12*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn-.075*torsoGait*beat+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
   const gaze=(pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
   joint(m,32,33,j[32],.021*breath-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
     .25*seatTurn+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),.023*glance-.07*fall+.012*settle);
@@ -306,8 +323,8 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
     const lift=Math.max(0,Math.cos(cycle+.28)),swing=gait*lift*lift;
     const contact=gait*Math.max(0,-Math.cos(cycle)),brace=Math.sin(Math.PI*fall);
     const bounce=dance*(.11+.27*Math.max(0,sign*step));
-    const thigh=fold+leanIn+.63*lowSeat+bounce+(.47+.10*run)*stride+.32*swing+.07*contact+.05*gait+swim*(.22+.24*Math.sin(cycle))+1.49*seated+.48*crouch+.37*fall+(down?.027*breath:0)+.67*weight+(melee?(side?.13:-.17)*jab:0)+exitStep*(sign===doorSide?.33:-.20);
-    const knee=-2*fold+.60*lowSeat-1.8*bounce-(.76+.43*run)*swing-.14*contact-.10*gait-swim*(.32+.30*Math.max(0,Math.sin(cycle+.5)))-1.63*seated-.99*crouch-fall*(side?.40:.63)-1.13*weight-exitStep*(sign===doorSide?.17:.42);
+    const thigh=fold+leanIn+.63*lowSeat+bounce+(.47+.10*run)*stride+.32*swing+.07*contact+.05*gait+swim*(.22+.24*Math.sin(cycle))+legFold*seated+.48*crouch+.37*fall+(down?.027*breath:0)+.67*weight+(melee?(side?.13:-.17)*jab:0)+exitStep*(sign===doorSide?.33:-.20);
+    const knee=-2*fold+.60*lowSeat-1.8*bounce-(.76+.43*run)*swing-.14*contact-.10*gait-swim*(.32+.30*Math.max(0,Math.sin(cycle+.5)))-(legFold+.14)*seated-.99*crouch-fall*(side?.40:.63)-1.13*weight-exitStep*(sign===doorSide?.17:.42);
     joint(m,10+side,0,j[10+side],thigh,0,.42*lateral*gait*Math.sin(cycle)+sign*(.025*gait+fall*(side?.17:.28)+.04*seated+.26*exitStep*(sign===doorSide?1:.4)));
     joint(m,14+side,10+side,j[14+side],knee,0,0);
     joint(m,34+side,14+side,j[34+side],fold-1.16*lowSeat+.8*bounce-(.39+.09*run)*stride+.31*swing+.07*contact+.05*gait+.12*seated,0,0);
@@ -422,9 +439,12 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   if((braced||carShot)&&!p.swimming)constrainWeaponRig(mesh,m,p,{load,recoil,aimPitch,carShot,seatTurn,carrying,longGun,launcher});
   // Plant the supporting shoe as the opposite knee lifts, including during
   // a kneel or recovery. The vehicle sets the seated footwell height itself.
-  if(pet||dance||(walking&&!swim)||reach>1e-5||fall>1e-5||crouch>1e-5||weight||flinch){
+  if(settling){
+    plantFeet(mesh,m,.014-(p.y||0));
+  }else if(pet||dance||(walking&&!swim)||reach>1e-5||fall>1e-5||crouch>1e-5||weight||flinch){
     plantFeet(mesh,m,walking?.024:.014,1-ramp(seated,0,.98));
   }
+  if(p.treads?.weight)fitSteps(p,mesh,state);
   return finishImpactPose(p,mesh,state,time);
 }
 // Solve the support arm against the actual moving weapon socket. Both renderers
@@ -490,6 +510,44 @@ function finishImpactPose(p,mesh,state,time){
   joint(state.matrices,38,32,mesh.pivots[38],-speech,0,0);
   return state;
 }
+// Solve both legs against authored footholds. Lower the common pelvis
+// only as far as the longer reach requires. Both bone lengths and the
+// stance foot remain fixed as the other shoe crosses a step.
+function fitSteps(p,mesh,state){
+  const {feet,weight}=p.treads,m=state.matrices,j=mesh.pivots;
+  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+  const legs=[];
+  let limit=Infinity;
+  for(let side=0;side<2;side++){
+    const hip=j[10+side],knee=j[14+side],ankle=j[34+side];
+    const root=articulatePoint([...hip,0],state);
+    const foot=articulatePoint([...ankle,34+side],state);
+    let sole=Infinity;
+    for(const pt of mesh.soles)if(pt[3]===34+side)sole=Math.min(sole,pt[1]);
+    const [level,z]=feet[side];
+    const goal=[ankle[0],level-p.groundY+ankle[1]-sole+.015,z];
+    for(let i=0;i<3;i++)goal[i]=foot[i]+weight*(goal[i]-foot[i]);
+    const a=dist(hip,knee),b=dist(knee,ankle);
+    const span2=(goal[0]-root[0])**2+(goal[2]-root[2])**2;
+    const reach=Math.sqrt(Math.max(.001,(a+b-.009)**2-span2));
+    const pelvis=p.treads.support-p.groundY+ankle[1]-sole+a+b;
+    limit=Math.min(limit,goal[1]-root[1]+reach,pelvis-root[1]);
+    legs.push({hip,knee,ankle,root,goal,a,b});
+  }
+  const dy=limit*weight;
+  for(let i=13;i<m.length;i+=16)m[i]+=dy;
+  for(const [side,{hip,knee,ankle,root,goal,a,b}] of legs.entries()){
+    root[1]+=dy;
+    const n=dist(goal,root),axis=goal.map((v,i)=>(v-root[i])/n);
+    const forward=unit([axis[0]*axis[2],axis[1]*axis[2],axis[2]**2-1]);
+    const along=(a*a-b*b+n*n)/(2*n),bend=Math.sqrt(Math.max(0,a*a-along*along));
+    const pivot=root.map((v,i)=>v+axis[i]*along+forward[i]*bend);
+    segmentMatrix(m,10+side,hip,knee,root,pivot);
+    segmentMatrix(m,14+side,knee,ankle,pivot,goal);
+    joint(m,34+side,null,ankle,0,0,0,goal[0]-ankle[0],goal[1]-ankle[1],goal[2]-ankle[2]);
+  }
+}
+
 function plantFeet(mesh,m,height,weight=1){
   let floor=Infinity;
   for(const [x,y,z,bone] of mesh.soles){

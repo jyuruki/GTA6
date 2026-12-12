@@ -8,12 +8,15 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from studio import Model, clear, export, section, xyz
+from carriage import cabin,leaf,openings,shell,sides
 
 TRIM = dict(metal='#97a9b0', silver='#d0d8d3', dark='#20323e', rubber='#161e27',
             rim='#8297a0', windows='#264455', upper='#436779', reflection='#638595',
             seam='#152b37', light='#fff6d9', amber='#ffb451', red='#e34753',
             paint='#edece0', steel='#4b6068', step='#dcab5d', brand='#138884',
-            mint='#87ddbb', floor='#a49d94', seat='#db7952')
+            mint='#87ddbb', floor='#65747b', seat='#db7952', fabric='#375274',
+            vinyl='#427775', ceiling='#dddacd', stanchion='#f5b950', led='#ffd478',
+            iron='#4b5b63', windscreen='#284257')
 
 
 def round_rect(w, y, half, fillet=.25):
@@ -24,19 +27,15 @@ def round_rect(w, y, half, fillet=.25):
             (-a+r*.26,y,b-r*.26),(-a,y,b-r),(-a,y,-b+r),(-a+r*.26,y,-b+r*.26)]
 
 
-def panel(p, x, path, color):
-    p.face([(x, y, z) for z, y in path], color, (x, 0, 0))
-
-
 def running_gear(model, rail, length, width):
     p = model.part('Air suspension and bogies' if rail else 'Axles and rims', 0, 'detail')
     for end in [-1, 1]:
-        z = end * length*.61
+        z = end*length*.61 if rail else (-2.34 if end<0 else 2.767)
         if rail:
-            p.box((0, .42, z), (2.18, .45, 2.22), 'rubber')
+            p.box((0, .36, z), (2.18, .414, 2.22), 'rubber')
         for s in [-1,1]:
             for t in ([-.74,.74] if rail else [0]):
-                r = .34 if rail else .505
+                r = .299 if rail else .505
                 w = .82 if rail else width
                 def axle(a,b,r0,r1,col):
                     p.pipe([(a*s,r,z+t),(b*s,r,z+t)],[r0,r1],col,14,axis=(0,1,0))
@@ -47,7 +46,7 @@ def running_gear(model, rail, length, width):
                     axle(w+.077,w+.084,.237,.211,'steel')
                     axle(w+.086,w+.115,.126,.095,'rim')
                 else:
-                    axle(w+.03,w+.06,.29,.26,'metal')
+                    axle(w+.016,w+.06,.29,.26,'metal')
     p.build()
 
 
@@ -57,12 +56,7 @@ def doors(model, w, z, sign, threshold):
     for way in [-1,1]:
         p = model.part(('Right' if sign>0 else 'Left')+' leaf', sign*(2 if way>0 else 1), 'detail')
         mid = z+.309*way
-        p.box((sign*(w+.023),1.44+threshold,mid),(.048,2.19,.605),'brand')
-        p.box((sign*(w+.052),1.71+threshold,mid),(.022,1.42,.52),'dark')
-        p.box((sign*(w+.069),1.72+threshold,mid),(.018,1.24,.43),'windows')
-        p.box((sign*(w+.081),2.23+threshold,mid),(.01,.09,.43),'reflection')
-        p.box((sign*(w+.068),.63+threshold,mid),(.015,.047,.54),'mint')
-        p.box((sign*(w+.082),1.32+threshold,z+.05*way),(.026,.29,.024),'metal')
+        leaf(p,sign,w,threshold,mid,way)
         obj=p.build()
         obj.location=xyz(model.offset)
         obj.keyframe_insert(data_path='location',frame=1)
@@ -71,6 +65,21 @@ def doors(model, w, z, sign, threshold):
         obj.keyframe_insert(data_path='location',frame=53)
         obj.location=xyz(model.offset)
         obj.keyframe_insert(data_path='location',frame=71)
+
+
+def steps(model):
+    p=model.part('Twin retractable steps with yellow nosing',3,'detail')
+    for z in openings(False,1):
+        p.box((.879,.131,z),(.582,.08,1.13),'dark')
+        p.box((1.149,.161,z),(.049,.042,1.123),'step')
+        for line in range(6):
+            p.box((.76+line*.063,.173,z),(.034,.011,1.102),'metal')
+        for side in (-1,1):
+            p.box((.627,.093,z+side*.438),(.836,.044,.085),'steel')
+    obj=p.build()
+    for frame,x in [(1,0),(17,.64),(55,.64),(71,0)]:
+        obj.location.x=model.offset[0]+x
+        obj.keyframe_insert(data_path='location',frame=frame)
 
 
 def vehicle(rail, far=False):
@@ -92,7 +101,9 @@ def vehicle(rail, far=False):
     rings=[round_rect(a,h,b,.45 if rail else .27) for a,h,b in profile]
     if far:
         rings=[[r[i] for i in (0,1,3,4,6,7,9,10)] for r in rings]
-    p.loft(rings,lambda b,i:paint[b])
+        p.loft(rings,lambda b,i:paint[b])
+    else:
+        shell(p,rings,paint,rail)
     p.build()
     if far:
         if not rail:
@@ -102,39 +113,22 @@ def vehicle(rail, far=False):
             p.build()
         return model
     running_gear(model,rail,length,w)
-    p=model.part('Passenger bays, section bars and window highlights')
-    for s in [-1,1]:
-        x=s*(w+.014)
-        for i in range(-4,5):
-            z=i*(1.08 if rail else .96)
-            width=1.015 if rail else .897
-            p.box((x,1.878+k,z),(.031,1.274,width),'seam')
-            p.box((x+s*.024,1.87+k,z),(.022,1.17,width-.062),'windows')
-            p.box((x+s*.041,2.244+k,z),(.014,.38,width-.062),'upper')
-            p.box((x+s*.052,2.387+k,z),(.007,.034,width-.062),'reflection')
-            # Split the reflection into narrow independent panes.
-            if i in [-1,0,1,2]:
-                panel(p,x+s*.058,[(z-.34,2.05+k),(z-.15,2.05+k),
-                                   (z+.11,2.424+k),(z-.08,2.424+k)],'reflection')
-        for z in ([-3.05,3.05] if rail else [-3.65,1.31] if s>0 else []):
-            p.box((x+s*.009,1.44+k,z),(.034,2.28,1.336),'seam')
-            p.box((x+s*.068,.351+k,z),(.156,.055,1.27),'step')
-            doors(model,w+.084,z,s,k)
-        # A rising tide mark, front to back.
-        for j,col in enumerate(['brand','mint','brand']):
-            z=-1.13+j*.42
-            panel(p,s*(w+.034),[(z-.36,.48+k),(z,.48+k),(z+.48,.889+k),(z+.12,.889+k)],col)
-        for end in [-1,1]:
-            p.box((x,1.087+k,end*(length-.74)),(.034,.068,.13),'amber')
+    if not rail:
+        steps(model)
+    p=model.part('Glazing bars, thresholds and door surrounds')
+    sides(p,rail,w,k,length)
+    for s in (-1,1):
+        for z in openings(rail,s):
+            doors(model,w+.115,z,s,k)
     p.build()
+    cabin(model,rail,w,k,length)
     p=model.part('Destination display and driving lights')
     for end in [-1,1]:
         # Above the swept glazing. LED route mark, framed destination blades.
         inset=.44 if rail else .13
-        p.box((0,2.54+k,end*(length-inset)),(1.63,.32,.14),'rubber')
-        p.box((-.53,2.54+k,end*(length-inset+.08)),(.31,.2,.028),'amber')
+        p.box((0,2.543+k,end*(length-inset)),(1.797,.347,.152),'rubber')
         for j in [-1,1]:
-            p.box((.17,2.54+k+j*.053,end*(length-inset+.077)),(.87,.046,.034),'amber')
+            p.box((j*.84,2.543+k,end*(length-inset+.077)),(.032,.217,.037),'amber')
         p.box((0,.345+k,end*length),(1.67,.169,.14),'rubber')
         p.box((0,.527+k,end*(length+.025)),(.394,.121,.064),'step')
         for s in [-1,1]:
@@ -179,30 +173,14 @@ def architecture():
         p.box((-1.29,.482,1.49+i*.211),(2.19,.1,.179),'seat')
     for i in range(3):
         p.box((-1.29,.721+i*.183,2.041),(2.19,.14,.091),'seat')
-    p.box((1.417,1.641,2.28),(1.39,1.78,.12),'dark')
+    p.box((1.417,1.641,2.241),(1.39,1.78,.12),'dark')
     p.box((1.417,1.68,2.18),(1.18,1.5,.109),'paint')
     for i in range(3):
         p.box((1.2+i*.186,1.669,2.111),(.057,1.29,.037),['brand','seat','steel'][i])
         for j in range(4):
             p.box((1.2+i*.186,1.188+j*.273,2.08),(.109,.118,.027),'step')
     p.build()
-    tower=Model('Lift',(0,0,15),TRIM)
-    p=tower.part('Platform lift and street ticket reader')
-    p.box((0,7.34,1.62),(3.16,14.68,2.9),'upper')
-    for s in [-1,1]:
-        p.box((s*1.61,7.29,1.52),(.22,14.58,3.17),'silver')
-        p.box((s*.562,1.279,.075),(1.095,2.558,.22),'metal')
-        p.box((s*.567,1.682,-.062),(.74,.736,.062),'windows')
-        p.box((s*1.321,7.29,.032),(.179,14.58,.332),'steel')
-    p.box((0,2.862,.032),(2.5,.512,.33),'dark')
-    p.box((0,3.362,-.74),(3.77,.19,1.89),'brand')
-    for h in [4.023,6.86,9.73,12.6]:
-        p.box((0,h,.034),(2.48,.14,.382),'silver')
-    p.box((-1.92,.73,-.38),(.46,1.46,.55),'dark')
-    p.box((-1.92,1.33,-.629),(.413,.79,.197),'brand')
-    p.box((-1.92,1.428,-.748),(.283,.229,.06),'mint')
-    p.build()
-    return [shelter,tower]
+    return [shelter]
 
 
 def build():

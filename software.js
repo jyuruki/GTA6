@@ -6,7 +6,8 @@ import {createCastDetail} from './cast-detail.js';
 import {coastField,sampleCoast} from './coast-field.js';
 import {projectFlight} from './flight-art.js';
 import {drawSportScene} from './sport-art.js';
-import {projectTransit} from './transit-art.js';
+import {projectSign} from './transit-signs.js';
+import {projectTransit,serviceDetail} from './transit-art.js';
 import {assembleMotor,steeringColumn,turnSteeringWheel} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
@@ -658,11 +659,12 @@ export function createSoftwareRenderer(canvas,buildWorld){
   for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam},queue,glazing);
   const riders=[];
   if(frame.flight)projectFlight(frame.flight,dynamic,cam.cabin);
+  for(const sign of frame.departures||[])projectSign(sign,dynamic);
   for(const v of frame.transit||[]){
    const pc=cameraPoint([v.x,v.y,v.z]);
    if(pc[2]<-7||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+7)continue;
    if(v.kind==='bus'&&pc[2]<75)shadow(v.x,v.z,1.73,5.4,v.a,.33);
-   projectTransit(v,Math.hypot(cam.x-v.x,cam.z-v.z)<37,dynamic);
+   projectTransit(v,serviceDetail(v,cam.x,cam.y,cam.z,true),dynamic);
   }
   for(const v of frame.cars||[]){
    const pose=roadPose(v),baseY=pose.height+(v.y||0);

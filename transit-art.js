@@ -9,16 +9,25 @@ export function visitTransitGroups(v,detail,draw){
   draw(name,0,0);
   draw(name,1,-v.open*.59);
   draw(name,2,v.open*.59);
+  if(v.kind==='bus'&&v.open>0)draw(name,3,0,Math.min(1,v.open*18/16)*.64);
 }
 
-export function transitMesh(g,name,group=0,transform=p=>p){
+export function serviceDetail(v,x,y,z,software=false){
+  const d=(v.x-x)**2+(v.z-z)**2+(v.y+1.56-y)**2;
+  return d<(software?9.5:14)**2?true:d<(software?37:54)**2?'street':false;
+}
+
+export function transitMesh(g,name,group=0,transform=p=>p,detail=true){
   const source=library[name];
-  for(const {bone,vertices,faces} of studioMesh(source)){
+  for(const {bone,variants,vertices,faces} of studioMesh(source)){
+    if(variants===(detail==='street'?'cabin':'street'))continue;
     if(Math.max(0,bone)!==group)continue;
     const vs=vertices.map(transform);
     for(const {ids,slot} of faces){
       const col=source.palette[slot]||slot;
-      const tag=slot==='light'||slot==='amber'?4:slot==='metal'||slot==='silver'?1:0;
+      const tag=slot==='windscreen'?38:slot==='light'||slot==='amber'||slot==='led'?4:
+        slot==='metal'||slot==='silver'||slot==='brand'||slot==='paint'?1:
+        slot==='fabric'||slot==='vinyl'||slot==='ceiling'?30:0;
       if(ids.length===4)g.quad(vs[ids[0]],vs[ids[1]],vs[ids[2]],vs[ids[3]],col,tag);
       else g.tri(vs[ids[0]],vs[ids[1]],vs[ids[2]],col,tag);
     }
@@ -29,6 +38,6 @@ export function transitMesh(g,name,group=0,transform=p=>p){
 export function projectTransit(v,detail,draw){
   const c=Math.cos(v.a),s=Math.sin(v.a);
   const g={quad:(a,b,c,d,col,mat)=>draw([a,b,c,d],col,mat),tri:(a,b,c,col,mat)=>draw([a,b,c],col,mat)};
-  visitTransitGroups(v,detail,(name,group,dz)=>transitMesh(g,name,group,([x,y,z])=>
-    [v.x+x*c-(z+dz)*s,v.y+y,v.z+x*s+(z+dz)*c]));
+  visitTransitGroups(v,detail,(name,group,dz,dx=0)=>transitMesh(g,name,group,([x,y,z])=>
+    [v.x+(x+dx)*c-(z+dz)*s,v.y+y,v.z+(x+dx)*s+(z+dz)*c],detail));
 }

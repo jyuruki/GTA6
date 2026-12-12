@@ -89,14 +89,24 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
   refresh();
 }
 
-export function rideCamera(j,forward){
+export const rideViews=['Chase view','Cab view','Aisle view','Window seat'];
+export function rideCamera(j,mode=0){
   const p=j.unit,rail=p.kind==='rail',dx=Math.sin(p.a),dz=-Math.cos(p.a);
-  // The cab view begins beyond the windscreen to keep the clipped body
-  // outside the near plane. Chase stays over the deck through the platforms.
-  const d=forward?(rail?5.9:5.01):rail?-12.5:-10.2;
-  const offset=forward?-.4:rail?-1.16:-1.47;
-  return {x:p.x+dx*d-dz*offset,z:p.z+dz*d+dx*offset,y:p.y+(forward?2.28:rail?5.5:4.65),
-    tx:p.x+dx*(forward?26:3),tz:p.z+dz*(forward?26:3),ty:p.y+(forward?1.86:1.02),fov:forward?66:55};
+  const view=Number(mode);
+  if(view===0)return {
+    x:p.x-dx*(rail?12.5:10.2)+dz*(rail?1.16:1.47),
+    z:p.z-dz*(rail?12.5:10.2)-dx*(rail?1.16:1.47),
+    y:p.y+(rail?5.5:4.65),tx:p.x+dx*3,tz:p.z+dz*3,ty:p.y+1.02,fov:55
+  };
+  const deck=p.y+(rail?.606:.326);
+  const place=(x,z)=>[p.x-dz*x-dx*z,p.z+dx*x-dz*z];
+  function lens(u,h,v,x,k,z,fov){
+    const [cx,cz]=place(u,v),[tx,tz]=place(x,z);
+    return {x:cx,y:deck+h,z:cz,tx,ty:deck+k,tz,fov,inCoach:true};
+  }
+  if(view===1)return lens(-.387,1.443,rail?-4.617:-3.672,.201,1.037,-11.23,73);
+  if(view===2)return lens(.026,1.455,rail?3.648:3.253,.031,1.159,-2.616,73);
+  return lens(.95,1.344,rail?-1.446:-1.342,5.84,1.126,rail?-5.26:-4.82,71);
 }
 
 export function updateRide(j,put,bar){

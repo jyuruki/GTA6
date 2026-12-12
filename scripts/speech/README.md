@@ -73,3 +73,18 @@ python scripts/speech/audit.py scripts/speech/company.mjs company-takes.js
 npm run release:assets
 node --test tests/company-cast.mjs tests/story-audio.mjs
 ```
+
+## Bayline announcements
+
+The [announcement plan](bayline.mjs) covers both destinations on all five lines,
+changes between services, and the next stop and arrival at all 12 locations.
+The 39 takes use one stock synthetic voice. The game loads the bank on boarding
+when sound is enabled. Captions follow the timetable even if the MP3 is unavailable.
+
+```bash
+python scripts/speech/render.py scripts/speech/bayline.mjs transit-takes.js \
+  --models /tmp/ld-weights --cache /tmp/ld-lines --threads 2
+python scripts/speech/audit.py scripts/speech/bayline.mjs transit-takes.js
+npm run release:assets
+node --test tests/transit-cabin.mjs
+```

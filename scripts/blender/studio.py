@@ -48,6 +48,13 @@ def material(name, color):
     if "metal" in name or "gold" in name:
         bsdf.inputs["Metallic"].default_value = .65
         bsdf.inputs["Roughness"].default_value = .28
+    if name.endswith(" / windscreen"):
+        # A single, thin pane. Avoid magnification through an open surface.
+        bsdf.inputs["Roughness"].default_value = .117
+        bsdf.inputs["Transmission Weight"].default_value = .91
+        bsdf.inputs["IOR"].default_value = 1.025
+        bsdf.inputs["Base Color"].default_value = (.69,.81,.88,1)
+        m.diffuse_color[3] = .32
     if "skin" in name:
         bsdf.inputs["Subsurface Weight"].default_value = .07
         bsdf.inputs["Subsurface Scale"].default_value = .012

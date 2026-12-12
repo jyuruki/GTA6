@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
 <meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-5.0">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=cc0d193891e9">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=1d43b9c1a318">
 <link rel="stylesheet" href="./cutting-room.css?v=4ac321a6d74a">
 <link rel="stylesheet" href="./story-interface.css?v=81194540db63">
 <link rel="stylesheet" href="./gamepad-ui.css?v=db05f389c26f">
@@ -60,6 +60,7 @@
 <section id="rideHud" hidden aria-label="Transit ride">
   <div class="journeyTitle"><span id="rideLine"></span><time id="rideClock"></time></div>
   <div class="journeyDetails"><strong id="rideNext"></strong><span id="rideDestination"></span></div>
+  <div id="rideAnnouncement" role="status" aria-live="polite"></div>
   <div class="journeyTrack"><div id="rideBar"></div></div>
   <div class="journeyKeys"><button id="ridePause">Pause</button><button id="rideView">Cab view</button><button id="rideSkip">Skip ride</button></div>
 </section>
@@ -98,7 +99,7 @@
 <script type="importmap">
 {
   "imports": {
-    "./actor-model.js": "./actor-model.js?v=49764f4ff8fe",
+    "./actor-model.js": "./actor-model.js?v=3f0453dd0a2e",
     "./airline.js": "./airline.js?v=5e755bf5529b",
     "./airport-apron.js": "./airport-apron.js?v=9c552c731c02",
     "./airport-campus.js": "./airport-campus.js?v=020ca872ccf9",
@@ -117,7 +118,7 @@
     "./bowling-alley.js": "./bowling-alley.js?v=dc8017f16e44",
     "./bowling-physics.js": "./bowling-physics.js?v=714881d85519",
     "./bowling.js": "./bowling.js?v=33e9cd87d2a7",
-    "./building-models.js": "./building-models.js?v=1457868b56eb",
+    "./building-models.js": "./building-models.js?v=32350259fbe0",
     "./building-render.js": "./building-render.js?v=8d5c1af72fc3",
     "./camera.js": "./camera.js?v=3559d23ccc4b",
     "./campaign-cinema.js": "./campaign-cinema.js?v=10013fc51c45",
@@ -177,7 +178,7 @@
     "./grove-canvas.js": "./grove-canvas.js?v=2a84af6b5725",
     "./grove-models.js": "./grove-models.js?v=f5fcce4745e7",
     "./grove-render.js": "./grove-render.js?v=b99e231c88d0",
-    "./guide-lettering.js": "./guide-lettering.js?v=74d5a75af893",
+    "./guide-lettering.js": "./guide-lettering.js?v=4805a91fa29e",
     "./gun-shop.js": "./gun-shop.js?v=8442e0c0645e",
     "./harbor-models.js": "./harbor-models.js?v=f964fe17ebe3",
     "./harbor-motion.js": "./harbor-motion.js?v=69fd358ac949",
@@ -198,7 +199,7 @@
     "./legacy-sites.js": "./legacy-sites.js?v=89c9b0f9fac0",
     "./loadout.js": "./loadout.js?v=cd43a23ed34c",
     "./look-controls.js": "./look-controls.js?v=52921cffb8a7",
-    "./main.js": "./main.js?v=bac290d9ac3e",
+    "./main.js": "./main.js?v=384a88f8a837",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=bc3b47b166de",
@@ -233,7 +234,7 @@
     "./recreation-sites.js": "./recreation-sites.js?v=2b6a3fece68a",
     "./recreation.js": "./recreation.js?v=2f19d253b6e4",
     "./regional-highways.js": "./regional-highways.js?v=16741b5b2b84",
-    "./render.js": "./render.js?v=bde6a9421c19",
+    "./render.js": "./render.js?v=f69eefe9a1d6",
     "./resident-style.js": "./resident-style.js?v=5907caf0fd35",
     "./response-models.js": "./response-models.js?v=aba5dfb2f0db",
     "./road-lighting.js": "./road-lighting.js?v=d74219d97415",
@@ -256,8 +257,8 @@
     "./sim.js": "./sim.js?v=7bb39143307e",
     "./sky-rockets.js": "./sky-rockets.js?v=efa79a50eab2",
     "./sky-traffic-art.js": "./sky-traffic-art.js?v=457c13029299",
-    "./software.js": "./software.js?v=a74669d0152e",
-    "./sound.js": "./sound.js?v=df0ef8d153cb",
+    "./software.js": "./software.js?v=26a59d4f5683",
+    "./sound.js": "./sound.js?v=70441d5fc24f",
     "./sport-art.js": "./sport-art.js?v=2123eb6eca62",
     "./sport-interface.js": "./sport-interface.js?v=318f3b54d20c",
     "./sports.js": "./sports.js?v=3d98aa14b880",
@@ -274,6 +275,7 @@
     "./state-town-streets.js": "./state-town-streets.js?v=dd92340353f6",
     "./state-trails.js": "./state-trails.js?v=915af71b03f6",
     "./state-world.js": "./state-world.js?v=400b4ee50851",
+    "./station-models.js": "./station-models.js?v=2bf35d9b5636",
     "./steam.js": "./steam.js?v=92f9daafa560",
     "./storm-sky.js": "./storm-sky.js?v=518afb28434b",
     "./storm-watch.js": "./storm-watch.js?v=6a81764c3203",
@@ -305,8 +307,9 @@
     "./studio-motors.js": "./studio-motors.js?v=8b969eae05ad",
     "./studio-recreation.js": "./studio-recreation.js?v=4f3b938f34ec",
     "./studio-residents.js": "./studio-residents.js?v=6885254752ad",
+    "./studio-stations.js": "./studio-stations.js?v=2475d743cda7",
     "./studio-supper.js": "./studio-supper.js?v=be2833042521",
-    "./studio-transit.js": "./studio-transit.js?v=ceeef8040819",
+    "./studio-transit.js": "./studio-transit.js?v=b1ffe4f0084b",
     "./supper-stories.js": "./supper-stories.js?v=33e3e079f8af",
     "./supper-table.js": "./supper-table.js?v=d1b2036138a8",
     "./surface-pose.js": "./surface-pose.js?v=84bb7049f846",
@@ -317,12 +320,17 @@
     "./traffic-approach.js": "./traffic-approach.js?v=129439a677a6",
     "./traffic-flow.js": "./traffic-flow.js?v=6ceac312dce4",
     "./traffic-stream.js": "./traffic-stream.js?v=a752257f3bce",
-    "./transit-art.js": "./transit-art.js?v=722534511543",
-    "./transit-board.js": "./transit-board.js?v=7c3b96bedc41",
+    "./transit-art.js": "./transit-art.js?v=2d110f996dd7",
+    "./transit-audio.js": "./transit-audio.js?v=3a24c7f07ea6",
+    "./transit-board.js": "./transit-board.js?v=28539e7d37c7",
+    "./transit-cabin.js": "./transit-cabin.js?v=1710d8c58fb0",
+    "./transit-cues.js": "./transit-cues.js?v=ad58fddce124",
     "./transit-path.js": "./transit-path.js?v=f0069719eff9",
     "./transit-routes.js": "./transit-routes.js?v=0d6cd0460d81",
-    "./transit-sites.js": "./transit-sites.js?v=478faec76c1d",
-    "./transit.js": "./transit.js?v=4754c1069b20",
+    "./transit-signs.js": "./transit-signs.js?v=b26c46e44a50",
+    "./transit-sites.js": "./transit-sites.js?v=fdabdc52d2ff",
+    "./transit-takes.js": "./transit-takes.js?v=44e12b1b47a2",
+    "./transit.js": "./transit.js?v=88411348eff0",
     "./valet-job.js": "./valet-job.js?v=236d0b26ff3e",
     "./vehicle-boarding.js": "./vehicle-boarding.js?v=e0896a2ff4c2",
     "./vehicle-cabin.js": "./vehicle-cabin.js?v=84bc93bbbd4f",
@@ -371,4 +379,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=bac290d9ac3e"></script></body></html>
+<script type="module" src="./main.js?v=384a88f8a837"></script></body></html>

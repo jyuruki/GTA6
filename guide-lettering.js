@@ -14,7 +14,7 @@ const glyphs={
  6:[14,16,16,30,17,17,14],7:[31,1,2,4,8,8,8],8:[14,17,17,14,17,17,14],
  9:[14,17,17,15,1,1,14],'-':[0,0,0,31,0,0,0]
 };
-export function lettering(rect,text,x,top,size,color){
+export function lettering(rect,text,x,top,size,color,bleed=.006){
   for(const letter of String(text).toUpperCase()){
     const rows=glyphs[letter];
     if(rows)for(let row=0;row<7;row++){
@@ -22,7 +22,7 @@ export function lettering(rect,text,x,top,size,color){
         if(!(rows[row]&(16>>col))){col++;continue;}
         const first=col++;
         while(col<5&&(rows[row]&(16>>col)))col++;
-        rect(x+first*size,top-(row+1)*size,x+col*size+.006,top-row*size+.006,color);
+        rect(x+first*size,top-(row+1)*size,x+col*size+bleed,top-row*size+bleed,color);
       }
     }
     x+=size*(letter===' '?3.4:6);

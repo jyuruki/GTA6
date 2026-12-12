@@ -132,8 +132,9 @@ test('a ticket survives a mid-ride reload and a missed or repeated input cannot 
 test('both new Blender models have a low-detail version and separately moving doors',()=>{
   for(const kind of ['rail','bus']){
     const v={x:4,y:1,z:3,a:.6,kind,open:1},groups=[];
-    visitTransitGroups(v,true,(name,group,delta)=>groups.push(delta));
-    assert.deepEqual(groups,[0,-.59,.59]);
+    visitTransitGroups(v,true,(name,group,dz,dx=0)=>groups.push([dz,dx]));
+    assert.deepEqual(groups.slice(0,3),[[0,0],[-.59,0],[.59,0]]);
+    assert.deepEqual(groups.slice(3),kind==='bus'?[[0,.64]]:[]);
     const count=detail=>{
       let n=0;
       projectTransit(v,detail,(pts,col)=>{

@@ -8,7 +8,9 @@ import {neighborScene,neighborJournal,stageNeighbor} from './neighborhood-ui.js'
 import {openFlights,flightCamera,updateFlight} from './flight-board.js';
 import {foodPages} from './market-ui.js';
 import {playMenu,bindSportControls} from './sport-interface.js';
-import {transitBoard,rideCamera,updateRide} from './transit-board.js';
+import {announcement} from './transit-cues.js';
+import {transitDisplays} from './transit-signs.js';
+import {transitBoard,rideCamera,rideViews,updateRide} from './transit-board.js';
 import {showMotorPool} from './motor-pool.js';
 import {showWardrobe} from './wardrobe.js';
 import {createWantedDisplay} from './wanted.js';
@@ -183,7 +185,7 @@ function openMap(){if(!active||game.status==='scene')return;returnTo=overlay==='
 function closeMap(){if(returnTo==='menu'){returnTo='';overlay='menu';menu();refresh()}else closeAll()}
 $('atlasFloor').onclick=()=>indoorHUD?.openPlan?.();
 $('atlasExit').onclick=()=>{closeAll();indoorHUD?.walkOutside()};
-let rideForward=false,flightView=0;
+let rideView=0,flightView=0;
 function flights(notice='',back=closeAll){
  openFlights(game,{page,button,refresh,closeAll,back,notice,
    guide:(id,action)=>indoorHUD?.flightGuide(id,action),
@@ -201,11 +203,11 @@ function pinTransit(stop){
 function transitMenu(id){
  transitBoard(game,{page,button,refresh,menu,free:freePlaySlot,
    route(stop){pinTransit(stop);closeAll();info('Walk to the signed entrance at '+stop.name)},
-   start(){rideForward=false;cam=null;journalMarker=null;clearWaypoint();closeAll()}
+   start(){rideView=0;cam=null;journalMarker=null;clearWaypoint();closeAll()}
  },id);
 }
 $('ridePause').onclick=openMenu;
-$('rideView').onclick=()=>{if(game.airline.active)flightView=(flightView+1)%4;else rideForward=!rideForward;refresh()};
+$('rideView').onclick=()=>{if(game.airline.active)flightView=(flightView+1)%4;else rideView=(rideView+1)%rideViews.length;refresh()};
 $('rideSkip').onclick=()=>{game.act('skip');refresh()};
 function speakLine(speaker,text){
  const line=companyVoice(speaker,text);
@@ -1310,9 +1312,10 @@ function refresh(){
  visible('rideHud',play&&!!journey);
  if(play&&journey){
    visible('hud',false);visible('episodeResult',false);
+   setText('rideAnnouncement',game.transit.active?announcement(journey)?.text||'':'');
    if(game.airline.active){updateFlight(journey,flightView,setText,$('rideBar'));return}
    setText('rideSkip','Skip ride');
-   setText('rideView',rideForward?'Chase view':'Cab view');
+   setText('rideView',rideViews[(rideView+1)%rideViews.length]);
    updateRide(journey,setText,$('rideBar'));return;
  }
  const radio=active&&!overlay&&game.status==='play'&&game.storyRadio;
@@ -1432,7 +1435,7 @@ function refresh(){
 }
 function camera(dt,scene){
  if(game.airline.active)return flightCamera(game.airline.journey,flightView,innerWidth/innerHeight);
- if(game.transit.active)return rideCamera(game.transit.journey,rideForward);
+ if(game.transit.active)return rideCamera(game.transit.journey,rideView);
  const p=game.player,v=Math.abs(p.speed),isCar=!!game.vehicle;
  const plane=game.vehicle?.style==='seaplane',land=world.heightAt&&!plane&&game.vehicle?.style!=='boat';
  const floor=(x,z)=>land?world.heightAt(x,z):plane?Math.max(0,game.vehicle.y||0):0;
@@ -1587,7 +1590,6 @@ function drawFrame(now){
    const goal=meetingGoal()||venueDoorGoal()||pin||hikeGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
    frame.airUnits=game.policeAir;frame.sky=game.sky;
    frame.transit=game.transit.nearby(frame.cam);
-   frame.people.push(...game.transit.riders(frame.cam));
    if(game.sports.active){
      const sport=game.sports.current.view(innerWidth/innerHeight);
      frame.cam=sport.cam;frame.sport=sport;
@@ -1602,6 +1604,11 @@ function drawFrame(now){
    else if(!frame.target&&!game.vehicle&&!game.interior){
      const stop=game.transit.nearest();
      if(stop&&dist(stop,game.player)<28)frame.target={...stop,color:'#8be9d2'};
+   }
+   if(!game.airline.active&&!game.sports.active){
+     const passenger=game.transit.active?{lead:game.protagonist,outfit:game.outfit(game.protagonist)}:null;
+     frame.departures=transitDisplays(game.transit,frame.cam,frame.transit);
+     frame.people.push(...game.transit.riders(frame.cam,frame.transit,passenger));
    }
    frame.rooms=walkableWorld.visible(game,clock);
    if(game.interior){

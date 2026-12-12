@@ -333,6 +333,8 @@
 .journeyTitle{text-transform:uppercase;font-weight:760;letter-spacing:.11em;font-size:13px;color:#9cf1da}
 .journeyDetails{font-size:16px;margin-top:5px}
 .journeyDetails span{text-align:right;font-size:14px;color:#e4d7c0}
+#rideAnnouncement{margin-top:6px;color:#b0f3e4;font-size:14px;line-height:1.32}
+#rideAnnouncement:empty{display:none}
 .journeyTrack{background:#fff2;height:3px;margin:12px 0}
 #rideBar{height:100%;width:100%;background:#8ce2d1;transform-origin:0 0}
 .journeyKeys button{border:0;background:#ffffff13;border-radius:7px;font-size:14px;font-weight:700;color:#f1e7dd;min-height:38px;flex:1}
@@ -349,7 +351,8 @@
  #rideHud{bottom:8px;width:min(610px,95vw);padding:9px 14px;display:grid;grid-template-columns:1fr auto;column-gap:12px}
  .journeyTitle,.journeyDetails,.journeyTrack{grid-column:1;font-size:12px}
  .journeyTrack{margin:7px 0 0}
- .journeyKeys{grid-column:2;grid-row:1/4}
+ #rideAnnouncement{grid-column:1;font-size:12px;margin-top:3px}
+ .journeyKeys{grid-column:2;grid-row:1/5}
  .journeyKeys button{flex:auto;font-size:12px;padding:0 10px}
 }
 

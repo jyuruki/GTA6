@@ -1,3 +1,4 @@
+import {boarding,busBoarding,cabinPeople,railQueueSize} from './transit-cabin.js';
 import {laneCenter} from './road-network.js';
 import {railHeight,trackOffset,travelPath} from './transit-path.js';
 
@@ -10,9 +11,11 @@ const mod=(v,m)=>((v%m)+m)%m;
 // An integer number of runs per day keeps the service continuous at midnight.
 const lines=[
   ['R','Bayline','rail',30,0,12,['airport','cuba','downtown','hearts','beach']],
-  ['1','Ocean Drive','bus',40,6,22,['beach','midbeach','washington']],
-  ['2','Cross Bay','bus',48,9,31,['midbeach','northpoint','bayside']],
-  ['3','Island Local','bus',30,4,18,['vice','northpoint']],
+  // A common half-hour interval prevents coaches sharing one berth at
+  // Art Deco or North Point. Offsets also account for the approach curves.
+  ['1','Ocean Drive','bus',30,6,19,['beach','midbeach','washington']],
+  ['2','Cross Bay','bus',30,17,11,['midbeach','northpoint','bayside']],
+  ['3','Island Local','bus',30,3,24,['vice','northpoint']],
   ['4','Market Express','bus',60,10,42,['downtown','rockridge','tisha','airport']]
 ];
 
@@ -31,11 +34,22 @@ function busPath(graph,a,b){
     const offset=laneCenter(edge,Math.max(0,(edge.lanes||1)-1));
     lanes.push({x:(p.z-q.z)*offset/d,z:(q.x-p.x)*offset/d});
   }
+  // Offset the two road tangents before curving between them. Averaging
+  // their normals halves the lane spacing on a 90-degree corner.
   const joints=points.map((p,i)=>{
     const u=lanes[i-1]||lanes[0],v=lanes[i]||lanes.at(-1);
+    const nu=Math.hypot(u.x,u.z),nv=Math.hypot(v.x,v.z);
+    const dot=(u.x*v.x+u.z*v.z)/(nu*nv);
+    const cross=(u.x*v.z-u.z*v.x)/(nu*nv);
+    if(Math.abs(cross)>.36){
+      // Use a little shoulder for the rear overhang on a narrow road.
+      const du=nu+(nu<3?.2:0),dv=nv+(nv<3?.2:0);
+      const t=clamp((dv-du*dot)/cross,-12,12);
+      return {x:p.x+(u.x*du-u.z*t)/nu,z:p.z+(u.z*du+u.x*t)/nu};
+    }
     return {x:p.x+(u.x+v.x)*.5,z:p.z+(u.z+v.z)*.5};
   });
-  return travelPath(joints,8.3);
+  return travelPath(joints,12);
 }
 
 // Compute a speed envelope, including stops at each end and a lateral
@@ -156,7 +170,7 @@ export function servicePosition(service,start,now,eye,range){
   }
   const pos=leg.position(next?(t-call.leave)/leg.duration:1);
   const open=waiting?clamp(Math.min(t-call.arrive,call.leave-t)/.94,0,1):0;
-  return {...pos,start,kind:service.kind,id:service.id,open,waiting,
+  return {...pos,start,stopIndex:i,kind:service.kind,id:service.id,open,waiting,
     here:call.stop,next:next?.stop,due:next?start+next.arrive:null};
 }
 
@@ -223,7 +237,7 @@ export function createTransit(world,graph,state,ctx){
   }
   function snapshot(){
     const j=journey;
-    return {trips,last,ticket:j?{from:j.from.id,to:j.route.stop.id,booked:j.booked,clock:j.clock,paid:j.paid}:null};
+    return {trips,last,ticket:j?{schedule:2,from:j.from.id,to:j.route.stop.id,booked:j.booked,clock:j.clock,paid:j.paid}:null};
   }
   function restore(data){
     journey=null;
@@ -232,8 +246,13 @@ export function createTransit(world,graph,state,ctx){
     const t=data?.ticket;
     if(!t||issue(t.from,t.to)||!Number.isFinite(t.booked)||t.booked<0||t.booked>=dayLength||!Number.isFinite(t.clock)||t.clock<t.booked)return;
     const route=table.routes(t.from,t.booked).find(r=>r.stop.id===t.to);
-    if(!route||t.clock>=route.arrival)return;
-    journey={route,from:table.lookup.get(t.from),clock:t.clock,booked:t.booked,paid:t.paid===route.price?t.paid:0};
+    // Across the 12 stops and 1,440 booking minutes, the old schedule
+    // may arrive up to 70 minutes later. Only unversioned trips get that
+    // allowance. Complete them on the next tick so the arrival hooks fire.
+    if(!route||t.schedule!=null&&t.schedule!==2||
+       t.clock>=route.arrival+(t.schedule==null?70:0))return;
+    const clock=t.clock>=route.arrival?route.arrival-.01:t.clock;
+    journey={route,from:table.lookup.get(t.from),clock,booked:t.booked,paid:t.paid===route.price?t.paid:0};
     follow();
   }
   function nearby(eye,range=500,busOnly=false){
@@ -250,44 +269,33 @@ export function createTransit(world,graph,state,ctx){
     }
     return units;
   }
-  function riders(eye){
-    const list=[],clock=now(),hour=mod(clock,dayLength)/60;
+  function riders(eye,units=nearby(eye,155),hero=null){
+    const list=[],clock=now();
     for(const stop of table.stops){
       if(Math.abs(stop.x-eye.x)>155||Math.abs(stop.z-eye.z)>155)continue;
       const dep=table.departures(stop.id,clock);
-      for(const {service:s,leave} of dep){
-        // A small platform queue gathers in the last few minutes. Commuters
-        // enter through the moving door, then disappear inside the closed car.
+      for(const {service:s,leave,i} of dep){
         const wait=leave-clock;
-        if(hour<5&&wait>12||wait>s.interval*.83)continue;
+        if(wait>s.interval*.83)continue;
+        // During the dwell the live car owns the queue and takes those
+        // passengers inside, including when the clock rolls over.
+        if(wait<=dwell&&units.some(v=>v.id===s.id&&v.here.id===stop.id&&
+           v.waiting&&(v.x-eye.x)**2+(v.z-eye.z)**2<=32*32))continue;
         const rail=s.kind==='rail';
-        if(!rail&&s!==dep.find(d=>d.service.kind==='bus')?.service)continue;
-        const n=hour>=6&&hour<10||hour>=16&&hour<19?3:2;
-        for(let i=0;i<(rail?n:1);i++){
-          const step=clamp((4.93-i*1.14-wait)/1.12,0,1);
-          if(step===1&&rail)continue;
-          const id=stop.id+'/'+s.id+'/'+i,spin=clock*2.15+i;
-          let x,z,a;
-          if(rail){
-            // The direction of travel at each stop determines the platform.
-            const rev=s.id.endsWith('-'),sign=(stop.id==='airport'||stop.id==='beach'?-1:1)*(rev?-1:1);
-            const u=(i%2?3.05:-3.05)*sign+(i===2?1.1*(1-step):0);
-            const v=sign*((4.24+i*.09)*(1-step)+2.78*step);
-            x=stop.road.x+stop.dx*u-stop.dz*v;
-            z=stop.road.z+stop.dz*u+stop.dx*v;
-            a=Math.atan2(stop.dz*sign,stop.dx*sign);
-          }else{
-            x=stop.x+stop.dx*1.65-stop.dz*.62;
-            z=stop.z+stop.dz*1.65+stop.dx*.62;
-            a=Math.atan2(stop.dz,stop.dx);
+        if(!rail&&wait>11.5)continue;
+        const unit={...s.legs[i].position(0),kind:s.kind};
+        if(rail){
+          for(let k=0,n=railQueueSize(stop,leave,clock);k<n;k++){
+            const person=boarding(unit,stop,s,k,wait,leave);
+            if(person&&!person.carriage)list.push(person);
           }
-          const moving=rail&&step>0;
-          list.push({id:'platform/'+id,x,z,a,y:rail?railHeight+.607:.10,
-            walk:spin*3,speed:moving?1.9:0,pose:moving?'walk':i===1||wait<7?'watch':'phone',
-            color:['#3e737d','#d58271','#b3925a'][(i+stop.name.length)%3]});
+        }else{
+          const person=busBoarding(unit,stop,s,wait,world.walkHeightAt);
+          if(!person.carriage)list.push(person);
         }
       }
     }
+    cabinPeople(list,units,eye,clock,table,journey,hero,world.walkHeightAt);
     return list;
   }
   return {table,nearest,here,issue,buy,tick,skip,snapshot,restore,nearby,riders,

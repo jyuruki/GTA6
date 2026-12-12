@@ -5,7 +5,8 @@ import {createCastDetail} from './cast-detail.js';
 import {coastField} from './coast-field.js';
 import {flightMesh,flightJoints} from './flight-art.js';
 import {drawSportGuides,equipment} from './sport-art.js';
-import {visitTransitGroups,transitMesh} from './transit-art.js';
+import {signFaces} from './transit-signs.js';
+import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
 import {assembleMotor,steeringColumn} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {indexMesh,packMesh,stabilizeShadow,uploadBlocks} from './mesh-buffer.js';
@@ -1065,7 +1066,11 @@ export function createRenderer(canvas,buildWorld){
     const result=[];
     for(const part of g.map.values()){
       const mesh={buffer:gl.createBuffer(),packed:true,fine:part.fine,count:part.v.length/10,min:part.min,max:part.max,ocean:part.ocean};
-      storeMesh(mesh,part.v,indexed);
+      if(g.sortGlass){
+        const {vertices,solidCount}=glazingLast(part.v);
+        mesh.solidCount=solidCount;
+        storeMesh(mesh,vertices,indexed);
+      }else storeMesh(mesh,part.v,indexed);
       result.push(mesh);part.v=null;
     }
     g.map.clear();return result;
@@ -1348,17 +1353,39 @@ export function createRenderer(canvas,buildWorld){
         effect(v.x,.084,v.z,10.41*c,0,10.41*s,-1.82*s,0,1.82*c,shade,opacity,2);
       }
     }
+    if(markers)for(const p of f.departures||[]){
+      if(!sphereVisible(planes,p.x,p.y,p.z,1.23))continue;
+      const m=cached('departure:'+p.key,()=>{
+        const g=builder();
+        signFaces(p,g.quad);
+        return g;
+      });
+      gl.uniform4f(u.uModel,p.x,p.y,p.z,p.a);
+      drawMesh(shader,m);
+    }
     for(const v of f.transit||[]){
       if(!sphereVisible(planes,v.x,v.y+1.5,v.z,6.7))continue;
-      const detail=markers&&(v.x-eye[0])**2+(v.z-eye[2])**2<62*62;
+      const detail=markers&&serviceDetail(v,...eye);
       if(markers&&v.kind==='bus'&&detail){
         const c=Math.cos(v.a),s=Math.sin(v.a);
         effect(v.x,v.y+.069,v.z,1.78*c,0,1.78*s,-5.47*s,0,5.47*c,shade,.50,2);
       }
-      visitTransitGroups(v,detail,(name,group,dz)=>{
-        const model=cached('transit:'+name+group,()=>transitMesh(builder(),name,group));
-        gl.uniform4f(u.uModel,v.x-Math.sin(v.a)*dz,v.y,v.z+Math.cos(v.a)*dz,v.a);
-        drawMesh(shader,model);
+      visitTransitGroups(v,detail,(name,group,dz,dx=0)=>{
+        const key='transit:'+name+group+(group===0&&detail==='street'?'s':'');
+        const model=cached(key,()=>{
+          const g=transitMesh(builder(),name,group,undefined,detail);
+          g.sortGlass=!!detail;
+          return g;
+        });
+        const c=Math.cos(v.a),s=Math.sin(v.a);
+        const x=v.x+c*dx-s*dz,z=v.z+s*dx+c*dz;
+        gl.uniform4f(u.uModel,x,v.y,z,v.a);
+        drawMesh(shader,model,0,model.solidCount);
+        // A moving window and its door leaf share the same transform.
+        if(markers&&model.solidCount<model.count)glazing.push({
+          v:{x,z,a:v.a},m:model,pose:{bank:0,pitch:0},y:v.y,
+          door:{hingeX:0,hingeZ:0},angle:0,range:Math.hypot(x-eye[0],z-eye[2])
+        });
       });
     }
     for(const v of f.cars||[]){
