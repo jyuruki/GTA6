@@ -2,8 +2,9 @@
 
 Open [the cast file](../../art/Bayline-cast.blend) in Blender 4.3 or later. The two
 original models are named Mara and Ellis. The save format still uses the game's
-original slot IDs. The Outliner holds a rig for each model, with rigid groups for
-the fingers, sleeves, shoes and face. Frame 1 is an idle pose. Scrub frames 12–44
+original slot IDs. The Outliner holds a rig for each model. The knees,
+elbows, hips and shoulders have weighted vertex groups. The fingers,
+shoes and facial details each follow a single joint. Frame 1 is an idle pose. Scrub frames 12–44
 for one cycle of the game's walking motion. Each model's alternate tee, open or
 flexed fingers and distance mesh have their own objects or collections.
 
@@ -28,6 +29,39 @@ concave faces and encodes indexed triangles and quads with positions rounded to
 Z up. The renderer uses Y up and a forward direction along negative Z. The cast
 builder exports in bind pose before attaching the preview animation. Both game
 renderers then use the same joint transforms and the same clothes.
+
+### Inspecting the fabric
+
+The high-detail rigs and the middle-distance street models carry the
+`Tailoring influence` point attribute from [fabric.py](fabric.py). A positive
+value reaches toward the next limb segment. A negative value reaches
+toward its parent. The shared ring at each knee or elbow carries exactly
+half the influence of each bone. During export each weight takes one
+signed byte. The game joins the two copies of the ring in its bind pose,
+including for the sleeve alternatives.
+
+Blender's armature modifier uses **Preserve Volume**. The same two-bone
+dual quaternion blend runs in both game renderers. The WebGL shader
+stores a pair of joint indices and a weight in the existing signed short
+material field, and uses the last row of each affine matrix for a relative
+rotation. The regular transformation matrices stay available for walking,
+hand contact, and vehicle seats. Far meshes still use rigid joints.
+
+The following checks run from the project root. The first reopens the three
+saved files, evaluates their real armature modifiers and compares the two
+halves of every bend to the posed game vertices. Its tolerance of 0.15 mm
+includes rounding of exported coordinates. The last uses Playwright and
+Chromium with WebGL 2 transform feedback to inspect the WebGL 1 calculation.
+
+```sh
+for model in cast residents company
+do
+    blender -b "art/Bayline-$model.blend" -t 4 --python-exit-code 1 -P scripts/blender/verify_motion.py || exit 1
+done
+node --test tests/skin-weights.mjs
+python scripts/skin-check.py
+python scripts/skin-check.py --swiftshader
+```
 
 ## Road vehicles
 

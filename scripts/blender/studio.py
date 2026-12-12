@@ -242,6 +242,18 @@ def pack(obj,deps,precision):
                 levels[i//2]=(levels[i//2] & ~(15<<shift)) | q<<shift
             if any(levels):
                 part.append(base64.b64encode(levels).decode())
+        influence=mesh.attributes.get('Tailoring influence')
+        if influence:
+            weights=bytearray(len(ids))
+            for v in mesh.vertices:
+                pt=tuple(round(q*precision) for q in game(v.co))
+                i=ids.get(pt)
+                if i is not None:
+                    weights[i]=round(influence.data[v.index].value*128)&255
+            if any(weights):
+                if len(part)==4:
+                    part.append(None)
+                part.append(base64.b64encode(weights).decode())
         return part,len(ids),len(polys)
     finally:
         evaluated.to_mesh_clear()

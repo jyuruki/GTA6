@@ -1,3 +1,4 @@
+import {order,parents,jointIndex,skinPoint} from './actor-skin.js';
 import {fitStride,stridePose} from './locomotion.js';
 import {fitDriver} from './driving-pose.js';
 import {castKey,appendCast,outfitFor,limb} from './studio-actor.js';
@@ -173,7 +174,13 @@ export function actorGeometry(p,detail=true){
     const reach=pose==='talk'?limb(elbow,hands.right,pivots[17],hands.right):null;
     for(let i=0;i<vertices.length;i++){
       const v=vertices[i];
-      if(reach&&v[3]===17)vertices[i]=[...reach(v),17];
+      if(reach&&v[4]<-16&&order[(-16-v[4])>>11]===17){
+        // Blend the right elbow as well when a speaking character holds
+        // a prop. In this pose the forearm ends at a fixed camera mark.
+        const q=reach(v),t=((-16-v[4])&127)/128;
+        fit(v,v[3]);
+        for(let k=0;k<3;k++)v[k]+=(q[k]-v[k])*t;
+      }else if(reach&&v[3]===17)vertices[i]=[...reach(v),...v.slice(3)];
       else fit(v,v[3]);
     }
     fit(hands.left,16);
@@ -190,17 +197,14 @@ export function actorGeometry(p,detail=true){
   const support=right.map((v,i)=>v+socket[i]);
   if(p.scale&&p.scale!==1)for(const pt of [...Object.values(hands),support])for(let i=0;i<3;i++)pt[i]*=p.scale;
   const stature=(costume?.build[0]||0)*(p.scale||1);
-  const result={vertices,faces,headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
+  const result={vertices,faces,skinned:vertices.some(v=>v[4]<-16),headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
   if(geometry.size>=128)geometry.delete(geometry.keys().next().value);
   geometry.set(key,result);
   return result;
 }
 // The software renderer, indoor scenes and WebGL use the same small palette of
-// rigid joint transforms. A child receives its parent's movement before the
-// complete actor is placed on the street or in a seat.
-const order=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,37,38];
-const parents=[null,0,33,0,0,10,11,14,15,33,33,12,13,33];
-const jointIndex=Object.fromEntries(order.map((bone,i)=>[bone,i]));
+// joint transforms. Fitted fabrics can follow two adjacent joints while
+// shoes and insert props stay rigidly attached to their own sockets.
 export const actorMaterial=bone=>-1-jointIndex[bone];
 const motions=new WeakMap();
 const clamp=n=>Math.max(0,Math.min(1,n));
@@ -580,6 +584,7 @@ function plantFeet(mesh,m,height,weight=1){
   for(let i=13;i<m.length;i+=16)m[i]+=correction;
 }
 export function articulatePoint(v,m){
+  if(v[4]<-16)return skinPoint(v,m.matrices);
   const j=jointIndex[v[3]]*16,a=m.matrices,x=v[0],y=v[1],z=v[2];
   return [a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12],
     a[j+1]*x+a[j+5]*y+a[j+9]*z+a[j+13],a[j+2]*x+a[j+6]*y+a[j+10]*z+a[j+14]];

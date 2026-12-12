@@ -1,6 +1,7 @@
 """Clothing, anatomy and accessories for the two original cast rigs."""
 from math import cos,sin,pi
 from studio import section, TAU, blend
+from fabric import denim_weights, shoulder_weights, sleeve_rings, sleeve_weights, print_blocks
 
 
 def dress(model,narrow,low):
@@ -69,12 +70,11 @@ def torso(model,narrow,low,layers=None):
         layers(model,narrow,cloth,rings)
         return
     jacket=model.part('Outer layer • cuffs, storm flap, hardware',33,'jacket')
+    applique=print_blocks(rings)
     def patch(points,color,lift=.005,back=False,part=jacket):
-        center=[sum(c)/len(points) for c in zip(*points)]
-        mid=cloth(*center,lift,back)
-        corners=[cloth(x,y,lift,back) for x,y in points]
-        for a,b in zip(corners,corners[1:]+corners[:1]):
-            part.face([mid,a,b],color,(0,0,1 if back else -1))
+        # Trim to the actual triangles. A single flat ray sinks through
+        # a rounded shoulder or collar, especially on the smaller jacket.
+        applique(part,points,color,lift,back)
     # Collar and ribbing are real volumes, including a contrasting folded edge.
     def collar(y,w,d):
         # Low at the throat, raised stand at the nape.
@@ -172,7 +172,14 @@ def trousers(model,narrow,low):
                     ring[k]=(x,h+fold,d)
                 result.append(ring)
             return result
-        leg.loft(denim(rows),'pants')
+        if low:
+            leg.loft(denim(rows),'pants')
+        else:
+            # Share the kneecap with the calf. No end cap inside the fold.
+            joint=section(s*.116,.490,-.017,.075 if narrow else .0795,.0785,12,power=.93)
+            rings=[joint]+denim(rows[3:])
+            leg.loft(rings,'pants',False)
+            leg.face(rings[-1][::-1],'pants')
         if not low:
             if not narrow:
                 # Gusseted side pocket with a separate flap.
@@ -181,13 +188,17 @@ def trousers(model,narrow,low):
                 leg.loft([section(s*x,y,.001,r,d,8,power=.50) for y,x,r,d in [
                     (.685,.222,.014,.069),(.712,.221,.020,.077),(.738,.205,.017,.072)]],'seam')
                 leg.box((s*.241,.703,.001),(.005,.018,.025),'button')
-            # Back yoke, topstitch and a folded seam running into the cuff.
-            points=[(.047,.912,.154),(.157,.898,.136),(.145,.824,.153),(.090,.797,.155),(.047,.819,.159)]
-            for k,pt in enumerate(points):
-                a,b=pt,points[(k+1)%len(points)]
-                leg.face([(s*.096,.859,.172),(s*a[0],a[1],a[2]),(s*b[0],b[1],b[2])],'wash',(0,0,1))
-            leg.pipe([(s*.048,.905,.156),(s*.099,.900,.162),(s*.154,.893,.139)],.0023,'seam',4)
-        leg.build()
+            # Sew into the bent thigh, including the row where the seat
+            # rolls under. Place the folded top edge above the pocket.
+            pocket=print_blocks(rings)
+            def panel(points,color,lift):
+                pocket(leg,[(s*x,y) for x,y in points],color,lift,True)
+            panel([(.05,.905),(.156,.892),(.151,.830),(.105,.808),(.054,.830)],'wash',.0045)
+            panel([(.047,.912),(.159,.898),(.157,.888),(.049,.902)],'seam',.008)
+            panel([(.05,.906),(.155,.893),(.155,.89),(.05,.903)],'wash',.010)
+        thigh=leg.build()
+        if not low:
+            denim_weights(thigh,True)
         shin=model.part('Denim • shin',14+(s==1))
         rows=[(.116,.123,.015,.056,.058),(.144,.123,.016,.067,.066),
               (.157,.123,.016,.073,.068),(.170,.123,.014,.070,.065),
@@ -198,8 +209,14 @@ def trousers(model,narrow,low):
               (.532,.116,-.019,.053,.056),(.542,.116,-.019,.025,.032)]
         if low:
             rows=[rows[i] for i in (0,7,10,12)]
-        shin.loft(denim(rows),'pants' if low else lambda k,i:'wash' if k in (1,2) else 'pants')
-        shin.build()
+        if low:
+            shin.loft(denim(rows),'pants')
+            shin.build()
+        else:
+            rings=denim(rows[:10])+[joint]
+            shin.loft(rings,lambda k,i:'wash' if k in (1,2) else 'pants',False)
+            shin.face(rings[0],'pants')
+            denim_weights(shin.build(),False)
 
 
 def shoes(model,narrow,low,s):
@@ -248,7 +265,9 @@ def arms(model,narrow,low,s):
           (.436,.071,.071),(.462,.075,.075),(.501,.074,.075),(.517,.064,.063)]
     form(upper,shoulder,elbow,rows[::3] if low else rows,
          'coat' if low else lambda k,i: 'hem' if k==7 else 'coat')
-    upper.build()
+    cap=upper.build()
+    if not low:
+        shoulder_weights(cap,shoulder)
     for jacket in (True,False):
         variant='jacket' if jacket else 'tee'
         mid=model.part('Rolled sleeve' if jacket else 'Upper arm',arm,variant)
@@ -266,8 +285,15 @@ def arms(model,narrow,low,s):
                 if k==2:
                     return 'stripe'
                 return 'coat'
-        form(mid,shoulder,elbow,rows,col)
-        mid.build()
+        if low:
+            form(mid,shoulder,elbow,rows,col)
+            mid.build()
+        else:
+            width=(.057,.059) if jacket else (.051,.053)
+            rings=sleeve_rings(shoulder,elbow,wrist,fit,rows[:5]+[(1,*width)],True,n)
+            mid.loft(rings,col,False)
+            mid.face(rings[0],'coat' if jacket else 'skin')
+            sleeve_weights(mid.build(),shoulder,elbow,wrist,True)
         lower=model.part('Cuff' if jacket else 'Elbow',fore,variant)
         rows=[(-.10,.036,.037),(.035,.049,.053),(.19,.052,.058),(.30,.050,.055)]
         if jacket:
@@ -275,9 +301,20 @@ def arms(model,narrow,low,s):
                   (.165,.059,.064),(.31,.058,.064),(.34,.052,.053)]
         if low:
             rows=rows[::2]+[rows[-1]]
-        form(lower,elbow,wrist,rows,'skin' if not jacket else 'hem' if low else
-             lambda k,i:'coat' if k<2 else 'hem' if k!=3 else 'panel')
-        lower.build()
+        if low:
+            form(lower,elbow,wrist,rows,'skin' if not jacket else 'hem')
+            lower.build()
+        else:
+            rows[0]=(0,*width)
+            if jacket:
+                rows[1]=(.069,.058,.061)
+            else:
+                rows[1]=(.075,.052,.055)
+            rings=sleeve_rings(shoulder,elbow,wrist,fit,rows,False,n)
+            color=(lambda k,i:'coat' if k<2 else 'hem' if k!=3 else 'panel') if jacket else 'skin'
+            lower.loft(rings,color,False)
+            lower.face(rings[-1][::-1],'hem' if jacket else 'skin')
+            sleeve_weights(lower.build(),shoulder,elbow,wrist,False)
     lower=model.part('Forearm • wrist and timepiece',fore)
     rows=[(.266,.049,.055),(.378,.048,.052),(.57,.040,.047),(.701,.035,.040),(.84,.030,.034),(1.03,.026,.030)]
     form(lower,elbow,wrist,rows[::2]+[rows[-1]] if low else rows,'skin',False)
@@ -288,7 +325,9 @@ def arms(model,narrow,low,s):
         lower.pipe([(cx-.040,y,z),(cx-.041,y,z)],.017,'dial',12,axis=(0,0,1))
         lower.box((cx-.042,y+.006,z),(.003,.014,.002),'gold')
         lower.box((cx-.042,y,z+.004),(.003,.002,.010),'gold')
-    lower.build()
+    forearm=lower.build()
+    if not low:
+        sleeve_weights(forearm,shoulder,elbow,wrist,False)
     x,y,z=wrist
     palm=model.part('Palm and thumb',fore)
     palm.loft([section(x+s*d,y-h,z+q,w*fit,b*fit,6 if low else 10)

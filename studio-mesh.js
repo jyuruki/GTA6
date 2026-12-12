@@ -1,9 +1,10 @@
-// Decoder for scripts/blender/studio.py. Each part has one joint, local
+// Decoder for scripts/blender/studio.py. Each part has a base joint, local
 // material slots, delta-encoded positions and indexed triangles/quads.
+// A garment can also include a signed weight toward a neighbouring joint.
 const decoded=new WeakMap();
 export function studioMesh(source){
   if(decoded.has(source))return decoded.get(source);
-  const parts=source.parts.map(([bone,variants,colors,payload,ambient])=>{
+  const parts=source.parts.map(([bone,variants,colors,payload,ambient,weights])=>{
     const data=atob(payload);
     let offset=0;
     function uint(){
@@ -27,11 +28,18 @@ export function studioMesh(source){
       for(let i=0;i<3+(kind&1);i++)ids.push(last+=delta());
       faces.push({ids,slot:colors[kind>>1]});
     }
-    if(!ambient)return {bone,variants,vertices,faces};
+    const part={bone,variants,vertices,faces};
+    if(weights){
+      const bytes=atob(weights);
+      if(bytes.length!==count)throw Error('Invalid joint weights');
+      part.weights=Int8Array.from(bytes,b=>b.charCodeAt(0));
+    }
+    if(!ambient)return part;
     const bytes=atob(ambient),occlusion=new Uint8Array(count);
     if(bytes.length!==Math.ceil(count/2))throw Error('Invalid vertex light data');
     for(let i=0;i<count;i++)occlusion[i]=(bytes.charCodeAt(i>>>1)>>((i&1)*4))&15;
-    return {bone,variants,vertices,faces,occlusion};
+    part.occlusion=occlusion;
+    return part;
   });
   decoded.set(source,parts);
   return parts;

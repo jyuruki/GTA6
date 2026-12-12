@@ -208,3 +208,31 @@ The surface tests turn through flat pavement, a cross-slope, a 40% grade,
 a curb and a staircase at three speeds. They check coverage at the vertices
 of each shoe. A short edge falling between samples can still intersect the
 sole. Boarding steps on transit vehicles have separate authored marks.
+
+### Clothing through a bend
+
+The two leads, street cast and recurring cast now share two-bone skinning at
+the knees, elbows, hips and shoulders. In the editable rigs the armature
+modifier uses **Preserve Volume**. The game joins each sleeve or trouser
+leg along one ring and blends its surface and lighting normals with the
+same rotation. Jacket panels follow the triangles beneath them, including
+the curved chest pockets. The packed vertex remains 20 bytes.
+
+For a direct comparison, run the [fabric checks](../scripts/blender/README.md#inspecting-the-fabric).
+Here are the measurements for the six-look wardrobe and the 26 saved rigs
+with Blender 4.3.2 and Chromium 156 on Linux.
+
+| Comparison | Samples | Largest measured difference |
+| --- | ---: | ---: |
+| Saved cast, frame 1 and frames 12–44 | 61,472 vertices | 0.0812 mm |
+| Saved residents, same frames | 180,880 vertices | 0.0834 mm |
+| Saved recurring cast, same frames | 366,724 vertices | 0.0828 mm |
+| WebGL to Canvas, ANGLE OpenGL | 298,040 vertices | 0.00036 mm per coordinate |
+| WebGL to Canvas, SwiftShader | 298,040 vertices | 0.00036 mm per coordinate |
+
+The Blender comparisons use 3D distance. In both browser runs the largest
+difference in a rotated unit normal was below 0.00000022 on each axis.
+The browser check uses 36 looks and ten poses, including a full sprint, a
+seat, a wave, a layup and a driver. The distant models keep rigid joints.
+These checks cover joint continuity and the numerical match between
+renderers. Deeply folded cloth can still intersect itself or another layer.

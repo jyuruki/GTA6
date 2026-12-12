@@ -2,57 +2,7 @@
 from math import cos,sin,pi
 from studio import section,TAU,blend
 from tailoring import torso,arms,shoes
-
-# Small independent pieces let the same pattern fit fitted and regular cuts.
-def edge(a,b,p):
-    return (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
-
-
-def clip(points,a,b,sign):
-    # Clip the fabric against the print, retaining its exact 3D surface.
-    last=points[-1]
-    u=sign*edge(a,b,last)
-    result=[]
-    for p in points:
-        v=sign*edge(a,b,p)
-        if (v<0)!=(u<0):
-            ratio=u/(u-v)
-            result.append(tuple(x+(y-x)*ratio for x,y in zip(last,p)))
-        if v>=0:
-            result.append(p)
-        u,last=v,p
-    return result
-
-
-def print_blocks(rings):
-    # The browser splits the quads across the first and third vertices.
-    panels=[]
-    for lo,hi in zip(rings,rings[1:]):
-        for i in range(len(lo)):
-            j=(i+1)%len(lo)
-            for tri in ([lo[i],hi[i],hi[j]],[lo[i],hi[j],lo[j]]):
-                if abs(edge(*tri))<1e-9:
-                    continue
-                x,y,z=zip(*tri)
-                panels.append((min(x),min(y),max(x),max(y),edge(*tri)>0,tri))
-
-    def print_patch(obj,pts,col,lift=.007,back=False):
-        x,y=zip(*pts)
-        xmin,ymin,xmax,ymax=min(x),min(y),max(x),max(y)
-        borders=list(zip(pts,pts[1:]+pts[:1]))
-        area=sum(a[0]*b[1]-a[1]*b[0] for a,b in borders)
-        sign=1 if area>0 else -1
-        for x0,y0,x1,y1,rear,tri in panels:
-            if back!=rear or x0>=xmax or y0>=ymax or x1<=xmin or y1<=ymin:
-                continue
-            poly=tri
-            for a,b in borders:
-                poly=clip(poly,a,b,sign)
-                if len(poly)<3:
-                    break
-            if len(poly)>=3:
-                obj.face([(x,y,z+(lift if back else -lift)) for x,y,z in poly],col)
-    return print_patch
+from fabric import denim_weights, print_blocks, sleeve_rings, sleeve_weights, shoulder_weights
 
 
 def layers(model,narrow,cloth,rings):
@@ -248,23 +198,39 @@ def legs(model,narrow,level):
             if v==4 and level<2:
                 return 'cuff'
             return 'seam' if not level and i==(2 if j else 7) else 'pants'
-        leg.loft([ring(thigh[i]) for i in ids],color)
+        if level==2:
+            leg.loft([ring(thigh[i]) for i in ids],color)
+        else:
+            shared=ring((.49,.116,-.017,.073,.076))
+            ids=[1]+[i for i in ids if i>=2]
+            rings=[shared]+[ring(thigh[i]) for i in ids[1:]]
+            leg.loft(rings,color,False)
+            leg.face(rings[-1][::-1],'pants')
         if not level:
             for a in range(n):
                 b=(a+1)%n
                 if a not in (4,5):
                     continue
-                lo,hi=ring(thigh[7]),ring(thigh[9])
-                leg.face([(x,y,z+.004) for x,y,z in (lo[a],hi[a],hi[b],lo[b])],'wash')
-        leg.build()
+                for index in [7,8]:
+                    lo,hi=ring(thigh[index]),ring(thigh[index+1])
+                    leg.face([(x,y,z+.004) for x,y,z in (lo[a],hi[a],hi[b],lo[b])],'wash')
+        upper=leg.build()
+        if level!=2:
+            denim_weights(upper,True)
         calf=model.part('Ankle • calf and socks',14+j)
         shin=[(.117,.123,.015,.051,.053),(.154,.123,.017,.060,.063),(.185,.123,.018,.061,.068),
               (.204,.122,.017,.061,.066),(.276,.121,.023,.065,.070),(.360,.12,.015,.073,.085),
               (.393,.118,.007,.076,.087),(.442,.117,-.006,.073,.080),(.49,.116,-.017,.072,.074),
               (.519,.116,-.020,.063,.066),(.538,.116,-.020,.033,.036)]
         ids=[list(range(11)),[0,2,4,6,8,9],[0,5,9]][level]
-        calf.loft([ring(shin[i]) for i in ids],lambda k,i:'sock' if ids[k]<2 else 'knee')
-        calf.build()
+        if level==2:
+            calf.loft([ring(shin[i]) for i in ids],lambda k,i:'sock' if ids[k]<2 else 'knee')
+            calf.build()
+        else:
+            rings=[ring(shin[i]) for i in ids if i<8]+[shared]
+            calf.loft(rings,lambda k,i:'sock' if ids[k]<2 else 'knee',False)
+            calf.face(rings[0],'sock')
+            denim_weights(calf.build(),False)
 
 
 def simple_arms(model,narrow,level,s):
@@ -280,22 +246,32 @@ def simple_arms(model,narrow,level,s):
                   lambda j,i:colors[j],n)
     p=model.part('Short sleeve • shoulder',upper)
     if mid:
-        form(p,top,elbow,[(-.14,.038),(.10,.079),(.42,.074),(.5,.073),(.76,.062),(.98,.052),(1.1,.037)],
-             ['coat','coat','hem','sleeve','sleeve','sleeve'],6)
+        rows=[(-.14,.038),(.10,.079),(.42,.074),(.5,.073),(.76,.062),(.91,.056),(1,.052)]
+        def sleeve(rows,above):
+            return sleeve_rings(top,elbow,wrist,fit,[(t,r,r*1.05) for t,r in rows],above,6)
+        rings=sleeve(rows,True)
+        p.loft(rings,lambda k,i:'coat' if k<2 else 'hem' if k==2 else 'sleeve',False)
+        p.face(rings[0],'coat')
+        obj=p.build()
+        # Apply a second field to the same piece only at its shoulder.
+        sleeve_weights(obj,top,elbow,wrist,True)
+        shoulder_weights(obj,top)
     else:
         form(p,top,elbow,[(-.12,.061),(.46,.078),(1.04,.05)],['coat','sleeve'],5)
-    p.build()
+        p.build()
     p=model.part('Wrist and hand',lower)
     if mid:
-        form(p,elbow,wrist,[(-.07,.042),(.18,.055),(.34,.052),(.90,.03),(1.04,.028)],
-             ['sleeve','sleeve','skin','skin'],6)
+        rings=sleeve([(0,.052),(.18,.055),(.34,.052),(.90,.03),(1.04,.028)],False)
+        p.loft(rings,lambda k,i:'sleeve' if k<2 else 'skin',False)
         x,y,z=wrist
         p.loft([section(x,y+h,z-.007,w,d,6) for h,w,d in
                 [(-.142,.011,.02),(-.102,.019,.039),(-.051,.024,.044),(.006,.023,.029)]],'skin')
         p.pipe([(x,y-.04,z-.03),(x-.015*s,y-.084,z-.055)],[.016,.009],'skin',5)
     else:
         form(p,elbow,wrist,[(-.05,.047),(.91,.03),(1.34,.037),(1.57,.020)],['skin']*3,5)
-    p.build()
+    obj=p.build()
+    if mid:
+        sleeve_weights(obj,top,elbow,wrist,False)
 
 
 def body(model,narrow,level):

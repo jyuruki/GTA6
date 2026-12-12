@@ -4,7 +4,7 @@ import {actorGeometry,actorMovement} from '../../actor-model.js';
 
 const frames={};
 for(const [key,lead] of [['Mara','Lucia'],['Ellis','Jason']]){
-  const person={lead,pose:'idle'},body=actorGeometry(person,false);
+  const person={lead,pose:'idle'},body=actorGeometry(person,true);
   const sample=t=>[...actorMovement(person,t,body).matrices];
   frames[key]=[sample(1.3)];
   person.pose='walk';person.speed=1.85;

@@ -1,0 +1,69 @@
+"""Read the *saved* armatures and check the rendered clothes against the game."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import bpy
+from mathutils.kdtree import KDTree
+from mathutils import Vector
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from studio import xyz
+from fabric import INFLUENCE
+
+
+def verify():
+    kind = Path(bpy.data.filepath).stem.split('-')[-1]
+    module = Path(__file__).with_name('verify-motion.mjs')
+    actors = json.loads(subprocess.check_output(['node', str(module), kind]))
+    scene = bpy.context.scene
+    rigs = {o.name.split(' • ')[0]: o for o in scene.objects if o.type == 'ARMATURE'}
+    assert rigs.keys() == actors.keys(), (rigs.keys(), actors.keys())
+    tests = []
+    for name, rig in rigs.items():
+        reference = actors[name]
+        # The insides of both legs may touch exactly in the bind pose.
+        # Use the bone pair to distinguish coincident points.
+        trees = {v[3]: KDTree(len(reference['rest'])) for v in reference['rest']}
+        for i, v in enumerate(reference['rest']):
+            trees[v[3]].insert(xyz(v), i)
+        for tree in trees.values():
+            tree.balance()
+        found = set()
+        for ob in rig.children:
+            if ob.hide_render or ob.type != 'MESH':
+                continue
+            layer = ob.data.attributes.get(INFLUENCE)
+            if not layer:
+                continue
+            assert ob.modifiers['Game skeleton'].use_deform_preserve_volume, ob.name
+            pairs = []
+            for v in ob.data.vertices:
+                w = layer.data[v.index].value
+                if not w:
+                    continue
+                child = ob['joint'] + (4 if w > 0 else 0)
+                _, i, distance = trees[child].find(v.co)
+                assert distance < .00015, (name, ob.name, v.index, distance)
+                assert len(v.groups) == 2 and sum(g.weight for g in v.groups) == 1
+                pairs.append((v.index, i))
+                found.add(i)
+            tests.append((ob, pairs, reference['motion']))
+        assert len(found) == len(reference['rest']), (name, len(found), len(reference['rest']))
+    peak = count = 0
+    for sample, frame in enumerate([1, *range(12, 45)]):
+        scene.frame_set(frame)
+        deps = bpy.context.evaluated_depsgraph_get()
+        for ob, pairs, motion in tests:
+            vertices = ob.evaluated_get(deps).data.vertices
+            positions = motion[sample]
+            for vertex, index in pairs:
+                delta = (vertices[vertex].co-Vector(xyz(positions[index]))).length
+                assert delta < .00015, (frame, ob.name, vertex, index, delta)
+                peak = max(peak, delta)
+                count += 1
+    assert count > 0
+    print(f'{kind} | {len(rigs)} rigs, {count:,} samples, peak distance {peak*1000:.5f} mm')
+
+
+if __name__ == '__main__':
+    verify()

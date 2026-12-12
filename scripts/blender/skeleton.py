@@ -1,7 +1,8 @@
-"""Attach rigid joint groups and bake a walk cycle using game-space transforms."""
+"""Attach the cast armatures and bake motion using game-space transforms."""
 import bpy
 from mathutils import Matrix
 from studio import xyz
+from fabric import attach
 
 ORDER=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,37,38]
 SPACE=Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
@@ -45,13 +46,7 @@ def skeleton(model,frames,narrow=None,fit=None):
         joints[key]=joint
     bpy.ops.object.mode_set(mode='OBJECT')
     for part in model.objects:
-        name=bones[part['joint']][0]
-        group=part.vertex_groups.new(name=name)
-        group.add(list(range(len(part.data.vertices))),1,'REPLACE')
-        mod=part.modifiers.new('Game skeleton','ARMATURE')
-        mod.object=obj
-        part.parent=obj
-        part.location=(0,0,0)
+        attach(part,obj,bones)
     if not frames:
         return
     # Convert every matrix to parent-relative basis space before inserting keys.

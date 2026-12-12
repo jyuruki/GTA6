@@ -1,3 +1,4 @@
+import {skinTag,fitBlend,parents,jointIndex} from './actor-skin.js';
 import company from './studio-company.js';
 import residents from './studio-residents.js';
 import cast from './studio-actors.js';
@@ -30,11 +31,14 @@ export function limb(a,b,lo,hi){
     const r=cross(axis,p),s=cross(axis,r);
     return p.map((v,i)=>v+r[i]+s[i]/(1+c));
   };
-  const cols=[[1,0,0],[0,1,0],[0,0,1]].map((p,i)=>rotate(p).map((v,j)=>v+from[i]*stretch*to[j]));
-  return v=>{
+  const basis=[[1,0,0],[0,1,0],[0,0,1]].map(rotate);
+  const cols=basis.map((p,i)=>p.map((v,j)=>v+from[i]*stretch*to[j]));
+  const transform=v=>{
     const x=v[0]-a[0],y=v[1]-a[1],z=v[2]-a[2];
     return lo.map((p,i)=>p+cols[0][i]*x+cols[1][i]*y+cols[2][i]*z);
   };
+  transform.rotation=[...basis[0],0,...basis[1],0,...basis[2],0];
+  return transform;
 }
 export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,vertices,faces,occlusion}){
   const narrow=key?key==='Mara':costume.slim;
@@ -57,6 +61,15 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     change[12+j]=limb(shoulder,elbow,pivots[12+j],pivots[16+j]);
     change[16+j]=limb(elbow,wrist,pivots[16+j],hands[j?'right':'left']);
   }
+  const bends={},seams=new Map();
+  function skin(part,i){
+    const source=part.vertices[i],w=part.weights[i],id=part.bone;
+    if(!w)return [...change[id](source),id];
+    const child=w<0?id:id+4,parent=parents[jointIndex[child]];
+    const t=w<0?128+w:w,tag=skinTag(parent,child,t);
+    const transform=bends[child]??(bends[child]=fitBlend(change[parent],change[child]));
+    return [...transform(source,t/128),id,tag];
+  }
   function apply(model,fit=null){
     const colors={...model.palette,...look.colors};
     for(const part of studioMesh(model)){
@@ -64,6 +77,21 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
       if(style!=='all'&&style!==fingers&&!(key?style===look.layer:costume.layers.includes(style)))continue;
       const {bone}=part;
       if(p.headDestroyed&&(bone===32||bone===37||bone===38))continue;
+      if(part.weights){
+        // Weld the two exported halves along their shared weighted ring.
+        // Their normals then see both sides of the fold in the rest pose.
+        const slots=part.vertices.map((point,i)=>{
+          const v=skin(part,i);
+          const mark=Math.abs(part.weights[i])===64?v[4]+'/'+point.join(','):null;
+          if(mark&&seams.has(mark))return seams.get(mark);
+          const id=vertices.push(v)-1;
+          if(mark)seams.set(mark,id);
+          if(part.occlusion)occlusion[id]=part.occlusion[i];
+          return id;
+        });
+        for(const {slot,ids} of part.faces)faces.push({ids:ids.map(i=>slots[i]),color:colors[slot]||slot,bone});
+        continue;
+      }
       const start=vertices.length,transform=change[bone];
       if(part.occlusion)for(let i=0;i<part.vertices.length;i++)occlusion[start+i]=part.occlusion[i];
       for(const v of part.vertices)vertices.push([...transform(fit?fit(v):v),bone]);
