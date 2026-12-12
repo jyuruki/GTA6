@@ -92,7 +92,7 @@ export function wallVisibility(permanent){
     }
     return false;
   }
-  return function prepare(cam,terrain,aspect){
+  return function prepare(cam,terrain,aspect,rooms){
     // A clipping plane can remove part of a valid occluder in a cutaway.
     if(cam.streetClip||!Number.isFinite(cam.y)||cam.y>96)return null;
     for(const b of buckets)b.length=0;
@@ -101,6 +101,16 @@ export function wallVisibility(permanent){
     near=.45+.24*Math.sqrt(1+slope*slope*(1+aspect*aspect));
     visit(permanent);
     terrain?.forEach(tile=>visit(tile.buildings));
+    if(rooms)for(const room of rooms){
+      if(!room.scene.batchStatic)continue;
+      const {c,s}=room;
+      for(const p of room.scene.panels||[]){
+        const x=room.x-ex+c*p.x-s*p.z,z=room.z-ez+s*p.x+c*p.z;
+        const along=p.w>p.d;
+        rect(x,z,along?c:-s,along?s:c,Math.max(p.w,p.d)/2-.08,
+          room.y+p.low+.025,room.y+p.high-.025);
+      }
+    }
     return count?hidden:null;
   };
 }

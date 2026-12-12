@@ -1,3 +1,4 @@
+import {boundsOf,localFrustum,inFrustum,worldBounds} from './room-visibility.js';
 import {indexMesh} from './mesh-buffer.js';
 import {bakeRoomLighting} from './room-lighting.js';
 const colors=new Map();
@@ -22,12 +23,12 @@ void main(){
 }`;
 const frag=`
 precision mediump float;
-uniform sampler2D uArt,uLighting; uniform bool uTextured;uniform vec4 uMap;
+uniform sampler2D uArt,uLighting; uniform int uTextured;uniform vec4 uMap;
 varying lowp vec4 vColor; varying mediump vec2 vUV; varying mediump vec3 vRoom;
 void main(){
  vec4 color=vColor;
- if(uTextured)color*=texture2D(uArt,vUV);
- else if(uMap.z>0.){
+ if(uTextured>0)color*=texture2D(uArt,vUV);
+ if(uTextured!=1&&uMap.z>0.){
    vec4 light=texture2D(uLighting,(vRoom.xz-uMap.xy)*uMap.zw);
    float floorWeight=1.-smoothstep(.04,.86,abs(vRoom.y));
    float bounce=1.-smoothstep(.1,2.8,abs(vRoom.y-1.9));
@@ -37,15 +38,16 @@ void main(){
  gl_FragColor=color;
 }
 `;
-// Immutable, untextured props need no per-frame vertex comparisons.
-// The layout is 3 floats, 4 colour bytes and a spare 4-byte UV pair. Sharing
+// Immutable props need no per-frame vertex comparisons.
+// The layout is 3 floats, 4 colour bytes and two normalized 16-bit UVs. Sharing
 // the street mesh indexer keeps both colour seams and triangle order.
 export function packDisplay(data){
   const buffer=new ArrayBuffer(data.length/9*20);
-  const xyz=new Float32Array(buffer),colors=new Uint8ClampedArray(buffer);
+  const xyz=new Float32Array(buffer),colors=new Uint8ClampedArray(buffer),uv=new Uint16Array(buffer);
   for(let i=0,j=0;i<data.length;i+=9,j+=5){
     xyz[j]=data[i];xyz[j+1]=data[i+1];xyz[j+2]=data[i+2];
     for(let k=0;k<4;k++)colors[j*4+12+k]=data[i+3+k]*255;
+    uv[j*2+8]=Math.round(data[i+7]*65535);uv[j*2+9]=Math.round(data[i+8]*65535);
   }
   return indexMesh(buffer);
 }
@@ -71,11 +73,22 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
   const filtering=anisotropy?Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
   const maxArt=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
   function build(room){
-    const groups=new Map(),glass={},display={};
-    for(const face of [...room.scene.walls,...room.scene.faces]){
-      const rgba=roomColor(face.col).rgba,key=face.tex||(rgba[3]<1?glass:face.display?display:null);
-      if(!groups.has(key))groups.set(key,{fixed:key===display||room.scene.fixedGeometry&&!face.tex,tex:face.tex,transparent:rgba[3]<1,data:[],vertices:[],colors:[]});
+    const groups=new Map(),glass={},display={},fixedShell={};
+    const {scene}=room;
+    for(const face of [...scene.walls,...scene.faces]){
+      const rgba=roomColor(face.col).rgba;
+      const fixed=!!face.display||scene.fixedGeometry&&!face.tex||
+        scene.batchStatic&&!face.moving&&!face.changingColor;
+      const station=face.display;
+      // Batch nearby fixtures into cells. Keep a moving belt or luggage out
+      // of the immutable buffer, even if its colour matches the stationary rim.
+      const batch=station&&scene.batchStatic?
+        Math.floor(station.x/9)+','+Math.floor(station.z/9):display;
+      const key=face.tex||(rgba[3]<1?glass:station?batch:fixed?fixedShell:null);
+      if(!groups.has(key))groups.set(key,{fixed:true,tex:face.tex,transparent:rgba[3]<1,data:[],vertices:[],colors:[],
+        floor:face.tex&&Math.abs(face.ctr[1])<.04&&face.n[1]>.98});
       const g=groups.get(key);
+      if(!fixed||face.uv?.some(p=>p.some(v=>v<0||v>1)))g.fixed=false;
       if(face.changingColor)g.colors.push({face,first:g.vertices.length,count:(face.pts.length-2)*3});
       for(let j=1;j<face.pts.length-1;j++)for(const i of [0,j,j+1]){
         g.vertices.push(face.pts[i]);g.data.push(...face.pts[i],...rgba,...(face.uv?.[i]||[0,0]));
@@ -85,6 +98,8 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
       g.count=g.vertices.length;
       g.version=g.tex?.artVersion;g.buffer=gl.createBuffer();
       if(g.fixed){
+        g.bounds=boundsOf(g.vertices);
+        g.world=worldBounds(room,g.bounds);
         const {vertices,indices}=packDisplay(g.data);
         gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
         if(indices){
@@ -92,10 +107,10 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
           gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
         }
         g.data=g.vertices=null;
-        continue;
+      }else{
+        g.data=new Float32Array(g.data);
+        gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);gl.bufferData(gl.ARRAY_BUFFER,g.data,gl.DYNAMIC_DRAW);
       }
-      g.data=new Float32Array(g.data);
-      gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);gl.bufferData(gl.ARRAY_BUFFER,g.data,gl.DYNAMIC_DRAW);
       if(!g.tex)continue;
       g.texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,g.texture);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -125,7 +140,7 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
     return {groups:[...groups.values()],stamp:room.lastAnimation,lighting,uv:map?.uv||[0,0,0,0]};
   }
   function drop(mesh){if(mesh.lighting)gl.deleteTexture(mesh.lighting);for(const g of mesh.groups){gl.deleteBuffer(g.buffer);if(g.index)gl.deleteBuffer(g.index);if(g.texture)gl.deleteTexture(g.texture)}}
-  function draw(rooms,view,eye=[0,0,0]){
+  function draw(rooms,view,eye=[0,0,0],roomCover){
     for(const [room,mesh] of resident)if(!rooms.includes(room)){drop(mesh);resident.delete(room)}
     if(!rooms.length)return;
     const {a,u}=program;bindProgram(program);gl.uniformMatrix4fv(u.uView,false,view);
@@ -133,16 +148,17 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
     for(const room of rooms){
       if(!resident.has(room))resident.set(room,build(room));
       const mesh=resident.get(room);
+      const planes=localFrustum(view,room,eye);
+      for(const g of mesh.groups)g.visible=!g.bounds||inFrustum(g.bounds,planes)&&!(roomCover&&roomCover(...g.world));
       if(mesh.stamp===room.lastAnimation)continue;
       mesh.stamp=room.lastAnimation;
       for(const g of mesh.groups){
-        if(g.fixed)continue;
         if(g.texture&&g.tex.artVersion!==g.version){
           g.version=g.tex.artVersion;gl.bindTexture(gl.TEXTURE_2D,g.texture);
           gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,uploadArt(g));
           if(g.mips)gl.generateMipmap(gl.TEXTURE_2D);
         }
-        if(room.scene.fixedGeometry)continue;
+        if(g.fixed||room.scene.fixedGeometry)continue;
         let dirty=false;
         for(const run of g.colors)if(run.css!==run.face.col){
           run.css=run.face.col;const rgba=roomColor(run.css).rgba;
@@ -164,13 +180,14 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
         gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mesh.lighting||white);
         gl.uniform4fv(u.uMap,mesh.uv);gl.activeTexture(gl.TEXTURE0);
         for(const g of mesh.groups){
-          if(!!g.transparent!==transparent)continue;
+          if(!g.visible||!!g.transparent!==transparent)continue;
+          gl.bindTexture(gl.TEXTURE_2D,g.texture||white);
+          gl.uniform1i(u.uTextured,g.texture?g.floor?2:1:0);
           gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);
           if(g.fixed){
             gl.vertexAttribPointer(a.aPosition,3,gl.FLOAT,false,20,0);
             gl.vertexAttribPointer(a.aColor,4,gl.UNSIGNED_BYTE,true,20,12);
             gl.vertexAttribPointer(a.aUV,2,gl.UNSIGNED_SHORT,true,20,16);
-            gl.bindTexture(gl.TEXTURE_2D,white);gl.uniform1i(u.uTextured,0);
             if(g.index){
               gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.index);
               gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0);
@@ -178,7 +195,6 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
             continue;
           }
           gl.vertexAttribPointer(a.aPosition,3,gl.FLOAT,false,36,0);gl.vertexAttribPointer(a.aColor,4,gl.FLOAT,false,36,12);gl.vertexAttribPointer(a.aUV,2,gl.FLOAT,false,36,28);
-          gl.bindTexture(gl.TEXTURE_2D,g.texture||white);gl.uniform1i(u.uTextured,g.texture?1:0);
           gl.drawArrays(gl.TRIANGLES,0,g.vertices.length);
         }
       }
@@ -196,11 +212,45 @@ function texturePixels(canvas){
   }
   return images.get(canvas);
 }
+// Group static fixtures once, in local space, without changing face order.
+// The CPU path can then skip an entire stand before projecting its corners.
+const bundles=new WeakMap();
+function prepareBatches(room){
+  if(bundles.has(room))return bundles.get(room);
+  const groups=new Map(),map=new WeakMap();
+  for(const face of room.scene.faces){
+    if(face.moving||face.changingColor)continue;
+    const key=face.display||Math.floor(face.ctr[0]/5)+','+Math.floor(face.ctr[2]/5);
+    if(!groups.has(key))groups.set(key,{points:[]});
+    const g=groups.get(key);
+    g.points.push(...face.pts);
+    map.set(face,g);
+  }
+  for(const g of groups.values()){
+    const box=boundsOf(g.points);
+    g.world=worldBounds(room,box);
+    const [x,z,r,s,t,b]=g.world;
+    g.center=[(x+r)/2,(t+b)/2,(z+s)/2];
+    g.radius=.02+Math.hypot(r-x,t-b,s-z)/2;
+    g.points=null;
+  }
+  const result={groups,map};
+  bundles.set(room,result);
+  return result;
+}
+
 // The CPU renderer submits interior triangles to the street's own depth buffer.
 // Clip texture coordinates together with geometry before perspective division.
-export function projectRoom(room,cameraPoint,{w,h,lens,near,cam},queue,glazing){
+export function projectRoom(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue,glazing){
   const camera=room.place.toLocal(cam),xlim=w/(2*lens),ylim=h/(2*lens);
+  const batches=room.scene.batchStatic?prepareBatches(room):null;
+  if(batches)for(const g of batches.groups.values()){
+    const [x,y,z]=cameraPoint(g.center),r=g.radius;
+    g.skip=z+r<near||Math.abs(x)>Math.max(0,z)*xlim+r*(1+xlim)||
+      Math.abs(y)>Math.max(0,z)*ylim+r*(1+ylim)||roomCover&&roomCover(...g.world);
+  }
   for(const faces of [room.scene.walls,room.scene.faces])for(const f of faces){
+    if(batches?.map.get(f)?.skip)continue;
     // Reject a whole display by distance before transforming its small faces.
     if(f.display){
       const d=f.display;
@@ -237,20 +287,4 @@ export function projectRoom(room,cameraPoint,{w,h,lens,near,cam},queue,glazing){
     (alpha<1?glazing:queue).push({xy,iz,uv,texture:f.tex?texturePixels(f.tex):null,color:color.packed,alpha,depth:depth/vs.length,coverage:1});
   }
 }
-export function textureTriangle(poly,i,w,h,zBuffer,colors){
-  const {xy,iz,uv,texture}=poly,j=i+1;
-  const x=xy[0],y=xy[1],ax=xy[i*2]-x,ay=xy[i*2+1]-y,bx=xy[j*2]-x,by=xy[j*2+1]-y,D=ax*by-ay*bx;
-  if(Math.abs(D)<.001)return;
-  const xmin=Math.max(0,Math.ceil(x+Math.min(0,ax,bx)-.5)),xmax=Math.min(w-1,Math.floor(x+Math.max(0,ax,bx)-.5));
-  const ymin=Math.max(0,Math.ceil(y+Math.min(0,ay,by)-.5)),ymax=Math.min(h-1,Math.floor(y+Math.max(0,ay,by)-.5));
-  for(let yy=ymin;yy<=ymax;yy++)for(let xx=xmin;xx<=xmax;xx++){
-    const X=xx+.5-x,Y=yy+.5-y,a=(X*by-Y*bx)/D,b=(ax*Y-ay*X)/D,c=1-a-b;
-    if(a<0||b<0||c<0)continue;
-    const dep=c*iz[0]+a*iz[i]+b*iz[j],k=yy*w+xx;
-    if(dep<=zBuffer[k])continue;
-    const u=(c*uv[0]+a*uv[i*2]+b*uv[j*2])/dep,v=(c*uv[1]+a*uv[i*2+1]+b*uv[j*2+1])/dep;
-    const nx=Math.max(0,Math.min(texture.w-1,Math.floor(u*texture.w))),ny=Math.max(0,Math.min(texture.h-1,Math.floor(v*texture.h)));
-    const sample=texture.pixels[ny*texture.w+nx];if((sample>>>24)<128)continue;
-    zBuffer[k]=dep;colors[k]=sample;
-  }
-}
+export {textureTriangle} from './room-filter.js';

@@ -388,3 +388,35 @@ position before converting moving models and instrument geometry to
 models now have closed toe boards and wheel arch returns. This comparison
 captures their combined effect. Real driving also changes the reflections,
 steering, road angle and sunlight.
+
+## Indoor visibility and texture movement
+
+The airport marks the bag carousel and moving walkway treads separately
+from the fixed panels. The renderer stores the static corners in 20 bytes,
+including both UV coordinates. It tests each group against all six
+camera planes in room space. An opaque wall may hide a whole group or a
+resident only if it covers the complete bounds. Window panes, open doors
+and surfaces very close to the camera stay out of that calculation.
+
+The first comparison used 20 cameras, including both sides of the
+terminal, the transfer tunnel and three doorway views. On Chromium and
+ANGLE OpenGL, at 960 × 555, the culled images matched all 10,656,000
+reference pixels. The run counted 710 triangle draw calls with the room
+checks and 1,536 with those checks disabled. These measures precede the
+new furniture. They include visible and shadow draws in the test views.
+
+Canvas now builds smaller texture levels on demand. It uses perspective
+derivatives to choose the levels and mixes the four neighbouring texels
+at each level. The renderer draws opaque surfaces first to avoid
+filtering the covered pixels. New artwork revisions invalidate their
+old levels. WebGL also shades textured tiles near floor height with the
+room's contact and fixture light map.
+
+For a repeatable geometry and filtering check, run
+`node --test tests/room-detail.mjs tests/visual-quality.mjs`.
+A separate movement sample translated the ticket sign and terrazzo by
+one eighth of a screen pixel on both axes for 24 steps. At 82 × 21,
+the largest red channel change between sign frames fell from 223 to
+34. At 55 × 22 the tile peak fell from 31 to 2. This test includes actual
+movement and only covers two surfaces. Filtering adds CPU work and
+does not remove all aliasing on distant geometry.

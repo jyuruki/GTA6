@@ -63,7 +63,7 @@ function scenery(){
 }
 
 function geometry(club,live=false){
-  const faces=[],walls=[],obstacles=[],nodes=[];
+  const faces=[],walls=[],obstacles=[],nodes=[],panels=[];
   function face(pts,col,opt={}){
     const ctr=pts[0].map((n,i)=>pts.reduce((s,p)=>s+p[i],0)/pts.length);
     const n=norm(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0])));
@@ -86,7 +86,12 @@ function geometry(club,live=false){
     if(y-h/2>.02)face([b0,b1,b2,b3],col,o);
   }
   function block(x,z,w,d){obstacles.push({l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2});}
-  function wall(x,y,z,w,h,d,col){box(x,y,z,w,h,d,col,{shell:true});}
+  function wall(x,y,z,w,h,d,col){
+    box(x,y,z,w,h,d,col,{shell:true});
+    // Only explicit, opaque wall runs. A doorway consists of two jambs
+    // and a lintel, so the open centre never enters this list.
+    if(col[0]==='#'&&Math.max(w,d)>2.3&&h>.7)panels.push({x,z,w,d,low:y-h/2,high:y+h/2});
+  }
   function floor(x,z,w,d,y,col,opt={}){face([[x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2]],col,opt);}
   function tube(x,y,z,r,h,col,sides=9,emit=false){
     const p=(a,yy)=>[x+Math.cos(a)*r,yy,z+Math.sin(a)*r],top=[];
@@ -107,7 +112,7 @@ function geometry(club,live=false){
     }
   }
   function node(x,z,y,kind,label){nodes.push({x,z,y,kind,label});}
-  return {liveActors:live?[]:null,faces,walls,obstacles,nodes,box,block,wall,floor,tube,face,plaque,plant,node};
+  return {liveActors:live?[]:null,faces,walls,panels,obstacles,nodes,box,block,wall,floor,tube,face,plaque,plant,node};
 }
 
 function clubScene(live=false){

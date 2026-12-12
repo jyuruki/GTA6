@@ -16,6 +16,8 @@ import {cornerMesh} from './corner-art.js';
 import {visitRecreationProp} from './recreation-art.js';
 import {cameraRight} from './look-controls.js';
 import {ferryFilm} from './matinee-screen.js';
+import {wallVisibility} from './wall-visibility.js';
+import {hiddenResident} from './room-visibility.js';
 import {projectRoom,textureTriangle} from './room-mesh.js';
 import {visitPoliceRound} from './police-fire.js';
 import {visitAirSupport} from './response-models.js';
@@ -185,6 +187,7 @@ function distantVehicle(car,crush){
  return faces;
 }
 export function createSoftwareRenderer(canvas,buildWorld){
+ const roomWalls=wallVisibility([]);
   const castDetail=createCastDetail(true);
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
  const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
@@ -670,7 +673,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
   visitAirSupport(frame.airUnits,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat),visible);
   visitDashboard(frame,roadPose,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   visitInstruments(frame,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
-  for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam},queue,glazing);
+  const roomCover=frame.rooms?.length&&roomWalls(cam,null,w/h,frame.rooms);
+  for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue,glazing);
   const riders=[];
   if(frame.flight)projectFlight(frame.flight,dynamic,cam.cabin);
   for(const sign of frame.departures||[])projectSign(sign,dynamic);
@@ -768,9 +772,11 @@ export function createSoftwareRenderer(canvas,buildWorld){
   drawExhibits(frame.rooms,camPos,visible,animalFace,true,animalShadow);
   for(const p of [...(frame.people||[]),...riders]){
    if(cam.helm&&p.carrier?.pilot)continue;
-   const y=actorFloor(p,heightAt,world.walkHeightAt)+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
+   const floor=actorFloor(p,heightAt,world.walkHeightAt);
+   const y=floor+actorElevation(p,frame.time||0),c=cameraPoint([p.x,y+.9,p.z]);if(c[2]<-.8||c[2]>115||Math.abs(c[0])>Math.max(0,c[2])*xlim+2)continue;
    const a=p.a||0,co=Math.cos(a),si=Math.sin(a),range=Math.hypot(p.x-cam.x,p.z-cam.z);
    const detail=castDetail(p,range**2+(y+.9-cam.y)**2,cam);
+   if(hiddenResident(roomCover,p,floor))continue;
    const mesh=cinematicActorGeometry(p,detail),motion=seatedMotion(p,deckMotion(p,actorMovement(p,frame.time||0,mesh,detail?world.walkHeightAt:null),frame));
    const worldPoint=v=>{
     const [x,h,z]=articulatePoint(v,motion);
@@ -888,8 +894,12 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   glazing.sort((a,b)=>b.depth-a.depth);
-  for(const layer of [queue,glazing])for(const poly of layer){
+  // Fill the depth buffer with opaque panels and people before filtering
+  // the visible pixels of artwork. Glass still blends over both passes.
+  const artwork=[];
+  for(const layer of [queue,artwork,glazing])for(const poly of layer){
    const {xy,iz,color:colour}=poly;
+   if(poly.texture&&layer===queue){artwork.push(poly);continue}
    if(poly.texture){for(let i=1;i+1<iz.length;i++)textureTriangle(poly,i,w,h,zBuffer,colorBuffer);continue}
    for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour,poly.earth,poly.alpha,poly.coverage);
   }

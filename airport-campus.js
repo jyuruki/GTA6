@@ -102,7 +102,9 @@ function carousel(k,x,z){
   g.block(x,z,rx*2,rz*2);
   for(let i=0;i<4;i++){
     const start=g.faces.length;bag(g,0,.65,0,['#ab4739','#417073','#c6a564','#505c76'][i]);
-    const faces=g.faces.slice(start),vertices=[...new Set(faces.flatMap(f=>f.pts))].map(p=>[p,p[0],p[2]]);
+    const faces=g.faces.slice(start);
+    for(const f of faces)f.moving=true;
+    const vertices=[...new Set(faces.flatMap(f=>f.pts))].map(p=>[p,p[0],p[2]]);
     k.anim.push(time=>{
       const a=time*.21+i*Math.PI*.50,dx=x+rx*.86*Math.cos(a),dz=z+rz*.85*Math.sin(a);
       for(const [p,lx,lz] of vertices){p[0]=lx+dx;p[2]=lz+dz}
@@ -247,6 +249,7 @@ function tunnel(k){
     for(let j=0;j<count;j++){
       const z=-beltHalf+j*span/count;
       g.floor(x,z,1.82,.037,.024,'#b3c1bd');
+      g.faces.at(-1).moving=true;
       treads.push({face:g.faces.at(-1),z});
     }
     const direction=x<0?1:-1;
@@ -302,7 +305,7 @@ export function airportCampus(){
       const gates=[];
       if(i)gates.push({to:rooms[i-1][0],label:rooms[i-1][1],x:0,z:bounds[3]-.18,a:0});
       if(!last)gates.push({to:rooms[i+1][0],label:rooms[i+1][1],x:0,z:bounds[2]+.18,a:Math.PI});
-      return {...scene,gates,tour:scene.nodes.map(n=>({...n,name:n.zone}))};
+      return {...scene,gates,batchStatic:!!g.liveActors,tour:scene.nodes.map(n=>({...n,name:n.zone}))};
     }}));
   return {sections,links:sections.slice(1).map((s,i)=>({a:sections[i].id,b:s.id}))};
 }

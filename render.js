@@ -35,6 +35,7 @@ import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
 import {createGrove} from './grove-render.js';
 import {enclosedShop} from './shop-visibility.js';
+import {hiddenResident} from './room-visibility.js';
 import {wallVisibility} from './wall-visibility.js';
 import {createBuildings} from './building-render.js';
 import {createSceneryStream} from './state-scenery.js';
@@ -1197,7 +1198,7 @@ export function createRenderer(canvas,buildWorld){
     for(const i of prevA)gl.disableVertexAttribArray(i);
     prevA=Object.values(program.a);gl.useProgram(program.p);for(const i of prevA)gl.enableVertexAttribArray(i);
   }
-  const roomMeshes=createRoomMeshes(gl,createProgram,bindProgram);
+  const roomMeshes=createRoomMeshes(gl,createProgram,bindProgram),roomWalls=wallVisibility([]);
   function matrix(u,v){if(u)gl.uniformMatrix4fv(u,false,v);}
   function bindMesh(shader,m){
     gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);
@@ -1526,6 +1527,7 @@ export function createRenderer(canvas,buildWorld){
       const range2=(p.x-eye[0])**2+(p.z-eye[2])**2;
       if(range2>230*230)continue;
       const detail=markers&&castDetail(p,range2+(floor+(p.y||0)+.9-eye[1])**2,f.cam);
+      if(hiddenResident(pass.roomCover,p,floor))continue;
       const m=cached('p:'+actorKey(p,detail)+(p.cinemaProp||'')+(p.wheelView?'/arms':''),()=>makePerson(p,detail));
       const motion=seatedMotion(p,deckMotion(p,viewPose(p,f,range2),f));
       // Rigid silhouettes in the shadow pass and distant crowds only use
@@ -1739,8 +1741,9 @@ export function createRenderer(canvas,buildWorld){
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadowSize,shadowSize);gl.uniform1f(u.uShadows,shadows?1:0);
     const room=enclosedShop(world,cam,planes,foliage,aspect);
+    const roomCover=f.rooms?.length&&roomWalls(cam,null,aspect,f.rooms);
     drawObjects(street,planes,f,eye,true,background,
-      {view:relative,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY,room});
+      {view:relative,roomCover,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY,room});
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
       const sea=world.waterHeightAt?.(a.x,a.z)??-.62;
@@ -1767,7 +1770,7 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
       drawMesh(street,{buffer:trailBuffer,count:offset/10});gl.depthMask(true);gl.disable(gl.BLEND);
     }
-    roomMeshes.draw(f.rooms||[],relative,eye);
+    roomMeshes.draw(f.rooms||[],relative,eye,roomCover);
     steam.draw(f.cars,f.time||0,view,right,up,eye,heightAt);
     visitExplosionParticles(f.sky,eye,right,up,effect);visitWeather(f,forward,right,up,light,effect);
     if(effectSize){
