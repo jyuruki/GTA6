@@ -212,6 +212,8 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
       };
       bridge.openMarket(venue,n,walkToDepartment);return;
     }
+    // Select the reply before the service advances the boarding pass.
+    if(venue.type==='airport')game.airline?.address(n,scene);
     if(venue.type==='airport'&&bridge.openFlights&&
        ['airport-checkin','airport-bag','airport-screen','airport-gate-B8','airport-board'].includes(n.action)){
       const message=n.action==='airport-board'?'':game.city.use(n.action,venue);

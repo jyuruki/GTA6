@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#151121"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Leonida Drive">
 <meta name="description" content="Drive across a playable interpretation of GTA VI's Leonida in a mobile open-world driving game.">
 <meta name="format-detection" content="telephone=no,address=no,email=no"><meta name="application-version" content="leonida-drive-5.0">
-<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=e0c3e93cf1fc">
+<title>Leonida Drive</title><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css?v=e8bedb4ab02f">
 <link rel="stylesheet" href="./cutting-room.css?v=4ac321a6d74a">
 <link rel="stylesheet" href="./story-interface.css?v=81194540db63">
 <link rel="stylesheet" href="./gamepad-ui.css?v=db05f389c26f">
@@ -22,7 +22,7 @@
 <div class="launch"><button id="story" class="primary" disabled><span class="playicon"></span><span id="storyText">Start campaign</span></button><button id="freePlay" class="glass">Free play</button><button id="newGame" class="glass" hidden>New game</button></div><p id="loadstatus" role="status">Loading Leonida…</p></section>
 </div>
 <section id="hud" hidden aria-label="Game controls">
-<div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div><button id="pumpFuel" class="driveButton" hidden>Fill tank</button><button id="hotelOffer" class="driveButton" hidden>Track hotel job</button><button id="marinaOffer" class="driveButton" hidden>Track marina job</button><button id="dockFishing" class="driveButton" hidden>Gone Fishing · Cast off</button><button id="hudAutoDrive" class="driveButton" hidden>Auto-drive</button></div></div>
+<div id="objectiveBox" class="objective"><span class="taskDiamond"></span><div><div id="missionTitle" class="fine"></div><div id="objective"></div><div id="navStep"></div><div id="airCaption" role="status" aria-live="polite"></div><button id="pumpFuel" class="driveButton" hidden>Fill tank</button><button id="hotelOffer" class="driveButton" hidden>Track hotel job</button><button id="marinaOffer" class="driveButton" hidden>Track marina job</button><button id="dockFishing" class="driveButton" hidden>Gone Fishing · Cast off</button><button id="hudAutoDrive" class="driveButton" hidden>Auto-drive</button></div></div>
 <div class="hudtop"><button id="fieldCamera" class="iconbtn" aria-label="Open Storm Watch camera" title="Storm Watch camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="mapBtn" class="iconbtn" aria-label="Open map"></button><button id="pauseBtn" class="iconbtn" aria-label="Pause"></button></div>
 <div class="status"><button id="protag" class="switchLead" aria-label="Switch character"><span id="leadName"></span><span aria-hidden="true">⇄</span></button><span id="cash"></span><button id="ammo" aria-label="Choose weapon" type="button"></button><span id="heat" role="img" aria-label="Wanted level" hidden>
 <span class="wantedStars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
@@ -102,7 +102,7 @@
     "./actor-light.js": "./actor-light.js?v=009a7881dd8e",
     "./actor-model.js": "./actor-model.js?v=5a9f8a7a037f",
     "./actor-skin.js": "./actor-skin.js?v=bef98413227d",
-    "./airline.js": "./airline.js?v=5e755bf5529b",
+    "./airline.js": "./airline.js?v=f601f2700e7b",
     "./airport-apron.js": "./airport-apron.js?v=9c552c731c02",
     "./airport-campus.js": "./airport-campus.js?v=2285bd6007b4",
     "./airport-passengers.js": "./airport-passengers.js?v=d0c288a03ce1",
@@ -175,9 +175,13 @@
     "./field-jobs.js": "./field-jobs.js?v=25384dca9403",
     "./field-sites.js": "./field-sites.js?v=9b470e0a3bc7",
     "./first-print.js": "./first-print.js?v=ea79f8e6d7a6",
+    "./flight-announcements.js": "./flight-announcements.js?v=3ff36b556333",
     "./flight-art.js": "./flight-art.js?v=d795193cd000",
+    "./flight-audio.js": "./flight-audio.js?v=5b9cfa870454",
     "./flight-board.js": "./flight-board.js?v=1c0c71ce0339",
+    "./flight-lines.js": "./flight-lines.js?v=9f23bc13d289",
     "./flight-path.js": "./flight-path.js?v=2a5495dc7f92",
+    "./flight-takes.js": "./flight-takes.js?v=ae57bdc3bced",
     "./foot-patrol.js": "./foot-patrol.js?v=c9ec9ca51cda",
     "./frontage-interior.js": "./frontage-interior.js?v=93e0f784b5a5",
     "./gamepad-ui.js": "./gamepad-ui.js?v=8a09ad3e7737",
@@ -208,7 +212,7 @@
     "./loadout.js": "./loadout.js?v=cd43a23ed34c",
     "./locomotion.js": "./locomotion.js?v=1aa265417edb",
     "./look-controls.js": "./look-controls.js?v=52921cffb8a7",
-    "./main.js": "./main.js?v=99755e380814",
+    "./main.js": "./main.js?v=8422f76eebd9",
     "./mall-arcade.js": "./mall-arcade.js?v=c13ce01eb7d1",
     "./mall-campus.js": "./mall-campus.js?v=e46813791955",
     "./mall-interior.js": "./mall-interior.js?v=bc3b47b166de",
@@ -270,7 +274,7 @@
     "./sky-rockets.js": "./sky-rockets.js?v=efa79a50eab2",
     "./sky-traffic-art.js": "./sky-traffic-art.js?v=457c13029299",
     "./software.js": "./software.js?v=a3d0cba756fc",
-    "./sound.js": "./sound.js?v=cf9ecc8c0b8e",
+    "./sound.js": "./sound.js?v=d804a8215856",
     "./sport-art.js": "./sport-art.js?v=2123eb6eca62",
     "./sport-interface.js": "./sport-interface.js?v=318f3b54d20c",
     "./sports.js": "./sports.js?v=3d98aa14b880",
@@ -358,7 +362,7 @@
     "./vehicle-handling.js": "./vehicle-handling.js?v=cdc97bb2f7de",
     "./vehicle-hull.js": "./vehicle-hull.js?v=8d6562fab887",
     "./vehicle-ragdoll.js": "./vehicle-ragdoll.js?v=cf110f0eac97",
-    "./venue-ambience.js": "./venue-ambience.js?v=ec07ffa53b46",
+    "./venue-ambience.js": "./venue-ambience.js?v=adf920f9f609",
     "./venue-campus.js": "./venue-campus.js?v=93217717a302",
     "./venue-directory.js": "./venue-directory.js?v=40f37453d808",
     "./venue-fittings.js": "./venue-fittings.js?v=19655a576aa3",
@@ -366,7 +370,7 @@
     "./venue-routes.js": "./venue-routes.js?v=99254f56ac6c",
     "./venue-sites.js": "./venue-sites.js?v=3bbaf5f71a42",
     "./venue-symbols.js": "./venue-symbols.js?v=acc0567485d1",
-    "./venue-visit.js": "./venue-visit.js?v=d155cb6fda26",
+    "./venue-visit.js": "./venue-visit.js?v=e8fb1c346c85",
     "./voice-motion.js": "./voice-motion.js?v=5e350abe9af1",
     "./walk-surfaces.js": "./walk-surfaces.js?v=ca93b7fc6896",
     "./walkable-world.js": "./walkable-world.js?v=aeae98f13f48",
@@ -400,4 +404,4 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=99755e380814"></script></body></html>
+<script type="module" src="./main.js?v=8422f76eebd9"></script></body></html>

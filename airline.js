@@ -1,3 +1,4 @@
+import {createFlightCalls} from './flight-announcements.js';
 import {flightPath} from './flight-path.js';
 import {windowSeats} from './airport-passengers.js';
 
@@ -16,6 +17,7 @@ export function createAirline(world,state,ctx){
   const fare=ctx.free?0:35;
   let journey=null,flights=0,path;
   const passenger=()=>state.city.record.airport[state.protagonist];
+  const calls=createFlightCalls(state,passenger,schedule);
   const atKeys=()=>!!terminals&&!state.vehicle&&!state.interior&&dist(state.player,terminals.keys)<2.42;
   const atBridge=()=>state.interior?.id==='airport'&&state.interior.section==='boarding'&&
     dist(state.interior,{x:0,z:-3.62})<2.23;
@@ -87,6 +89,7 @@ export function createAirline(world,state,ctx){
   return {fare,terminals,issue,atKeys,atBridge,select,board,snapshot,restore,
     get active(){return journey!==null},get journey(){return journey},get flights(){return flights},
     get pass(){return passenger()},
+    address:calls.address,get announcement(){return calls.current(journey)},
     tick(dt){if(journey){journey.elapsed=Math.min(path.duration,journey.elapsed+dt);follow()}},
     skip(){if(journey){journey.elapsed=path.duration;follow()}}
   };

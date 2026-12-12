@@ -88,3 +88,21 @@ python scripts/speech/audit.py scripts/speech/bayline.mjs transit-takes.js
 npm run release:assets
 node --test tests/transit-cabin.mjs
 ```
+
+## Coast Air
+
+The [terminal and flight plan](coast-air.mjs) records 42 lines across nine
+small MP3 banks. Check-in, the bag drop, lost property, passenger service and
+boarding respond to the current passenger's progress. The nine files use stock
+Kokoro voice blends. [The captions](../../flight-lines.js) are the script.
+[Flight timing](../../flight-announcements.js) follows elapsed seconds on
+the two routes, including a resumed ticket. Direct voices animate the staff
+member at that counter. PA and flight crew use a filtered intercom.
+
+```bash
+python scripts/speech/render.py scripts/speech/coast-air.mjs flight-takes.js \
+  --models /tmp/ld-weights --cache /tmp/ld-lines --threads 2
+python scripts/speech/audit.py scripts/speech/coast-air.mjs flight-takes.js
+npm run release:assets
+node --test tests/flight-calls.mjs tests/airline.mjs tests/airport.mjs
+```

@@ -1313,7 +1313,7 @@ function refresh(){
  visible('rideHud',play&&!!journey);
  if(play&&journey){
    visible('hud',false);visible('episodeResult',false);
-   setText('rideAnnouncement',game.transit.active?announcement(journey)?.text||'':'');
+   setText('rideAnnouncement',game.transit.active?announcement(journey)?.text||'':game.airline.announcement?.cue.caption||'');
    if(game.airline.active){updateFlight(journey,flightView,setText,$('rideBar'));return}
    setText('rideSkip','Skip ride');
    setText('rideView',rideViews[(rideView+1)%rideViews.length]);
@@ -1429,6 +1429,7 @@ function refresh(){
  hud.classList.toggle('boarding',game.boarding);
  setText('keyboard',controllerMode?(controllerType==='playstation'?'Create / Share  Map     Options  Pause     ↑  Quick actions':'View  Map     Menu  Pause     ↑  Quick actions'):
    playing?'WASD Move   E '+(event.label||'Interact')+'   Shift Run   Esc Pause':foot?'WASD Move   C Walk   E Interact   Q Melee   Z Weapon   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD Drive   E Interact   F Horn   X Shoot   V Switch   M Map');
+ setText('airCaption',game.airline.announcement?.cue.caption||'');
  setText('toast',performance.now()<localNoticeUntil?localNotice:game.toast||'');
  const target=playing?null:custom||game.target;if(routeAt<=clock){path=travelPath(target);routeAt=clock+(foot&&hike&&target===hikeGoal() ? .14 : .55)}
  setText('navStep',cue?'':game.interior?.legacy?indoorHUD?.guide||'':game.autoDriving&&game.autoDriveStatus?game.autoDriveStatus:target?navigation():'');
@@ -1581,6 +1582,11 @@ function drawFrame(now){
   }else if(!overlay){sceneClock+=Math.min(frameSeconds,.75)}
   if(!overlay||overlay==='photo'||hudTime<=0){
    const people=game.streetActors().concat(gear.people);
+   const staff=audio.flightMouth;
+   if(staff&&!sc&&game.interior?.id==='airport'){
+     const k=people.findIndex(p=>p.id===staff.id);
+     if(k>=0)people[k]={...people[k],speaking:true,lips:staff.open,lipRound:staff.round,emphasis:staff.stress};
+   }
    if(!sc&&!game.vehicle){
      const i=people.findIndex(p=>p.lead===game.protagonist);
      if(i>=0){
@@ -1654,7 +1660,7 @@ function drawFrame(now){
   }
   if(sc?.direction&&!overlay&&sceneClock>=sceneDuration)advance();
   drawCornerMeter(game,$,!!overlay);
-  radioUpdate();audio.update(game,input.throttle,coast);
+  radioUpdate();audio.update(game,input.throttle,coast,flightView);
   hudTime-=dt;if(hudTime<=0){refresh();hudTime=.12}
  }else if(game)audio.update({status:'ready',player:{speed:0}},0);
  nextFrame(drawFrame)

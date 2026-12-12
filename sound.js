@@ -1,4 +1,5 @@
 import {closedMouth,voiceShape} from './voice-motion.js';
+import {createFlightAudio} from './flight-audio.js';
 import {createTransitAudio} from './transit-audio.js';
 import {createFieldMonitor} from './field-audio.js';
 import {createAudioClipCache} from './audio-clip-cache.js';
@@ -8,11 +9,11 @@ import {createWeatherAudio} from './weather-audio.js';
 import {playCoast} from './coastal-audio.js';
 const stations=['Radio off','Keys FM','Vice Pulse','Gulf Nights'];
 export function createSound(){
- let speechDecoder=null,field=null,transitAudio=null;
+ let speechDecoder=null,field=null,transitAudio=null,flightAudio=null;
  function decode(name,bytes){
    // Decode 24 kHz voice banks at their native rate. Decoding the full
    // reel at 48 kHz would double memory and evict clips mid-conversation.
-   if(/^(street-|neighbor-|reply-|corner-|company-|bayline-)/.test(name)&&ac.sampleRate>24000){
+   if(/^(street-|neighbor-|reply-|corner-|company-|bayline-|coast-air-)/.test(name)&&ac.sampleRate>24000){
      try{
        const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
        if(Offline){
@@ -81,7 +82,9 @@ export function createSound(){
    rotorRate=ac.createOscillator();rotorRate.type='sine';rotorRate.frequency.value=13;pulse.gain.value=.45;
    rotorGain=ac.createGain();rotorGain.gain.value=0;rotorRate.connect(pulse);pulse.connect(chop.gain);
    turbine.connect(chop);chop.connect(rotorGain);rotorGain.connect(master);rotorRate.start();turbine.start();
-   noiseBuffer=ac.createBuffer(1,Math.round(ac.sampleRate*.32),ac.sampleRate);const samples=noiseBuffer.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1}
+   noiseBuffer=ac.createBuffer(1,Math.round(ac.sampleRate*.32),ac.sampleRate);const samples=noiseBuffer.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+   flightAudio=createFlightAudio(ac,master,dialogueBus,voices,tone,noise,noiseBuffer);
+  }
   if(ac.state==='suspended')ac.resume().catch(()=>{})
  }
  function tone(f,t,d,vol,type='sine'){if(!ac||!f)return;const osc=ac.createOscillator(),gain=ac.createGain();osc.type=type;osc.frequency.value=f;gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(vol,t+.015);gain.gain.exponentialRampToValueAtTime(.0001,t+d);osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+d+.02)}
@@ -186,17 +189,20 @@ export function createSound(){
    else{const base=/eagle|osprey/i.test(caller.name)?1880:2380;tone(base,t,.085,gain);tone(base*1.24,t+.08,.07,gain*.82);tone(base*1.08,t+.23,.12,gain*.86);}
  }
  const notes=[[0,4,7,11,9,7,4,2,0,7,12,14,11,7,4,2],[0,0,7,3,0,10,7,5,0,3,7,12,10,7,3,5],[0,7,10,14,12,10,7,3,5,12,15,19,15,12,10,7]];
- return {unlock,effect,speak,stopVoice,get voiceClock(){return voiceClock()},get voiceShape(){return mouth()},get voiceLevel(){return mouth()?.open??null},wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause();field?.stop();transitAudio?.release()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause();transitAudio?.release()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
+ return {unlock,effect,speak,stopVoice,get voiceClock(){return voiceClock()},get voiceShape(){return mouth()},get flightMouth(){return flightAudio?.mouth()},get voiceLevel(){return mouth()?.open??null},wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){weatherAudio?.pause();field?.stop();transitAudio?.release();flightAudio?.release()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){stopVoice();weatherAudio?.pause();transitAudio?.release();flightAudio?.release()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
  cycle(){unlock();radio=(radio+1)%4;step=0;next=0;try{localStorage.setItem('ld-radio',radio)}catch{}},horn(){unlock();if(!ac)return;tone(255,ac.currentTime,.22,.13,'sawtooth');tone(321,ac.currentTime,.25,.085,'triangle')},
- update(game,throttle,region){if(!ac||ac.state!=='running')return;const now=ac.currentTime,driving=!!game.vehicle&&game.status==='play'&&!document.hidden,flight=!!game.airline?.active&&game.status==='play'&&!document.hidden;
+ update(game,throttle,region,flightView=0){if(!ac||ac.state!=='running')return;const now=ac.currentTime,driving=!!game.vehicle&&game.status==='play'&&!document.hidden,flight=!!game.airline?.active&&game.status==='play'&&!document.hidden;
  const riding=game.transit?.active;
+ const audible=!mute&&!document.hidden&&game.status==='play';
+ flightAudio.update(audible&&!voice&&!voiceLoading?game.airline?.announcement:null,
+   audible&&flight?game.airline.journey:null,flightView===1||flightView===2);
  transitAudio.update(!mute&&!document.hidden&&game.status==='play'&&riding?game.transit.journey:null);
  field.update(!mute&&!document.hidden&&game.status==='play'?game.recording:null);
  const s=Math.abs(game.player.speed)||0,air=game.vehicle?.style==='seaplane',boat=game.vehicle?.style==='boat';
  if(!mute&&!document.hidden&&(game.status==='play'||game.status==='scene')){
    weatherAudio.update(game.weather,flight||riding||!!game.vehicle&&!boat,driving&&!boat&&!air&&game.vehicle.style!=='plane'?s:0);
  }else weatherAudio.pause();
- engine.frequency.setTargetAtTime(flight?67+.31*s:(air?58:boat?43:32)+s*(air?.69:1.2)+throttle*7,now,.09);bass.gain.setTargetAtTime(flight?.028:driving?.024+throttle*.024:.0001,now,.1);
+ engine.frequency.setTargetAtTime((air?58:boat?43:32)+s*(air?.69:1.2)+throttle*7,now,.09);bass.gain.setTargetAtTime(driving?.024+throttle*.024:.0001,now,.1);
  const sirensActive=!flight&&game.status==='play'&&!document.hidden;
  let nearest=Infinity;if(sirensActive){for(const c of game.cars||[])if(c.emergencyLights||game.heat>0&&c.driver==='police'&&c.policeDuty==='response')nearest=Math.min(nearest,Math.hypot(c.x-game.player.x,c.z-game.player.z))}
  let rotorLevel=0,rate=0;
