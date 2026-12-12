@@ -80,6 +80,41 @@ install('basketball',basketballReady,[[0,{}],
 install('exercise',relaxed,[[0,{}],
   [.5,{pelvis:[-.10,0,0],spine:[-.12,0,0],head:[.20,0,0],lThigh:[1.10,0,-.10],rThigh:[1.10,0,.10],lShin:[-1.58,0,0],rShin:[-1.58,0,0],lFoot:[.46,0,0],rFoot:[.46,0,0],lArm:[1.40,.12,-.04],rArm:[1.40,-.12,.04],lElbow:[.16,0,0],rElbow:[.16,0,0]}],[1,{}]]);
 
+// Four-step approach, pendulum backswing and a low slide to the foul line.
+// The finger sockets drive the bowling ball until the release frame.
+const bowlFinish={
+  pelvis:[-.26,.03,-.09],spine:[-.28,.04,-.06],head:[.43,-.09,0],
+  lThigh:[1.31,0,-.09],lShin:[-1.27,0,0],lFoot:[.21,0,0],
+  rThigh:[-.21,.12,.32],rShin:[-.76,0,0],rFoot:[.19,0,0],
+  lArm:[.63,.24,-1.19],lElbow:[.14,0,0],rArm:[.76,-.05,.04],rElbow:[.032,0,0]
+};
+install('bowl',relaxed,[
+  [0,{lArm:[.38,.42,.12],rArm:[.24,-.22,-.04],lElbow:[1.36,0,0],rElbow:[1.25,0,0]}],
+  [.19,{pelvis:[-.08,0,0],lThigh:[.32,0,-.04],lShin:[-.46,0,0],rThigh:[-.12,0,.04],rShin:[-.2,0,0],
+    lArm:[.57,.07,-.55],rArm:[.39,-.1,.07],rElbow:[.18,0,0]}],
+  [.42,{pelvis:[-.15,-.15,-.06],spine:[-.15,.02,-.06],head:[.24,.12,0],
+    lThigh:[-.16,0,-.04],lShin:[-.48,0,0],rThigh:[.55,0,.04],rShin:[-.46,0,0],
+    lArm:[1.03,.12,-.97],rArm:[-1.07,.04,.14],rElbow:[.06,0,0]}],
+  [.61,{...bowlFinish,lThigh:[1.08,0,-.09],lShin:[-1.25,0,0],rArm:[-.32,-.07,.06]}],
+  [.75,bowlFinish],
+  [.92,{...bowlFinish,spine:[-.19,.11,-.02],rArm:[1.94,-.16,-.09],rElbow:[.36,0,0]}],
+  [1,{...bowlFinish,pelvis:[-.19,.02,-.05],spine:[-.14,.14,-.03],rArm:[2.26,-.21,-.18],rElbow:[.32,0,0]}]
+]);
+const defense={
+  pelvis:[-.16,0,0],spine:[-.07,0,0],head:[.18,0,0],
+  lThigh:[.51,0,-.24],rThigh:[.51,0,.24],lShin:[-.74,0,0],rShin:[-.74,0,0],
+  lArm:[.7,.1,-1.03],rArm:[.7,-.1,1.03],lElbow:[.31,0,0],rElbow:[.31,0,0]
+};
+const contest={lArm:[2.76,.08,-.11],rArm:[2.92,-.12,.1],rElbow:[.06,0,0],lElbow:[.18,0,0],head:[.25,0,0]};
+install('contest',relaxed,[[0,defense],[.19,{...defense,lThigh:[.81,0,-.16],rThigh:[.79,0,.15],
+  lShin:[-1.33,0,0],rShin:[-1.32,0,0]}],[.43,contest],[.64,{...contest,lArm:[2.32,.13,-.18]}],[.87,defense],[1,defense]]);
+install('layup',relaxed,[[0,basketballReady],[.3,{...basketballReady,lThigh:[.34,0,0],lShin:[-.68,0,0],
+  rThigh:[.91,0,.07],rShin:[-.88,0,0],rArm:[1.19,-.06,.08]}],
+  [.61,{...contest,rThigh:[1.49,0,.06],rShin:[-1.55,0,0],lArm:[1.23,.18,-.75],rArm:[2.77,-.09,-.05]}],
+  [.8,{...contest,rThigh:[.79,0,.07],rShin:[-.95,0,0],lArm:[.9,.15,-.4]}],[1,basketballReady]]);
+install('chestPass',basketballReady,[[0,{}],[.38,{lArm:[1.45,.14,.09],rArm:[1.45,-.14,-.09],
+  lElbow:[.07,0,0],rElbow:[.07,0,0],lThigh:[.52,0,-.08],lShin:[-.49,0,0]}],[1,{}]]);
+
 // Offsets are laid out in the same order as actor-model's joint palette.
 export const combatPoseNames=new Set([...clips.keys(),'collapse']);
 export function combatRotations(name,time,out){

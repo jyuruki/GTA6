@@ -69,3 +69,34 @@ following day. Wait time before boarding and between connections is skipped.
 Use **V** to switch views and **Space** to finish the trip, or use the ride
 buttons. Controller players can use the upper face button for the view and
 the lower one to finish. Leaving the game mid-trip keeps the ticket.
+
+## Pickup basketball and Palm Lanes
+
+[Bayline Recreation](../../art/Bayline-recreation.blend) contains the court
+hoop, net, basketball, bowling ball, pin, low-detail pin, bench and ball return.
+The game attaches balls to animated hand sockets until release. WebGL shares
+one indexed pin mesh across a rack and rotates each instance independently.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/recreation.py
+npm run release:assets
+node --test tests/recreation.mjs tests/sports.mjs
+```
+
+Open **Journal → Home & recreation**, choose a court or bowling alley and
+walk to the marker. The menu lists the three districts and your records.
+Both games work with the on-screen stick and buttons. Pause to leave a match.
+Reloading a save brings basketball back to check ball with the scores intact.
+Bowling resumes at the last completed delivery.
+
+* **Pickup** offers one-on-one, two-on-two and five-shot practice. In a match,
+  score 11 and lead by two. Move with WASD, sprint with Shift, hold Space to
+  shoot and release in the green. Q crosses over. E passes or steps back in
+  singles. On defense, E guards, Q reaches for the ball and Space jumps.
+  After a turnover or defensive rebound, take the ball beyond the arc.
+* **Bowling** offers ten frames solo or against Sam. Aim with A/D, change
+  hook with W/S, step with Q/E and reset with R. Hold Space and release for
+  power. Aim just beside the head pin to drive the ball into the pocket.
+* On a controller, use the left stick to move or aim. The lower face button
+  shoots, jumps or bowls. The left and right face buttons map to Q and E.
+  The left bumper sprints and the upper face button centers the bowling shot.

@@ -440,9 +440,11 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
   const clip=authored?combatRotations(pose,t,state.clip||(state.clip=new Float32Array(combatChannelCount))):null;
   if(clip){
     for(let i=0;i<13;i++){
-      const bone=order[i],base=i*3;
+      // Mirror the shooting arm and the take-off leg after a crossover.
+      const mirror=pose==='layup'&&p.hand===-1,sign=mirror?-1:1;
+      const bone=order[i],base=3*(mirror&&i>=3?i+(i%2===1?1:-1):i);
       // Parent indices follow the pelvis, spine, head, legs, arms hierarchy.
-      joint(m,bone,parents[i],j[bone],clip[base],clip[base+1],clip[base+2],
+      joint(m,bone,parents[i],j[bone],clip[base],sign*clip[base+1],sign*clip[base+2],
         i===0?clip[39]:0,i===0?clip[40]:0,i===0?clip[41]:0);
     }
     joint(m,36,33,j[36],0,0,0);
@@ -571,6 +573,15 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false)){
       const flinch=fear||startle;
       upper+=flinch*(fear?1.78:1.24);elbow+=flinch*(fear?1.36:1.58);
       spread+=sign*flinch*(fear?.25:.44);inward+=sign*.34*flinch;
+    }
+    if(pose==='dribble'){
+      const onBall=side===(p.hand===-1?0:1),high=t*t;
+      upper=onBall?.21+.35*high:.68-.18*stride;
+      elbow=onBall?.12+.89*high:.79;
+      spread=sign*(onBall?.17+.045*(1-high):.29);
+      inward=onBall?-.05*sign:.19*sign;
+    }else if(pose==='defend'){
+      upper=.64+.05*stride;spread=sign*1.06;inward=-.12*sign;elbow=.26;
     }
     if(panic){elbow+=.59;spread+=sign*.13;upper-=.26*stride;}
     if(pose==='surrender'){

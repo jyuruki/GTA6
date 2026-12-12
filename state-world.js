@@ -553,7 +553,7 @@ export function buildStateWorld(geometry) {
   }
   const fieldPlaces=buildFieldSites(g,{places,roads,blocks,solids,obstacles:[...blocks,...solids],terrain,landHeightAt,markSite,clearSite,
     grid:(x,z)=>atlasGrid(x/scaleX+310,z/scaleZ+425)});
-  const recreation=buildRecreationSites(g,{places,roads,solids,obstacles:[...blocks,...solids],terrain,landHeightAt,markSite,clearSite,docks:harbors.docks});
+  const recreation=buildRecreationSites(g,{places,roads,solids,lights:venueSites.lights,obstacles:[...blocks,...solids],terrain,landHeightAt,markSite,clearSite,docks:harbors.docks});
   const railTracks=reserveTransit(markSite);
   const scenery=createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ,mapCoverAt});
   const drawSceneryTile=(mesh,i,j,lod)=>{

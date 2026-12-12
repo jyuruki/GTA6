@@ -1,3 +1,4 @@
+import {drawSportGuides,equipment} from './sport-art.js';
 import {visitTransitGroups,transitMesh} from './transit-art.js';
 import {assembleMotor} from './studio-motor.js';
 import {carSpec} from './motor-catalog.js';
@@ -1419,6 +1420,7 @@ export function createRenderer(canvas,buildWorld){
     world.roadProps?.drawNear(eye[0],eye[2],260,triangle);
     visitAirSupport(frame.airUnits,eye,triangle);
     visitSkyTraffic(frame.sky,eye,triangle);
+    drawSportGuides(frame.sport,triangle);
     for(const p of frame.items||[])if(['recreation-ball','fishing-float'].includes(p.type)&&sphereVisible(planes,p.x,p.y,p.z,.3))visitRecreationProp(p,triangle);
     if(frame.wildlife?.animals.length)drawWildlife(frame.wildlife,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),triangle);
     for(const p of frame.fx||[]){
@@ -1473,6 +1475,22 @@ export function createRenderer(canvas,buildWorld){
     }
     foliage?.forEach(chunks=>{for(const chunk of chunks)if(boxVisible(planes,chunk))drawMesh(shader,chunk);});
     gl.uniform1i(u.uStatic,0);
+    if(f.sport){
+      // Reuse one indexed pin for a whole rack. Tilt, then lean, then yaw,
+      // in the same order as the fallback renderer's visitSportItems().
+      gl.uniform1f(u.uBodyPivot,0);
+      for(const p of f.sport.items){
+        if(!sphereVisible(planes,p.x,p.y,p.z,.45))continue;
+        const mesh=cached('sports:'+p.name,()=>{
+          const g=builder();equipment(g,p.name,point=>point);return g;
+        });
+        gl.uniform4f(u.uModel,p.x,p.y,p.z,p.a||0);
+        gl.uniform3f(u.uFlight,0,p.spin||0,0);
+        gl.uniform2f(u.uSlope,-p.lean||0,0);
+        drawMesh(shader,mesh);
+      }
+      gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
+    }
     for(const v of f.transit||[]){
       if(!sphereVisible(planes,v.x,v.y+1.5,v.z,6.7))continue;
       const detail=markers&&(v.x-eye[0])**2+(v.z-eye[2])**2<62*62;

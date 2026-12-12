@@ -352,3 +352,102 @@
  .journeyKeys{grid-column:2;grid-row:1/4}
  .journeyKeys button{flex:auto;font-size:12px;padding:0 10px}
 }
+
+/* On-court and lane controls */
+.playInstructions,.playRecord{grid-column:1/-1;margin:0 0 8px;color:#e5ded6;font-size:15px;line-height:1.52}
+.playRecord{color:#9ae2d0;font-size:13px;margin:8px 0 0}
+#sportHud{position:fixed;inset:0;z-index:7;touch-action:none;--slab:#142431ed;--sea:#89ebd3;--edge:max(16px,env(safe-area-inset-left));font-variant-numeric:tabular-nums;color:#fff4dd;user-select:none}
+#sportHud button{touch-action:none}
+#sportPause,.sportPanel,#sportNotice,.matchFinal,#lanePins{position:absolute;background:var(--slab);border:1px solid #cddbf247;border-radius:14px;box-shadow:0 8px 30px #10182838}
+#sportPause i{display:block;margin:auto;width:13px;height:16px;border-inline:4px solid currentColor}
+#sportPause{top:max(16px,env(safe-area-inset-top));left:var(--edge);width:46px;height:46px;color:#fff5de;font-size:19px;font-weight:900}
+.sportPanel{width:min(326px,72vw);padding:10px 15px 12px;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%)}
+.sportHead,#courtPoints,#courtPoints span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sportHead strong{color:var(--sea);font-size:14px}
+.sportHead small{font-weight:650;font-size:12px}
+#courtPoints{margin-top:5px}
+#courtPoints span{font-size:12px;font-weight:800;letter-spacing:.1em}
+#courtPoints b{font-size:31px;color:#fff4e5;line-height:1}
+#shotClock{padding:4px 8px;border-radius:6px;background:#f5d0a3;color:#372331;font-size:20px}
+#shotClock.short{background:#e46047;color:#fff0d7}
+.energyLine{background:#fff2;height:4px;margin-top:7px;border-radius:4px;overflow:hidden}
+#sportEnergy{display:block;background:var(--sea);width:100%;height:100%;transform-origin:left}
+#sportFrames,#lanePins,.matchFinal,#sportHud[data-game=bowling] #courtPoints,#sportHud[data-game=bowling] .energyLine,#sportHud[data-game=bowling] .sportHelp span:first-child,#sportHud[data-game=basketball] .sportHelp span:last-child{display:none}
+#sportHud[data-game=bowling] .sportPanel{width:min(608px,75vw)}
+#sportHud[data-game=bowling] #sportFrames,#sportHud[data-game=bowling] #lanePins{display:block}
+.cardPlayer{display:grid;grid-template-columns:1.24fr repeat(9,1fr) 1.4fr 1.29fr;gap:1px;margin-top:5px;font-size:13px;line-height:1.2;text-align:center}
+.cardPlayer>*{background:#ffffff0c;padding:1px;min-width:0;overflow:hidden}
+.cardPlayer strong{display:grid;align-items:center;color:var(--sea);font-size:14px}
+.cardPlayer .playing{border-radius:3px;background:#32565b;color:#ffe2ac}
+.cardPlayer span>*{display:block;min-height:14px;white-space:nowrap}
+.cardPlayer small{font-size:11px;opacity:.88}
+#lanePins{top:max(16px,env(safe-area-inset-top));right:var(--edge);width:81px;height:80px;padding:5px}
+#lanePins i{position:absolute;width:10px;height:10px;border-radius:50%;background:#ffeecc;display:block;transform:translate(-50%,-50%);left:50%;top:78%}
+#lanePins i:nth-child(n+2){top:59%;left:40%}
+#lanePins i:nth-child(3),#lanePins i:nth-child(9){left:60%}
+#lanePins i:nth-child(n+4){top:40%;left:30%}
+#lanePins i:nth-child(5){left:50%}
+#lanePins i:nth-child(6){left:70%}
+#lanePins i:nth-child(n+7){top:21%;left:20%}
+#lanePins i:nth-child(8){left:40%}
+#lanePins i:nth-child(9){left:60%}
+#lanePins i:nth-child(10){left:80%}
+#lanePins i.down{background:#465766}
+#sportNotice{bottom:max(56px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 16px;width:min(370px,44vw);text-align:center}
+#sportHint{margin:0;color:#fff1d4;font-size:15px;line-height:1.3;font-weight:650}
+#sportGauge{display:none;height:12px;background:#a56048;border-radius:5px;position:relative;margin:10px 4px 6px}
+#releaseZone,#releaseMark{background:#6de89a;display:block;position:absolute;inset:0 auto}
+#releaseMark{background:white;top:-5px;bottom:-5px;width:4px;border-radius:2px;box-shadow:0 0 3px #152030}
+#sportHud.powerOn #sportGauge{display:block}
+.sportButtons,#sportStick{position:absolute;bottom:max(32px,env(safe-area-inset-bottom))}
+.sportButtons{right:var(--edge);display:grid;grid-template-columns:repeat(2,88px);gap:8px}
+.sportButtons button{background:#1c2a39eb;min-height:48px;border:1px solid #fbf8ef61;border-radius:13px;padding:3px;font-weight:700;font-size:14px;color:#fff2d8;line-height:1.1}
+.sportButtons [data-sport=primary]{color:#112431;background:var(--sea)}
+.sportButtons .down{transform:scale(.96);border-color:#fff;box-shadow:0 0 0 2px #fffb}
+.sportButtons button:disabled{opacity:.53}
+#sportStick{left:var(--edge);width:128px;height:128px;display:grid;place-items:center;border-radius:50%;background:#1123369e;border:1px solid #ffffff8a;touch-action:none}
+#sportStick i{background:#ffedd3b3;width:43%;height:43%;border-radius:50%;pointer-events:none}
+.sportHelp{position:absolute;bottom:12px;width:100%;text-align:center;font-size:13px;color:#fff8df;font-weight:650;text-shadow:0 1px 4px #000,0 1px 3px #000}
+#sportHud.finished .sportPanel,#sportHud.finished #sportStick,#sportHud.finished #sportNotice,#sportHud.finished #lanePins,#sportHud.finished .sportHelp{display:none}
+#sportHud.finished .matchFinal{display:block;left:50%;top:44%;transform:translate(-50%,-50%);padding:24px;width:min(410px,90vw);text-align:center}
+.matchFinal strong{color:var(--sea);font-size:21px}
+.matchFinal b{display:block;font-size:44px;margin:9px 0}
+.matchFinal p{margin:0;font-size:14px}
+#sportHud.finished .sportButtons{left:50%;right:auto;transform:translateX(-50%);grid-template-columns:repeat(2,116px)}
+@media(pointer:coarse),(max-width:850px){.sportHelp{display:none}}
+@media(orientation:portrait),(max-width:560px){
+ #sportHud{--edge:9px}
+ #sportHud[data-game=bowling] .sportPanel{left:auto;right:9px;transform:none;width:calc(100vw - 67px);padding:8px}
+ #sportHud[data-game=bowling] .sportHead{flex-wrap:wrap;gap:2px}
+ .sportHead small{font-size:10px}
+ .cardPlayer{grid-template-columns:1.42fr repeat(9,1fr) 1.3fr 1.4fr;font-size:11px}
+ .cardPlayer strong{font-size:10px}
+ .cardPlayer small{font-size:9px}
+ #lanePins{top:148px;transform:scale(.84);transform-origin:100% 0}
+ #sportNotice{bottom:max(155px,calc(142px + env(safe-area-inset-bottom)));width:min(92vw,372px)}
+ #sportStick{width:112px;height:112px}
+ .sportButtons{grid-template-columns:repeat(2,min(22vw,87px))}
+ #sportHud[data-game=basketball] .sportPanel{left:56%;width:min(78vw,315px)}
+ .sportButtons button{font-size:13px}
+}
+@media(orientation:landscape) and (max-height:510px){
+ #sportHud{--edge:10px}
+ #sportHud .sportPanel{top:6px;padding:6px 10px}
+ #sportPause{top:7px;width:40px;height:40px}
+ #sportHud[data-game=bowling] .sportPanel{width:min(68vw,540px)}
+ .sportHead strong,.sportHead small{font-size:11px}
+ #courtPoints{margin-top:1px}
+ #courtPoints b{font-size:24px}
+ .cardPlayer{margin-top:3px;font-size:10px}
+ .cardPlayer span>*{min-height:10px}
+ .cardPlayer small{font-size:9px}
+ .cardPlayer strong{font-size:12px}
+ #lanePins{top:7px;transform:scale(.79);transform-origin:right top}
+ #sportNotice{bottom:12px;left:45%;padding:6px 8px;width:min(43vw,332px)}
+ #sportHint{font-size:12px}
+ .sportButtons{gap:5px;grid-template-columns:repeat(2,71px)}
+ .sportButtons,#sportStick{bottom:12px}
+ .sportButtons button{min-height:41px;font-size:12px}
+ #sportStick{width:94px;height:94px}
+ #sportHud.finished .matchFinal{padding:14px}
+}

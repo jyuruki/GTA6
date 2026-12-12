@@ -6,7 +6,7 @@ const clean=n=>Number.isFinite(n)?Math.max(0,Math.floor(n)):0;
 export function createRecreation(sites=[],io){
   let run=null,flight=null,clock=0,record={baskets:0,bestRound:0,fish:0,biggest:0,workouts:0};
   const available=()=>io.available()&&io.onFoot();
-  const nearby=()=>available()?sites.find(s=>distance(io.player(),s.point)<(s.kind==='basketball'?7:2.6)):null;
+  const nearby=()=>available()?sites.find(s=>s.kind!=='bowling'&&distance(io.player(),s.point)<(s.kind==='basketball'?7:2.6)):null;
   const allowed=()=>run&&available()&&distance(io.player(),run.site.point)<(run.site.kind==='basketball'?10:3.8);
   function say(text,time=4){io.notify(text,time)}
   function cancel(quiet=false){if(run&&!quiet)say('Activity ended. Come back whenever you like.');run=null;flight=null}

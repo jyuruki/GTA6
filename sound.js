@@ -62,6 +62,16 @@ export function createSound(){
  }
  function effect(name){
   if(!ac||ac.state!=='running')return;const t=ac.currentTime;
+  if(name==='bounce'){tone(104,t,.096,.105,'sine');noise(t,.038,.063,460);return}
+  if(name==='pins'){
+    for(let n=0;n<4;n++){noise(t+n*.022,.094,.127,1400+n*412);tone(253+n*63,t+n*.024,.078,.037,'triangle')}
+    return;
+  }
+  if(name==='roll'){noise(t,.75,.052,240);tone(65,t,.39,.052,'triangle');return}
+  if(name==='gutter'){tone(145,t,.23,.061);noise(t,.34,.153,530);return}
+  if(name==='swish-air'||name==='net'){noise(t,name==='net'?.23:.12,.059,2500,'bandpass');return}
+  if(name==='glass'||name==='rim'){tone(name==='glass'?222:475,t,.21,.052,'triangle');noise(t,.09,.063,1350);return}
+  if(name==='shoe'||name==='whistle'){tone(name==='shoe'?825:1390,t,.09,.039);return}
   if(name==='fire'){noise(t,.14,.42,1650);tone(91,t,.13,.23,'triangle')}
   else if(name==='bump'){noise(t,.18,.27,790);tone(49,t,.22,.19)}
   else if(name==='door-open'){if(!doorFoley?.()){noise(t,.065,.13,1300);tone(260,t+.04,.055,.065,'triangle')}}

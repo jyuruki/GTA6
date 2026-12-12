@@ -1,3 +1,4 @@
+import {drawSportScene} from './sport-art.js';
 import {projectTransit} from './transit-art.js';
 import {assembleMotor} from './studio-motor.js';
 import {carSpec} from './motor-catalog.js';
@@ -634,6 +635,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   world.roadProps?.drawNear(cam.x,cam.z,far,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   visitSkyTraffic(frame.sky,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
+  drawSportScene(frame.sport,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat),true);
   visitAirSupport(frame.airUnits,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam},queue,glazing);
   const riders=[];
