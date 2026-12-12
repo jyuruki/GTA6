@@ -258,3 +258,28 @@ node --test tests/company-cast.mjs
 ```
 
 Mara and Ellis still use the two original, persistent save slots. [crew-names.js](../../crew-names.js) translates the slot keys for menus, speech and the map. Keep the slot keys unchanged to preserve each character’s progress.
+
+## Supper Service
+
+[Bayline Supper](../../art/Bayline-supper.blend) is a prop sheet at game scale. The ticket, brass key, film tin, recorder, dishes and stage pieces have pivots for hands, scenery and the projector. In [Bayline First Print](../../art/Bayline-first-print.blend), press **Space** in the camera view to play the miniature film at 12 frames per second. Camera markers cut between the ticket counter, the bus, the bridge and the dinner table. Select a set in the Outliner to work on its lights and animation. The moving copy stand for the opening and closing titles shares a set.
+
+To rebuild the files, use Blender 4.3 with Cycles and Open Image Denoise. The scene imports meshes from the company and residents files above. The generator reads the Liberation fonts from `/usr/share/fonts/truetype/liberation` or the directory set in `FILM_FONT`. The saved movie has outlined titles and needs no external fonts. Work from the repository root.
+
+```bash
+BLENDER_OUT="$PWD/art" blender --background --factory-startup --python-exit-code 1 -P scripts/blender/supper.py
+BLENDER_OUT="$PWD/art" blender --background --factory-startup --python-exit-code 1 -P scripts/blender/picture/print.py
+```
+
+For the final 1280 × 720 render, the following commands write the 744 numbered PNGs in four batches. Set `THREADS` to the CPU budget for each batch. A build of Blender without a denoiser can use the official `bpy==4.3.0` Python package instead. Run the same script as a Python program with the same environment variables.
+
+```bash
+export FILM_OUT=/tmp/bayline-frames SIZE=100 SAMPLES=8 THREADS=3 RESUME=1
+for group in titles:1-60,685-744 booth:61-168 bay:169-336 club:337-684
+do
+  SET="${group%:*}" FRAMES="${group#*:}" blender --background --factory-startup --python-exit-code 1 -P scripts/blender/picture/print.py
+done
+```
+
+Remove a frame from the output directory to render it again when `RESUME` is set. Preview a few cuts in a different directory with `FRAMES=47,144,216,337,568` and `SIZE=40`.
+
+The [score](../music/supper.py) generates both the dock chorus and junior orchestra mixes. It uses modal synthesis, bowed strings, filtered noise and vocal formants, without recordings of individual singers. The same ticket punch, ensemble parts and street sounds are available in a separate field recorder bank. With NumPy, SciPy and FFmpeg installed, run `python scripts/music/supper.py`.
