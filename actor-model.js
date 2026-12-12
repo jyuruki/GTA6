@@ -260,12 +260,17 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       const bone=order[i],base=3*(mirror&&i>=3?i+(i%2===1?1:-1):i);
       // Parent indices follow the pelvis, spine, head, legs, arms hierarchy.
       const look=bone===32?p.eyeContact:null;
-      joint(m,bone,parents[i],j[bone],clip[base]+.71*(look?.pitch||0),sign*clip[base+1]+.74*(look?.yaw||0),sign*clip[base+2],
+      const bend=p.delivery?.torso[i];
+      joint(m,bone,parents[i],j[bone],(bend?bend[0]:clip[base])+.71*(look?.pitch||0),
+        (bend?bend[1]:sign*clip[base+1])+.74*(look?.yaw||0),bend?bend[2]:sign*clip[base+2],
         i===0?clip[39]:0,i===0?clip[40]:0,i===0?clip[41]:0);
     }
     if(pose==='drive'&&(p.rim||p.carrier))fitDriver(p,mesh,state,articulatePoint,segmentMatrix);
-  joint(m,36,33,j[36],0,0,0);
-    plantFeet(mesh,m,.014);
+    joint(m,36,33,j[36],0,0,0);
+    // A shadow caster may have a simpler outsole. Use the bowler's
+    // fitted shoes in every pass so the grip follows one trajectory.
+    if(p.delivery)fitStride(p,actorGeometry(p,true),state,p.delivery.stride,jointIndex);
+    else plantFeet(mesh,m,.014);
     state.lastFallen=Math.max(0,p.fallen||0);
     return finishImpactPose(p,mesh,state,time);
   }

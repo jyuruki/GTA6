@@ -1,5 +1,6 @@
 import {createBasketball} from './basketball.js';
 import {createBowling} from './bowling.js';
+import {covers} from './lane-finish.js';
 
 const blank=()=>({games:0,wins:0,baskets:0,threes:0,rebounds:0,steals:0,assists:0,blocks:0,
   bowlingGames:0,bowlingBest:0,strikes:0,spares:0});
@@ -13,8 +14,9 @@ export function createSports(sites,state,io){
   }
   function athlete(i){
     const lead=state.protagonist;
-    const outfit=kit||state.outfit();
+    const outfit=typeof kit==='string'?kit:state.outfit();
     if(i===0)return {lead,outfit,id:'home'};
+    if(i===1&&current?.kind==='bowling')return {id:'sam',role:'athlete',color:'#157774',portrait:'Emil'};
     if(i===1)return {lead:state.otherProtagonist,outfit:outfit==='away'?'home':'away',id:'rival'};
     return {role:'athlete',id:'pickup-'+i,color:(i===2)===(outfit!=='away')?'#3f8d85':'#ad5354'};
   }
@@ -32,13 +34,14 @@ export function createSports(sites,state,io){
     saved=null;
     io.sound('reward');io.save();
   }
-  function start(mode,checkpoint=null,jersey=null){
+  function start(mode,checkpoint=null,selection=null){
     const site=here();
     if(current||!site||!['play','pause'].includes(state.status))return false;
     const basket=site.kind==='basketball';
     if(!(basket?['duel','doubles','practice']:['solo','versus']).includes(mode))return false;
-    kit=basket&&(jersey==='home'||jersey==='away')?jersey:null;
-    const api={athlete,finish,sound:io.sound,checkpoint};
+    kit=basket?(selection==='home'||selection==='away'?selection:null):
+      Number.isInteger(selection)&&covers[selection]?selection:0;
+    const api={athlete,finish,sound:io.sound,checkpoint,dye:basket?0:kit};
     current=basket?createBasketball(site,mode,api):createBowling(site,mode,api);
     saved=null;io.enter();io.save();return true;
   }

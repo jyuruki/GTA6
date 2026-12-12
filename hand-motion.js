@@ -234,6 +234,41 @@ function courtGrip(p,mesh,m,side){
   return .082+power*(.164-.021*high);
 }
 
+// A low pendulum carries the ball. Solve the wrist in shoulder space,
+// then measure the centre from the actual knuckle transform. Only the
+// final part of the downswing converges to the chosen release board.
+function bowlingGrip(p,mesh,state,side){
+  const {t,tilt,yaw,pendulum,extension,release}=p.delivery;
+  const m=state.matrices,j=mesh.pivots,b=mesh.handFrames[side],scale=p.scale||1;
+  const hand=39+side,k=41+side,f=16+side;
+  const weight=side?1-smooth((t-1.043)/.231):1-smooth((t-.12)/.181);
+  if(weight<=0){
+    hinge(m,hand,f,j[hand],b.x,0);
+    return .094;
+  }
+  const c=Math.cos(tilt),s=Math.sin(tilt),a=Math.cos(yaw),d=Math.sin(yaw);
+  const normal=side?[-d*c,-s,a*c]:unit([.92,.251,-.289]);
+  const y=side?[-d*s,c,a*s]:unit(reject([-.231,.16,1],normal));
+  const x=side?unit(add(normal,cross(normal,y),.071)):normal;
+  const z=cross(x,y);
+  const delta=sub(j[hand],j[k]);
+  const pad=side?.108+.0307*scale:-.108-.0311*scale;
+  const offset=add(add(add(normal.map(n=>n*pad),x,dot(b.x,delta)),y,dot(b.y,delta)),z,dot(b.z,delta));
+  let wrist=add([.089,1.077+(.5*(j[13][1]-1.414)),-.369],offset);
+  if(side){
+    const shoulder=point(m,33,j[13]);
+    const reach=length(sub(j[13],j[17]))+length(sub(j[17],j[40]))-.008;
+    const width=.206+.166*smooth((t-.213)/.194)*(1-smooth((t-.61)/.27));
+    const swing=unit([width,-Math.cos(pendulum),-Math.sin(pendulum)]);
+    const lever=add(shoulder,swing,reach);
+    wrist=mix(wrist,lever,smooth(t/.374));
+    wrist=mix(wrist,add(release,offset),extension);
+  }
+  reachHand(mesh,m,side,weight,scale,{x,y,wrist},side?.163:.161,.307);
+  if(side)state.bowlingCenter=add(point(m,hand,j[k]),normal,-pad);
+  return side?.116+.157*weight:.193;
+}
+
 export function animateHands(p,mesh,state,time,offset){
   const m=state.matrices,j=mesh.pivots,pose=p.pose||'idle';
   const leaving=pose==='unboard'&&p.passenger;
@@ -255,6 +290,7 @@ export function animateHands(p,mesh,state,time,offset){
     if(pose==='readPass'||p.ternTicket){
       readPass(mesh,m,side,time,offset,p.scale||1,p.ternTicket?p.reading:undefined);keyCurl=.114;
     }
+    else if(p.delivery)keyCurl=bowlingGrip(p,mesh,state,side);
     else if(p.basket)keyCurl=courtGrip(p,mesh,m,side);
     else if(pose==='counter')keyCurl=typeAtDesk(p,mesh,m,side,time,offset);
     else if(pulling){
@@ -281,6 +317,6 @@ export function animateHands(p,mesh,state,time,offset){
       (.202+.075*breath)*(1-.91*extension)+run*(.551+.080*Math.sin(p.walk||0))));
     hinge(m,41+side,hand,j[41+side],base.z,-s*curl);
     hinge(m,43+side,41+side,j[43+side],base.z,-s*curl*1.14);
-    hinge(m,45+side,hand,j[45+side],base.y,s*(expressive&&acting?-.125+.08*gesture:curl*.34-.524*rest-.146*extension));
+    hinge(m,45+side,hand,j[45+side],base.y,s*(p.delivery&&side?.224*(1-smooth((t-.75)/.181)):expressive&&acting?-.125+.08*gesture:curl*.34-.524*rest-.146*extension));
   }
 }

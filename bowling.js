@@ -1,6 +1,7 @@
 import {foul,headPin,laneY} from './bowling-alley.js';
 import {freshPins,aimLine,scoreSheet,throwBall} from './bowling-physics.js';
-import {sportBasis,sportHand} from './sport-art.js';
+import {sportBasis,heldBowlingBall} from './sport-art.js';
+import {delivery,deliveryTime} from './bowling-delivery.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
@@ -8,6 +9,7 @@ const wave=t=>1-Math.abs(1-(t%2));
 const signed=v=>(v>0?'+':'')+v;
 export function createBowling(site,mode,io){
   const {world,camera,angle}=sportBasis(site);
+  const color=io.dye||0;
   let pins=freshPins(),rackStart=pins.map(p=>({...p})),phase='aim',round=null,index=0,age=0,clock=0;
   let start=0,aim=0,hook=0,power=.8,feedback='',result=null;
   const players=[{name:'You',rolls:[],score:scoreSheet([])}];
@@ -74,10 +76,11 @@ export function createBowling(site,mode,io){
       hook=clamp(hook+(input.moveY||0)*dt*.81,-1,1);
     }else if(phase==='aim'&&index){
       if(age>=1.12)cpu();
-    }else if(phase==='windup'&&age>.86){
-      phase='roll';age=0;
+    }else if(phase==='windup'&&age>=deliveryTime-1e-9){
+      phase='roll';age=Math.max(0,age-deliveryTime);
       round=throwBall(pins,{start,aim,hook,power},io.sound);
-      io.sound('roll');
+      round.release=delivery(1,power,hook);
+      round.update(age);io.sound('roll');
     }else if(phase==='roll'){
       const n=round.update(dt);
       if(n!==null)settle(n);
@@ -85,26 +88,25 @@ export function createBowling(site,mode,io){
   }
   function view(aspect){
     const actor=io.athlete(index),items=[],guides=[];
-    const t=phase==='windup'?age/.86:round?1+round.age:0;
-    const step=ease(t);
-    const bowlerZ=foul-2.2+step*1.82;
-    Object.assign(actor,world(start-.27,laneY,bowlerZ),{a:angle(aim),pose:'bowl',actionT:clamp(t*.75,0,1)});
-    actor.y=laneY;actor.groundY=site.baseY+laneY;
+    const t=phase==='windup'?age/deliveryTime:round?1+round.age/deliveryTime:0;
+    const dye=index===1?(color===2?0:2):color;
+    const motion=delivery(t,power,hook),c=Math.cos(aim),s=Math.sin(aim);
+    const x=start+c*motion.x-s*motion.z,z0=foul-s*motion.x-c*motion.z;
+    Object.assign(actor,world(x,0,z0),{a:angle(aim),pose:'bowl',actionT:clamp(t*.75,0,1),
+      delivery:motion,sportClock:clock,y:laneY-.023,groundY:site.baseY+laneY});
     if(!round){
-      const hand=sportHand(actor,clock,1,site.baseY),end=ease((t-.79)/.21);
-      const target=world(start,laneY+.109,foul);
-      const held={x:hand.x+(target.x-hand.x)*end,y:hand.y-.084+(target.y-hand.y+.084)*end,z:hand.z+(target.z-hand.z)*end};
-      const arm=-.08+Math.sin(Math.PI*t)*.75;
-      items.push({...held,
-        name:'HouseBall',a:angle(aim),spin:-1.5*arm});
+      const held=heldBowlingBall(actor,clock,site.baseY);
+      items.push({...held,name:'HouseBall',dye,a:angle(aim+motion.yaw),spin:motion.tilt});
       if(canAim())for(let i=1;i<=24;i++){
         const d=i*.76,x=aimLine(start,aim,hook,charging()?meter():.74,d);
         if(Math.abs(x)>.54)break;
         guides.push({...world(x,laneY+.037,foul+d),r:i===24?.043:.021,color:'#ffeec4'});
       }
     }else if(!round.ball.done){
-      const p=round.ball;
-      items.push({...world(p.x,laneY+.109-(p.gutter?.059:0),p.z),name:'HouseBall',a:angle(aim),spin:-p.spin,lean:hook*.53});
+      const p=round.ball,{tilt,yaw}=round.release;
+      const run=ease(round.age/.285);
+      items.push({...world(p.x,laneY+.109-(p.gutter?.059:0),p.z),name:'HouseBall',dye,blur:ease(round.age/.09)*Math.min(1,p.vz/7),
+        a:angle(aim+yaw*(1-run)+hook*.216*run),spin:tilt-p.spin,lean:run*hook*.428});
     }
     for(const p of pins){
       const low=p.down&&Math.abs(p.x)>.571?.091:0;

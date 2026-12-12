@@ -248,13 +248,18 @@ python scripts/blender/picture/opening.py /tmp/bayline-hoops --film last-possess
 ```
 
 [Bayline Recreation](../../art/Bayline-recreation.blend) contains the bowling
-ball, two pin models, a bench and the ball return. WebGL shares one indexed
-pin mesh across a rack and rotates each instance independently.
+ball, its simplified version, two pin models, a bench and the ball return.
+The ball has a 108 mm radius. Three openings align with the fitted hand
+in local coordinates. The gameplay delivery uses a four-step approach,
+a sliding plant, a trailing leg and a follow-through. At the foul line,
+the physics solver takes over from the grip at the chosen power.
+WebGL shares one indexed pin mesh across a rack and rotates each
+instance independently.
 
 ```sh
 BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/recreation.py
 npm run release:assets
-node --test tests/recreation.mjs tests/sports.mjs tests/court-handling.mjs tests/hardcourt.mjs
+node --test tests/recreation.mjs tests/sports.mjs tests/court-handling.mjs tests/hardcourt.mjs tests/palm-lanes.mjs
 ```
 
 Open **Journal → Home & recreation**, choose a court or bowling alley and

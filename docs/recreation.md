@@ -36,7 +36,17 @@ The four touch buttons show the current actions. A saved game restores the score
 
 ## Ten-pin bowling
 
-At **Palm Lanes**, choose **Solo game** or **Bowl against Sam**. Move left or right to aim and up or down to adjust hook. Use **Step** to change your starting position. Hold **Bowl** and release to set the power. A strike earns the next two rolls as a bonus and a spare earns the next one. A strike or spare in the tenth frame earns extra rolls. A saved game keeps the scorecard and standing pins.
+At **Palm Lanes**, choose **Solo game** or **Bowl against Sam**. The ball button cycles through Amethyst, Lagoon, Tangerine and Hibiscus. The finishes play alike. Your choice stays with the scorecard through saves and replays.
+
+| Control | Keyboard | Standard controller |
+| --- | --- | --- |
+| Aim left or right | A / D or arrows | Left stick across |
+| Adjust hook | W / S or arrows | Left stick up or down |
+| Step left or right | Q / E | X / Square or B / Circle |
+| Center stance, aim and hook | R | Y / Triangle |
+| Hold for power, release to bowl | Space | A / Cross |
+
+A strike earns the next two rolls as a bonus and a spare earns the next one. A strike or spare in the tenth frame earns extra rolls. A saved game keeps the scorecard and standing pins. If you leave during a roll, the next session starts at the last completed delivery.
 
 ## Catch and release fishing
 

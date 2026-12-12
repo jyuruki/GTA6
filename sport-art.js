@@ -2,22 +2,40 @@ import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 import library from './studio-recreation.js';
 import court from './studio-hardcourt.js';
 import {studioMesh} from './studio-mesh.js';
+import {resinColor} from './lane-finish.js';
 
-export function equipment(g,name,transform){
+function profile(vertices){
+  const rows=new Map();
+  for(const [x,y,z] of vertices)rows.set(y,Math.hypot(x,z));
+  const heights=[...rows.keys()].sort((a,b)=>a-b);
+  const normals=new Map();
+  for(const [i,h] of heights.entries()){
+    const a=heights[Math.max(i-1,0)],b=heights[Math.min(i+1,heights.length-1)];
+    normals.set(h,(rows.get(a)-rows.get(b))/(b-a));
+  }
+  return vertices.map(([x,y,z])=>{
+    const d=Math.hypot(x,z),s=normals.get(y),k=1/Math.hypot(1,s);
+    return [k*x/d,k*s,k*z/d];
+  });
+}
+
+export function equipment(g,name,transform,dye=0){
   const ball=name==='Basketball'||name==='ParkBall';
+  const ten=name==='HouseBall'||name==='RackBall',pin=name==='Pin'||name==='LanePin';
   const source=ball?court[name]:library[name];
   for(const {vertices,faces} of studioMesh(source)){
     const pts=vertices.map(transform);
     // The four grooves stay dark but the leather shares its normal
     // across every triangle, including along the edges of each panel.
-    const smooth=ball&&g.quad?vertices.map(p=>{
+    const smooth=!g.quad?null:pin?profile(vertices):ball||ten?vertices.map(p=>{
       const d=Math.hypot(...p);
       return p.map(c=>c/d);
     }):null;
     for(const {ids,slot} of faces){
-      const mat=slot==='metal'||slot==='silver'?1:slot==='light'?4:0;
-      const color=source.palette[slot]||slot;
-      if(smooth){
+      const resin=ten?resinColor(slot,dye):null;
+      const mat=resin?33+dye*.125:pin?32.75:slot==='metal'||slot==='silver'?1:slot==='light'?4:0;
+      const color=resin||source.palette[slot]||slot;
+      if(smooth&&(resin||ball||pin&&!ids.every(i=>vertices[i][1]===vertices[ids[0]][1]))){
         const [a,b,c,d]=ids;
         g.tri(pts[a],pts[b],pts[c],color,mat,undefined,[smooth[a],smooth[b],smooth[c]]);
         if(d!==undefined)g.tri(pts[a],pts[c],pts[d],color,mat,undefined,[smooth[a],smooth[c],smooth[d]]);
@@ -47,12 +65,19 @@ export function visitSportItems(items,tri,compact=false){
     const {name,x,y,z,spin=0,a=0,lean=0}=item;
     const c=Math.cos(a),s=Math.sin(a),f=Math.cos(spin),r=Math.sin(spin);
     const l=Math.cos(lean),k=Math.sin(lean);
-    const shape=compact?(name==='Pin'?'LanePin':name==='Basketball'?'ParkBall':name):name;
+    const shape=compact?(name==='Pin'?'LanePin':name==='Basketball'?'ParkBall':name==='HouseBall'?'RackBall':name):name;
     equipment({tri},shape,([u,v,w])=>{
       const h=v*f-w*r,d=v*r+w*f,t=l*u-k*h;
       return [x+c*t-s*d,y+k*u+l*h,z+s*t+c*d];
-    });
+    },item.dye);
   }
+}
+
+export function heldBowlingBall(actor,clock,baseY){
+  const pose=actorMovement(actor,clock,actorGeometry(actor,true));
+  const [x,y,z]=pose.bowlingCenter;
+  const c=Math.cos(actor.a),s=Math.sin(actor.a);
+  return {x:actor.x+c*x-s*z,y:baseY+actor.y+y,z:actor.z+s*x+c*z};
 }
 
 // Use the exact socket from the same animated rig as the on-screen player.

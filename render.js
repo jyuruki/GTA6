@@ -10,6 +10,7 @@ import {flightMesh,flightJoints} from './flight-art.js';
 import {courtTextures,panels} from './court-paint.js';
 import {finishes,parkLight,visitCourts,courtKey,courtMesh,netBones,lampMesh} from './court-models.js';
 import {drawSportGuides,equipment} from './sport-art.js';
+import {resinShader} from './lane-finish.js';
 import {signFaces} from './transit-signs.js';
 import {coachLightShader,coachRig,coachOf} from './coach-light.js';
 import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
@@ -336,7 +337,7 @@ void main(){
   // Keep seats, characters and their props in a single local space
   // through projection. World-space normals still turn into the sun.
   if(seatedView){p+=uModel.xyz;local=p;}
-  if((aMat<22.5||abs(aMat-31.)<.1||abs(aMat-34.)<.1||abs(aMat-38.5)<1.)&&abs(uFlight.x)+abs(uFlight.y)>.0001){
+  if((aMat<22.5||abs(aMat-31.)<.1||abs(aMat-33.)<.45||abs(aMat-34.)<.1||abs(aMat-38.5)<1.)&&abs(uFlight.x)+abs(uFlight.y)>.0001){
    mat2 roll=mat2(cos(uFlight.x),-sin(uFlight.x),sin(uFlight.x),cos(uFlight.x));
    mat2 pitch=mat2(cos(uFlight.y),sin(uFlight.y),-sin(uFlight.y),cos(uFlight.y));
    p.y-=uBodyPivot;p.xy=roll*p.xy;p.yz=pitch*p.yz;p.y+=uBodyPivot;n.xy=roll*n.xy;n.yz=pitch*n.yz;
@@ -353,6 +354,7 @@ void main(){
  // and the car length on transit. Keep offsets small through projection
  // and interpolation. Reconstruct world space for sunlight and fog.
  vScene=p;vNorm=n;vCoat=aColor;vMat=uAnimal!=0.?uAnimal:material;
+ if(!uStatic&&aMat>32.94&&aMat<33.43)vCoat=aPos/.108+vec3(0.,0.,2.);
  if(!uStatic&&abs(aMat-35.)<.1){
    // Preserve UV precision on the two planar parts with the colour
    // interpolator. Other models leave the same varying as vertex RGB.
@@ -419,7 +421,7 @@ uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vCol
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
-`+coachLightShader+ternShader+`
+`+coachLightShader+ternShader+resinShader+`
 void main(){
  vColor=vCoat;
  if(vCoat.b<-.5)vColor=texture2D(uArtwork,vCoat.xy).rgb;
@@ -429,6 +431,8 @@ void main(){
  #endif
  vec3 n=normalize(gl_FrontFacing?vNorm:-vNorm),deltaEye=uAnchor.w!=0.?vScene+uAnchor.xyz:vPos-uEye;
  float dist=length(deltaEye);vec3 ray=deltaEye/max(.001,dist),c;
+ bool poured=vMat>32.94&&vMat<33.43;
+ if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,(vMat-33.)*8.);
  if(vMat>2.5&&vMat<3.5){
    vec2 w=vPos.xz;
    vec2 drift=vec2(.016,-.009)*uTime;
@@ -699,6 +703,8 @@ void main(){
    if(vMat>5.5&&vMat<6.5){c=mix(vColor*.22,vColor*1.65,uDispatch*step(.52,fract(uTime*2.85)));}
    if(vMat>6.5&&vMat<7.5){c=mix(vColor*.22,vColor*1.65,uDispatch*step(fract(uTime*2.85),.52));}
  }
+ if(poured)c=lacquer(c,n,ray,dist);
+ if(abs(vMat-32.75)<.07)c=mix(c,lacquer(c,n,ray,dist),.53);
  if(uDials[0].w>0.&&uAnchor.w<0.&&dist<1.6&&vMat<21.5){
    // Light from the recessed gauges and console wraps around the fingers
    // and spokes. Work from the eye, independently of the map position.
@@ -1487,14 +1493,16 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform1f(u.uBodyPivot,0);
       for(const p of f.sport.items){
         if(!sphereVisible(planes,p.x,p.y,p.z,.45))continue;
-        const mesh=cached('sports:'+p.name,()=>{
-          const g=builder();equipment(g,p.name,point=>point);return g;
+        const mesh=cached('sports:'+p.name+'|'+(p.dye||0),()=>{
+          const g=builder();equipment(g,p.name,point=>point,p.dye);return g;
         });
+        if(markers&&p.name==='HouseBall')gl.uniform1f(u.uSpinBlur,p.blur||0);
         modelPose(p.x,p.y,p.z,p.a||0);
         gl.uniform3f(u.uFlight,0,p.spin||0,0);
         gl.uniform2f(u.uSlope,-p.lean||0,0);
         drawMesh(shader,mesh);
       }
+      if(markers)gl.uniform1f(u.uSpinBlur,0);
       gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
     }
     if(f.flight){

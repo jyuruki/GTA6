@@ -26,32 +26,88 @@ def pin(far=False):
     if far:
         profile=[profile[k] for k in [0,3,5,7,10,13,16]]
     bands={3} if far else {7,9}
-    p.loft([section(0,y,0,r,r,7 if far else 14) for y,r in profile],
+    p.loft([section(0,y,0,r,r,8 if far else 24) for y,r in profile],
            lambda j,i:'band' if j in bands else 'glaze')
     p.build()
     return m
 
 
-def ball():
-    m=Model('HouseBall',(.58,.128,0),PALETTE)
-    p=m.part('Urethane cover')
+# Three bores line up with the independent thumb, middle and ring fingers.
+# Angles were measured in the hand at the start, at the top and at release.
+# Local +Z is the side facing the palm. Radii in metres, axes in mm.
+SOCKETS=[((13,-56,91),.00995),((-9,-51,94),.00994),((45,-6,98),.01218)]
+COVER=dict(ball='#472c75',swirl='#aa74d6',veil='#7653b4',jet='#362451',
+           pearl='#d6b1e2',lip='#8969b3',socket='#271630',bore='#140e21')
+
+
+def resin(x,y,z):
+    u=x*6.31+sin(z*4.12+sin(y*4)*1.23)*1.38+1.84*y
+    k=sin(u+sin(2.43*y-1.9*x)*1.42)
+    return 'pearl' if k>.967 else 'swirl' if k>.61 else 'veil' if k>.084 else 'ball' if k>-.88 else 'jet'
+
+
+def ball(far=False):
+    from math import tan, sqrt
+    from mathutils import geometry
+    m=Model('RackBall' if far else 'HouseBall',(.58,.128,0),COVER)
+    p=m.part('Poured resin and inset grips')
     r=.108
-    n=24
-    rings=[]
-    for j in range(15):
-        a=(j/14-.5)*pi
-        ring=[]
-        for i in range(n):
-            az=TAU*i/n+sin(a*3)*.62
-            ring.append((sin(az)*r*cos(a),r*sin(a),cos(az)*r*cos(a)))
-        rings.append(ring[::-1])
-    p.loft(rings,lambda j,i:'swirl' if i%8 in [1,2] else 'ball',False)
-    p.build()
-    p=m.part('Three bevels')
-    for x,z,radius in [(-.024,-.018,.011),(.014,-.023,.011),(.011,.044,.014)]:
-        u=Vector((x,(r**2-x**2-z**2)**.5,z)).normalized()
-        p.pipe([u*.102,u*.109],[radius+.002,radius],'inside',12)
-    p.build()
+    n=5 if far else 12
+    grid=[tan((2*i/n-1)*pi/4) for i in range(n+1)]
+    def shell(poly):
+        middle=sum(poly,Vector())/len(poly)
+        p.face(poly,resin(*(middle/r)),middle)
+    # A cube sphere keeps face density uniform up to both poles. The
+    # boundaries of all six patches use the exact same angular samples.
+    for i in range(3):
+        for side in (-1,1):
+            if i==2 and side>0 and not far:continue
+            def sphere(x,y):
+                u=[side,x,y]
+                return Vector(u[-i:]+u[:-i]).normalized()*r
+            for a,x in enumerate(grid[:-1]):
+                for b,y in enumerate(grid[:-1]):
+                    X,Y=grid[a+1],grid[b+1]
+                    shell([sphere(x,y),sphere(X,y),sphere(X,Y),sphere(x,Y)])
+    if not far:
+        # Constrained triangles attach the rim vertices to the face
+        # directly. There are no black discs sitting on top of the ball.
+        seeds,edges,borders=[],[],[]
+        axes=[(Vector(d).normalized(),size) for d,size in SOCKETS]
+        for x in grid:
+            for y in grid:
+                v=Vector((x,y,1)).normalized()*r
+                if all(v.cross(u).length>size+.006 for u,size in axes):
+                    seeds.append(Vector((x,y)))
+        for axis,size in axes:
+            u=Vector((0,1,0)).cross(axis).normalized()
+            v=axis.cross(u)
+            def ring(width,depth):
+                d=sqrt(r*r-width*width)-depth
+                return [axis*d+(cos(TAU*k/16)*u+sin(TAU*k/16)*v)*width for k in range(16)]
+            throat=ring(size+.00085,0)
+            borders.append(list(range(len(seeds),len(seeds)+16)))
+            edges.extend((borders[-1][i-1],j) for i,j in enumerate(borders[-1]))
+            seeds.extend(Vector((a/c,b/c)) for a,b,c in throat)
+            rings=[throat,ring(size,.00114),ring(size-.00007,.004),
+                   ring(size-.00012,.038),ring(size-.001,.042)]
+            for shellA,shellB,c in zip(rings,rings[1:],['lip','socket','bore','bore']):
+                for i in range(16):
+                    h=shellA[i]+shellA[i-1]
+                    p.face([shellA[i-1],shellA[i],shellB[i],shellB[i-1]],c,axis*h.dot(axis)-h)
+            p.face(rings[-1],'bore',axis)
+        points,_,faces,_,_,source=geometry.delaunay_2d_cdt(seeds,edges,borders,0,.0000005)
+        for ids,mask in zip(faces,source):
+            if not mask:shell([Vector((*points[i],1)).normalized()*r for i in ids])
+    ob=p.build()
+    for slot in ob.data.materials:
+        nodes=slot.node_tree.nodes
+        bsdf=nodes['Principled BSDF']
+        if 'bore' not in slot.name:
+            bsdf.inputs['Roughness'].default_value=.174
+            bsdf.inputs['Coat Weight'].default_value=.49
+            bsdf.inputs['Coat Roughness'].default_value=.067
+    m.meta=dict(radius=r,sockets=[] if far else SOCKETS)
     return m
 
 
@@ -88,10 +144,12 @@ def seat():
 
 def build():
     clear()
-    models=[pin(),pin(True),ball(),returner(),seat()]
-    export(models,'studio-recreation.js')
+    models=[pin(),pin(True),ball(),returner(),seat(),ball(True)]
+    export(models,'studio-recreation.js',30000)
+    if os.getenv('DATA_ONLY'):return
+    models[-1].collection.hide_render=models[-1].collection.hide_viewport=True
     models[1].collection.hide_render=models[1].collection.hide_viewport=True
-    for m in models[3:]:
+    for m in models[3:5]:
         for o in m.objects:
             for p in o.data.polygons:p.use_smooth=False
     scene=bpy.context.scene

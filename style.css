@@ -432,6 +432,7 @@
 .playRecord{color:#9ae2d0;font-size:13px;margin:8px 0 0}
 #sportHud{position:fixed;inset:0;z-index:7;touch-action:none;--slab:#142431ed;--sea:#89ebd3;--edge:max(16px,env(safe-area-inset-left));font-variant-numeric:tabular-nums;color:#fff4dd;user-select:none}
 #sportHud button{touch-action:none}
+.coverChoice::before{content:"";display:inline-block;width:1.14em;height:1.14em;background:var(--shell);border-radius:50%;box-shadow:0 0 0 1px #fff5;vertical-align:-.2em;margin-right:.62em}
 #sportPause,.sportPanel,#sportNotice,.matchFinal,#lanePins{position:absolute;background:var(--slab);border:1px solid #cddbf247;border-radius:14px;box-shadow:0 8px 30px #10182838}
 #sportPause i{display:block;margin:auto;width:13px;height:16px;border-inline:4px solid currentColor}
 #sportPause{top:max(16px,env(safe-area-inset-top));left:var(--edge);width:46px;height:46px;color:#fff5de;font-size:19px;font-weight:900}

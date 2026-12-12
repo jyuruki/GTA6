@@ -1,6 +1,7 @@
 // Shared inputs for the two walk-up games. Press/release are separate events
 // so short taps also work on a browser running below the display refresh rate.
 import {fitPatterns} from './clothes.js';
+import {covers} from './lane-finish.js';
 const $=id=>document.getElementById(id);
 const clamp=n=>Math.max(-1,Math.min(n,1));
 function put(el,str){if(el.textContent!==String(str))el.textContent=str}
@@ -167,8 +168,19 @@ export function playMenu(game,{page,button,closeAll,refresh,start}){
     uniform.title='Change your outfit for this game';
     button(row,'Five-shot practice',()=>play('practice'));
   }else{
-    button(row,'Solo game',()=>start('solo'),'strong');
-    button(row,'Bowl against Sam',()=>start('versus'));
+    let dye=0;
+    button(row,'Solo game',()=>start('solo',dye),'strong');
+    button(row,'Bowl against Sam',()=>start('versus',dye));
+    const ball=button(row,'',()=>{dye=(dye+1)%covers.length;sample()});
+    ball.classList.add('coverChoice');
+    ball.title='Choose a bowling ball';
+    function sample(){
+      const [name,dark,ink,veil,lilac]=covers[dye];
+      ball.textContent=name+' ball';
+      ball.style.setProperty('--shell','radial-gradient(circle at 33% 24%,white,transparent 20%),'+
+        'radial-gradient(ellipse at 71% 33%,'+lilac+','+veil+' 25%,'+ink+' 42%,'+dark+' 79%)');
+    }
+    sample();
   }
   const stats=document.createElement('p');stats.className='playRecord';
   stats.textContent=basket?record.wins+' wins in '+record.games+' games  ·  '+record.threes+' threes':
