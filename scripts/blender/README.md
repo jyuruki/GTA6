@@ -898,3 +898,21 @@ Local X crosses the path. The next joint lies along negative Z. Each span deform
 `cedar.py` makes 24 rows of weathered planks and packs the texture in the project. The red channel carries brightness, green carries the slope across the boards and blue controls the warm and grey tones. Each row has two fasteners above each joist. Keep the number of rows in sync with the vertex decoding in `cedar-light.js`. The image uses the same texture unit as the mountain pass after the static landscape is complete. Canvas derives the projected coordinates from the corners of each triangle.
 
 The moving test samples the ramp, an inside turn, the open channel and the last stretch before the deck. It holds daylight, weather and simulation time steady, then advances 3.7 cm per frame. The Canvas control uses point sampling. The WebGL control uses the same mipmaps with the motion filter disabled. Run without `--desktop` for software WebGL.
+
+## Trail boulders
+
+[Bayline Talus](../../art/Bayline-talus.blend) contains six editable blocks. Each collection opens with its detailed sculpt visible. Unhide the trail and far meshes to compare the silhouettes. The same fracture sheet used on the mountains is packed into the file.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 3 --factory-startup --python-exit-code 1 -P scripts/blender/talus.py
+npm run release:assets
+node --test tests/talus.mjs tests/wilderness-terrain.mjs
+python scripts/terrain-stability.py --talus
+python scripts/terrain-stability.py --talus --webgl --desktop
+```
+
+Change the cut direction, dip, shape and fracturing in `BEDS`. The builder collapses each 1,280-triangle block to 104 and 24 triangles. It keeps the crest, foot and four horizontal limits fixed, then adjusts the silhouettes against 864 directions. Each level gets its own 40-ray cavity bake and point colours.
+
+One model unit is the reserved radius. The cap is 0.67 units above grade. The lower skirt extends into the terrain according to the local slope. A streamed site stores the same heading, size and slope in both renderers. Near a detail boundary the camera must move past a small margin before the renderer can change levels again. The colour and shadow passes share that choice.
+
+The last two commands move past individual boulders at Kalaga, Sawtooth, Cedar Crown and Red Bluff. Keep the rock coordinates in `scripts/terrain-stability.py` up to date if the forest seed changes. Each test checks the actual streamed locations before rendering.

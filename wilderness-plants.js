@@ -1,23 +1,15 @@
+import {drawTalus} from './talus.js';
 // Short-range habitat detail. One clump is shared by several fronds or reeds;
 // distant tiles only keep silhouettes large enough to survive minification.
 const tau=Math.PI*2;
 export function vegetationDetail(g,p,lod){
   if(!lod&&g.plant?.(p))return;
-  const {x,z,a,size:r,kind}=p,y=p.y-(p.buried||0);
-  const pos=(angle,out,side,up)=>[x+r*(out*Math.cos(angle)-side*Math.sin(angle)),y+up*r,z+r*(out*Math.sin(angle)+side*Math.cos(angle))];
-  if(kind==='rock'){
-    const n=lod?4:6,base=[],mid=[];
-    for(let i=0;i<n;i++){
-      const t=a+i*tau/n,l=.79+.2*Math.sin(3*t+1);
-      base.push(pos(t,l,0,-.18-(p.fall||0)));mid.push(pos(t,l*.75,0,.34+.16*Math.cos(2*t)));
-    }
-    const top=pos(a,.21,0,.67);
-    for(let i=0;i<n;i++){
-      const k=(i+1)%n;g.quad(base[i],mid[i],mid[k],base[k],'#928e7e');
-      g.tri(mid[k],mid[i],top,(i%3===0)?'#b7b09a':'#a5a18c');
-    }
+  if(p.kind==='rock'){
+    if(g.talus)g.talus(p);else drawTalus(g,p,lod);
     return;
   }
+  const {x,z,a,size:r,kind}=p,y=p.y-(p.buried||0);
+  const pos=(angle,out,side,up)=>[x+r*(out*Math.cos(angle)-side*Math.sin(angle)),y+up*r,z+r*(out*Math.sin(angle)+side*Math.cos(angle))];
   if(lod)return;
   if(kind==='palmetto'){
     for(let i=0;i<5;i++){

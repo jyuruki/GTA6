@@ -1,4 +1,4 @@
-"""Check the hillside and boardwalk renderers in Chromium.
+"""Check the hillside, talus and boardwalk renderers in Chromium.
 
 Render the same view twice with the simulation clock held still. For a motion
 control, substitute the original point sampling with a valid texture binding.
@@ -13,7 +13,7 @@ import shutil
 import threading
 from playwright.sync_api import sync_playwright
 
-VIEW = """async ([count,gpu,wood])=>{
+VIEW = """async ([count,gpu,wood,talus])=>{
   let stamp=0;performance.now=()=>stamp;
   const {createSoftwareRenderer}=await import('/software.js');
   const {buildStateWorld}=await import('/state-world.js');
@@ -24,7 +24,11 @@ VIEW = """async ([count,gpu,wood])=>{
   const engine=create(c,buildStateWorld),w=engine.world;
   if(!await engine.landscapeReady)throw Error('Missing stone texture');
   const context=gpu?null:c.getContext('2d'),results=[];
-  const views=wood?[['entry ramp',.007,0,0],['inside bend',.454,0,0],
+  const views=talus?[['kalaga-summit',.87,-671.323,-5886.706],
+                    ['sawtooth-ridge',.51,1297.606,-6589.261],
+                    ['cedar-falls',.73,-214.292,-7185.631],
+                    ['red-bluff',.72,2431.762,-5300.061]]:
+              wood?[['entry ramp',.007,0,0],['inside bend',.454,0,0],
                     ['open water',.575,0,0],['lookout',.988,0,0]]:
                               [['kalaga-summit',.867,0,1],['sawtooth-ridge',.51,1,0],
                                ['cedar-falls',.73,-1,0],['red-bluff',.72,0,-1]];
@@ -33,6 +37,15 @@ VIEW = """async ([count,gpu,wood])=>{
     const origin=trail.points[i],next=trail.points[i+1]||origin;
     const k=1/Math.max(.01,next.s-origin.s);
     const ux=(next.x-origin.x)*k,uz=(next.z-origin.z)*k;
+    let stone;
+    if(talus){
+      const check=p=>{if(Math.hypot(p.x-dx,p.z-dz)<.01)stone=p};
+      const mesh={tri(){},quad(){},box(){},cyl(){},material(){},water(){},street(){},
+                  talus:check,plant:p=>p.kind!=='rock'};
+      const size=w.sceneryTileSize;
+      w.drawSceneryTile(mesh,Math.floor(dx/size),Math.floor(dz/size),0);
+      if(!stone)throw Error('Missing rock near '+id);
+    }
     function draw(step,point){
       const x=origin.x+step*dz*.037,z=origin.z-step*dx*.037,y=origin.y+3.7;
       const cam={x,y,z,tx:x+dx*8,ty:origin.y-3.5,tz:z+dz*8,fov:49};
@@ -40,6 +53,11 @@ VIEW = """async ([count,gpu,wood])=>{
         const f=step*.037;
         cam.x=origin.x+ux*f;cam.z=origin.z+uz*f;cam.y=origin.y+1.58;
         cam.tx=cam.x+ux*4.24;cam.tz=cam.z+uz*4.24;cam.ty=cam.y-1.37;cam.fov=61;
+      }
+      if(stone){
+        const p=stone,delta=.037*(step-.5*count),r=p.size;
+        cam.x=p.x+delta;cam.y=p.y+.595*r;cam.z=p.z+r*1.327;
+        cam.tx=p.x+delta;cam.ty=p.y+.307*r;cam.tz=p.z;cam.fov=41;
       }
       window.point=point;
       stamp+=33;
@@ -91,7 +109,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def check(browser,root,port,gpu,wood):
+def check(browser,root,port,gpu,wood,talus):
     page=browser.new_page()
     # A broken variable in the historical renderer threw before it could
     # draw slopes. Supply a working nearest-neighbour read as the control.
@@ -104,7 +122,7 @@ def check(browser,root,port,gpu,wood):
     1+(point(x*7,z*7,0)-128)*.0011*Math.max(0,1-d/100)+(point(x*.9,z*.9,1)-128)*.0008:
     reliefTone(x,z,d,span)};"""
     if gpu:
-        file='cedar-light.js' if wood else 'strata-light.js'
+        file='cedar-light.js' if wood else 'talus-light.js' if talus else 'strata-light.js'
         source=(root/file).read_text()
         probe='vec3 move=uTread.xyz+dist*uSweep;'
         control=probe+'if(uSignalTime>18.)move=vec3(0.);'
@@ -124,7 +142,7 @@ def check(browser,root,port,gpu,wood):
     page.route('**/'+file,lambda route:route.fulfill(
         content_type='application/javascript',body=source.replace(probe,control)))
     page.goto(f'http://127.0.0.1:{port}/README.md')
-    results=page.evaluate(VIEW,[18,gpu,wood])
+    results=page.evaluate(VIEW,[18,gpu,wood,talus])
     for row in results:
         n=row['matched']
         print(f"{row['id']:18} fixed {row['stable']}   "
@@ -143,7 +161,9 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--webgl',action='store_true')
     parser.add_argument('--desktop',action='store_true')
-    parser.add_argument('--boardwalk',action='store_true',help='Track forward over four cedar spans')
+    route=parser.add_mutually_exclusive_group()
+    route.add_argument('--talus',action='store_true',help='Pass four individual boulders up close')
+    route.add_argument('--boardwalk',action='store_true',help='Track forward over four cedar spans')
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
     handler=functools.partial(Quiet,directory=str(root))
@@ -153,7 +173,7 @@ def main():
             with sync_playwright() as pw:
                 flags=['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl'] if args.desktop else ['--enable-unsafe-swiftshader']
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=not args.desktop,args=flags)
-                check(browser,root,server.server_port,args.webgl,args.boardwalk)
+                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus)
                 browser.close()
         finally:
             server.shutdown()

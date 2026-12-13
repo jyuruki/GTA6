@@ -158,6 +158,10 @@ On the four mountain routes, follow the gravel through the ledges to the rim. Re
 
 ![The same views of Kalaga, Sawtooth, Red Bluff and Cedar Crown before and after the mountain rebuild](docs/escarpments.webp)
 
+Look for [six different rock shapes](art/Bayline-talus.blend) beside the tracks. The pale blocks at Kalaga have veins of quartz and patches of lichen. The ones near Red Bluff pick up the colour of the surrounding sandstone.
+
+![Three in-game comparisons of the boulders at Mount Kalaga, Red Bluff and Sawtooth Ridge](docs/talus.webp)
+
 On Grassrivers Slough, follow the cedar boardwalk through the reeds to the viewer above the open channel. Yellow reflectors mark the turn above the water. On the high trails, cable rails run along the steeper drops. All six viewing decks have a clear entrance for the walker.
 
 ![The old and new Grassrivers boardwalk, viewing platform and Cedar Crown approach](docs/park-structures.webp)

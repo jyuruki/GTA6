@@ -1,7 +1,9 @@
+import {summits} from './state-mountains.js';
 import {rootPlate,groundPlant} from './root-slope.js';
 import {broadleafCrown,sabalCrown,baldCypress,vegetationDetail} from './wilderness-plants.js';
 // Each tile owns the same trees for collision, close geometry and distant crowns.
 // Deterministic generation lets a driver cross the whole state with bounded memory.
+const sandstone=summits.find(s=>s.id==='red-bluff');
 const size=192,tau=2*Math.PI;
 function hash(x,z){
   let h=Math.imul(x+32087,1597334677)^Math.imul(z-10879,3812015801);
@@ -111,6 +113,7 @@ export function createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ
             const slope=rootPlate(landHeightAt,px,pz,plant.y,plantSize);
             if(slope<1.28){
               plant.fall=slope;
+              plant.red=(px/scaleX+310-sandstone.u)**2+(pz/scaleZ+425-sandstone.v)**2<18**2;
               plants.push(plant);
               rocks.push({x:px,z:pz,r:plantSize*.81,h:plantSize*.67,baseY:plant.y,kind:'rock'});
             }

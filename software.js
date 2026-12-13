@@ -21,6 +21,7 @@ import {alleyFill,laneContacts} from './lane-light.js';
 import {visitLanes,projectLane,laneLight,hallEnclosed} from './bowling-alley.js';
 import {finishes,parkLight,parkExposure,visitCourts,projectCourt} from './court-models.js';
 import {drawSportScene} from './sport-art.js';
+import {placeTalus,projectTalus,talusBrush} from './talus.js';
 import {projectStreet} from './avenue.js';
 import {projectQuays,waterfrontLights} from './quay-art.js';
 import {projectPacket} from './island-fleet.js';
@@ -244,7 +245,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
   return cells;
  }
  const foliage=createSceneryStream(world,(x,z,lod)=>{
-  const tile=makeBuilder(),trees=[],street=[];
+  const tile=makeBuilder(),trees=[],street=[],rocks=[];
+  tile.talus=p=>rocks.push(placeTalus(p));
   tile.street=p=>street.push(p);
   tile.plant=t=>{
     const item=grove.plant(t);
@@ -252,7 +254,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     return !!item;
   };
   world.drawSceneryTile(tile,x,z,lod);
-  return {cells:tile.tiles,trees,street};
+  return {cells:tile.tiles,trees,street,rocks};
  },()=>{},2);
  const atlas=groundTexture(stage,world),pavementLighting=createPavementLighting();
  const coast=world.coastMask?coastField(world.coastMask,world.bounds,1024):null;
@@ -663,6 +665,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
      earth={axis,scale:1/(lens*Math.max(.01,plane))};
    }
    let polish=mat>=192&&mat<196?brush:null;
+   if(earth&&rock?.corners)polish=talusBrush(rock,roadCamera,earth,c=>{
+     const light=.83*Math.max(0,dot(c.n,sun))+.17*Math.max(0,c.n[1]);
+     return shade(c.id??=colorIndex(c.color),Math.round((.42+.55*light)*15),fog,36);
+   });
    if(ink&&points3.some(p=>p[2]<240)){
      const bin=clamp(Math.round((.42+.55*nd)*15),0,15);
      const [white,yellow,fill,hatch]=lines.map(id=>shade(id,bin,fog,8));
@@ -792,6 +798,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
     const n=face.normal??=unit(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0])));
     emit(pts,face.dye??=colorIndex(col),n,mat,a[2],2,false,0,1,clip?null:screen,panel);
   }
+  if(!enclosed)projectTalus(foliage,frame,camPos,visible,f=>{
+    emit(f.pts,f.dye??=colorIndex(f.hex),f.n,36,cameraPoint(f.pts[0])[2],2,false,0,1,null,null,null,f);
+  });
   if(!enclosed)projectStreet(foliage,frame,camPos,visible,fixtureFace,clip?null:cameraPoint);
   if(airport)visitRamp(airport,camPos,frame,visible,true,
     (part,level,angle)=>{

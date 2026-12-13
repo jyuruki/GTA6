@@ -19,6 +19,8 @@ import {drawSportGuides,equipment} from './sport-art.js';
 import {alleyLighting,installAlley} from './lane-light.js';
 import {resinShader} from './lane-finish.js';
 import {visitLanes,laneKey,laneMesh,laneLight,hallEnclosed} from './bowling-alley.js';
+import {talusBatch,talusMesh,placeTalus} from './talus.js';
+import {talusVertex,talusLight} from './talus-light.js';
 import {streetMesh,streetBatch} from './avenue.js';
 import {quayBatch} from './quay-batch.js';
 import {visitQuays,quayMesh,waterfrontLights} from './quay-art.js';
@@ -371,6 +373,7 @@ void main(){
    p.xy=bank*p.xy;p.yz=rake*p.yz;n.xy=bank*n.xy;n.yz=rake*n.yz;
   }
   vec4 pose=uModel+aObjectPose;
+  ${talusVertex}
   mat2 spin=mat2(cos(pose.w),sin(pose.w),-sin(pose.w),cos(pose.w));
   p.xz=spin*p.xz;n.xz=spin*n.xz;if(!seatedView)p+=pose.xyz;
   if(uAnchor.w>0.&&uAnchor.w<3.3){
@@ -486,6 +489,7 @@ void main(){
  if(vBind.z>0.&&dist<8.95)vColor=paintActor(vColor,vBind,dist);
  bool poured=vMat>191.5&&vMat<195.5;
  vec3 geometric=n;
+ ${talusLight}
  if(abs(vMat-199.)<.1)vColor=timberLight(n,dist);
  if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,vMat-192.);
  if(vMat>2.5&&vMat<3.5){
@@ -1296,7 +1300,8 @@ export function createRenderer(canvas,buildWorld){
   const grove=world.drawSceneryTile?createGrove(gl,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode}):null;
   const pavement=sceneryBuffers(gl,multi,bindMesh);
   const foliage=createSceneryStream(world,(x,z,lod)=>{
-    const tile=builder(false,lod===0),trees=[],street=[];
+    const tile=builder(false,lod===0),trees=[],street=[],rocks=[];
+    tile.talus=p=>rocks.push(placeTalus(p));
     tile.street=p=>street.push(p);
     if(grove)tile.plant=t=>{
       const plant=grove.place(t);
@@ -1304,7 +1309,7 @@ export function createRenderer(canvas,buildWorld){
       return !!plant;
     };
     world.drawSceneryTile(tile,x,z,lod);
-    return {chunks:pavement.upload(tile),trees,street,buildings:tile.buildings};
+    return {chunks:pavement.upload(tile),trees,street,rocks,buildings:tile.buildings};
   },({chunks})=>pavement.release(chunks),4);
   const roadPose=createRoadPose(world),heightAt=world.heightAt||(()=>0);
   const wheelPose=createWheelAnimation(),trails=createVehicleTrails(world.heightAt),trailBuffer=gl.createBuffer(),trailVertices=new Float32Array((132*2+waterSamples*4)*6*10);
@@ -1376,6 +1381,9 @@ export function createRenderer(canvas,buildWorld){
       else gl.enableVertexAttribArray(i);
     }
   }
+  const rubble=talusBatch(gl,foliage,{bind:bindMesh,draw:drawMesh,
+    get:(name,level)=>cached('talus:'+name+'/'+level,()=>talusMesh(builder(),name,level))
+  },strata.bind);
   const avenue=streetBatch(gl,foliage,{bind:bindMesh,draw:drawMesh,
     get:(key,level)=>cached('street:'+key+'/'+level,()=>streetMesh(builder(),key,level))
   });
@@ -1611,8 +1619,12 @@ export function createRenderer(canvas,buildWorld){
     if(cityView&&grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     gl.uniform1i(u.uStatic,0);
     dynamicOrigin();
-    if(cityView)avenue.submit(shader,f,eye,(x,y,z,r,w)=>sphereVisible(planes,x,y,z,r)&&
-      (!hidden||!hidden(x-w,z-w,x+w,z+w,y+r,y-r)),markers?'colour':'sun');
+    if(cityView){
+      const inView=(x,y,z,r,w)=>sphereVisible(planes,x,y,z,r)&&
+        (!hidden||!hidden(x-w,z-w,x+w,z+w,y+r,y-r));
+      rubble.submit(shader,f,eye,inView,markers?'colour':'sun');
+      avenue.submit(shader,f,eye,inView,markers?'colour':'sun');
+    }
     gl.uniform4f(u.uModel,0,0,0,0);
     animalBatch.draw(shader,eye);
     if(airport&&cityView)visitRamp(airport,eye,f,
@@ -2125,7 +2137,7 @@ export function createRenderer(canvas,buildWorld){
     damagedModels.clear();
     for(const model of modelCache.values())releaseModel(model);
     modelCache.clear();
-    streetLamps.dispose();avenue.dispose();quays.dispose();waterLight.destroy();
+    streetLamps.dispose();rubble.dispose();avenue.dispose();quays.dispose();waterLight.destroy();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
   return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,landscapeReady,get cedarPainted(){return cedar.loaded},get ridgePainted(){return strata.loaded},get portraitPainted(){return portraits.loaded}};
