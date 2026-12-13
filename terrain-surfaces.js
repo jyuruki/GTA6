@@ -2,7 +2,7 @@
 // one layer preserve lake holes. At a coastline crossing, split exactly at
 // the intersection before choosing the topmost visible material. Units here
 // are chart quarter pixels, the same coordinates as the source contours.
-export function visibleSurfaces(layers,emit){
+export function visibleSurfaces(layers,emit,strip){
   const starts=new Map(),ends=new Map(),active=new Set(),levels=new Set();
   const include=(map,value,edge)=>{
     if(!map.has(value))map.set(value,[]);
@@ -27,6 +27,7 @@ export function visibleSurfaces(layers,emit){
     if(b-a<1e-10)return;
     const mid=(a+b)*.5,next=new Map();
     edges.sort((p,q)=>at(p,mid)-at(q,mid)||p.index-q.index);
+    strip?.(a,b,edges);
     let mask=0,layer=-1,left;
     for(const p of edges){
       mask^=1<<p.index;

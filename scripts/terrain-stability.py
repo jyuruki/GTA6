@@ -3,7 +3,7 @@
 Render the same view twice with the simulation clock held still. For a motion
 control, substitute the original point sampling with a valid texture binding.
 On WebGL compare the same scene with the camera-motion filter disabled.
-Track sideways across rock or forward over wood in 3.7 cm steps.
+Track across stone, sand, soil or along planks in 3.7 cm steps.
 """
 import argparse
 import functools
@@ -13,7 +13,7 @@ import shutil
 import threading
 from playwright.sync_api import sync_playwright
 
-VIEW = """async ([count,gpu,wood,talus,beach])=>{
+VIEW = """async ([count,gpu,wood,talus,beach,bank])=>{
   let stamp=0;performance.now=()=>stamp;
   const {createSoftwareRenderer}=await import('/software.js');
   const {buildStateWorld}=await import('/state-world.js');
@@ -24,7 +24,9 @@ VIEW = """async ([count,gpu,wood,talus,beach])=>{
   const engine=create(c,buildStateWorld),w=engine.world;
   if(!await engine.landscapeReady)throw Error('Missing stone texture');
   const context=gpu?null:c.getContext('2d'),results=[];
-  const views=beach?[['windrows',0,110,132],['walk-through',0,52,403],
+  const views=bank?[['ocean join',0,5930.326,-116,0,1],['east turn',0,5861.742,792,.02128,.99977],
+                    ['north canal',0,-4090,-3807.913,-1,0],['clay bank',0,5930.326,-241,0,1]]:
+              beach?[['windrows',0,110,132],['walk-through',0,52,403],
                      ['strandline',0,-7.84,276],['breaking wave',0,-2.55,601]]:
               talus?[['kalaga-summit',.87,-671.323,-5886.706],
                     ['sawtooth-ridge',.51,1297.606,-6589.261],
@@ -34,8 +36,8 @@ VIEW = """async ([count,gpu,wood,talus,beach])=>{
                     ['open water',.575,0,0],['lookout',.988,0,0]]:
                               [['kalaga-summit',.867,0,1],['sawtooth-ridge',.51,1,0],
                                ['cedar-falls',.73,-1,0],['red-bluff',.72,0,-1]];
-  for(const [id,s,dx,dz] of views){
-    const trail=beach?w.trails[0]:w.trails.find(q=>q.id===(wood?'grassriver-walk':id)),i=Math.floor(s*trail.points.length);
+  for(const [id,s,dx,dz,alongX,alongZ] of views){
+    const trail=beach||bank?w.trails[0]:w.trails.find(q=>q.id===(wood?'grassriver-walk':id)),i=Math.floor(s*trail.points.length);
     const origin=trail.points[i],next=trail.points[i+1]||origin;
     const k=1/Math.max(.01,next.s-origin.s);
     const ux=(next.x-origin.x)*k,uz=(next.z-origin.z)*k;
@@ -65,6 +67,11 @@ VIEW = """async ([count,gpu,wood,talus,beach])=>{
         const x=(dx<0?w.strand.waterline(dz):w.strand.promenade(dz))+dx;
         cam.x=x;cam.z=dz+(step-.5*count)*.037;cam.y=w.heightAt(x,dz)+1.56;
         cam.tx=x+2.17;cam.ty=cam.y-1.81;cam.tz=cam.z;cam.fov=48;
+      }
+      if(bank){
+        const f=.037*(step-.5*count);
+        cam.tx=dx+alongX*f;cam.ty=-.307;cam.tz=dz+alongZ*f;
+        cam.x=cam.tx+alongZ*1.12;cam.y=-.032;cam.z=cam.tz-alongX*1.12;cam.fov=28;
       }
       window.point=point;
       stamp+=33;
@@ -117,7 +124,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def check(browser,root,port,gpu,wood,talus,beach):
+def check(browser,root,port,gpu,wood,talus,beach,bank):
     page=browser.new_page()
     # A broken variable in the historical renderer threw before it could
     # draw slopes. Supply a working nearest-neighbour read as the control.
@@ -129,7 +136,12 @@ def check(browser,root,port,gpu,wood,talus,beach):
     mineral?1+((point(x*19.1,z*23.1,0)-128)*0.00191+(point(x*4.24,z*6.39,1)-128)*0.00231)*Math.min(1,Math.max(0,(140-d)/65)):
     1+(point(x*7,z*7,0)-128)*.0011*Math.max(0,1-d/100)+(point(x*.9,z*.9,1)-128)*.0008:
     reliefTone(x,z,d,span)};"""
-    if gpu:
+    if gpu and bank:
+        file='bank-light.js'
+        source=(root/file).read_text()
+        probe='vec2 slip=uTread.xz+dist*uSweep.xz;'
+        control=probe+'if(uSignalTime>18.)slip=vec2(0.);'
+    elif gpu:
         file='strand-light.js' if beach else 'cedar-light.js' if wood else 'talus-light.js' if talus else 'strata-light.js'
         source=(root/file).read_text()
         probe='vec3 move=uTread.xyz+dist*uSweep;'
@@ -141,6 +153,11 @@ def check(browser,root,port,gpu,wood,talus,beach):
         control="""return (x,z,channel,span)=>window.point?
     pixels[4*((Math.floor(z*size)&(size-1))*size+(Math.floor(x*size)&(size-1)))+channel]/255:
     filtered"""
+    elif bank:
+        file='bank-light.js'
+        source=(root/file).read_text()
+        probe='const stride=travel?'
+        control='const stride=!window.point&&travel?'
     elif wood:
         file='canvas-cedar.js'
         source=(root/file).read_text()
@@ -157,7 +174,7 @@ def check(browser,root,port,gpu,wood,talus,beach):
     page.route('**/'+file,lambda route:route.fulfill(
         content_type='application/javascript',body=source.replace(probe,control)))
     page.goto(f'http://127.0.0.1:{port}/README.md')
-    results=page.evaluate(VIEW,[18,gpu,wood,talus,beach])
+    results=page.evaluate(VIEW,[18,gpu,wood,talus,beach,bank])
     for row in results:
         n=row['matched']
         print(f"{row['id']:18} fixed {row['stable']}   "
@@ -177,6 +194,7 @@ def main():
     parser.add_argument('--webgl',action='store_true')
     parser.add_argument('--desktop',action='store_true')
     route=parser.add_mutually_exclusive_group()
+    route.add_argument('--bank',action='store_true',help='Track along exposed shore and canal banks')
     route.add_argument('--beach',action='store_true',help='Cross dry and wet sand at Ocean Beach')
     route.add_argument('--talus',action='store_true',help='Pass four individual boulders up close')
     route.add_argument('--boardwalk',action='store_true',help='Track forward over four cedar spans')
@@ -189,7 +207,7 @@ def main():
             with sync_playwright() as pw:
                 flags=['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl'] if args.desktop else ['--enable-unsafe-swiftshader']
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=not args.desktop,args=flags)
-                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus,args.beach)
+                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus,args.beach,args.bank)
                 browser.close()
         finally:
             server.shutdown()

@@ -6,7 +6,13 @@ const {x:origin,z:top,n,width,step}=profile,bottom=top+step*(n-1),east=5960;
 const data=Uint8Array.from(atob(bed),c=>c.charCodeAt(0));
 const view=new DataView(data.buffer);
 const at=(i,j)=>j*width+i;
-const xAt=k=>origin+(view.getUint16(k*8,true)+data[k*8+2]*65536)*.001;
+function xAt(k){
+  // Retain the two exact chart intersections. Rounding them to the
+  // nearest millimetre would introduce a tiny closing face at each end.
+  if(k>=width-2&&k<width)return origin+profile.caps[0];
+  if(k>=n*width-2)return origin+profile.caps[1];
+  return origin+(view.getUint16(k*8,true)+data[k*8+2]*65536)*.001;
+}
 const yAt=k=>view.getInt16(k*8+3,true)*.001;
 const row=z=>Math.max(0,Math.min(n-2,Math.floor((z-top)/step)));
 const lerp=(k,f)=>xAt(k)+(xAt(k+width)-xAt(k))*f;
@@ -62,7 +68,7 @@ export function strandLayer(raster,cols,rows,x0,z0,scaleX,scaleZ){
       raster[i+j*cols]=x>right?0:3;
     }
   }
-  return {rings:[ring],strand:true};
+  return {rings:[ring],strand:true,waterline,id:3};
 }
 
 function dye(ink,y){

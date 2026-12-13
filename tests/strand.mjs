@@ -44,7 +44,7 @@ test('feet and wheels read both halves of every four-metre cross section to sub-
       probes++;
     }
   }});
-  near(area,198773.614,.001);
+  near(area,198769.775,.001);
   assert(grade<.54&&peak>2.6&&peak<2.7);
   assert(banks>0&&banks<34);
   assert.equal(probes,156176);

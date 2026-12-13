@@ -4,6 +4,7 @@ import {pavementPoint,joinPavement} from './road-joints.js';
 import {installTownLots} from './town-lots.js';
 import {walkwayIndex} from './walk-surfaces.js';
 import {drawStrand,shoreCover,shoreHeight,strandLayer,strand} from './strand.js';
+import {coastIndex,drawBank} from './coastline.js';
 import {visibleSurfaces} from './terrain-surfaces.js';
 import {layRunway} from './runway-art.js';
 import {installAirports} from './flight-art.js';
@@ -130,13 +131,20 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     });
   }
   groundLayers.push(strandLayer(groundRaster,mapWidth,mapHeight,bounds.minX,bounds.minZ,scaleX,scaleZ));
-  function terrain(x,z){
+  const coast=coastIndex(groundLayers.slice(),{cols:mapWidth,rows:mapHeight,x0:bounds.minX,z0:bounds.minZ,
+    dx:stateTerrainCell.width,dz:stateTerrainCell.depth,wx,wz},(x,z,u,v,id)=>drawBank(g,x,z,u,v,id));
+  // Preserve the surveyed cells for road profiles, seeded architecture
+  // and fixed destinations. Use the mesh edge for activity on the map.
+  function terrain(x,z,precise=false){
     const beach=shoreCover(x,z);
     if(beach)return beach;
     if(lantern?.near(x,z))return lantern.groundCover(x,z);
     const u=Math.floor((x-bounds.minX)/(scaleX*pixelStep)),v=Math.floor((z-bounds.minZ)/(scaleZ*pixelStep));
-    return u>=0&&u<mapWidth&&v>=0&&v<mapHeight?mapColor[groundRaster[u+v*mapWidth]]:'water';
+    if(u<0||u>=mapWidth||v<0||v>=mapHeight)return 'water';
+    const k=u+v*mapWidth,id=groundRaster[k];
+    return mapColor[precise?coast.refine(x,z,k,v,id):id];
   }
+  const shoreline=(x,z)=>terrain(x,z,true);
   const relief=createStateRelief(chartBounds,scaleX,scaleZ,terrain,g,roadChains,survey);
   const landHeightAt=(x,z)=>shoreHeight(x,z)??relief.heightAt(x,z);
   const flatLayers=new Map();
@@ -182,7 +190,8 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     if(r0-l0<1e-8)g.tri(lo,li,hi,color);
     else if(r1-l1<1e-8)g.tri(lo,hi,ho,color);
     else quad(lo,li,hi,ho,color);
-  });
+  },coast.strip);
+  coast.finish();
   drawStrand(g);
   function occupy(grid,v,minX,minZ,maxX,maxZ){
     for(let x=Math.floor(minX/cell);x<=Math.floor(maxX/cell);x++){
@@ -209,14 +218,14 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     }
     return top;
   }
-  const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)||wilderness?.support(x,z)>-Infinity||harbors.support(x,z)>0||quays?.support(x,z)>0?'land':'water';
+  const ground=(x,z)=>shoreline(x,z)!=='water'||nearbyRoad(x,z)||wilderness?.support(x,z)>-Infinity||harbors.support(x,z)>0||quays?.support(x,z)>0?'land':'water';
   let circles=[];
   function surface(x,z){
     if(lantern?.near(x,z)&&lantern.elevation(x,z)>0)return 'paved';
     if(nearbyRoad(x,z)||storySites?.reserved(x,z)||airstripAt(x,z,0)||oceanHotel?.pavement(x,z)||quays?.support(x,z)>0||venueSites?.reserved(x,z))return 'paved';
     for(const p of circles)if((x-p.x)**2+(z-p.z)**2<apronRadius**2)return 'paved';
     if(wilderness?.near(x,z)||harbors.onPierPath(x,z))return 'dirt';
-    const cover=terrain(x,z);
+    const cover=shoreline(x,z);
     if(z>=beachZ0&&z<=beachZ1&&x>spawn.x-100&&x<spawn.x+350){
       const p=beachPoint(z),east=p?(x-p.x)*Math.cos(p.a):Infinity;
       if(p&&((east>=-p.half-7.6&&east<=p.half+5.5)||(east>=30&&east<=35)))return 'paved';
@@ -333,10 +342,10 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   // Reserve campuses before placing town buildings and trees.
   venueSites=buildVenueSites(g,blocks,solids,nearbyRoad);
   storySites=buildStateStorySites(g,blocks,places,(x,z)=>atlasGrid(x/scaleX+310,z/scaleZ+425));
-  function clearSite(x,z,radius){
-    if(storySites.reserved(x,z,radius)||wilderness.near(x,z,radius+2)||venueSites?.reserved(x,z,radius)||oceanHotel?.reserved(x,z,radius)||quays?.reserved(x,z,radius)||harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||harbors.onPierPath(x,z,radius)||airstripAt(x,z,radius)||terrain(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
+  function clearSite(x,z,radius,cover=terrain){
+    if(storySites.reserved(x,z,radius)||wilderness.near(x,z,radius+2)||venueSites?.reserved(x,z,radius)||oceanHotel?.reserved(x,z,radius)||quays?.reserved(x,z,radius)||harbors.keyLento?.isReserved(x,z,radius)||harbors.support(x,z)>0||harbors.onPierPath(x,z,radius)||airstripAt(x,z,radius)||cover(x,z)==='water'||nearbyRoad(x,z,radius+1.5))return false;
     const corners=[[1,0],[-1,0],[0,1],[0,-1]];
-    if(corners.some(([dx,dz])=>terrain(x+dx*radius,z+dz*radius)==='water'))return false;
+    if(corners.some(([dx,dz])=>cover(x+dx*radius,z+dz*radius)==='water'))return false;
     return !(buildingCells.get(bin(x,z))||[]).some(b=>(x-b.x)**2+(z-b.z)**2<(b.r+radius+3)**2);
   }
   function markSite(x,z,r){
@@ -575,8 +584,8 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   const railTracks=reserveTransit(markSite);
   // The key has a surveyed grove. Keep generic trees out of the
   // switchback, the gallery stairs and the cottage veranda.
-  const scenery=createStateScenery({terrain:(x,z)=>lantern?.near(x,z)?'water':terrain(x,z),
-    landHeightAt,clearSite,scaleX,scaleZ,mapCoverAt});
+  const scenery=createStateScenery({terrain:(x,z)=>lantern?.near(x,z)?'water':shoreline(x,z),
+    landHeightAt,clearSite:(x,z,r)=>clearSite(x,z,r,shoreline),scaleX,scaleZ,mapCoverAt});
   const drawSceneryTile=(mesh,i,j,lod)=>{
     scenery.drawSceneryTile(mesh,i,j,lod);
     wilderness.draw(mesh,i,j,lod);
@@ -595,7 +604,7 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     }
   };
   function coverAt(x,z){
-    const base=terrain(x,z);if(base!=='grass'||lantern?.near(x,z))return base;
+    const base=shoreline(x,z);if(base!=='grass'||lantern?.near(x,z))return base;
     const mapped=mapCoverAt(x/scaleX+310,z/scaleZ+425);if(mapped)return mapped;
     const habitat=scenery.habitat(x,z);
     return habitat==='pine'?'forest':habitat==='cypress'||habitat==='mangrove'?'marsh':base;

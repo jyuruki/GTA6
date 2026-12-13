@@ -935,3 +935,15 @@ The chart offset is 5,600 m east. There are 228 sections at 4 m intervals. Edit 
 The image channels carry grain, two slopes and the bubble pattern. The filename uses a hash of the uncompressed channels. WebGL reads this texture in one separate sand pass. Canvas shades the original world triangle after projection. The sea is drawn first, so the last few centimetres of swash can blend to the water already there.
 
 The moving tests cross two areas of dry sand, the damp strandline and a breaking wave with the simulation clock held still. WebGL compares against the same material with motion filtering switched off. Canvas compares against point sampling. The counts measure single-frame brightness reversals during camera movement. They can vary with the graphics driver.
+
+### Shoreline joins
+
+The chart and the Blender beach meet at two exact coordinates, stored separately from the millimetre survey. `coastline.js` joins the exposed edges from the chart sweep, cancels internal borders and indexes only cells that a bank crosses. The Island Line piers still support walkers over water. When changing the chart near a beach endpoint, update the matching contour coordinate in `strand.py` and the three material boundaries in `render.js`.
+
+```sh
+node --test tests/coastline.mjs tests/strand.mjs tests/coastal-terrain.mjs
+python scripts/terrain-stability.py --bank
+python scripts/terrain-stability.py --bank --webgl --desktop
+```
+
+These cameras move sideways at water level. The test counts the entire image, including the trees and buildings above the bank. Both paths compare the same shader with the camera displacement enabled and disabled.

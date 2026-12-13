@@ -176,7 +176,9 @@ export const waterShader=`
    }
    vec3 refl=reflect(ray,wn);
    vec3 sky=mix(horizon(),zenith(),sqrt(clamp(refl.y,0.,1.)));
-   float vis=dist<83.?mix(shadow(vec3(0.,1.,0.)),1.,.84*uWeather.x):1.;
+   // The wash turns up against a steep bank. A horizontal receiver
+   // would compare those fragments with the bank's own shadow.
+   float vis=dist<83.?mix(bank?shadow(n,true):shadow(vec3(0.,1.,0.)),1.,.84*uWeather.x):1.;
    float gloss=.177+fres*.665;
    base*=.65+vis*.35;
    float air=1.;

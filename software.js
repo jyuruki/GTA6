@@ -1,4 +1,5 @@
 import {cedarSampler,timberAxes,timberFrame} from './canvas-cedar.js';
+import {bankBrush} from './bank-light.js';
 import {sandFace,sandSampler,beachBrush} from './canvas-strand.js';
 import {canvasStrata,reliefAxes} from './canvas-strata.js';
 import {reliefBatches,visibleRelief} from './canvas-terrain.js';
@@ -160,6 +161,10 @@ function makeBuilder(){
    if(Math.max(a[1],b[1],c[1])<=-.62)return;
    const points=[a,b,c];
    add(points,col,mat,false,true,n,sandFace(points,field,tones,colorIndex));
+  }else if(mat===203){
+   // A canal wall can span several street cells. Frustum-test the
+   // whole face like the hills, never just the cell at its centroid.
+   add([a,b,c],col,mat,true,true);
   }else add([a,b,c],col,mat,false,false,null,false,mat===199?tones:null);
  }
  return {roadInk,ground,tiles,relief,shadows,architecture,box,cyl,quad,
@@ -347,7 +352,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const cloudLayer=docCanvas(768,144),cloudCtx=cloudLayer.getContext('2d');
  const cloudImage=cloudCtx.createImageData(cloudLayer.width,cloudLayer.height);
  const texture=materialTile.data;
- const {sampleTile,reliefTone}=terrainSampler(materialTile);
+ const {sampleTile,reliefTone,filtered}=terrainSampler(materialTile);
  for(let y=0;y<144;y++)for(let x=0;x<768;x++){
   const u=x/768,alt=y/144;
   const fetch=(dx,dy,channel)=>texture[(((Math.floor(dy)&127)*128+(Math.floor(dx)&127))*4)+channel]/255;
@@ -626,7 +631,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const facing=solid?incidence:rock?Math.max(0,incidence):Math.abs(incidence);
    const nd=.83*facing+.17*Math.max(0,coach===cabinOrigin?dot(n,planeUp):n[1]);
    if(panel){id=colorIndex('#ffffff');cz=cameraPoint([panel.cx,panel.cy,panel.cz])[2]}
-   const fog=clamp(Math.floor(Math.max(0,cz-30)/(cam.spyglass?86-rain*29:17-rain*7)),0,12);
+   const fog=mat===203?0:clamp(Math.floor(Math.max(0,cz-30)/(cam.spyglass?86-rain*29:17-rain*7)),0,12);
    let color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat),middle=points[0];
    // An illuminated cabin strip has its own output. Sun direction must
    // never modulate it through a bank or a refresh of the depth layer.
@@ -667,7 +672,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    // at depth d the projected cosine is plane distance / d. Check the
    // closest vertex so a large triangle never swaps detail at its centre.
    let earth=0;
-   if((mat===36||mat===37||mat===202||planks&&cedar.sample)&&points3.some(p=>p[2]<140)){
+   if(mat===203||(mat===36||mat===37||mat===202||planks&&cedar.sample)&&points3.some(p=>p[2]<140)){
      const a=points[0];
      const plane=Math.abs((a[0]-cam.x)*n[0]+(a[1]-cam.y)*n[1]+(a[2]-cam.z)*n[2]);
      const axis=planks?timberAxes(roadCamera,planks,cedar.sample):rock&&mat===36&&materialAxes.shelf?
@@ -676,6 +681,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
      earth={axis,scale:1/(lens*Math.max(.01,plane))};
    }
    let polish=mat>=192&&mat<196?brush:null;
+   if(earth&&mat===203)polish=bankBrush(roadCamera,earth,filtered,n,light,waterTime/128,id===colorIndex('#968e82'),horizon,cam.spyglass?86-rain*29:17-rain*7);
    if(earth&&rock?.sand)polish=beachBrush(roadCamera,rock,earth,drift.sample,c=>{
      const light=.83*Math.max(0,dot(c.n,sun))+.17*Math.max(0,c.n[1]);
      return shade(c.id,Math.round((.42+.55*light)*15),fog,202);
@@ -735,7 +741,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   });
   if(!enclosed&&hills.length){
    visibleRelief(hills,cam,forward,right,up,xlim,ylim,near,performanceScale<.79?2800:4000,
-    world.hiddenFrom?.(cam),(p,d)=>emit(p.points,p.id,p.n,p.mat,d,p.area,false,0,1,null,null,p.ink,p.rock));
+    world.hiddenFrom?.(cam),(p,d)=>emit(p.points,p.id,p.n,p.mat,d,p.area,p.solid,0,1,null,null,p.ink,p.rock));
   }
   foliage?.update(cam.x,cam.z);
   const breeze=frame.reducedMotion?0:1+rain;

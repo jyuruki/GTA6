@@ -1,5 +1,6 @@
 import {cedarShader,cedarVertex} from './cedar-light.js';
 import {districtBuffers} from './district-buffer.js';
+import {bankLight} from './bank-light.js';
 import {strandLight} from './strand-light.js';
 import {stoneAtlas,stoneLight,stoneShader} from './strata-light.js';
 import {roadInk,inkVertex,inkFragment} from './road-ink.js';
@@ -496,14 +497,18 @@ void main(){
  if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,vMat-192.);
  bool water=vMat>2.5&&vMat<3.5;
  bool onBeach=abs(vMat-202.)<.1;
- bool swimmingEdge=onBeach&&vPos.y<-.197;
+ bool bank=abs(vMat-203.)<.1;
+ bool swimmingEdge=(onBeach&&vPos.y<-.197)||(bank&&vPos.y<-.456);
  vec3 wash=vec3(0.);
  if(water||swimmingEdge){
+   // The shore masks carry pigment channels. Use open water's actual
+   // base here as well so both surfaces meet at the same colour.
+   if(swimmingEdge)vColor=vec3(67.,157.,161.)/255.;
    ${waterShader}
    wash=c;
  }
  if(!water){
-   float vis=dist<95.?mix(shadow(geometric,vMat<-.5&&vMat> -31.5),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
+   float vis=dist<95.?mix(shadow(geometric,bank||(vMat<-.5&&vMat> -31.5)),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
    vec3 sunColor=mix(vec3(1.0,.976,.905),vec3(1.,.785,.63),uDusk);
    vec3 ambience=mix(vec3(.66,.765,.90),vec3(.77,.68,.81),uDusk);
    float hemi=.79+.21*n.y;
@@ -520,6 +525,7 @@ void main(){
    }
    c=vColor*(skyFill+sunColor*diff*vis*(.12+.66*uLight))+vec3(.014,.021,.033)*(1.-uLight);
    ${strandLight}
+   ${bankLight}
    ${portraitLightShader}
    if(vMat< -31.5){
      // Water-column illumination. Soft refracted bands live in tank space,
@@ -552,12 +558,28 @@ void main(){
     float strip=1.-smoothstep(.0,.16,abs(env.y-.18));
     c=mix(c,reflected,clearcoat)+(.12*band+.115*strip)*horizon();
    }
-   if((vMat>7.5&&vMat<9.5)||(vMat>15.5&&vMat<17.5)){
+   // Follow the exact city, lawn and shell-sand runs on the two
+   // end rows. Both sides of the join then use the same lighting.
+   float coverMat=vMat,blendLand=0.;
+   vec3 beach=c;
+   if(onBeach){
+     float toEnd=min(vPos.z+116.,792.-vPos.z);
+     blendLand=(1.-smoothstep(.32,17.,toEnd))*smoothstep(-.235,-.061,vPos.y);
+     if(blendLand>0.){
+       vec3 cuts=vPos.z<0.?vec3(119.952,202.349,275.812):vec3(86.768,111.566,212.348);
+       float coord=vPos.x-5600.;
+       bool shell=coord>=cuts.y&&coord<cuts.z;
+       coverMat=shell?16.:9.;
+       vColor=(shell?vec3(239.,205.,161.):coord<cuts.x?vec3(155.,167.,132.):vec3(113.,136.,101.))/255.;
+       c=vColor*(skyFill+sunColor*diff*vis*(.12+.66*uLight))+vec3(.014,.021,.033)*(1.-uLight);
+     }
+   }
+   if((coverMat>7.5&&coverMat<9.5)||(coverMat>15.5&&coverMat<17.5)){
     vec2 uv=vPos.xz*.0625;
     vec3 sampleA=texture2D(uSurface,uv,.45).rgb;
     float close=1.-smoothstep(45.,130.,dist);
     float textureVal=sampleA.r-.5;
-    if(uChart.x>0.&&vMat>8.5&&vMat<16.5){
+    if(uChart.x>0.&&coverMat>8.5&&coverMat<16.5){
       // Stable metre-scale patches, plus coastal scrub seen from aircraft.
       vec3 cover=texture2D(uSurface,vPos.xz*.00241,.7).rgb-.5;
       if(dist>215.){
@@ -569,7 +591,7 @@ void main(){
       }
       float shore=texture2D(uCoast,vPos.xz*uChart.xy+uChart.zw).r;
       float distanceFade=smoothstep(70.,290.,dist);
-      if(vMat<9.5){
+      if(coverMat<9.5){
         float edge=smoothstep(.425,.515,shore+cover.g*.03);
         float grove=smoothstep(-.085,.12,cover.r+.58*cover.g);
         vec3 vegetation=mix(vec3(.66,.83,.74),vec3(1.03,1.08,.91),grove);
@@ -590,22 +612,22 @@ void main(){
         c*=1.+.12*cover.r-.28*damp;
       }
     }
-    if(vMat>15.5&&vMat<16.5)textureVal=(sampleA.g-.5)*.82;
-    if(vMat>8.5&&vMat<9.5)textureVal=(sampleA.g-.5)*.50+(sampleA.r-.5)*.40;
-    if(vMat>16.5){
+    if(coverMat>15.5&&coverMat<16.5)textureVal=(sampleA.g-.5)*.82;
+    if(coverMat>8.5&&coverMat<9.5)textureVal=(sampleA.g-.5)*.50+(sampleA.r-.5)*.40;
+    if(coverMat>16.5){
       vec2 slab=abs(fract(vPos.xz/2.7+.5)-.5)*2.7;
       float seam=(1.-smoothstep(.012,.047,min(slab.x,slab.y)))*(1.-smoothstep(8.,34.,dist));
       textureVal=textureVal*.24-seam*.46;
     }
-    c*=1.+textureVal*(vMat<8.5?.40:.42)*close;
-    if(vMat<8.5){
+    c*=1.+textureVal*(coverMat<8.5?.40:.42)*close;
+    if(coverMat<8.5){
       // The atlas already contains tar seams. Sample at two mip-filtered
       // scales rather than evaluating high-frequency noise per road pixel.
       float grain=texture2D(uSurface,vPos.xz*.22,.85).r;
       float facing=smoothstep(.12,.58,abs(ray.y));
       c*=1.+(grain-.5)*.29*close*facing;
     }
-    if(vMat<8.5){
+    if(coverMat<8.5){
       float sheen=pow(1.-max(0.,dot(n,-ray)),5.)*.072;
       c=mix(c,horizon(),sheen*vis);
       if(uWeather.z>.01){
@@ -621,6 +643,7 @@ void main(){
       }
     }
    }
+   if(onBeach)c=mix(beach,c,blendLand);
    if(abs(vMat-5.)<.1){
      vec3 aggregate=texture2D(uSurface,vPos.xz*.141,.98).rgb-.5;
      float dust=texture2D(uSurface,vPos.xz*.019,.50).g-.5;

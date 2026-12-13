@@ -609,7 +609,7 @@ Run `node --test tests/avenue.mjs tests/scenery-buffer.mjs` for surface overlap,
 
 ![A gelato counter, a record shop, the SURF marquee and the promenade after dark](late-shop.webp)
 
-Across the state, 4,122 road lamps and 18 promenade lamps cast different pools of light. Each covered stop has two overhead strips. The 2,758 walk-in shops have illuminated signs and four pendants each. The lamps follow the same fitted width and depth as the Blender shade mounts. Each of the 20 beachfront hotel marquees casts a pair of mint reflections onto the pavement. Nearby display stands, tables, counters and shelving have contact shadows.
+Across the state, 4,121 road lamps and 18 promenade lamps cast different pools of light. Each covered stop has two overhead strips. The 2,759 walk-in shops have illuminated signs and four pendants each. The lamps follow the same fitted width and depth as the Blender shade mounts. Each of the 20 beachfront hotel marquees casts a pair of mint reflections onto the pavement. Nearby display stands, tables, counters and shelving have contact shadows.
 
 Previously, entering an 8 m block from opposite ends could select a different set of four lights for the entire view. With time and camera held fixed, this changed 242,368 WebGL pixels in 20 pairs of views and 279,671 in Canvas. The same views now match in both directions. This check concerns lamp selection. Moving clouds, passing cars, illuminated signals and other animated objects still change the image.
 
@@ -627,3 +627,9 @@ python scripts/lamp-stability.py --swiftshader
 ```
 
 The browser check holds all scene inputs fixed, then moves just the light query one centimetre to either side of a grid boundary. All 11 views must stay identical. The WebGL check repeats the comparison with floating point textures disabled. The Canvas check lets Chromium present frames before reading the pixels.
+
+## A view from the water
+
+![Three shoreline comparisons in Canvas 3D at Ocean Beach and in the pine woods](banks.webp)
+
+The earlier shoreline sampled the centre of each roughly 12.5 m map cell. A tree could grow over the water, or a small cove could be missing from the collision map. Along the new shore both walking and swimming use the visible boundary. The checks in [coastline.mjs](../tests/coastline.mjs) step along each exposed bank and compare ground cover 2 mm to either side. The long canal edges in Canvas now stay visible even when their midpoint is well behind the camera.

@@ -27,13 +27,13 @@ COUNT=228
 # Heights at the ends meet the chart. The road bends slightly near station 4.
 # Cross-shore coordinates are in metres from X=5600.
 COAST=[
-    (-116,330.326),(-92,329.8),(-75,325.46),(-31,301.06),
+    (-116,330.32573913043416),(-92,329.8),(-75,325.46),(-31,301.06),
     (8,294.78),(48,290.2),(89,292.05),(133,290.12),
     (199,293.88),(235,291.87),(261,293.12),(282,289.3),
     (319,272.04),(342,270.29),(371,277.84),(393,277.12),
     (437,268.02),(468,260.12),(488.495,257.8),
     (535,255.9),(599,255.46),(642,259.61),(672,257.61),
-    (716,262.52),(748,259.43),(788,261.657),
+    (716,262.52),(748,259.43),(792,261.741712869394),
 ]
 # Each gap runs from a promenade opening to the broad firm sand.
 PASSAGES=[(-61,.065),(42,-.087),(155,.125),(266,.175),(403,-.077),
@@ -109,7 +109,7 @@ def form(z,x,left,edge):
     lane=(1-gap)*(1-ease(81,114,u))*end
     colour=(.49+.224*debris+.076*dune)*(1-.15*lane)
     # Match the separate grass and shell-sand runs in the older chart.
-    l,r=(202.35,275.81) if z<0 else (115.57,208.34)
+    l,r=(202.35,275.81) if z<0 else (111.566,212.348)
     grass=(1-end)*(1-ease(l-2,l+2,x)*ease(r+2,r-2,x))
     return h,oats,colour,.502+.498*lane-.502*grass
 
@@ -166,7 +166,8 @@ def export(obj,file):
         packed.extend(round(1000*x).to_bytes(3,'little'))
         packed.extend(struct.pack('<hBBB',round(1000*h),*[round(255*p[i].value) for p in fields]))
     encoded=base64.b64encode(packed).decode('ascii')
-    survey=dict(x=ORIGIN,z=TOP,step=STEP,n=COUNT,width=width,walks=PASSAGES,texture=file)
+    survey=dict(x=ORIGIN,z=TOP,step=STEP,n=COUNT,width=width,walks=PASSAGES,texture=file,
+                caps=[COAST[0][1],COAST[-1][1]])
     js='// Exported by scripts/blender/strand.py\nexport const profile='+json.dumps(survey,separators=(',',':'))+';\n'
     js+='export const bed="'+encoded+'";\n'
     (ROOT/'studio-strand.js').write_text(js)
