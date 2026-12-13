@@ -6,9 +6,12 @@
 // keeps paint and asphalt parallel all the way through a sloping fork.
 export const shoulderGrade=.135;
 const epsilon=1e-7;
-const value=(f,p)=>f[0]*p[0]+f[1]*p[2]+f[2];
+// Optional fourth coordinates keep the ground elevation under a point.
+// Bridge lifts use relative metres. Mountain bevels can use either the
+// surveyed cross-section or a ramp relative to the underlying triangle.
+const value=(f,p)=>f[0]*p[0]+f[1]*p[2]+f[2]+(f[3]?p[3]*f[3]:0);
 function difference(a,b){
-  return [a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  return [a[0]-b[0],a[1]-b[1],a[2]-b[2],(a[3]||0)-(b[3]||0)];
 }
 
 function facets(r){
@@ -36,7 +39,7 @@ function facets(r){
 
 // Keep the positive half, optionally collecting the part that stayed on
 // the previous plane. Input and output polygons are convex.
-function cut(points,distance,outside){
+export function cut(points,distance,outside){
   const inside=[],other=[];
   let a=points.at(-1),da=distance(a);
   for(const b of points){
@@ -44,6 +47,7 @@ function cut(points,distance,outside){
     if(da>epsilon&&db< -epsilon||da< -epsilon&&db>epsilon){
       const t=da/(da-db);
       const v=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+      if(a.length===4)v.push(a[3]+(b[3]-a[3])*t);
       inside.push(v);if(outside)other.push(v);
     }
     if(db>=-epsilon)inside.push(b);
@@ -53,7 +57,7 @@ function cut(points,distance,outside){
   if(other.length>=3)outside.push(other);
   return inside;
 }
-function join(poly,faces,out){
+export function join(poly,faces,out){
   // If the whole polygon lies above one face it cannot be raised here.
   for(const f of faces)if(poly.every(p=>value(f,p)<=p[1]+epsilon)){
     out.push(poly);return;
@@ -73,11 +77,31 @@ function join(poly,faces,out){
       piece=cut(piece,p=>value(diff,p));
       if(piece.length<3)break;
     }
-    if(piece.length>=3)out.push(piece.map(p=>[p[0],value(f,p),p[2]]));
+    if(piece.length>=3)out.push(piece.map(p=>p.length===4?[p[0],value(f,p),p[2],p[3]]:[p[0],value(f,p),p[2]]));
   }
 }
 
-export function gradePainter(approaches,drape){
+// Snapping to an existing cut edge can leave two copies of an endpoint.
+// Keep one before eliminating straight-through vertices: removing both
+// copies drops a real corner, opening a triangular hole in the pavement.
+export function boundary(poly){
+  const unique=[];
+  for(const p of poly){
+    const q=unique.at(-1);
+    if(!q||Math.abs(q[0]-p[0])+Math.abs(q[2]-p[2])>1e-8)unique.push(p);
+  }
+  if(unique.length>1){
+    const a=unique[0],b=unique.at(-1);
+    if(Math.abs(a[0]-b[0])+Math.abs(a[2]-b[2])<=1e-8)unique.pop();
+  }
+  if(unique.length<=3)return unique;
+  return unique.filter((p,i)=>{
+    const a=unique.at(i-1),b=unique[(i+1)%unique.length];
+    return Math.abs((p[0]-a[0])*(b[2]-a[2])-(b[0]-a[0])*(p[2]-a[2]))>1e-10;
+  });
+}
+
+export function gradePainter(approaches,drape,hills){
   const cache=new Map();
   function forRoad(road){
     const sources=approaches.get(road);
@@ -98,11 +122,10 @@ export function gradePainter(approaches,drape){
       for(const polygon of result){
         // Do the final terrain cut after the grade cut. Each height is
         // linear within a piece, including at the foot of a hillside.
-        const row=polygon.filter((p,i)=>{
-          const a=polygon.at(i-1),b=polygon[(i+1)%polygon.length];
-          return Math.abs((p[0]-a[0])*(b[2]-a[2])-(b[0]-a[0])*(p[2]-a[2]))>1e-9;
-        });
-        if(row.length>=3)drape(row.map(([x,h,z])=>[x,h+y,z]),col);
+        const row=boundary(polygon);
+        if(row.length<3)continue;
+        if(hills?.has(road))hills.get(road).paint(row,col,y);
+        else drape(row.map(([x,h,z])=>[x,h+y,z]),col);
       }
     }
     const tri=(a,b,c,col)=>paint([a,b,c],col);

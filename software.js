@@ -1,3 +1,6 @@
+import {reliefBatches,visibleRelief} from './canvas-terrain.js';
+import {roadInk} from './road-ink.js';
+import {canvasRoad} from './canvas-road.js';
 import {terrainSampler} from './terrain-sampler.js';
 import {visitRamp,projectRamp} from './apron-models.js';
 import {assembleHarbor,visitInstruments} from './harbor-models.js';
@@ -80,15 +83,24 @@ const palette=new Map(),materials=[];
 function colorIndex(c){const key=c||'#999999';if(!palette.has(key)){palette.set(key,materials.length);materials.push(rgb(c));}return palette.get(key)}
 function makeBuilder(){
  const tiles=new Map(),relief=new Map(),ground=[],shadows=[];
- function add(points,col,mat=0,solid=false,landscape=false){
-  const n=unit(cross(minus(points[1],points[0]),minus(points[2],points[0]))),cx=points.reduce((v,p)=>v+p[0],0)/points.length,
+ function add(points,col,mat=0,solid=false,landscape=false,normal=null){
+  const ink=col?.encode?col:null;
+  if(ink||col==='#545767'||col==='#565967'){col='#4c4e54';mat=8}
+  if(col==='#a89e84')col='#887f6b';
+  const n=normal||unit(cross(minus(points[1],points[0]),minus(points[2],points[0]))),cx=points.reduce((v,p)=>v+p[0],0)/points.length,
    cy=points.reduce((v,p)=>v+p[1],0)/points.length,cz=points.reduce((v,p)=>v+p[2],0)/points.length;
   if(!landscape && Math.abs(n[1])>.999 && cy<.1){
-   if(mat!==3&&cy>=-.1)ground.push({points,col,cy});return;
+   if(mat!==3&&cy>=-.1)ground.push({points,col,cy});
+   if(!ink)return;
+   landscape=true;
   }
-  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),zs=points.map(p=>p[2]),sx=Math.max(...xs)-Math.min(...xs),sy=Math.max(...ys)-Math.min(...ys),sz=Math.max(...zs)-Math.min(...zs);
-  const rad=.5*Math.hypot(sx,sy,sz),area=Math.hypot(...cross(minus(points[1],points[0]),minus(points[2],points[0])))*(points.length===3?.5:1);
-  if(area<(mat===35?.00004:.005) || cy<-.3)return;
+  // Culling uses the centroid. Half the bounding-box diagonal only
+  // encloses a box about its midpoint, which can cut off the long end
+  // of a narrow triangle as it crosses the camera plane.
+  let r2=0;
+  for(const p of points)r2=Math.max(r2,(p[0]-cx)**2+(p[1]-cy)**2+(p[2]-cz)**2);
+  const rad=Math.sqrt(r2),area=Math.hypot(...cross(minus(points[1],points[0]),minus(points[2],points[0])))*(points.length===3?.5:1);
+  if(area<(mat===35||ink||mat===36||mat===8?1e-7:.005) || cy<-.3)return;
   const grid=landscape?relief:tiles,step=landscape?480:CELL;
   const id=Math.floor(cx/step)+","+Math.floor(cz/step);
   if(!grid.has(id))grid.set(id,{x:(Math.floor(cx/step)+.5)*step,z:(Math.floor(cz/step)+.5)*step,faces:[]});
@@ -97,7 +109,7 @@ function makeBuilder(){
    const seed=Math.sin(Math.floor(cx*.52)*13.19+Math.floor(cy*.82)*7.23+Math.floor(cz*.52)*31.71)*23457.32;
    if(seed-Math.floor(seed)>.70)material=18;
   }
-  const f={points,cx,cy,cz,n,id:colorIndex(col),mat:material,rad,area,solid};
+  const f={points,cx,cy,cz,n,id:colorIndex(col),mat:material,rad,area,solid,ink};
   grid.get(id).faces.push(f);
  }
  function quad(a,b,c,d,col,m=0){
@@ -138,7 +150,7 @@ function makeBuilder(){
   if(!site.open&&y<.12)shadows.push({x,z,w:14*sx*Math.abs(c)+12*sz*Math.abs(s),
    d:12*sz*Math.abs(c)+14*sx*Math.abs(s),h:site.top-y-3});
  }
- return {ground,tiles,relief,shadows,architecture,box,cyl,quad,terrainTri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat,false,true),tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
+ return {roadInk,ground,tiles,relief,shadows,architecture,box,cyl,quad,terrainTri:(a,b,c,col,mat=0,n)=>add([a,b,c],col,mat,false,true,n),tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
 }
 function groundTexture(builder,world,filterEdges=false){
  const b=world.bounds,spanX=b.maxX-b.minX,spanZ=b.maxZ-b.minZ;
@@ -207,6 +219,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const castDetail=createCastDetail(true),paintPanel=flatArtwork(finishes);
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
  const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
+ const hills=reliefBatches(stage.relief);
  const airport=world.venues?.find(v=>v.ramp);
  const grove=canvasGrove();
  // Only fit the Blender templates in sight. Keep recently used levels
@@ -575,7 +588,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
   };
   const door=cam.streetClip;
   const clip=door?{x:door.x-.09*Math.sin(door.a),z:door.z+.09*Math.cos(door.a),nx:Math.sin(door.a),nz:-Math.cos(door.a)}:null;
-  function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1,projected=null,panel=null){
+  const painted=[],land=[];
+  const roadCamera={cam,w,h,lens,right,up,forward};
+  const lines=[colorIndex('#e8e7d9'),colorIndex('#e4b65b'),colorIndex('#746f68'),colorIndex('#c5aa69')];
+  function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1,projected=null,panel=null,ink=null){
    if(clip){points=exteriorHalfSpace(points,clip);if(points.length<3)return}
    let points3=projected||points.map(cameraPoint);
    if(points3.every(p=>p[2]<near)||points3.every(p=>p[0]<-p[2]*xlim)||points3.every(p=>p[0]>p[2]*xlim)||points3.every(p=>p[1]<-p[2]*ylim)||points3.every(p=>p[1]>p[2]*ylim))return;
@@ -583,7 +599,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const xy=new Array(points3.length*2),iz=new Array(points3.length);let depth=0;
    for(let i=0;i<points3.length;i++){const v=points3[i],inv=lens/v[2];xy[i*2]=w*.5+v[0]*inv;xy[i*2+1]=h*.5-v[1]*inv;iz[i]=1/v[2];depth+=v[2]}
    let area2=0;for(let i=0,j=xy.length-2;i<xy.length;j=i,i+=2)area2+=xy[j]*xy[i+1]-xy[i]*xy[j+1];
-   if(Math.abs(area2)<(mat>=40||mat===35?.065:cut) || solid&&area2>0)return;
+   if(Math.abs(area2)<(ink||mat===8||mat===36?.001:mat>=40||mat===35?.065:cut) || solid&&area2>0)return;
    const incidence=dot(n,coach===cabinOrigin?planeSun:sun);
    const facing=solid?incidence:Math.abs(incidence);
    const nd=.83*facing+.17*Math.max(0,coach===cabinOrigin?dot(n,planeUp):n[1]);
@@ -634,7 +650,17 @@ export function createSoftwareRenderer(canvas,buildWorld){
      const plane=Math.abs((a[0]-cam.x)*n[0]+(a[1]-cam.y)*n[1]+(a[2]-cam.z)*n[2]);
      earth=1/(lens*Math.max(.01,plane));
    }
-   (alpha<1?glazing:queue).push({xy,iz,depth:depth/points3.length+depthBias,color,alpha,polish:mat>=192&&mat<196?brush:null,coverage:carCoverage,earth});
+   let polish=mat>=192&&mat<196?brush:null;
+   if(ink&&points3.some(p=>p[2]<240)){
+     const bin=clamp(Math.round((.42+.55*nd)*15),0,15);
+     const [white,yellow,fill,hatch]=lines.map(id=>shade(id,bin,fog,8));
+     polish=canvasRoad(ink,roadCamera,points[0],n,{white,yellow,fill,hatch});
+   }
+   // Roads and hills both sample their material per pixel. Opaque
+   // objects hide the road, and the road hides the ground beneath it.
+   // Let their depth reject those texture lookups before shading.
+   const layer=alpha<1?glazing:earth?land:ink?painted:queue;
+   layer.push({xy,iz,depth:depth/points3.length+depthBias,color,alpha,polish,coverage:carCoverage,earth});
   }
   // Project roads and their paint at screen resolution. Stripes are thinner than a texel.
   const cellX=Math.floor(cam.x/CELL),cellZ=Math.floor(cam.z/CELL),span=cam.spyglass?28:8,currentCell=cellX+','+cellZ+','+span;
@@ -654,12 +680,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   for(const mark of nearbyMarks){
    const dx=mark.x-cam.x,dz=mark.z-cam.z;
-   const reach=mark.cy>=.075?23:mark.cy>.048?135:52;
+   const reach=mark.col==='#eee9cf'?170:mark.cy>=.075?23:mark.cy>.048?135:52;
    if(Math.abs(dx)>reach+mark.radius||Math.abs(dz)>reach+mark.radius)continue;
    const d=dx*forward[0]+dz*forward[2];if(d+mark.radius<near||d-mark.radius>reach)continue;
    const count=queue.length;emit(mark.points,colorIndex(mark.col),[0,1,0],wet>.01?surfaceMaterial(mark.col):0,Math.max(near,d),1,false);
    if(queue.length===count)continue;
-   const poly=queue.pop(),xy=poly.xy;
+   // Arrows and crosswalks must also clear the elevated asphalt layer.
+   const poly=queue[count],xy=poly.xy;
    ctx.fillStyle=strokeCss(poly.color);ctx.beginPath();ctx.moveTo(xy[0],xy[1]);for(let j=2;j<xy.length;j+=2)ctx.lineTo(xy[j],xy[j+1]);ctx.closePath();ctx.fill();if(mark.cy<.049||mark.col==='#565967'){ctx.lineWidth=.60;ctx.strokeStyle=ctx.fillStyle;ctx.stroke()}
   }
   trails.update(frame);
@@ -673,19 +700,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
    ctx.closePath();ctx.fill();
   });
-  if(!enclosed&&stage.relief.size){
-   // Terrain uses coarse spatial bins so ridgelines survive past street-prop range.
-   const range=performanceScale<.79?2800:4000,ix=Math.floor(cam.x/480),iz=Math.floor(cam.z/480),n=Math.ceil(range/480);
-   for(let i=ix-n;i<=ix+n;i++)for(let j=iz-n;j<=iz+n;j++){
-    const tile=stage.relief.get(i+','+j);if(!tile)continue;
-    const dx=tile.x-cam.x,dz=tile.z-cam.z,horiz=dx*forward[0]+dz*forward[2];
-    if(horiz< -580||horiz>range+580||Math.abs(dx*right[0]+dz*right[2])>Math.max(0,horiz)*xlim+580*(1+xlim))continue;
-    for(const p of tile.faces){
-     const x=p.cx-cam.x,y=p.cy-cam.y,z=p.cz-cam.z,d=x*forward[0]+y*forward[1]+z*forward[2];
-     if(d+p.rad<near||d-p.rad>range||Math.abs(x*right[0]+y*right[1]+z*right[2])>Math.max(0,d)*xlim+p.rad*(1+xlim))continue;
-     emit(p.points,p.id,p.n,p.mat,d,p.area,false);
-    }
-   }
+  if(!enclosed&&hills.length){
+   visibleRelief(hills,cam,forward,right,up,xlim,ylim,near,performanceScale<.79?2800:4000,
+    world.hiddenFrom?.(cam),(p,d)=>emit(p.points,p.id,p.n,p.mat,d,p.area,false,0,1,null,null,p.ink));
   }
   foliage?.update(cam.x,cam.z);
   const breeze=frame.reducedMotion?0:1+rain;
@@ -1064,8 +1081,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
   glazing.sort((a,b)=>b.depth-a.depth);
   // Fill the depth buffer with opaque panels and people before filtering
   // the visible pixels of artwork. Glass still blends over both passes.
-  const artwork=[];
-  for(const layer of [queue,artwork,glazing]){
+  const artwork=[],canopy=[];
+  for(const layer of [queue,painted,land,artwork,canopy,glazing]){
+   if(layer===canopy)canopy.sort((a,b)=>b.depth-a.depth);
    if(roomLight&&layer===artwork){
      for(let j=0;j<colorBuffer.length;j++){
        const c=colorBuffer[j];
@@ -1074,7 +1092,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
    for(const poly of layer){
     const {xy,iz,color:colour}=poly;
-    if(poly.texture&&layer===queue){artwork.push(poly);continue}
+    if(poly.texture&&layer===queue){(poly.foliage?canopy:artwork).push(poly);continue}
     if(poly.texture){for(let i=1;i+1<iz.length;i++)textureTriangle(poly,i,w,h,zBuffer,colorBuffer);continue}
     for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour,poly.earth,poly.alpha,poly.coverage,poly.polish);
    }

@@ -144,6 +144,20 @@ export function textureTriangle(poly,i,w,h,zBuffer,colors){
           const b=linear(other,u,v);
           if(sample!==b)sample=mix(sample,b,ratio);
         }
+        if(poly.foliage&&(sample>>>24)<255){
+          // The cutout texels use transparent black, so the filtered leaf
+          // sample is already premultiplied. Composite it over the previous
+          // layer and keep the original coverage at the silhouette.
+          const a=sample>>>24;
+          if(!a)continue;
+          const dst=colors[k],f=(1-a/255)*(dst>>>24),out=a+f;
+          const r=((sample&255)*255+(dst&255)*f)/out;
+          const g=((sample>>8&255)*255+(dst>>8&255)*f)/out;
+          const b=((sample>>16&255)*255+(dst>>16&255)*f)/out;
+          colors[k]=Math.round(out)<<24|Math.min(255,b)<<16|Math.min(255,g)<<8|Math.min(255,r);
+          if(a>=128)zBuffer[k]=dep;
+          continue;
+        }
         if((sample>>>24)<128)continue;
         if(tint!=null)sample=0xff000000|((sample&255)*red)|(((sample>>>8)&255)*green<<8)|(((sample>>>16)&255)*blue<<16);
         zBuffer[k]=dep;colors[k]=sample;

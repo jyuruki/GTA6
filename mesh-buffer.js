@@ -85,3 +85,21 @@ export function indexMesh(packed){
   }
   return {vertices:new Uint8Array(packed,0,next*20),indices};
 }
+
+// Walk the street blocks along a Hilbert curve. A cone-shaped view then
+// covers a few long runs of neighbouring cells even on WebGL 1 drivers
+// without multi-draw. Only the order in the immutable buffer changes.
+export function streetOrder({min,max}){
+  let x=Math.floor((min[0]+max[0])/128)+512;
+  let z=Math.floor((min[2]+max[2])/128)+512;
+  let key=0;
+  for(let b=512;b;b>>=1){
+    const u=x&b?1:0,v=z&b?1:0;
+    key+=b*b*((3*u)^v);
+    if(!v){
+      if(u){x=b-1-x;z=b-1-z}
+      const t=x;x=z;z=t;
+    }
+  }
+  return key;
+}

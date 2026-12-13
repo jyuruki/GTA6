@@ -98,7 +98,8 @@ function shopApproach(b,ground,sloped){
   const rise=Math.max(...edge.map(p=>Math.abs(p[1]-b.baseY-.105)));
   // Keep a continuous ramp on ordinary sites. On the steep corners use
   // physical treads, each at least 24 cm deep, with equal riser heights.
-  const rows=rise>.355?Math.min(7,1+Math.ceil(rise/.16)):1;
+  const run=end-landing;
+  const rows=rise>run/12?Math.min(7,1+Math.ceil(rise/.16)):1;
   b.steps=rows;
   for(let j=0;j<rows;j++){
     const line=(v,f)=>edge.map((p,i)=>{

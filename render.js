@@ -1,3 +1,4 @@
+import {roadInk,inkVertex,inkFragment} from './road-ink.js';
 import {lampPower,lampGlows,streetLighting,lampShader,lampProgram} from './lamp-grid.js';
 import {visitRamp,rampKey,rampMesh} from './apron-models.js';
 import {assembleHarbor,visitInstruments,visitAirSupport} from './harbor-models.js';
@@ -25,7 +26,7 @@ import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
 import {assembleMotor,steeringColumn} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {sceneryBuffers} from './scenery-buffer.js';
-import {indexMesh,packMesh,stabilizeShadow,uploadBlocks} from './mesh-buffer.js';
+import {indexMesh,packMesh,stabilizeShadow,uploadBlocks,streetOrder} from './mesh-buffer.js';
 import {cornerMesh} from './corner-art.js';
 import {visitRecreationProp} from './recreation-art.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
@@ -101,7 +102,7 @@ function perspective(fov,aspect,near,far) {
 function ortho(r,depth) {return new Float32Array([1/r,0,0,0,0,1/r,0,0,0,0,-2/depth,0,0,0,-1,1]);}
 
 const glazing=new Set(['#507883','#4d7081','#416d81','#67678a','#487981','#537980','#687994','#517e89','#698394','#726e89','#557c91','#6a8585','#415872','#364b5d','#9dbabc','#69939c','#648496','#455666']);
-const asphalt=new Set(['#545767','#6a716b','#a58e74','#737985']);
+const asphalt=new Set(['#4c4e54','#545767','#6a716b','#a58e74','#737985']);
 const terrain=new Set(['#647d58','#7a9272','#bcad7d','#c6b782','#aab17a','#bab279','#aab582','#c3b786','#718865','#9ba784','#efcda1','#dac09b','#8ba480','#95a782','#b2aa9c','#9faaa0','#bba89b','#bcada5','#cfba9d']);
 const glow=new Set(['#ffe5be','#ffe5b4','#ffe1ad','#ffc3b8','#ffbbc6','#ef8ca3','#ffe0b1','#fed3c1','#8cb9a1','#fce0a8']);
 // One repeating, mipmapped material atlas supplies the same small-scale detail to both renderers.
@@ -248,20 +249,23 @@ function builder(tiled=false,scenery=false) {
     // Group fine street furniture separately from large terrain triangles.
     // A distant sign or drain should not pull an entire neighbourhood into
     // the shadow pass, nor should the map draw subpixel details for miles.
+    const striped=tiled&&!!col?.encode;
     const paint=tiled&&!tag&&(col==='#e8e7d9'||col==='#e4b65b'||col==='#c5aa69'||col==='#eee9cf');
-    const fine=paint||tiled&&tag!==36&&tag!==37&&span<3&&Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])<3&&tag<40;
-    const cell=paint?220:scenery?96:fine?80:span>1600?1600:span>180?480:nearTile;
+    const road=striped||col==='#545767'||col==='#565967'||col==='#a89e84';
+    const fine=paint||tiled&&!road&&tag!==36&&tag!==37&&span<3&&Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])<3&&tag<40;
+    const cell=paint?220:scenery?96:fine?80:span>1600?1600:span>180?480:road||tag===36?96:nearTile;
     const key=oceanBatch??(tiled||scenery?cell+':'+Math.floor((loX+hiX)/(2*cell))+','+Math.floor((loZ+hiZ)/(2*cell)):'model');
     let part=map.get(key);
     if(!part){part={v:[],fine,paint,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ocean:oceanBatch!==null};map.set(key,part);}
-    const n=normal||unit(cross(sub(b,a),sub(c,a))), co=rgb(col);
+    const n=normal||unit(cross(sub(b,a),sub(c,a))), co=striped?null:rgb(col);
     if(tiled||scenery){
       tag=paint?27:surfaceMaterial(col,tag);
     }
     let corner=0;
     for(const p of [a,b,c]){
       const lightNormal=cornerNormals?cornerNormals[corner]:n,k=contact?contact[corner]:1;
-      part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],co[0]*k,co[1]*k,co[2]*k,bones?bones[corner]:tag<0&&p[4]<-32?weightedTag(p[4],tag):tag);
+      const ink=striped?col.encode(p):co;
+      part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],ink[0]*k,ink[1]*k,ink[2]*k,striped?ink[3]:bones?bones[corner]:tag<0&&p[4]<-32?weightedTag(p[4],tag):tag);
       corner++;
       for(let i=0;i<3;i++){part.min[i]=Math.min(part.min[i],p[i]);part.max[i]=Math.max(part.max[i],p[i]);}
     }
@@ -279,7 +283,7 @@ function builder(tiled=false,scenery=false) {
       if(rt)triangle([x,y+h/2,z],s,r,col,tag);if(rb)triangle([x,y-h/2,z],q,p,col,tag);
     }
   }
-  return {map,buildings,architecture(s){buildings.push(s);},tri:triangle,terrainTri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
+  return {map,buildings,roadInk:tiled?roadInk:null,architecture(s){buildings.push(s);},tri:triangle,terrainTri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
     // A state-sized world benefits from larger street chunks to keep GPU calls bounded.
     if(tiled&&Math.max(w,d)>8000)nearTile=320;
     // A single map-sized triangle crosses the near plane at a shallow angle.
@@ -376,6 +380,7 @@ void main(){
  vBind=vec4(0.);
  if(aMat<-.5&&uDoor.x>0.)vBind=portraitUV(aPos,material,aMat,uDoor);
  vScene=p;vNorm=n;vCoat=aColor;vMat=uAnimal!=0.?uAnimal:material;
+ ${inkVertex}
  if(!uStatic&&aMat>191.5&&aMat<195.5)vCoat=aPos/.108+vec3(0.,0.,2.);
  if(!uStatic&&abs(aMat-197.)<.3){
    vCoat=vec3((aPos.xz+vec2(.5335,10.24))/vec2(1.067,24.18),-2.);
@@ -459,7 +464,7 @@ uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vCol
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
-`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+`
+`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+inkFragment+`
 void main(){
  vColor=vCoat;
  if(vCoat.b<-.5)vColor=texture2D(uArtwork,vCoat.xy).rgb;
@@ -469,6 +474,10 @@ void main(){
  #endif
  vec3 n=normalize(gl_FrontFacing?vNorm:-vNorm),deltaEye=uAnchor.w!=0.?vScene+uAnchor.xyz:vPos-uEye;
  float dist=length(deltaEye);vec3 ray=deltaEye/max(.001,dist),c;
+ if(abs(vMat-8.)<.1){
+   if(vCoat.z>1.5)vColor=pavement(vCoat,dist);
+   else if(vCoat.b>vCoat.r+.06)vColor=vec3(76.,78.,84.)/255.;
+ }
  if(vBind.z>0.&&dist<8.95)vColor=paintActor(vColor,vBind,dist);
  bool poured=vMat>191.5&&vMat<195.5;
  if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,vMat-192.);
@@ -585,19 +594,41 @@ void main(){
       }
     }
    }
+   if(abs(vMat-5.)<.1){
+     vec3 aggregate=texture2D(uSurface,vPos.xz*.141,.98).rgb-.5;
+     float dust=texture2D(uSurface,vPos.xz*.019,.50).g-.5;
+     float close=1.-smoothstep(16.,65.,dist);
+     c*=vec3(.736,.743,.752)*(1.+dust*.42+close*(aggregate.r*.44+aggregate.g*.31));
+     c*=1.-.25*uWeather.z;
+   }
    if(vMat>35.5&&vMat<37.5){
     // The same world-space grain runs across triangle and scenery tile edges.
     vec2 ground=vPos.xz+vPos.y*vec2(.31,-.16);
-    vec3 fine=texture2D(uSurface,ground*.39).rgb;
+    // Keep fast lateral motion from stepping a full noise texel
+    // between frames in a car. Footpaths retain their closer detail.
+    vec3 fine=texture2D(uSurface,ground*(vMat<36.5?.153:.302),.79).rgb;
     vec3 patch=texture2D(uSurface,ground*.012).rgb;
     float nearGround=1.-smoothstep(24.,115.,dist);
-    float grit=(fine.r-.5)*.56+(fine.g-.5)*.23;
+    float grit=(fine.r-.5)*.395+(fine.g-.5)*.203;
     if(vMat<36.5){
-      float rock=max(smoothstep(.35,.70,1.-abs(n.y)),smoothstep(400.,680.,vPos.y));
-      float bedding=sin(vPos.y*.81+patch.g*5.+dot(vPos.xz,vec2(.13,-.08)));
-      float mineral=rock*smoothstep(.62,.95,bedding)*(.10+.16*fine.r);
-      float turf=(1.-rock)*(patch.g-.5);
-      c=c*(1.+(patch.r-.5)*.29+nearGround*(grit+mineral))+turf*vec3(.050,.092,.024)*uLight;
+      // Use elevation and slope at the fragment rather than colouring a
+      // whole survey cell. Both texture scales share world coordinates
+      // across a road bank, mountain patch and the coarse foothill mesh.
+      vec3 wide=texture2D(uSurface,vPos.xz*.00238,.6).rgb;
+      float slope=1.-clamp(n.y,0.,1.);
+      float wind=dot(n.xz,vec2(.47,-.69));
+      float zone=vPos.y+37.*(wide.g-.5)+12.*(patch.r-.5);
+      float grass=smoothstep(.32,.74,.53*wide.g+.47*patch.g+.29*wind);
+      vec3 meadow=mix(vec3(.280,.401,.237),vec3(.505,.499,.296),grass);
+      meadow*=1.-.13*smoothstep(65.,270.,zone);
+      float rock=max(smoothstep(.06,.32,slope+.11*(patch.g-.5)),smoothstep(316.,540.,zone));
+      float bedding=sin(vPos.y*.67+patch.g*5.+dot(vPos.xz,vec2(.102,-.058)));
+      float mineral=smoothstep(.58,.94,bedding)*(.106+.18*fine.r);
+      float seam=nearGround*(mineral-.06);
+      vec3 stone=mix(vec3(.404,.397,.365),vec3(.696,.644,.518),clamp(wide.r+.34*wind+seam,0.,1.));
+      vec3 pigment=mix(meadow,stone,rock);
+      pigment*=1.+(patch.r-.5)*.315+(wide.b-.5)*.22+nearGround*(grit+seam*rock);
+      c=pigment*(skyFill+sunColor*diff*vis*(.12+.66*uLight))+vec3(.014,.021,.033)*(1.-uLight);
     }else{
       c*=1.+(patch.r-.5)*.28+grit*nearGround;
     }
@@ -1157,7 +1188,8 @@ export function createRenderer(canvas,buildWorld){
   const stage=builder(true),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
   const airport=world.venues?.find(v=>v.ramp);
   const allBuffers=[],programs=[],modelCache=new Map();
-  const streetFrag=lampProgram(gl,mainFrag);
+  const derivatives=gl.getExtension('OES_standard_derivatives');
+  const streetFrag=(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define INK_DERIVATIVES\n':'')+lampProgram(gl,mainFrag);
   const solid=createProgram(gl,vert,streetFrag),depth=createProgram(gl,vert,depthFrag),sky=createProgram(gl,skyVert,skyFrag);
   const rainfall=createProgram(gl,weatherVert,weatherFrag);
   programs.push(solid,depth,sky,rainfall);
@@ -1233,10 +1265,11 @@ export function createRenderer(canvas,buildWorld){
   gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.STATIC_DRAW);
   // Store adjacent blocks together, with the occluding foreground first.
   // This also lets WebGL 1 merge consecutive visible ranges without extensions.
-  const city=[...stage.map.values()].sort((a,b)=>
+  const city=[...stage.map.values()];
+  for(const part of city)part.order=streetOrder(part);
+  city.sort((a,b)=>
     Number(a.ocean)-Number(b.ocean)||Number(b.paint)-Number(a.paint)||Number(b.fine)-Number(a.fine)||
-    Math.floor((a.min[2]+a.max[2])/440)-Math.floor((b.min[2]+b.max[2])/440)||
-    a.min[0]+a.max[0]-b.min[0]-b.max[0]);
+    a.order-b.order);
   uploadBlocks(city,(offset,bytes)=>gl.bufferSubData(gl.ARRAY_BUFFER,offset,bytes));
   stage.map.clear();
   const multi=gl.getExtension('WEBGL_multi_draw');
@@ -1531,18 +1564,24 @@ export function createRenderer(canvas,buildWorld){
     const hidden=!ridge?wall:!wall?ridge:
       (x,z,r,t,h,b)=>wall(x,z,r,t,h,b)||ridge(x,z,r,t,h);
     const obscured=chunk=>hidden&&hidden(chunk.min[0],chunk.min[2],chunk.max[0],chunk.max[2],chunk.max[1],chunk.min[1]);
-    let visible=0;
+    let visible=0,contiguous=false;
     if(cityView)for(const chunk of city){
-      if(!markers&&(chunk.ocean||chunk.paint))continue;
+      if(!markers&&(chunk.ocean||chunk.paint)){contiguous=false;continue}
       if(chunk.fine&&!f.cam.spyglass&&(eye[0]<chunk.min[0]-425||eye[0]>chunk.max[0]+425||
-        eye[2]<chunk.min[2]-425||eye[2]>chunk.max[2]+425))continue;
-      if(!boxVisible(planes,chunk)||obscured(chunk))continue;
+        eye[2]<chunk.min[2]-425||eye[2]>chunk.max[2]+425)){contiguous=false;continue}
+      if(!boxVisible(planes,chunk))continue;
+      if(obscured(chunk))continue;
       const last=visible-1;
-      if(last>=0&&starts[last]+counts[last]===chunk.first)counts[last]+=chunk.count;
+      // On basic WebGL, letting the depth and clip tests reject a short
+      // run of hidden triangles costs less than another draw. Preserve
+      // explicit detail and sun-pass exclusions. Multi-draw is exact.
+      const gap=contiguous?chunk.first-starts[last]-counts[last]:Infinity;
+      if(gap<=(multi?0:216))counts[last]+=chunk.count+gap;
       else{
         starts[visible]=chunk.first;
         counts[visible++]=chunk.count;
       }
+      contiguous=true;
     }
     if(visible){
       bindMesh(shader,{buffer:cityBuffer,packed:true});

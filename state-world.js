@@ -1,3 +1,4 @@
+import {pavementPoint,joinPavement} from './road-joints.js';
 import {installTownLots} from './town-lots.js';
 import {walkwayIndex} from './walk-surfaces.js';
 import {visibleSurfaces} from './terrain-surfaces.js';
@@ -22,8 +23,8 @@ import {installRoadside} from './roadside.js';
 import {addRegionalRoads,regionalPlaces} from './regional-highways.js';
 import {addTownStreets,townStops} from './state-town-streets.js';
 import {prepareStateRoads} from './road-network.js';
-import {paintRoadMarkings,paintExitApproach} from './road-markings.js';
-import {buildRoadbeds,roadbedHeight,paintRoadShoulders} from './state-roadbed.js';
+import {paintRoadMarkings,paintExitApproach,paintLimits} from './road-markings.js';
+import {buildRoadbeds,roadbedHeight,hillsidePainter,paintRoadShoulders} from './state-roadbed.js';
 // The chart’s scale bar is 2 inches per mile at 300 dpi. Geometry is measured in metres.
 import {createStateRelief} from './state-relief.js';
 import {createStateScenery} from './state-scenery.js';
@@ -159,7 +160,10 @@ export function buildStateWorld(geometry) {
       if(cover!==previous||u>=474){
         if(first!==null){
           const color=previous==='forest'?'#647d58':previous==='marsh'?'#7a9272':v%12===1?'#c6b782':'#bcad7d';
-          relief.drape([[wx(first),-.014,wz(v)],[wx(first),-.014,wz(v+4)],[wx(u),-.014,wz(v+4)],[wx(u),-.014,wz(v)]],color,landHeightAt,()=>plot(color,first,v,u,v+4));
+          // Keep the mapped forest on the flat chart. The continuous
+          // hillside mesh already carries woodland pigment above it.
+          if(previous==='forest')plot(color,first,v,u,v+4);
+          else relief.drape([[wx(first),-.014,wz(v)],[wx(first),-.014,wz(v+4)],[wx(u),-.014,wz(v+4)],[wx(u),-.014,wz(v)]],color,landHeightAt,()=>plot(color,first,v,u,v+4));
         }
         first=cover?u:null;previous=cover;
       }
@@ -191,7 +195,7 @@ export function buildStateWorld(geometry) {
       if(grades&&dist<=(r.w/2+1.2)**2){
         for(const other of grades)top=Math.max(top,base+shoulderLift(other,x,z));
       }
-      if(r.bed&&dist<=(r.bed.radius+4.8)**2)top=Math.max(top,roadbedHeight(r,x,z,base));
+      if(r.bed&&dist<=r.bed.reach**2)top=Math.max(top,roadbedHeight(r,x,z,base));
     }
     return top;
   }
@@ -210,19 +214,28 @@ export function buildStateWorld(geometry) {
     }
     return cover==='city'?'grass':cover;
   }
-  function paintRoad(r,offset,width,y,color,extension=0){
-    const length=r.lengthMetres,dx=(r.x2-r.x1)/length,dz=(r.z2-r.z1)/length;
-    const point=(x,z,side,end)=>[x-dz*(offset+side*width/2)+end*dx*extension,y,z+dx*(offset+side*width/2)+end*dz*extension];
-    const sample=r.bed?.points||r.deck||[{x:r.x1,z:r.z1},{x:r.x2,z:r.z2}];
-    for(let i=1;i<sample.length;i++){
-      const a=sample[i-1],b=sample[i];
-      const corners=[point(a.x,a.z,1,-1),point(b.x,b.z,1,1),point(b.x,b.z,-1,1),point(a.x,a.z,-1,-1)];
-      if(grade.has(r))grade.get(r).paint(corners,color);
-      else if(r.bed){
-        for(const v of corners)v[1]+=heightAt(v[0],v[2]);
-        const tri=g.terrainTri||g.tri;
-        tri(corners[0],corners[1],corners[2],color);tri(corners[0],corners[2],corners[3],color);
-      }else relief.drape(corners,color,landHeightAt);
+  function paintRoad(r,offset,width,y,color){
+    const length=r.lengthMetres;
+    const painter=grade.get(r)||hills.get(r);
+    const striped=g.roadInk&&color==='#545767'&&r.roadClass!=='local';
+    const [start,end]=striped?paintLimits(r):[0,length];
+    const ink=striped?g.roadInk(r,start):color;
+    const point=(s,o)=>pavementPoint(r,s,o,y);
+    function band(a,b,col){
+      if(b-a<1e-8)return;
+      const l=offset+width/2,h=offset-width/2;
+      const corners=[point(a,l),point(b,l),point(b,h),point(a,h)];
+      for(const poly of exposed&&color==='#545767'?exposed(r,corners):[corners]){
+        if(painter)painter.paint(poly,col);
+        else relief.drape(poly,col,landHeightAt);
+      }
+    }
+    const n=r.deck?r.deck.length-1:1;
+    for(let i=0;i<n;i++){
+      const a=i*length/n,b=i+1===n?length:(i+1)*length/n;
+      if(a<start)band(a,Math.min(start,b),color);
+      band(Math.max(start,a),Math.min(end,b),ink);
+      if(b>end)band(Math.max(end,a),b,color);
     }
   }
   for(const [rank,...coords] of roadChains){
@@ -242,27 +255,40 @@ export function buildStateWorld(geometry) {
   const bridgeSections=buildBridgeProfiles(roads,terrain),piers=new Set();
   buildRoadbeds(roads,landHeightAt);
   const approaches=bridgeApproaches(roads);
-  const grade=gradePainter(approaches,relief.drape);
+  const exposed=g.roadInk?joinPavement(roads,joints):null;
+  const patches=[...joints.values()].filter(j=>j.count>=2&&!j.miter);
+  const hills=hillsidePainter(g,roads,relief,patches);
+  const painted=new Map(approaches);
+  for(const j of patches){
+    const sources=new Set(j.arms.flatMap(({r})=>approaches.get(r)||[]));
+    if(sources.size)painted.set(j,[...sources]);
+  }
+  const grade=gradePainter(painted,relief.drape,hills);
   for(const road of roads){
-    if(road.bed)paintRoadShoulders(g,road,landHeightAt);
+    if(road.bed)paintRoadShoulders(hills.get(road),road);
     const {w}=road;
     paintRoad(road,0,w+1.8,.005,'#a89e84');paintRoad(road,0,w,.035,'#545767');
     paintBridge(g,road,solids,landHeightAt,piers,heightAt);
   }
   // A short evenly sided junction patch connects lane surfaces at road bends.
-  for(const j of joints.values()){
-    if(j.count<2)continue;
-    const rad=j.w/2+.05;
-    for(let k=0;k<8;k++){
-      const a=k*Math.PI/4,b=(k+1)*Math.PI/4;
-      relief.drape([[j.x,.056,j.z],[j.x+Math.cos(b)*rad,.056,j.z+Math.sin(b)*rad],[j.x+Math.cos(a)*rad,.056,j.z+Math.sin(a)*rad]],'#565967',heightAt);
-    }
+  for(const j of patches){
+    const rad=j.w/2+.05,patch=grade.get(j)||hills.get(j);
+    const corners=Array.from({length:8},(_,k)=>{
+      const a=-k*Math.PI/4;
+      return [j.x+Math.cos(a)*rad,.018,j.z+Math.sin(a)*rad];
+    });
+    if(patch)patch.paint(corners,'#565967');
+    else relief.drape(corners,'#565967',landHeightAt);
   }
-  for(const r of roads){
-    if(grade.has(r))paintRoadMarkings(grade.get(r),r,()=>0);
-    else paintRoadMarkings(g,r,heightAt);
-  }
-  for(const j of interchanges)paintExitApproach(g,j,heightAt);
+  const plain={
+    graded:true,
+    tri:(a,b,c,col)=>relief.drape([a,b,c],col),
+    quad:(a,b,c,d,col)=>relief.drape([a,b,c,d],col)
+  };
+  const pavement=r=>grade.get(r)||hills.get(r)||plain;
+  const baseline=()=>0;
+  for(const r of roads)paintRoadMarkings(pavement(r),r,baseline,!!g.roadInk);
+  for(const j of interchanges)paintExitApproach(pavement(j.guide.edge),j,baseline);
   // Established destinations retain their surveyed approaches on the original network.
   const chartRoads=roads.filter(r=>!r.streetDistrict&&!r.regionalId);
   const places=[...towns,...regionalPlaces,...townStops].map(([id,name,u,v],i)=>{

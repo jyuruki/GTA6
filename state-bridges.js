@@ -130,7 +130,16 @@ export function bridgeApproaches(roads){
       groups.get(other).push(source);
     }
   }
-  return groups;
+  // A short joining span can carry another deck through the edge of a
+  // crossing even when their centrelines do not meet. Include one hop
+  // through the common span so the paint and road probes see that lift.
+  const joined=new Map();
+  for(const [r,sources] of groups){
+    const shared=new Set(sources);
+    for(const side of sources)for(const other of groups.get(side)||[])shared.add(other);
+    joined.set(r,[...shared]);
+  }
+  return joined;
 }
 // Let one arm of a merge support the other across the overlap. The
 // longitudinal and transverse ramps join continuously at the road edge.

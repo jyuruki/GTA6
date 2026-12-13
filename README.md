@@ -115,7 +115,7 @@ Look for a mint ring during free exploration. Walk up and press **E**, tap the n
 
 ![Mara kneels to meet Pebble on Ocean Beach Boulevard](docs/three-whistles.webp)
 
-The game chooses from 83 surveyed locations, checks for new obstacles, favors unfinished stories and avoids repeating recent hosts or blocks. Rain, wind, nighttime and proximity to the airport change the odds. A tracked lead stays available on the way there. Once you accept, stay within 112 meters of the host’s starting spot. Saving and reloading keeps your progress.
+The game chooses from 85 surveyed locations, checks for new obstacles, favors unfinished stories and avoids repeating recent hosts or blocks. Rain, wind, nighttime and proximity to the airport change the odds. A tracked lead stays available on the way there. Once you accept, stay within 112 meters of the host’s starting spot. Saving and reloading keeps your progress.
 
 ### Street fights
 
@@ -385,6 +385,10 @@ Cars now follow queues on distant roads, check for space beyond an intersection 
 
 ## Driving and rendering
 
+As you climb toward Mount Kalaga, the paved road follows the same grade as the tires. At forks the through lane keeps its painted lines where the ramps merge. Both WebGL and Canvas draw the double yellow, lane dividers and median hatching on the asphalt. The lines soften as their width falls below a pixel.
+
+![Two aerial views and a driver’s view of the same stretches of highway before and after grading](docs/ridge-roads.webp)
+
 Traffic collisions can knock down either a pedestrian or your on-foot character. Vehicle speed and impact direction drive an articulated fall. Arms, legs and torso move against the ground, then a conscious character gets up and regains control. [Watch a traffic collision and recovery](docs/vehicle-impact.mp4)
 
 After dark, moonlight reveals curbs, people and parked vehicles between streetlights. Streetlamps light a wider patch of pavement, and working headlights reach farther down the road in both renderers. [Compare Ocean Beach at midnight](docs/night-driving.webp). Visit the shops and the beachfront after sunset to see the [new lighting around signs, shelters and hotel entrances](docs/visual-overhaul.md#lighting-a-block-at-night).
@@ -420,6 +424,8 @@ npm test
 ```
 
 ### Visual regression checks
+
+Use `python3 scripts/road-stability.py` for six road scenes in both renderers. The test needs Playwright and Chromium. It checks repeated frames at rest, then counts brief brightness reversals in the lower part of the view as the camera moves. Add `--reference 98324e5` in a checkout with that commit to compare against the earlier roads. Use `--desktop` to run in a desktop Chromium window.
 
 Run `node --test tests/visual-quality.mjs` for the shared rig, packed meshes, shadow grid, scenery streaming, room lighting, seated poses, wildlife and palm geometry. After editing client modules, run `npm run release:assets` to refresh the import map in `index.html`.
 

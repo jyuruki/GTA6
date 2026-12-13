@@ -57,7 +57,7 @@ function cards(){
   };
 }
 
-function project(points,face,{cameraPoint,w,h,lens,near,light,cloud,queue},texture){
+function project(points,face,{cameraPoint,w,h,lens,near,light,cloud,queue},texture,bed){
   let vs=points.map((q,i)=>[...cameraPoint(q),...uv[i]]);
   if(vs.every(p=>p[2]<near))return;
   if(vs.some(p=>p[2]<near)){
@@ -79,7 +79,7 @@ function project(points,face,{cameraPoint,w,h,lens,near,light,cloud,queue},textu
     xy.push(sx,sy);iz.push(1/z);tex.push(u/z,v/z);depth+=z;
   }
   if(l>=w||r<=0||top>=h||bot<=0||Math.min(r-l,bot-top)<.35)return;
-  queue.push({xy,iz,uv:tex,texture:texture(face,light,cloud,Math.max(r-l,bot-top)),depth:depth/vs.length});
+  queue.push({xy,iz,uv:tex,foliage:bed,texture:texture(face,light,cloud,Math.max(r-l,bot-top)),depth:depth/vs.length});
 }
 
 export function canvasGrove(){
@@ -101,7 +101,7 @@ export function canvasGrove(){
       for(const face of mesh.faces){
         const p=face.ids.map(i=>vertices[i]);
         if(face.tile===undefined)opaque(p,face.color,d);
-        else project(p,face,view,texture);
+        else project(p,face,view,texture,bed);
       }
     }
   }};

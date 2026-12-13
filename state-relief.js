@@ -73,7 +73,38 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
     return mountains.refined(i,j)?base+mountains.height(x,z):base;
   }
   const tri=(a,b,c,color,mat=36)=>g.terrainTri?g.terrainTri(a,b,c,color,mat):g.tri(a,b,c,color,mat);
-  const colors=['#6f885f','#68835b','#627e55','#58764f','#536f4d','#66805a','#74805b'];
+
+  // Light the continuous survey, not the diagonal chosen for a particular
+  // triangle. A least-squares gradient over the six neighbours shares the
+  // same vertex normal across both halves of a cell and every tile edge.
+  const normals=new Map(),d=spacing/4;
+  function terrainNormal(p){
+    const i=Math.round((p[0]-x0)/d),j=Math.round((p[2]-z0)/d),key=j*2048+i;
+    let normal=normals.get(key);
+    if(normal)return normal;
+    const x=x0+i*d,z=z0+j*d;
+    const a=heightAt(x+d,z)-heightAt(x-d,z),b=heightAt(x,z+d)-heightAt(x,z-d);
+    const c=heightAt(x+d,z-d)-heightAt(x-d,z+d);
+    const u=-2*a-b-c,v=-a-2*b+c,dy=6*d,n=1/Math.hypot(u,v,dy);
+    normal=[u*n,dy*n,v*n];
+    normals.set(key,normal);
+    return normal;
+  }
+  const low=['#647e50','#678052','#6a8253','#6c8355','#718455','#778655','#80875a','#89895d'];
+  const high=['#76815d','#7e825f','#898567','#918a72','#9b937e','#a59c88','#aaa18b','#b5ac95'];
+  function terrainFace(a,b,c){
+    const x=(a[0]+b[0]+c[0])/3,y=(a[1]+b[1]+c[1])/3,z=(a[2]+b[2]+c[2])/3;
+    const na=terrainNormal(a),nb=terrainNormal(b),nc=terrainNormal(c);
+    const u=na[0]+nb[0]+nc[0],v=na[1]+nb[1]+nc[1],w=na[2]+nb[2]+nc[2];
+    const s=1/Math.hypot(u,v,w),n=[u*s,v*s,w*s];
+    const stone=Math.max(1-n[1],(y-275)/920);
+    const tone=clamp(.32+Math.sin(x*.0085+z*.002)*.22+.23*Math.cos(z*.011-x*.003)+.19*n[0],0,1);
+    const color=stone>.084?high[clamp(Math.round(12*stone+1.4*tone-1),0,7)]:low[Math.round(tone*7)];
+    // Cut embankments share the land material even where a shoulder
+    // meets a previously flat field. The GPU handles continuous pigment.
+    if(g.terrainTri)g.terrainTri(a,b,c,color,36,n,[na,nb,nc]);
+    else g.tri(a,b,c,color,36);
+  }
   for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
     const k=j*cols+i,ha=heights[k],hb=heights[k+1],hc=heights[k+cols],hd=heights[k+cols+1];
     // Mountain displacement is nonnegative. Coarse cells also supply a
@@ -85,20 +116,13 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
         const x=wx(i)+xx*step,z=wz(j)+zz*step;
         const p=(dx,dz)=>[x+dx,heightAt(x+dx,z+dz)-.018,z+dz];
         const a=p(0,0),b=p(step,0),c=p(0,step),d=p(step,step);
-        const grade=Math.max(Math.abs(a[1]-b[1]),Math.abs(a[1]-c[1]),Math.abs(d[1]-c[1]))/step;
-        const level=(a[1]+b[1]+c[1]+d[1])*.25;
-        const band=Math.sin(level*.066+x*.0034+Math.cos(z*.005));
-        const tint=grade>.85?(band>.49?'#aeaa95':band<-.50?'#807e72':'#999686')
-          :level>526?(band>.2?'#b3ad91':'#969580'):grade>.42?'#898964':level>270?'#718061':'#71825d';
-        tri(a,c,b,tint);tri(b,c,d,tint);
+        terrainFace(a,c,b);terrainFace(b,c,d);
       }
       continue;
     }
     if(!(ha||hb||hc||hd))continue;
     const a=[wx(i),ha-.018,wz(j)],b=[wx(i+1),hb-.018,wz(j)],c=[wx(i),hc-.018,wz(j+1)],d=[wx(i+1),hd-.018,wz(j+1)];
-    const altitude=(ha+hb+hc+hd)*.25,phase=Math.sin(i*.21+j*.44)+.5*Math.cos(i*.41-j*.16);
-    const tint=colors[clamp(Math.floor(Math.min(5.6,altitude*.018)+phase*.49),0,6)];
-    if(ha||hb||hc)tri(a,c,b,tint);if(hb||hc||hd)tri(b,c,d,tint);
+    if(ha||hb||hc)terrainFace(a,c,b);if(hb||hc||hd)terrainFace(b,c,d);
   }
   // Clip the road polygon against the two planes in each terrain cell. This
   // keeps painted centre lines flush even where the slope changes mid-curve.
@@ -113,7 +137,7 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
     }
     return out;
   }
-  function drape(points,color,base=heightAt,flat=null){
+  function drape(points,color,base=heightAt,flat=null,visit=null){
     const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]);
     const il=Math.floor((Math.min(...xs)-x0)/spacing),ir=Math.floor((Math.max(...xs)-x0)/spacing);
     const jl=Math.floor((Math.min(...zs)-z0)/spacing),jr=Math.floor((Math.max(...zs)-z0)/spacing);
@@ -122,6 +146,7 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
       const k=j*cols+i;raised=!!(heights[k]||heights[k+1]||heights[k+cols]||heights[k+cols+1]);
     }
     function emit(poly){
+      if(visit){visit(poly);return}
       const p=poly.map(([x,y,z])=>[x,y+base(x,z),z]);
       if(!raised&&p.length===4&&g.quad){g.quad(...p,color);return;}
       for(let n=1;n+1<p.length;n++){
@@ -151,5 +176,5 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
       }
     }
   }
-  return {heightAt,drape,hiddenFrom:cam=>visibility.hiddenFrom(cam,heightAt),isMountainAt:(x,z)=>mountains.refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
+  return {heightAt,drape,terrainFace,hiddenFrom:cam=>visibility.hiddenFrom(cam,heightAt),isMountainAt:(x,z)=>mountains.refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
 }
