@@ -5,25 +5,33 @@ const decoded=new WeakMap();
 export function studioMesh(source){
   if(decoded.has(source))return decoded.get(source);
   const parts=source.parts.map(([bone,variants,colors,payload,ambient,weights])=>{
-    const data=atob(payload);
+    const edges=payload[0]==='!';
+    const data=atob(edges?payload.slice(1):payload);
     let offset=0;
     function uint(){
-      let n=0,step=1,value;
-      do{
-        if(offset>=data.length||step>2**28)throw new Error('Invalid mesh stream');
+      // Most coordinate steps and face references occupy a single
+      // byte. Handle those without a variable-length loop.
+      let value=data.charCodeAt(offset++);
+      if(value<128)return value;
+      let n=value&127;
+      for(let step=128;step<=2**28&&offset<data.length;step*=128){
         value=data.charCodeAt(offset++);
-        n+=(value&127)*step;step*=128;
-      }while(value&128);
-      return n;
+        n+=(value&127)*step;
+        if(value<128)return n;
+      }
+      throw new Error('Invalid mesh stream');
     }
     function delta(){const v=uint();return (v&1)?-(v+1)/2:v/2}
-    const count=uint(),vertices=[],faces=[];
+    const count=uint();
+    if(count*3>data.length-offset)throw Error('Missing vertex positions');
+    const vertices=new Array(count),faces=[];
     let x=0,y=0,z=0,last=0;
     for(let i=0;i<count;i++){
       x+=delta();y+=delta();z+=delta();
-      vertices.push([x/source.scale,y/source.scale,z/source.scale]);
+      vertices[i]=[x/source.scale,y/source.scale,z/source.scale];
     }
-    while(offset<data.length){
+    if(edges)readEdges(data.length,()=>offset,uint,delta,count,colors,faces);
+    else while(offset<data.length){
       const kind=uint(),ids=[];
       for(let i=0;i<3+(kind&1);i++)ids.push(last+=delta());
       faces.push({ids,slot:colors[kind>>1]});
@@ -32,7 +40,8 @@ export function studioMesh(source){
     if(weights){
       const bytes=atob(weights);
       if(bytes.length!==count)throw Error('Invalid joint weights');
-      part.weights=Int8Array.from(bytes,b=>b.charCodeAt(0));
+      part.weights=new Int8Array(count);
+      for(let i=0;i<count;i++)part.weights[i]=bytes.charCodeAt(i);
     }
     if(!ambient)return part;
     const bytes=atob(ambient),occlusion=new Uint8Array(count);
@@ -43,6 +52,43 @@ export function studioMesh(source){
   });
   decoded.set(source,parts);
   return parts;
+}
+
+// '!' introduces a stream of exact shared indices. The low four
+// bits encode the face shape. Regular bands, fans and tubes refer to
+// the last edge and the first unused vertex. A fragment that cannot
+// be predicted still has its full set of signed index deltas.
+function readEdges(length,tell,uint,delta,count,colors,faces){
+  let p=[0,0,0],next=0;
+  while(tell()<length){
+    const tag=uint(),mode=tag&15;
+    let x=p[p.length-1],face;
+    switch(mode){
+      case 0:face=[x+=delta(),x+=delta(),x+delta()];break;
+      case 1:face=[x+=delta(),x+=delta(),x+=delta(),x+delta()];break;
+      case 2:face=[next,next+1,next+2];break;
+      case 3:face=[next,next+1,next+2,next+3];break;
+      case 4:case 5:face=[p[3],p[2],next,p[3]+mode-3];break;
+      case 6:face=[p[3],p[2],next,next+1];break;
+      case 7:face=[p[3],p[2],x+=delta(),x+delta()];break;
+      case 8:face=[p[2],x+=delta(),x+delta()];break;
+      case 9:face=[p[0],p[2],next];break;
+      case 10:face=[next,p[0],p[2]];break;
+      case 11:face=[p[2],next,next+1,x+delta()];break;
+      case 12:face=[p[1],next,next+1,p[2]];break;
+      case 13:face=[p[1],next,x+delta(),p[2]];break;
+      case 14:face=[p[1],x+delta(),next,p[2]];break;
+      case 15:face=[p[2],p[1],x+delta()];break;
+    }
+    const slot=colors[tag>>>4];
+    for(const i of face){
+      if(!(i>=0&&i<count))throw Error('Invalid shared edge');
+      if(i>=next)next=i+1;
+    }
+    if(slot===undefined)throw Error('Invalid face paint');
+    faces.push({ids:face,slot});
+    p=face;
+  }
 }
 
 const normals=new WeakMap();

@@ -31,6 +31,16 @@ Z up. The renderer uses Y up and a forward direction along negative Z. The cast
 builder exports in bind pose before attaching the preview animation. Both game
 renderers then use the same joint transforms and the same clothes.
 
+### Indexed surfaces
+
+The Blender exporter stores shared edges and runs of new points in
+`mesh_stream.py`. A leading `!` selects that encoding for a part when
+it is smaller. Tiny parts and older packs use the original signed deltas.
+The four low bits of each face code select the layout. The rest identify
+the material. Both encodings have the same decoded faces, positions and
+index order, and share the visibility and skinning data. Check all sixteen
+layouts with `node --test tests/mesh-stream.mjs`.
+
 ### Rosa’s glazing truck
 
 [Bayline Glazier](../../art/Bayline-glazier.blend) contains the glazed Relay cab,

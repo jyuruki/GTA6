@@ -10,6 +10,7 @@ from pathlib import Path
 import bpy
 import bmesh
 from mathutils import Vector
+from mesh_stream import encode
 
 ROOT = Path(__file__).resolve().parents[2]
 TAU = math.tau
@@ -182,17 +183,6 @@ class Model:
         return Part(self,name,joint,variants)
 
 
-def unsigned(buf,v):
-    while v>=128:
-        buf.append(128|(v&127))
-        v>>=7
-    buf.append(v)
-
-
-def signed(buf,v):
-    unsigned(buf,v*2 if v>=0 else -v*2-1)
-
-
 def flat_triangle(a,b,c):
     # Quantisation can move three distinct points onto the same line.
     # Use integer cross products so a fine but visible sliver survives.
@@ -213,7 +203,6 @@ def pack(obj,deps,precision):
         bm.to_mesh(mesh)
         bm.free()
         keys=[m.name.split(' / ',1)[1] for m in mesh.materials]
-        buf=bytearray()
         ids={}
         polys=[]
         for p in mesh.polygons:
@@ -229,19 +218,7 @@ def pack(obj,deps,precision):
                 continue
             idx=[ids.setdefault(pt,len(ids)) for pt in poly]
             polys.append((p.material_index,idx))
-        unsigned(buf,len(ids))
-        prev=[0,0,0]
-        for v in ids:
-            for k in range(3):
-                signed(buf,v[k]-prev[k])
-            prev=v
-        last=0
-        for index,poly in polys:
-            unsigned(buf,index*2+len(poly)-3)
-            for v in poly:
-                signed(buf,v-last)
-                last=v
-        part=[obj['joint'],obj['variants'],keys,base64.b64encode(buf).decode()]
+        part=[obj['joint'],obj['variants'],keys,encode(ids,polys)]
         ao=mesh.attributes.get('Ambient visibility')
         if ao:
             # Quantized 4-bit shading costs one byte per two vertices.
