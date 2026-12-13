@@ -17,7 +17,8 @@ test('a repeated edge stream and independent deltas can be read in either order'
     const m=meshLibrary(table,base64([...literal(triangle),21,11,...literal(quad)]));
     if(!reverse){
       assert.deepEqual(studioMesh(m.a)[0].faces[0].ids,[0,1,2]);
-      assert(m.a.stream(m.a.end).subarray(m.a.end).every(b=>b===0));
+      const start=m.a.parts[0][3];
+      assert(start.stream(start.end).subarray(start.end).every(b=>b===0));
     }
     const q=studioMesh(m.c);
     assert.deepEqual(q[0].faces[0].ids,[0,1,2,3]);
@@ -25,8 +26,19 @@ test('a repeated edge stream and independent deltas can be read in either order'
     assert.equal(studioMesh(m.c),q);
     assert.deepEqual(studioMesh(m.a),studioMesh(m.b));
     assert.notEqual(studioMesh(m.a),studioMesh(m.b));
-    assert.deepEqual([...m.b.stream()],[...triangle,...triangle,...quad]);
+    assert.deepEqual([...m.b.parts[0][3].stream()],[...triangle,...triangle,...quad]);
   }
+});
+
+test('detached and reordered parts can mix direct and shared data from different libraries',()=>{
+  const m=meshLibrary({both:{scale:1,parts:[model(23).parts[0],model(58).parts[0]]}},
+    base64([...literal(triangle),...literal(quad)]));
+  const n=meshLibrary({another:model(23)},base64(literal(triangle)));
+  const [tri,square]=m.both.parts;
+  const piece=parts=>studioMesh({scale:1,parts});
+  assert.deepEqual(piece([square]),[studioMesh(m.both)[1]]);
+  assert.deepEqual(piece([square,n.another.parts[0],...model(base64(quad)).parts,tri]),
+    [studioMesh(m.both)[1],studioMesh(n.another)[0],...studioMesh(model(base64(quad))),studioMesh(m.both)[0]]);
 });
 
 test('a literal can cross a part boundary and a copy can end exactly at the library limit',()=>{

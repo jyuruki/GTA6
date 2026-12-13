@@ -43,9 +43,11 @@ layouts with `node --test tests/mesh-stream.mjs`.
 
 ### Repeated byte ranges
 
-When a library has repeated parts, `share=True` in `studio.export` lets
-`mesh_library.py` store a literal run once and refer to it from later
-parts. This happens after quantization. A part records its end offset
+By default `studio.export` compares the separate parts with the output
+of `mesh_library.py`. It shares ranges only if the source is smaller and
+the compressed body saves more than 1,000 bytes and 4%. Pass `share=True`
+or `share=False` to select a format explicitly. The motor library always
+shares ranges. A run stored once can occur again in a different model. This happens after quantization. A part records its end offset
 and keeps the shared-edge flag in bit zero. Each run begins with a
 variable-length integer giving twice the length minus two. Set bit zero
 for a copy and follow it with the backwards distance. The reader rejects
@@ -53,6 +55,12 @@ out-of-range or overlapping copies. It expands into one shared buffer,
 stopping at the end of the run containing the requested model.
 The ordinary one-part format remains readable. Check both with
 `node --test tests/mesh-stream.mjs tests/mesh-library.mjs`.
+
+For a format-only conversion, run `node scripts/compare-mesh-libraries.mjs REV`
+where REV is the commit containing the separate parts. It reads the plain
+exports as data. It checks the original byte ranges, skin weights, ambient
+visibility, material slots and the decoded geometry, including vertex and
+polygon order.
 
 ### Rosa’s glazing truck
 

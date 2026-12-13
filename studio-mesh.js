@@ -4,12 +4,11 @@
 const decoded=new WeakMap();
 export function studioMesh(source){
   if(decoded.has(source))return decoded.get(source);
-  const stream=source.stream?.(source.end);
-  let start=source.start;
   const parts=source.parts.map(([bone,variants,colors,payload,ambient,weights])=>{
-    const edges=stream?payload&1:payload[0]==='!';
-    const data=stream?stream.subarray(start,payload>>>1):decodeBytes(edges?payload.slice(1):payload);
-    if(stream)start=payload>>>1;
+    const shared=typeof payload!=='string';
+    const edges=shared?payload.edges:payload[0]==='!';
+    const data=shared?payload.stream(payload.end).subarray(payload.start,payload.end):
+      decodeBytes(edges?payload.slice(1):payload);
     let offset=0;
     function uint(){
       // Most coordinate steps and face references occupy a single
@@ -188,14 +187,14 @@ export function meshLibrary(table,code){
     return reader(stop);
   }
   for(const model of Object.values(table)){
-    model.start=end;
     for(const part of model.parts){
       const tag=part[3];
       if(!Number.isInteger(tag)||tag<0||tag>libraryLimit*2+1||(tag>>>1)<=end)invalidLibrary();
+      // A mesh can be assembled from selected parts in any order.
+      // Carry the complete address with each part, including its library.
+      part[3]={start:end,end:tag>>>1,edges:!!(tag&1),stream};
       end=tag>>>1;
     }
-    model.end=end;
-    model.stream=stream;
   }
   return table;
 }

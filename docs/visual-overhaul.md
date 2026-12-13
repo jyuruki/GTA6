@@ -1104,3 +1104,33 @@ at 12,631,840 bytes. Reproduce with the following command.
 ```sh
 python scripts/road-stability.py --desktop --reference 9dde2f9 --frames 20 --vehicles rolling
 ```
+
+## Shared geometry in the rest of the city
+
+The next conversion covered 42 other Blender libraries. The 902 models use
+4,625 independently posed parts. Their 4,444,577 decoded geometry bytes
+kept their original order and values. The decoded meshes contained 624,913
+vertices and 631,271 polygons. The comparison includes the separate
+skinning weights, baked ambient visibility, palettes and attachment metadata.
+Run `node scripts/compare-mesh-libraries.mjs 96ce7da` on the format-change
+revision to compare it with the earlier separate parts.
+
+| What was measured | Before | With shared ranges |
+| --- | ---: | ---: |
+| Source of all 42 converted modules | 6,796,361 B | 4,009,584 B |
+| Same modules, Python gzip level 9 | 2,759,809 B | 2,338,001 B |
+| Converted modules requested before the opening drive | 31 | 31 |
+| Encoded body size of those 31 responses | 1,488,064 B | 1,233,032 B |
+| All JavaScript requested before the first draw | 3,622,484 B | 3,367,452 B |
+
+The opening-drive comparison used six pairs of fresh Chromium pages after
+a warm-up pair. Both variants used the same import map, render settings,
+800 × 494 viewport and local gzip server. In each pair, the request order
+reversed from the preceding pair. The median time from navigation to the
+animation frame after the first world draw was 10.99 s with separate
+parts and 10.41 s with sharing, but only one pair finished sooner with
+sharing. Blender was rendering in parallel. The byte savings repeated on
+every run. The timings do not establish a consistent speed improvement.
+The timing runs preceded a fix that lets individual parts load independently.
+The 42 library files stayed identical through that fix. The total script byte
+counts above include the earlier reader.

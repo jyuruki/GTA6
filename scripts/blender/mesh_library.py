@@ -53,3 +53,18 @@ def library(source):
     index = dumps(table, separators=(',', ':'))
     return ("import {meshLibrary} from './studio-mesh.js';\n"
             f"export default meshLibrary({index},\n'{code}');\n")
+
+def module(data, share=None):
+    """Prefer independent parts when sharing would save very little."""
+    if share is True:
+        return library(data)
+    ordinary = 'export default ' + dumps(data, separators=(',', ':')) + ';\n'
+    if share is False or len(ordinary) < 4096:
+        return ordinary
+    from zlib import compress
+    packed = library(data)
+    if len(packed) >= len(ordinary):
+        return ordinary
+    size = len(compress(ordinary.encode(), 9))
+    saving = size - len(compress(packed.encode(), 9))
+    return packed if saving > max(1000, size * .04) else ordinary
