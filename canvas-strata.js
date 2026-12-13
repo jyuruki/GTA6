@@ -11,7 +11,7 @@ export function mineralSampler(data,size=512){
   return terrainSampler({size,data:pixels,mineral:true}).reliefTone;
 }
 
-export function canvasStrata(url,create=()=>new Image()){
+export function canvasStrata(url,create=()=>new Image(),decode=mineralSampler){
   let image,paint,resolve;
   const ready=new Promise(r=>{resolve=r});
   function finish(){
@@ -27,7 +27,7 @@ export function canvasStrata(url,create=()=>new Image()){
         canvas.width=canvas.height=512;
         const ctx=canvas.getContext('2d');
         ctx.drawImage(image,0,0);
-        paint=mineralSampler(ctx.getImageData(0,0,512,512).data);
+        paint=decode(ctx.getImageData(0,0,512,512).data);
       }catch{/* Retain the standard terrain sample if pixel access is unavailable. */}
       finish();
     };

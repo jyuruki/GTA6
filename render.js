@@ -1,3 +1,4 @@
+import {cedarShader,cedarVertex} from './cedar-light.js';
 import {districtBuffers} from './district-buffer.js';
 import {stoneAtlas,stoneLight,stoneShader} from './strata-light.js';
 import {roadInk,inkVertex,inkFragment} from './road-ink.js';
@@ -384,6 +385,7 @@ void main(){
  if(aMat<-.5&&uDoor.x>0.)vBind=portraitUV(aPos,material,aMat,uDoor);
  vScene=p;vNorm=n;vCoat=aColor;vMat=uAnimal!=0.?uAnimal:material;
  ${inkVertex}
+ ${cedarVertex}
  if(!uStatic&&aMat>191.5&&aMat<195.5)vCoat=aPos/.108+vec3(0.,0.,2.);
  if(!uStatic&&abs(aMat-197.)<.3){
    vCoat=vec3((aPos.xz+vec2(.5335,10.24))/vec2(1.067,24.18),-2.);
@@ -467,7 +469,7 @@ uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vCol
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
-`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+inkFragment+stoneShader+`
+`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+inkFragment+stoneShader+cedarShader+`
 void main(){
  vColor=vCoat;
  if(vCoat.b<-.5)vColor=texture2D(uArtwork,vCoat.xy).rgb;
@@ -483,11 +485,13 @@ void main(){
  }
  if(vBind.z>0.&&dist<8.95)vColor=paintActor(vColor,vBind,dist);
  bool poured=vMat>191.5&&vMat<195.5;
+ vec3 geometric=n;
+ if(abs(vMat-199.)<.1)vColor=timberLight(n,dist);
  if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,vMat-192.);
  if(vMat>2.5&&vMat<3.5){
    ${waterShader}
  }else{
-   float vis=dist<95.?mix(shadow(n,vMat<-.5&&vMat> -31.5),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
+   float vis=dist<95.?mix(shadow(geometric,vMat<-.5&&vMat> -31.5),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
    vec3 sunColor=mix(vec3(1.0,.976,.905),vec3(1.,.785,.63),uDusk);
    vec3 ambience=mix(vec3(.66,.765,.90),vec3(.77,.68,.81),uDusk);
    float hemi=.79+.21*n.y;
@@ -1329,6 +1333,8 @@ export function createRenderer(canvas,buildWorld){
   if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(2,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   const portraits=portraitAtlas(gl,anisotropy);
   const strata=stoneAtlas(gl,anisotropy,world.ridgeTexture);
+  const cedar=stoneAtlas(gl,anisotropy,world.cedarTexture);
+  const landscapeReady=Promise.all([strata.ready,cedar.ready]).then(([rocks])=>rocks);
   let previousEye,previousForward;
   // The city is permanent. Allow temporary outfits and traffic colours to
   // expire on long trips, retaining the last two seconds even at 60 Hz.
@@ -1599,6 +1605,7 @@ export function createRenderer(canvas,buildWorld){
       contiguous=true;
     }
     districts.draw(shader,starts,counts,visible);
+    if(cityView&&markers)cedar.bind(u);
     if(cityView)pavement.draw(shader,foliage,chunk=>boxVisible(planes,chunk)&&!obscured(chunk));
     if(!pass.enclosed&&blocks.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     if(cityView&&grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
@@ -2112,7 +2119,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    districts.dispose();strata.dispose();portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    districts.dispose();cedar.dispose();strata.dispose();portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();
@@ -2121,7 +2128,7 @@ export function createRenderer(canvas,buildWorld){
     streetLamps.dispose();avenue.dispose();quays.dispose();waterLight.destroy();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
-  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,landscapeReady:strata.ready,get ridgePainted(){return strata.loaded},get portraitPainted(){return portraits.loaded}};
+  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,landscapeReady,get cedarPainted(){return cedar.loaded},get ridgePainted(){return strata.loaded},get portraitPainted(){return portraits.loaded}};
 }
 
 // Reuse the authored vehicle mesh on browsers without a GPU canvas.

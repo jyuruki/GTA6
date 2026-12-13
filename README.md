@@ -158,6 +158,10 @@ On the four mountain routes, follow the gravel through the ledges to the rim. Re
 
 ![The same views of Kalaga, Sawtooth, Red Bluff and Cedar Crown before and after the mountain rebuild](docs/escarpments.webp)
 
+On Grassrivers Slough, follow the cedar boardwalk through the reeds to the viewer above the open channel. Yellow reflectors mark the turn above the water. On the high trails, cable rails run along the steeper drops. All six viewing decks have a clear entrance for the walker.
+
+![The old and new Grassrivers boardwalk, viewing platform and Cedar Crown approach](docs/park-structures.webp)
+
 ![Breeze shelters along the trails, a printed route map and an evening departure](docs/waystation.webp)
 
 There are 48 original free-ranging animal species across woodland, marsh, prairie, coast and open water. Look for grazing deer in the park, wading spoonbills in Grassrivers and dolphins off the Keys. Animals browse, rest, flee, fly or surface according to species. Move slowly to watch them up close. Nearby animals use detailed articulated geometry in both the WebGL and software renderers. The mountains, elevations and walking trails are original to this recreation. [See the 48 models](docs/wildlife-models.jpg) · [See deer at the Kalaga trailhead](docs/kalaga-trailhead.webp)

@@ -1,9 +1,9 @@
-"""Check the hillside renderers in Chromium.
+"""Check the hillside and boardwalk renderers in Chromium.
 
 Render the same view twice with the simulation clock held still. For a motion
 control, substitute the original point sampling with a valid texture binding.
-On WebGL compare the same scene with the camera-motion filter disabled. Report full-frame temporal error
-for a small sideways tracking move across each walking surface.
+On WebGL compare the same scene with the camera-motion filter disabled.
+Track sideways across rock or forward over wood in 3.7 cm steps.
 """
 import argparse
 import functools
@@ -13,7 +13,7 @@ import shutil
 import threading
 from playwright.sync_api import sync_playwright
 
-VIEW = """async ([count,gpu])=>{
+VIEW = """async ([count,gpu,wood])=>{
   let stamp=0;performance.now=()=>stamp;
   const {createSoftwareRenderer}=await import('/software.js');
   const {buildStateWorld}=await import('/state-world.js');
@@ -24,13 +24,23 @@ VIEW = """async ([count,gpu])=>{
   const engine=create(c,buildStateWorld),w=engine.world;
   if(!await engine.landscapeReady)throw Error('Missing stone texture');
   const context=gpu?null:c.getContext('2d'),results=[];
-  for(const [id,s,dx,dz] of [['kalaga-summit',.867,0,1],['sawtooth-ridge',.51,1,0],
-                               ['cedar-falls',.73,-1,0],['red-bluff',.72,0,-1]]){
-    const trail=w.trails.find(q=>q.id===id),i=Math.floor(s*trail.points.length);
-    const origin=trail.points[i];
+  const views=wood?[['entry ramp',.007,0,0],['inside bend',.454,0,0],
+                    ['open water',.575,0,0],['lookout',.988,0,0]]:
+                              [['kalaga-summit',.867,0,1],['sawtooth-ridge',.51,1,0],
+                               ['cedar-falls',.73,-1,0],['red-bluff',.72,0,-1]];
+  for(const [id,s,dx,dz] of views){
+    const trail=w.trails.find(q=>q.id===(wood?'grassriver-walk':id)),i=Math.floor(s*trail.points.length);
+    const origin=trail.points[i],next=trail.points[i+1]||origin;
+    const k=1/Math.max(.01,next.s-origin.s);
+    const ux=(next.x-origin.x)*k,uz=(next.z-origin.z)*k;
     function draw(step,point){
       const x=origin.x+step*dz*.037,z=origin.z-step*dx*.037,y=origin.y+3.7;
       const cam={x,y,z,tx:x+dx*8,ty:origin.y-3.5,tz:z+dz*8,fov:49};
+      if(wood){
+        const f=step*.037;
+        cam.x=origin.x+ux*f;cam.z=origin.z+uz*f;cam.y=origin.y+1.58;
+        cam.tx=cam.x+ux*4.24;cam.tz=cam.z+uz*4.24;cam.ty=cam.y-1.37;cam.fov=61;
+      }
       window.point=point;
       stamp+=33;
       engine.draw({cam,time:7,simTime:point?35:7,day:.467,cars:[],people:[],reducedMotion:true,forceRender:true});
@@ -43,6 +53,7 @@ VIEW = """async ([count,gpu])=>{
       return out;
     }
     for(let n=0;n<24;n++)draw(0,false);
+    if(wood&&!engine.cedarPainted)throw Error('Missing boardwalk texture');
     const fixed=pixels();
     draw(0,false);
     const stable=pixels().every((v,i)=>v===fixed[i]);
@@ -80,33 +91,40 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def check(browser,root,port,gpu):
+def check(browser,root,port,gpu,wood):
     page=browser.new_page()
     # A broken variable in the historical renderer threw before it could
     # draw slopes. Supply a working nearest-neighbour read as the control.
-    path=root/'terrain-sampler.js'
-    source=path.read_text()
-    probe='  return {sampleTile,reliefTone};'
-    if source.count(probe)!=1:
-        raise SystemExit('Update the Canvas relief sampler probe')
+    file='terrain-sampler.js'
+    source=(root/file).read_text()
+    probe='  return {sampleTile,reliefTone,filtered};'
     control="""  const point=(x,z,k)=>data[((Math.floor(z)&mask)*size+(Math.floor(x)&mask))*4+k];
-  return {sampleTile,reliefTone:(x,z,d,span)=>window.point?
+  return {sampleTile,filtered,reliefTone:(x,z,d,span)=>window.point?
     mineral?1+((point(x*19.1,z*23.1,0)-128)*0.00191+(point(x*4.24,z*6.39,1)-128)*0.00231)*Math.min(1,Math.max(0,(140-d)/65)):
     1+(point(x*7,z*7,0)-128)*.0011*Math.max(0,1-d/100)+(point(x*.9,z*.9,1)-128)*.0008:
     reliefTone(x,z,d,span)};"""
     if gpu:
-        source=(root/'strata-light.js').read_text()
+        file='cedar-light.js' if wood else 'strata-light.js'
+        source=(root/file).read_text()
         probe='vec3 move=uTread.xyz+dist*uSweep;'
         control=probe+'if(uSignalTime>18.)move=vec3(0.);'
-        if source.count(probe)!=1:
-            raise SystemExit('Update the WebGL stone sampler probe')
-        page.route('**/strata-light.js',lambda route:route.fulfill(
-            content_type='application/javascript',body=source.replace(probe,control)))
-    else:
-        page.route('**/terrain-sampler.js',lambda route:route.fulfill(
-            content_type='application/javascript',body=source.replace(probe,control)))
+    elif wood:
+        file='canvas-cedar.js'
+        source=(root/file).read_text()
+        motion='const step=travel?'
+        if source.count(motion)!=1:
+            raise SystemExit('Update the cedar motion probe')
+        source=source.replace(motion,'const step=!window.point&&travel?')
+        probe='const tone=filtered(x*size-.5,z*size-.5,0,width)/255;'
+        control="""const tone=window.point?
+          pixels[((Math.floor(z*size)&(size-1))*size+(Math.floor(x*size)&(size-1)))*4]/255:
+          filtered(x*size-.5,z*size-.5,0,width)/255;"""
+    if source.count(probe)!=1:
+        raise SystemExit('Update the material test probe in '+file)
+    page.route('**/'+file,lambda route:route.fulfill(
+        content_type='application/javascript',body=source.replace(probe,control)))
     page.goto(f'http://127.0.0.1:{port}/README.md')
-    results=page.evaluate(VIEW,[18,gpu])
+    results=page.evaluate(VIEW,[18,gpu,wood])
     for row in results:
         n=row['matched']
         print(f"{row['id']:18} fixed {row['stable']}   "
@@ -125,6 +143,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--webgl',action='store_true')
     parser.add_argument('--desktop',action='store_true')
+    parser.add_argument('--boardwalk',action='store_true',help='Track forward over four cedar spans')
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
     handler=functools.partial(Quiet,directory=str(root))
@@ -134,7 +153,7 @@ def main():
             with sync_playwright() as pw:
                 flags=['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl'] if args.desktop else ['--enable-unsafe-swiftshader']
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=not args.desktop,args=flags)
-                check(browser,root,server.server_port,args.webgl)
+                check(browser,root,server.server_port,args.webgl,args.boardwalk)
                 browser.close()
         finally:
             server.shutdown()

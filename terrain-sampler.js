@@ -49,5 +49,5 @@ export function terrainSampler({size,data,mineral=false}){
     const patch=(filtered(x*.90,z*.90,1,footprint*.9)-128)*.0008*Math.min(1,(140-depth)/45);
     return 1+grain+patch;
   }
-  return {sampleTile,reliefTone};
+  return {sampleTile,reliefTone,filtered};
 }

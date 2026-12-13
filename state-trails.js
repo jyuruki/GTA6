@@ -1,3 +1,4 @@
+import {platform,boardwalk,rimSection,cliffRail} from './rim-art.js';
 import {groundPlant} from './root-slope.js';
 import {firstCut} from './escarpment.js';
 import {fitTrailEdges,trailSide} from './trail-width.js';
@@ -99,10 +100,10 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,alignment=land
       solids.push({x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,w:Math.hypot(dx,dz),d:width,a:Math.atan2(dz,dx),h:height,baseY});
     }
     for(const side of [-1,1]){
-      postSolid(endAt(side*3,0),endAt(side*3,4.2),.10,1.08,end.y);
-      postSolid(endAt(side*1.6,0),endAt(side*3,0),.10,1.08,end.y);
+      postSolid(endAt(side*3,0),endAt(side*3,4.2),.174,1.132,end.y);
+      postSolid(endAt(side*1.6,0),endAt(side*3,0),.174,1.132,end.y);
     }
-    postSolid(endAt(-3,4.2),endAt(3,4.2),.10,1.08,end.y);
+    postSolid(endAt(-3,4.2),endAt(3,4.2),.174,1.132,end.y);
     let nextMark=140;
     function addProp(p,kind,offset){
       const m=Math.hypot(p.ox,p.oz)||1,rx=p.ox/m,rz=p.oz/m;
@@ -118,6 +119,7 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,alignment=land
       trail.markers.push(item);
       insert(props,Math.floor(x/tile),Math.floor(z/tile),{item,trail});
     }
+    const previousRails=new Map();
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z;
       const s={a,b,dx,dz,inv:1/(dx*dx+dz*dz),width,trail,board,index:i};
@@ -130,7 +132,24 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,alignment=land
         face(a.x,a.z,bx,bz,b.x,b.z,a.y,dy,true)
       ];
       trail.ascent+=Math.max(0,dy);
-      if(board)for(const side of [-1,1])postSolid([a.x+side*a.ox,a.z+side*a.oz],[b.x+side*b.ox,b.z+side*b.oz],.085,1.08,Math.min(a.y,b.y));
+      if(board)for(const side of [-1,1]){
+        const edge=p=>{
+          const u=trailSide(p,side)*1.578/width;
+          return [p.x+u*p.ox,p.z+u*p.oz];
+        };
+        postSolid(edge(a),edge(b),.184,1.13+Math.abs(dy),Math.min(a.y,b.y));
+      }
+      if(!survey&&!board&&i>firstCut(trail.id))for(const side of [-1,1]){
+        const section=rimSection(s,side,landHeightAt);
+        if(!section)continue;
+        const prior=previousRails.get(side);
+        if(prior?.index===i-1)prior.last=false;
+        previousRails.set(side,section);
+        (s.rails??=[]).push(section);
+        (trail.rails??=[]).push(section);
+        postSolid([section.start.x,section.start.z],[section.end.x,section.end.z],
+          .16,1.14+Math.abs(dy),Math.min(a.y,b.y));
+      }
       const pad=width+48;
       for(let ix=Math.floor((Math.min(a.x,b.x)-pad)/cell);ix<=Math.floor((Math.max(a.x,b.x)+pad)/cell);ix++){
         for(let iz=Math.floor((Math.min(a.z,b.z)-pad)/cell);iz<=Math.floor((Math.max(a.z,b.z)+pad)/cell);iz++)insert(segments,ix,iz,s);
@@ -168,51 +187,26 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,alignment=land
   function draw(g,tx,tz,lod){
     for(const s of tiles.get(key(tx,tz))||[]){
       if(!lod)trailVerge(g,s);
-      const {a,b,board,index,trail}=s;
+      if(s.board){boardwalk(g,s,lod);continue}
+      if(s.rails)for(const section of s.rails)cliffRail(g,section,lod);
+      const {a,b,index,trail}=s;
       // The uphill tread belongs to the static Blender mesh. Keep the
       // shorter approach and its junction with the last trail bus stop.
-      const cut=survey?Infinity:firstCut(trail.id);
-      if(index>cut)continue;
-      const pt=(q,side,extra=0)=>[q.x+trailSide(q,side)*q.ox,q.y+extra,q.z+trailSide(q,side)*q.oz];
-      const left=pt(a,1),right=pt(a,-1),endL=pt(b,1),endR=pt(b,-1);
-      const color=board?(index%3===1?'#a28c69':'#a69070'):trail.biome==='coastal'?'#d4c291':a.y>505?'#c5b89d':'#b29b73';
+      if(!survey&&index>firstCut(trail.id))continue;
+      const pt=(q,side)=>[q.x+trailSide(q,side)*q.ox,q.y,q.z+trailSide(q,side)*q.oz];
+      const color=trail.biome==='coastal'?'#d4c291':a.y>505?'#c5b89d':'#b29b73';
       const mid=[a.x,a.y,a.z],endMid=[b.x,b.y,b.z];
-      g.quad(right,mid,endMid,endR,color,board?0:37);
-      g.quad(mid,left,endL,endMid,color,board?0:37);
+      g.quad(pt(a,-1),mid,endMid,pt(b,-1),color,37);
+      g.quad(mid,pt(a,1),pt(b,1),endMid,color,37);
       for(const side of [-1,1]){
         const p=pt(a,side),q=pt(b,side),lower=p.slice(),other=q.slice();
-        if(board){lower[1]-=.18;other[1]-=.18;}
-        else{
-          lower[0]+=side*a.ox*.65;lower[2]+=side*a.oz*.65;lower[1]=landHeightAt(lower[0],lower[2])-.02;
-          other[0]+=side*b.ox*.65;other[2]+=side*b.oz*.65;other[1]=landHeightAt(other[0],other[2])-.02;
-        }
-        if(side>0)g.quad(p,lower,other,q,board?'#735f4b':'#918366');
-        else g.quad(q,other,lower,p,board?'#735f4b':'#918366');
-        if(board){
-          const l=pt(a,side,1.03),r=pt(b,side,1.03),l1=pt(a,side,.94),r1=pt(b,side,.94);
-          g.quad(l,l1,r1,r,'#816e53');
-          if(!lod&&index%2===0)g.box(p[0],a.y-.12,p[2],.14,2.32,.14,'#78634f');
-        }
-      }
-      if(board&&!lod){
-        for(let t=.15;t<1;t+=.18){
-          const q=(side,move)=>[a.x+(b.x-a.x)*(t+move)+side*(a.ox+(b.ox-a.ox)*t),a.y+(b.y-a.y)*(t+move)+.013,a.z+(b.z-a.z)*(t+move)+side*(a.oz+(b.oz-a.oz)*t)];
-          g.quad(q(-1,0),q(1,0),q(1,.009),q(-1,.009),'#7c6c56');
-        }
+        lower[0]+=side*a.ox*.65;lower[2]+=side*a.oz*.65;lower[1]=landHeightAt(lower[0],lower[2])-.02;
+        other[0]+=side*b.ox*.65;other[2]+=side*b.oz*.65;other[1]=landHeightAt(other[0],other[2])-.02;
+        if(side>0)g.quad(p,lower,other,q,'#918366');
+        else g.quad(q,other,lower,p,'#918366');
       }
     }
-    for(const d of deckTiles.get(key(tx,tz))||[]){
-      const pt=(side,run,h)=>{const [x,z]=d.endAt(side,run);return [x,d.y+h,z];};
-      g.quad(pt(-3.1,0,0),pt(3.1,0,0),pt(3.1,4.28,0),pt(-3.1,4.28,0),'#aa9674');
-      const edges=[[[-3,0],[-3,4.2]],[[-3,4.2],[3,4.2]],[[3,4.2],[3,0]],[[-1.6,0],[-3,0]],[[1.6,0],[3,0]]];
-      for(const [a,b] of edges){
-        const mid=pt(a[0],a[1],.24);
-        g.box(...mid,.16,1.68,.16,'#776854');
-        g.quad(pt(...a,.95),pt(...b,.95),pt(...b,1.07),pt(...a,1.07),'#86745a');
-        g.quad(pt(...a,-.21),pt(...b,-.21),pt(...b,0),pt(...a,0),'#796b55');
-      }
-      if(!lod)for(let v=.32;v<4.28;v+=.32)g.quad(pt(-3.1,v,.014),pt(3.1,v,.014),pt(3.1,v+.028,.014),pt(-3.1,v+.028,.014),'#897859');
-    }
+    for(const d of deckTiles.get(key(tx,tz))||[])platform(g,d,lod,landHeightAt);
     for(const {item,trail} of props.get(key(tx,tz))||[])trailFixture(g,item,trail,lod);
   }
   function support(x,z){
@@ -224,11 +218,14 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,alignment=land
     return top;
   }
   function deckAt(x,z,margin=0){
+    // Rounding a rotated corner back from map coordinates can place
+    // the exact edge a few picometres outside its own support rectangle.
+    const reach=margin+.000001;
     for(const d of decks){
       const dx=x-d.x,dz=z-d.z;
       if(Math.abs(dx)>8+margin||Math.abs(dz)>8+margin)continue;
       const u=dx*d.right.x+dz*d.right.z,v=dx*d.dir.x+dz*d.dir.z;
-      if(Math.abs(u)<=3.1+margin&&v>=-margin&&v<=4.28+margin)return d;
+      if(Math.abs(u)<=3.1+reach&&v>=-reach&&v<=4.28+reach)return d;
     }
     return null;
   }

@@ -1,3 +1,4 @@
+import {cedarFile} from './rim-art.js';
 import {rockFile} from './studio-escarpment.js';
 import {pavementPoint,joinPavement} from './road-joints.js';
 import {installTownLots} from './town-lots.js';
@@ -612,7 +613,8 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   }
   const coastMask={data:groundRaster,width:mapWidth,height:mapHeight};
   if(waterLine)lantern=buildKey(waterLine.ports[1],{...g,plant},quays,blocks,solids,coastMask,bounds);
-  const stateWorld=installRoadside(g,{kind:'state',ridgeTexture:new URL('./art/'+rockFile,import.meta.url).href,hiddenFrom:relief.hiddenFrom,coastMask,lantern,beachFurniture,storyDoors:storySites.doors,transferBay:storySites.transferBay,
+  const stateWorld=installRoadside(g,{kind:'state',cedarTexture:new URL('./art/'+cedarFile,import.meta.url).href,
+    ridgeTexture:new URL('./art/'+rockFile,import.meta.url).href,hiddenFrom:relief.hiddenFrom,coastMask,lantern,beachFurniture,storyDoors:storySites.doors,transferBay:storySites.transferBay,
     tackleBay:venueSites.venues.find(site=>site.id==='tackle').serviceBay,venues:venueSites.venues,fieldSites:fieldPlaces.sites,recreationSites:recreation.sites,
     venueReserved:(x,z,r)=>storySites.reserved(x,z,r)||venueSites.reserved(x,z,r)||fieldPlaces.reserved(x,z,r)||recreation.reserved(x,z,r),
     venuePeopleAt:(t,p)=>venueSites.peopleAt(t,p).concat(fieldPlaces.peopleAt(t,p)),hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),quays?.support(x,z)||0),landHeightAt:(x,z)=>lantern?.near(x,z)?Math.max(0,lantern.ground(x,z)):landHeightAt(x,z),

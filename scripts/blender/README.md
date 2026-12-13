@@ -880,3 +880,21 @@ Run from the repository root. The builder calls `park-survey.mjs` with the sculp
 Edit the runs in `SPURS` to move the ridges. Each control gives metres east and south of the summit, extra relief and half width. The Blender groups named **boundary**, **approach**, **path** and **deck** hold the seams fixed. The terrain group can change height without moving the outer survey or interrupting a walk. Blender triangulates the contour, cuts both inside corners of the switchbacks and bakes open sky into a point attribute using 44 rays per vertex. The packed game mesh carries the same faces as the elevation lookup.
 
 The stone texture has red-channel pigment and two signed slopes. The GPU blends projections on the three principal planes. Canvas selects a plane per triangle and filters the material along the projected camera axes. The two camera checks use Python Playwright with Chromium. Omit `--desktop` on a headless host. The control for Canvas uses nearest samples. The WebGL control holds the filter at its stationary setting. Each run checks exact repeat frames, then counts brief green-channel brightness reversals during a 3.7 cm lateral move per frame.
+
+## Grassrivers boardwalk and rim rails
+
+[Bayline Rim](../../art/Bayline-rim.blend) holds three editable assemblies. The saved camera shows the connection between the 3.2 m walkway and a 6.2 m viewing platform. Orbit to the separate rail on the right to see a repeatable length of the mountain barrier.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 3 --factory-startup --python-exit-code 1 -P scripts/blender/rim.py
+npm run release:assets
+node --test tests/wilderness-terrain.mjs
+python scripts/terrain-stability.py --boardwalk
+python scripts/terrain-stability.py --boardwalk --webgl --desktop
+```
+
+Local X crosses the path. The next joint lies along negative Z. Each span deforms between the two surveyed mitres. The boards share the four triangles used for walking support. The first span has a threshold and the following spans meet end to end. A rail module supplies one upright and the horizontal pieces. Each run gets one more upright at its far end. In Blender, joint 0 is shared, 1 is near detail and 2 is the hidden distance model.
+
+`cedar.py` makes 24 rows of weathered planks and packs the texture in the project. The red channel carries brightness, green carries the slope across the boards and blue controls the warm and grey tones. Each row has two fasteners above each joist. Keep the number of rows in sync with the vertex decoding in `cedar-light.js`. The image uses the same texture unit as the mountain pass after the static landscape is complete. Canvas derives the projected coordinates from the corners of each triangle.
+
+The moving test samples the ramp, an inside turn, the open channel and the last stretch before the deck. It holds daylight, weather and simulation time steady, then advances 3.7 cm per frame. The Canvas control uses point sampling. The WebGL control uses the same mipmaps with the motion filter disabled. Run without `--desktop` for software WebGL.
