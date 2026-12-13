@@ -19,6 +19,12 @@ test('shore cells preserve lakes, narrow spits, nested islands and shared corner
   const coast=coastIndex(layers,grid,(x,z,u,v)=>walls.push({x,z,u,v}));
   visibleSurfaces(layers,()=>{},coast.strip);
   coast.finish();
+  assert(coast.crosses(24,31.2,.201));
+  assert(!coast.crosses(24,31.2,.199));
+  assert(coast.crosses(48.3,29,.301));
+  assert(!coast.crosses(48.3,29,.299));
+  assert(coast.crosses(31,16.6,.405));
+  assert(!coast.crosses(31,16.6,.395));
   function ground(x,z){
     const main=x>=1&&x<47&&z>=1&&z<51;
     const lake=x>=8&&x<39&&z>=8&&z<31;

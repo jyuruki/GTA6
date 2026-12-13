@@ -5,6 +5,7 @@
 export function coastIndex(layers,{cols,rows,x0,z0,dx,dz,wx,wz},emit){
   const near=new Uint8Array(Math.ceil(cols*rows/8));
   const byRow=Array.from({length:rows},()=>[]);
+  const across=Array.from({length:rows},()=>[]);
   const row=z=>Math.floor((z-z0)/dz);
   const eps=1e-8;
   function mark(l,r,j){
@@ -18,7 +19,10 @@ export function coastIndex(layers,{cols,rows,x0,z0,dx,dz,wx,wz},emit){
     const top=Math.min(z,v),bottom=Math.max(z,v);
     const first=Math.max(0,row(top-eps)),last=Math.min(rows-1,row(bottom+eps));
     if(top===bottom){
-      for(let j=first;j<=last;j++)mark(Math.min(x,u),Math.max(x,u),j);
+      for(let j=first;j<=last;j++){
+        mark(Math.min(x,u),Math.max(x,u),j);
+        across[j].push({z,l:Math.min(x,u),r:Math.max(x,u)});
+      }
       return;
     }
     const rate=(u-x)/(v-z),start=z<v?x:u;
@@ -106,7 +110,24 @@ export function coastIndex(layers,{cols,rows,x0,z0,dx,dz,wx,wz},emit){
     }
     return dry?base||id:0;
   }
-  return {strip,finish,refine};
+  // Include a bank that grazes the corner of a survey square. Even
+  // a channel narrower than a terrain cell can break its surface.
+  function crosses(x,z,r){
+    const lo=Math.max(0,row(z-r)),hi=Math.min(rows-1,row(z+r));
+    for(let j=lo;j<=hi;j++){
+      for(const s of across[j]){
+        if(s.z>=z-r&&s.z<=z+r&&s.r>=x-r&&s.l<=x+r)return true;
+      }
+      for(const p of byRow[j]){
+        if(p.top>z+r||p.bottom<z-r)continue;
+        const a=p.start+p.rate*(Math.max(z-r,p.top)-p.top);
+        const b=p.start+p.rate*(Math.min(z+r,p.bottom)-p.top);
+        if(Math.max(a,b)>=x-r&&Math.min(a,b)<=x+r)return true;
+      }
+    }
+    return false;
+  }
+  return {strip,finish,refine,crosses};
 }
 
 export function drawBank(g,x,z,u,v,id){

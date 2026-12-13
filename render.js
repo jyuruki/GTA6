@@ -437,7 +437,7 @@ vec3 zenith(){
 }
 vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,uSun)),4.)*uDusk;}`;
 const shadowCode=`float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
-float shadow(vec3 n,bool performer){
+float shadow(vec3 n,bool performer,bool ground){
  if(uShadows<.5)return 1.;vec3 q=vShadow.xyz/vShadow.w*.5+.5;
  if(q.x<.002||q.x>.998||q.y<.002||q.y>.998||q.z<.001||q.z>.999)return 1.;
  // A shadow texel spans 92/uShadowSize metres. Depth changes
@@ -456,7 +456,31 @@ float shadow(vec3 n,bool performer){
  // binary test used to cut hard bands into moving cheeks and collars.
  // Ignore the first 25 cm and ramp to full occlusion by 53 cm.
  vec4 seen;
- if(performer){
+ if(ground){
+   // The illuminated normal is deliberately rounded across ridges. The
+   // depth buffer contains the actual planar triangles. Reconstruct the
+   // depth at each of the four sun texels using the projected plane so
+   // the near edge of a steep slope never shadows its own far edge.
+   vec4 reference=vec4(q.z);
+   float slack=max(.55*texel,bias);
+   vec2 dh=vec2(.02);
+   #ifdef INK_DERIVATIVES
+   vec3 plane=cross(dFdx(q)*uShadowSize,dFdy(q)*uShadowSize);
+   if(abs(plane.z)>.0000001)dh=-plane.xy*(texel/plane.z);
+   #else
+   // Older WebGL implementations can estimate this slope from the
+   // shadow map when both opposite pairs describe the same incline.
+   // Exclude discontinuities, particularly around foliage and posts.
+   vec2 rise=taps.yz-taps.xx,fall=taps.ww-taps.zy;
+   if(length(rise-fall)<.07*texel)dh=.5*(rise+fall);
+   #endif
+   float reach=max(abs(dh.x),abs(dh.y));
+   if(reach<.012){
+     reference+=vec4(0.,dh.x,dh.y,dh.x+dh.y)-dot(dh,f);
+     slack=max(.132*texel,min(.4*texel,.77*bias))+.038*reach;
+   }
+   seen=smoothstep(reference-1.44*slack,reference-.56*slack,taps);
+ }else if(performer){
    float w=.212*texel;
    float d=q.z-w*(2.885+.07*min(1.3,depthSlope));
    seen=smoothstep(vec4(d-w),vec4(d+w),taps);
@@ -464,7 +488,8 @@ float shadow(vec3 n,bool performer){
  float vis=mix(mix(seen.x,seen.y,f.x),mix(seen.z,seen.w,f.x),f.y);
  float edge=smoothstep(0.,.055,min(min(q.x,1.-q.x),min(q.y,1.-q.y)));return mix(1.,vis,edge);
 }
-float shadow(vec3 n){return shadow(n,false);}
+float shadow(vec3 n,bool performer){return shadow(n,performer,false);}
+float shadow(vec3 n){return shadow(n,false,false);}
 `;
 const mainFrag=`
 precision highp float;
@@ -491,6 +516,8 @@ void main(){
  }
  if(vBind.z>0.&&dist<8.95)vColor=paintActor(vColor,vBind,dist);
  bool poured=vMat>191.5&&vMat<195.5;
+ bool lowSlope=abs(vMat-36.)<.1&&vPos.y<8.;
+ if(lowSlope)n=normalize(mix(vec3(0.,1.,0.),n,smoothstep(-.038,1.7,vPos.y)));
  vec3 geometric=n;
  ${talusLight}
  if(abs(vMat-199.)<.1)vColor=timberLight(n,dist);
@@ -508,7 +535,7 @@ void main(){
    wash=c;
  }
  if(!water){
-   float vis=dist<95.?mix(shadow(geometric,bank||(vMat<-.5&&vMat> -31.5)),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
+   float vis=dist<95.?mix(shadow(geometric,bank||(vMat<-.5&&vMat> -31.5),vMat>35.5&&vMat<37.5),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
    vec3 sunColor=mix(vec3(1.0,.976,.905),vec3(1.,.785,.63),uDusk);
    vec3 ambience=mix(vec3(.66,.765,.90),vec3(.77,.68,.81),uDusk);
    float hemi=.79+.21*n.y;
@@ -560,8 +587,21 @@ void main(){
    }
    // Follow the exact city, lawn and shell-sand runs on the two
    // end rows. Both sides of the join then use the same lighting.
-   float coverMat=vMat,blendLand=0.;
-   vec3 beach=c;
+   float coverMat=vMat,blendLand=0.,fieldBias=0.;
+   if(dist<130.&&(abs(vMat-9.)<.1||abs(vMat-36.)<.1)){
+     vec2 stride=uTread.xz+dist*uSweep.xz;
+     float width=max(.0007,dist*uTread.w);
+     fieldBias=min(3.64,.47*log2(1.+dot(stride,stride)/(width*width)));
+   }
+   vec3 beach=c,reliefInk=vColor;
+   // Match both pigment and the scale of the grass texture where
+   // the survey descends into the coastal plain. Keep the original
+   // scree and exposure channels for the stone pass below.
+   if(lowSlope||(abs(vMat-9.)<.1&&abs(vColor.r-100./255.)<.001&&abs(vColor.g-125./255.)<.001)){
+     coverMat=9.;
+     vColor=vec3(113.,136.,101.)/255.;
+     c=vColor*(skyFill+sunColor*diff*vis*(.12+.66*uLight))+vec3(.014,.021,.033)*(1.-uLight);
+   }
    if(onBeach){
      float toEnd=min(vPos.z+116.,792.-vPos.z);
      blendLand=(1.-smoothstep(.32,17.,toEnd))*smoothstep(-.235,-.061,vPos.y);
@@ -576,7 +616,7 @@ void main(){
    }
    if((coverMat>7.5&&coverMat<9.5)||(coverMat>15.5&&coverMat<17.5)){
     vec2 uv=vPos.xz*.0625;
-    vec3 sampleA=texture2D(uSurface,uv,.45).rgb;
+    vec3 sampleA=texture2D(uSurface,uv,.45+fieldBias).rgb;
     float close=1.-smoothstep(45.,130.,dist);
     float textureVal=sampleA.r-.5;
     if(uChart.x>0.&&coverMat>8.5&&coverMat<16.5){
@@ -644,6 +684,8 @@ void main(){
     }
    }
    if(onBeach)c=mix(beach,c,blendLand);
+   vec3 lawn=c;
+   if(lowSlope)vColor=reliefInk;
    if(abs(vMat-5.)<.1){
      vec3 aggregate=texture2D(uSurface,vPos.xz*.141,.98).rgb-.5;
      float dust=texture2D(uSurface,vPos.xz*.019,.50).g-.5;
@@ -657,15 +699,23 @@ void main(){
     vec2 ground=vPos.xz+vPos.y*vec2(.31,-.16);
     // Keep fast lateral motion from stepping a full noise texel
     // between frames in a car. Footpaths retain their closer detail.
-    vec3 fine=texture2D(uSurface,ground*(vMat<36.5?.153:.302),.79).rgb;
-    vec3 patch=texture2D(uSurface,ground*.012).rgb;
+    vec3 fine=texture2D(uSurface,ground*(vMat<36.5?.153:.302),.79+fieldBias).rgb;
+    vec3 patch;
     float nearGround=1.-smoothstep(24.,115.,dist);
     float grit=(fine.r-.5)*.395+(fine.g-.5)*.203;
     if(vMat<36.5){
       // Use elevation and slope at the fragment rather than colouring a
       // whole survey cell. Both texture scales share world coordinates
       // across a road bank, mountain patch and the coarse foothill mesh.
-      vec3 wide=texture2D(uSurface,vPos.xz*.00238,.6).rgb;
+      // The green and blue channels also carry beach ripples and
+      // waves. Use the non-directional grain for broad patches of
+      // grass and rotate the detail so the two repeats never align.
+      vec4 wideNoise=texture2D(uSurface,vPos.xz*.00238,1.45);
+      vec3 wide=wideNoise.rgb;
+      wide.r-=.36*(wideNoise.a-.5);
+      vec2 slopeUV=mat2(.775,.632,-.632,.775)*ground*.0088;
+      vec4 tuft=texture2D(uSurface,slopeUV,1.18);
+      patch=tuft.rgb;patch.r-=.41*(tuft.a-.5);
       if(dist>218.){
         vec2 uv=mat2(.64,.768,-.768,.64)*vPos.xz*.000172;
         vec3 ground=texture2D(uSurface,uv,.38).rgb-.5;
@@ -677,7 +727,7 @@ void main(){
       float slope=1.-clamp(n.y,0.,1.);
       float wind=dot(n.xz,vec2(.47,-.69));
       float zone=vPos.y+37.*(wide.g-.5)+12.*(patch.r-.5);
-      float grass=smoothstep(.32,.74,.53*wide.g+.47*patch.g+.29*wind);
+      float grass=smoothstep(.315,.687,.57*wide.r+.43*patch.r+.217*wind);
       vec3 meadow=mix(vec3(.280,.401,.237),vec3(.505,.499,.296),grass);
       meadow*=1.-.13*smoothstep(65.,270.,zone);
       float rock=max(smoothstep(.06,.32,slope+.11*(patch.g-.5)),smoothstep(316.,540.,zone));
@@ -686,12 +736,18 @@ void main(){
       float seam=nearGround*(mineral-.06);
       vec3 stone=mix(vec3(.404,.397,.365),vec3(.696,.644,.518),clamp(wide.r+.34*wind+seam,0.,1.));
       vec3 pigment=mix(meadow,stone,rock);
-      pigment*=1.+(patch.r-.5)*.315+(wide.b-.5)*.22+nearGround*(grit+seam*rock);
+      pigment*=1.+(patch.r-.5)*.315+(wide.r-.5)*.18+nearGround*(grit+seam*rock);
       c=pigment*(skyFill+sunColor*diff*vis*(.12+.66*uLight))+vec3(.014,.021,.033)*(1.-uLight);
     }else{
+      patch=texture2D(uSurface,ground*.012).rgb;
       c*=1.+(patch.r-.5)*.28+grit*nearGround;
     }
     }
+   }
+   if(lowSlope){
+     vec4 border=texture2D(uSurface,vPos.xz*.0046,1.52);
+     float level=clamp(.745+1.26*(border.r-.5)-.53*(border.a-.5),.34,1.);
+     c=mix(lawn,c,smoothstep(0.,8.*level,vPos.y+.038));
    }
    if(abs(vMat-32.)<.1&&dist<180.){
      vec2 q=vPos.xz*.667;

@@ -870,7 +870,7 @@ For a moving Canvas test run `python scripts/terrain-stability.py` with Chromium
 ```sh
 BLENDER_OUT="$PWD/art" blender -b -t 3 --factory-startup --python-exit-code 1 -P scripts/blender/escarpment.py
 BLENDER_OUT="$PWD/art" blender -b -t 3 --factory-startup --python-exit-code 1 -P scripts/blender/waystation.py
-node --test tests/escarpment.mjs tests/wilderness-terrain.mjs tests/terrain-sampler.mjs
+node --test tests/escarpment.mjs tests/wilderness-terrain.mjs tests/terrain-sampler.mjs tests/lakes.mjs
 python scripts/terrain-stability.py
 python scripts/terrain-stability.py --webgl --desktop
 ```
@@ -878,6 +878,18 @@ python scripts/terrain-stability.py --webgl --desktop
 Run from the repository root. The builder calls `park-survey.mjs` with the sculpted surface turned off. That keeps each rebuild independent of the last one. The second command updates the six printed contour maps.
 
 Edit the runs in `SPURS` to move the ridges. Each control gives metres east and south of the summit, extra relief and half width. The Blender groups named **boundary**, **approach**, **path** and **deck** hold the seams fixed. The terrain group can change height without moving the outer survey or interrupting a walk. Blender triangulates the contour, cuts both inside corners of the switchbacks and bakes open sky into a point attribute using 44 rays per vertex. The packed game mesh carries the same faces as the elevation lookup.
+
+The survey removes cells where a bank touches the 20.5 m grid. Keep the complete sequence of candidate sites when regenerating the stone so a removed lakeside face never changes the random positions at the next pass. The runtime joins the perimeter to the coarser 82 m grid. It subtracts those triangles from the plain in the same scan that cuts out the dunes. The combined top area of the three skins is 124,972,129.071 m², excluding raised road shoulders.
+
+Use the following views to check for moving lines of shadow at Sawtooth. Run the WebGL command without `--desktop` to test in SwiftShader.
+
+```sh
+python scripts/terrain-stability.py --meadow
+python scripts/terrain-stability.py --meadow --webgl --desktop
+python scripts/terrain-stability.py --meadow --webgl --desktop --no-derivatives
+```
+
+The WebGL control uses the rounded lighting normal for shadow bias. The new comparison projects the plane of the receiving triangle onto all four depth samples. When fragment derivatives are unavailable it uses the depth differences across opposite edges of that square, provided those samples follow one plane. Canvas and WebGL both filter the grass according to camera travel. The same pattern flows across the base of the hills and the dry edge of the chart.
 
 The stone texture has red-channel pigment and two signed slopes. The GPU blends projections on the three principal planes. Canvas selects a plane per triangle and filters the material along the projected camera axes. The two camera checks use Python Playwright with Chromium. Omit `--desktop` on a headless host. The control for Canvas uses nearest samples. The WebGL control holds the filter at its stationary setting. Each run checks exact repeat frames, then counts brief green-channel brightness reversals during a 3.7 cm lateral move per frame.
 

@@ -189,7 +189,7 @@ def sculpt(data):
     # Vary the spacing with the silhouette. Small ledges and outcrops get
     # knots at 4–12 m intervals. Low aprons keep the wider survey spacing.
     ca,sa=cos(data['angle']),sin(data['angle'])
-    for i,j in sorted(cells):
+    for i,j in sorted(map(tuple,data.get('sites',cells))):
         cx=x0+s*(i+.5)
         cz=z0+s*(j+.5)
         ux=(cx*ca+cz*sa)/data['rx']
@@ -197,6 +197,11 @@ def sculpt(data):
         r=hypot(ux,uz)
         n=2 if r<.738 or foot(cx,cz)<28 else 1
         if r>1.32 and (i+j)%2:
+            continue
+        if (i,j) not in cells:
+            # Keep every unaffected summit knot in the same place.
+            for _ in range(n*n*2):
+                rng.random()
             continue
         a,b,c,d=[grid[i+u,j+v] for u,v in [(0,0),(1,0),(0,1),(1,1)]]
         for m in range(n*n):

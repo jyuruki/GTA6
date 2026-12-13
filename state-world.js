@@ -133,6 +133,8 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   groundLayers.push(strandLayer(groundRaster,mapWidth,mapHeight,bounds.minX,bounds.minZ,scaleX,scaleZ));
   const coast=coastIndex(groundLayers.slice(),{cols:mapWidth,rows:mapHeight,x0:bounds.minX,z0:bounds.minZ,
     dx:stateTerrainCell.width,dz:stateTerrainCell.depth,wx,wz},(x,z,u,v,id)=>drawBank(g,x,z,u,v,id));
+  visibleSurfaces(groundLayers,()=>{},coast.strip);
+  coast.finish();
   // Preserve the surveyed cells for road profiles, seeded architecture
   // and fixed destinations. Use the mesh edge for activity on the map.
   function terrain(x,z,precise=false){
@@ -145,7 +147,8 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     return mapColor[precise?coast.refine(x,z,k,v,id):id];
   }
   const shoreline=(x,z)=>terrain(x,z,true);
-  const relief=createStateRelief(chartBounds,scaleX,scaleZ,terrain,g,roadChains,survey);
+  const wetCell=(x,z,r)=>shoreline(x,z)==='water'||coast.crosses(x,z,r);
+  const relief=createStateRelief(chartBounds,scaleX,scaleZ,terrain,g,roadChains,survey,wetCell);
   const landHeightAt=(x,z)=>shoreHeight(x,z)??relief.heightAt(x,z);
   const flatLayers=new Map();
   function plot(color,l,t,r,b){
@@ -183,15 +186,21 @@ export function buildStateWorld(geometry,{survey=false}={}) {
       }
     }
   }
-  visibleSurfaces(groundLayers,({color,strand},a,b,l0,l1,r0,r1)=>{
-    if(strand)return;
+  groundLayers.push({rings:relief.outline,sloped:true});
+  visibleSurfaces(groundLayers,({color,strand,sloped},a,b,l0,l1,r0,r1)=>{
+    if(strand||sloped&&!g.farMeadow)return;
     const lo=[wx(l0),-.038,wz(a)],li=[wx(l1),-.038,wz(b)];
     const hi=[wx(r1),-.038,wz(b)],ho=[wx(r0),-.038,wz(a)];
+    if(sloped){
+      // The Canvas backdrop continues beyond the last terrain batch.
+      // This flat colour only goes in that map, never in the depth buffer.
+      g.farMeadow(lo,li,hi,ho);
+      return;
+    }
     if(r0-l0<1e-8)g.tri(lo,li,hi,color);
     else if(r1-l1<1e-8)g.tri(lo,hi,ho,color);
     else quad(lo,li,hi,ho,color);
-  },coast.strip);
-  coast.finish();
+  });
   drawStrand(g);
   function occupy(grid,v,minX,minZ,maxX,maxZ){
     for(let x=Math.floor(minX/cell);x<=Math.floor(maxX/cell);x++){
@@ -614,7 +623,7 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     const base=places.reduce((a,b)=>Math.hypot(a.x-j.x,a.z-j.z)<Math.hypot(b.x-j.x,b.z-j.z)?a:b);
     places.push({...j.approach,id:j.id,name:j.name+' · Exit '+j.number+' approach',a:j.guide.a,grid:base.grid});
   }
-  const coastMask={data:groundRaster,width:mapWidth,height:mapHeight};
+  const coastMask={shoreline,data:groundRaster,width:mapWidth,height:mapHeight};
   if(waterLine)lantern=buildKey(waterLine.ports[1],{...g,plant},quays,blocks,solids,coastMask,bounds);
   function supportAt(x,z){
     const base=heightAt(x,z),pier=quays?.support(x,z);
@@ -641,5 +650,6 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   installTransit(g,stateWorld,railTracks);
   installTownLots(stateWorld,plots,{pave:paths.add,nearbyRoad,clearSite,markSite,streetTree});
   circles=turningCircles(stateWorld,g);
+  if(survey)stateWorld.survey={wetCell,terrain};
   return stateWorld;
 }

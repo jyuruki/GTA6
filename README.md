@@ -164,6 +164,10 @@ On the four mountain routes, follow the gravel through the ledges to the rim. Re
 
 ![The same views of Kalaga, Sawtooth, Red Bluff and Cedar Crown before and after the mountain rebuild](docs/escarpments.webp)
 
+Take the low road beside the mountain lakes or look down from a flight. At Sawtooth and Cedar Crown you can now see the open channels below the cliffs. The water, grass and paths meet at the same bank from the air and on foot.
+
+![Three lake views before and after the shoreline survey, including a view from water level](docs/lakes.webp)
+
 Look for [six different rock shapes](art/Bayline-talus.blend) beside the tracks. The pale blocks at Kalaga have veins of quartz and patches of lichen. The ones near Red Bluff pick up the colour of the surrounding sandstone.
 
 ![Three in-game comparisons of the boulders at Mount Kalaga, Red Bluff and Sawtooth Ridge](docs/talus.webp)

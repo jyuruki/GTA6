@@ -36,7 +36,14 @@ test('the four Blender uplifts are consistently wound and watertight up to the s
     const walk=tag===37&&ink.some(v=>v[1]===0);
     if(walk)tread++;
     const x=(a[0]+b[0]+c[0])/3,z=(a[2]+b[2]+c[2])/3;
-    const y=(a[1]+b[1]+c[1])/3;
+    // At sea level the outer vertices meet the flat chart exactly.
+    // Account for its two extra centimetres below the survey skin.
+    const elevation=p=>{
+      if(p[1]!==-.038)return p[1];
+      assert(world.landHeightAt(p[0],p[2])<1e-7);
+      return -.018;
+    };
+    const y=(elevation(a)+elevation(b)+elevation(c))/3;
     const delta=world.landHeightAt(x,z)-y;
     assert(delta>=-.00001&&delta<=.01801);
     if(walk)max=Math.max(max,Math.abs(delta));

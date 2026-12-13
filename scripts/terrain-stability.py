@@ -3,7 +3,7 @@
 Render the same view twice with the simulation clock held still. For a motion
 control, substitute the original point sampling with a valid texture binding.
 On WebGL compare the same scene with the camera-motion filter disabled.
-Track across stone, sand, soil or along planks in 3.7 cm steps.
+Track in 3.7 cm steps or jog over grass in 9.6 cm steps.
 """
 import argparse
 import functools
@@ -13,7 +13,7 @@ import shutil
 import threading
 from playwright.sync_api import sync_playwright
 
-VIEW = """async ([count,gpu,wood,talus,beach,bank])=>{
+VIEW = """async ([count,gpu,wood,talus,beach,bank,meadow])=>{
   let stamp=0;performance.now=()=>stamp;
   const {createSoftwareRenderer}=await import('/software.js');
   const {buildStateWorld}=await import('/state-world.js');
@@ -24,7 +24,9 @@ VIEW = """async ([count,gpu,wood,talus,beach,bank])=>{
   const engine=create(c,buildStateWorld),w=engine.world;
   if(!await engine.landscapeReady)throw Error('Missing stone texture');
   const context=gpu?null:c.getContext('2d'),results=[];
-  const views=bank?[['ocean join',0,5930.326,-116,0,1],['east turn',0,5861.742,792,.02128,.99977],
+  const views=meadow?[['Cedar Crown',0,-626.331,-7455.308],['lake meadow',0,296.502,-6513.317],
+                       ['Sawtooth',0,1670.491,-6514.304],['south grove',0,751.222,-5817.991]]:
+              bank?[['ocean join',0,5930.326,-116,0,1],['east turn',0,5861.742,792,.02128,.99977],
                     ['north canal',0,-4090,-3807.913,-1,0],['clay bank',0,5930.326,-241,0,1]]:
               beach?[['windrows',0,110,132],['walk-through',0,52,403],
                      ['strandline',0,-7.84,276],['breaking wave',0,-2.55,601]]:
@@ -37,7 +39,7 @@ VIEW = """async ([count,gpu,wood,talus,beach,bank])=>{
                               [['kalaga-summit',.867,0,1],['sawtooth-ridge',.51,1,0],
                                ['cedar-falls',.73,-1,0],['red-bluff',.72,0,-1]];
   for(const [id,s,dx,dz,alongX,alongZ] of views){
-    const trail=beach||bank?w.trails[0]:w.trails.find(q=>q.id===(wood?'grassriver-walk':id)),i=Math.floor(s*trail.points.length);
+    const trail=meadow||beach||bank?w.trails[0]:w.trails.find(q=>q.id===(wood?'grassriver-walk':id)),i=Math.floor(s*trail.points.length);
     const origin=trail.points[i],next=trail.points[i+1]||origin;
     const k=1/Math.max(.01,next.s-origin.s);
     const ux=(next.x-origin.x)*k,uz=(next.z-origin.z)*k;
@@ -72,6 +74,11 @@ VIEW = """async ([count,gpu,wood,talus,beach,bank])=>{
         const f=.037*(step-.5*count);
         cam.tx=dx+alongX*f;cam.ty=-.307;cam.tz=dz+alongZ*f;
         cam.x=cam.tx+alongZ*1.12;cam.y=-.032;cam.z=cam.tz-alongX*1.12;cam.fov=28;
+      }
+      if(meadow){
+        const f=.096*(step-.5*count),y=w.heightAt(dx,dz);
+        cam.x=dx+f;cam.y=y+1.47;cam.z=dz+1.34;
+        cam.tx=dx+f;cam.ty=y-.58;cam.tz=dz-.31;cam.fov=53;
       }
       window.point=point;
       stamp+=33;
@@ -124,8 +131,13 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def check(browser,root,port,gpu,wood,talus,beach,bank):
+def check(browser,root,port,gpu,wood,talus,beach,bank,meadow,legacy):
     page=browser.new_page()
+    if legacy:
+        page.add_init_script('''const get=WebGLRenderingContext.prototype.getExtension;
+          WebGLRenderingContext.prototype.getExtension=function(id){
+            return id==='OES_standard_derivatives'?null:get.call(this,id);
+          }''')
     # A broken variable in the historical renderer threw before it could
     # draw slopes. Supply a working nearest-neighbour read as the control.
     file='terrain-sampler.js'
@@ -136,7 +148,23 @@ def check(browser,root,port,gpu,wood,talus,beach,bank):
     mineral?1+((point(x*19.1,z*23.1,0)-128)*0.00191+(point(x*4.24,z*6.39,1)-128)*0.00231)*Math.min(1,Math.max(0,(140-d)/65)):
     1+(point(x*7,z*7,0)-128)*.0011*Math.max(0,1-d/100)+(point(x*.9,z*.9,1)-128)*.0008:
     reliefTone(x,z,d,span)};"""
-    if gpu and bank:
+    if gpu and meadow:
+        file='render.js'
+        source=(root/file).read_text()
+        # Restore the previous normal-based shadow test as well as
+        # disabling the ground motion filter in the control frames.
+        test='shadow(geometric,bank||(vMat<-.5&&vMat> -31.5),vMat>35.5&&vMat<37.5)'
+        if source.count(test)!=1:
+            raise SystemExit('Update the hillside shadow probe')
+        source=source.replace(test,test.replace(',vMat>35.5',',uSignalTime<18.&&vMat>35.5'))
+        probe='vec2 stride=uTread.xz+dist*uSweep.xz;'
+        control=probe+'if(uSignalTime>18.)stride=vec2(0.);'
+    elif meadow:
+        file='canvas-meadow.js'
+        source=(root/file).read_text()
+        probe='const t=field(x,z,d,Math.max(span,travel));'
+        control=probe.replace('span,travel','span,window.point?0:travel')
+    elif gpu and bank:
         file='bank-light.js'
         source=(root/file).read_text()
         probe='vec2 slip=uTread.xz+dist*uSweep.xz;'
@@ -174,7 +202,7 @@ def check(browser,root,port,gpu,wood,talus,beach,bank):
     page.route('**/'+file,lambda route:route.fulfill(
         content_type='application/javascript',body=source.replace(probe,control)))
     page.goto(f'http://127.0.0.1:{port}/README.md')
-    results=page.evaluate(VIEW,[18,gpu,wood,talus,beach,bank])
+    results=page.evaluate(VIEW,[18,gpu,wood,talus,beach,bank,meadow])
     for row in results:
         n=row['matched']
         print(f"{row['id']:18} fixed {row['stable']}   "
@@ -193,7 +221,9 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--webgl',action='store_true')
     parser.add_argument('--desktop',action='store_true')
+    parser.add_argument('--no-derivatives',action='store_true',help='Test WebGL without fragment derivatives')
     route=parser.add_mutually_exclusive_group()
+    route.add_argument('--meadow',action='store_true',help='Jog across a lake shore and three foothills')
     route.add_argument('--bank',action='store_true',help='Track along exposed shore and canal banks')
     route.add_argument('--beach',action='store_true',help='Cross dry and wet sand at Ocean Beach')
     route.add_argument('--talus',action='store_true',help='Pass four individual boulders up close')
@@ -207,7 +237,7 @@ def main():
             with sync_playwright() as pw:
                 flags=['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl'] if args.desktop else ['--enable-unsafe-swiftshader']
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=not args.desktop,args=flags)
-                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus,args.beach,args.bank)
+                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus,args.beach,args.bank,args.meadow,args.no_derivatives)
                 browser.close()
         finally:
             server.shutdown()

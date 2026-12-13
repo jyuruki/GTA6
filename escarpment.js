@@ -40,7 +40,7 @@ function decode(p,x0,z0,s,base){
     // The low skirt clears the road and shore overlays. Keep the footpath
     // on its actual grade, including both meeting edges at the trailhead.
     heights.push(b);
-    points.push([a,flag>=2?b:b-.018,c]);
+    points.push([a,flag>=2?b:flag===1&&b<1e-8?-.038:b-.018,c]);
     normals.push(normalize(nx,Math.max(.25,127-Math.abs(nx)-Math.abs(nz)),nz));
     // Open sky, edge of the footpath, and local rock formation.
     tones.push([(code&63)/63,flag===2?0:flag===3?.63:1,red?.061:0]);

@@ -55,14 +55,29 @@ test('distant islands do not split the full coast, and the playable state has on
   let count=0;
   visibleSurfaces([{rings:islands}],()=>count++);
   assert.equal(count,241);
-  let triangles=0,area=0;
-  const w=buildStateWorld({box(){},cyl(){},water(){},material(){},tri(a,b,c){
-    if(![a,b,c].every(p=>p[1]===-.038))return;
+  let triangles=0,area=0,relief=0,sand=0,roads=false;
+  function panel(a,b,c){
     const n=(b[2]-a[2])*(c[0]-a[0])-(c[2]-a[2])*(b[0]-a[0]);
-    assert(n>0);area+=n*.5;triangles++;
-  }});
+    assert(n>0);
+    return n*.5;
+  }
+  const w=buildStateWorld({box(){},cyl(){},water(){},material(){},
+    tri(a,b,c,col,tag){
+      if(tag===202){sand+=panel(a,b,c);roads=true;return}
+      if(![a,b,c].every(p=>p[1]===-.038))return;
+      area+=panel(a,b,c);triangles++;
+    },
+    terrainTri(a,b,c,col,tag){
+      // Raised shoulders are applied after the complete land survey.
+      if(!roads&&(tag===36||tag===37))relief+=panel(a,b,c);
+    }
+  });
   assert(triangles>8000&&triangles<15000);
-  near(area/1e6,125,.4);
+  assert(relief>19e6&&sand>190000);
+  // Exact plan area of the chart, including the sculpted beach. A
+  // residual copy of the old flat hills would add 19.58 km² here.
+  near(area+relief+sand,124972129.071,.01);
+  near((area+relief+sand)/1e6,125,.4);
   const field=coastField(w.coastMask,w.bounds,1024);
   assert(field.field.length<600000);
   for(const q of [w.spawn,...Object.values(w.airports)])assert(sampleCoast(field,q.x,q.z)<128);

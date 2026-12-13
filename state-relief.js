@@ -1,3 +1,4 @@
+import {reliefOutline} from './relief-outline.js';
 import {createEscarpment} from './escarpment.js';
 import {createRidgeBounds} from './terrain-visibility.js';
 import {createMountainPatches} from './state-mountains.js';
@@ -11,7 +12,7 @@ function bump(u,v,x,z,rx,rz,angle){
   const t=Math.max(0,1-a*a-b*b);
   return t*t;
 }
-export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains,original=false){
+export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains,original=false,wetCell){
   const spacing=82,cols=Math.ceil((bounds.maxX-bounds.minX)/spacing)+1,rows=Math.ceil((bounds.maxZ-bounds.minZ)/spacing)+1;
   const heights=new Float32Array(cols*rows),shore=new Float32Array(cols*rows);
   const x0=bounds.minX,z0=bounds.minZ;
@@ -66,16 +67,48 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains,orig
   }
   const visibility=createRidgeBounds(x0,z0,spacing,cols,rows);
   const mountains=createMountainPatches({x0,z0,spacing,scaleX,scaleZ});
-  function survey(x,z){
+  function baseline(x,z){
     const gx=(x-x0)/spacing,gz=(z-z0)/spacing,i=Math.floor(gx),j=Math.floor(gz);
     if(i<0||j<0||i+1>=cols||j+1>=rows)return 0;
     const fx=gx-i,fz=gz-j,k=j*cols+i,a=heights[k],b=heights[k+1],c=heights[k+cols],d=heights[k+cols+1];
     const base=fx+fz<=1?a+(b-a)*fx+(c-a)*fz:d+(c-d)*(1-fx)+(b-d)*(1-fz);
     return mountains.refined(i,j)?base+mountains.height(x,z):base;
   }
+  // Insert the finer survey where an 82 m triangle would otherwise
+  // span a channel. Retain every grade outside this near-shore strip.
+  const step=spacing/4,shelf=new Map(),banks=new Set();
+  const key=(i,j)=>i+2048*j;
+  if(wetCell)for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
+    const k=i+j*cols;
+    if(!(heights[k]||heights[k+1]||heights[k+cols]||heights[k+cols+1]||mountains.refined(i,j)))continue;
+    if(!wetCell(wx(i+.5),wz(j+.5),spacing*.5+.001))continue;
+    for(let iz=j*4;iz<j*4+4;iz++)for(let ix=i*4;ix<i*4+4;ix++){
+      if(!wetCell(x0+(ix+.5)*step,z0+(iz+.5)*step,step*.5+.001))continue;
+      for(let z=iz;z<=iz+1;z++)for(let x=ix;x<=ix+1;x++){
+        const d=baseline(x0+x*step,z0+z*step);
+        if(d>1e-9)shelf.set(key(x,z),d);
+      }
+    }
+  }
+  for(const k of shelf.keys()){
+    const i=k%2048,j=(k-i)/2048;
+    for(let dx=i-1;dx<=i;dx++)for(let dz=j-1;dz<=j;dz++)banks.add(key(dx>>2,dz>>2));
+  }
+  function survey(x,z){
+    const h=baseline(x,z);
+    if(!h)return 0;
+    const u=(x-x0)/step,v=(z-z0)/step,i=Math.floor(u),j=Math.floor(v);
+    if(!banks.has(key(i>>2,j>>2)))return h;
+    const f=u-i,t=v-j,k=key(i,j);
+    const a=shelf.get(k)||0,b=shelf.get(k+1)||0,c=shelf.get(k+2048)||0,d=shelf.get(k+2049)||0;
+    const cut=f+t<=1?a+(b-a)*f+(c-a)*t:d+(c-d)*(1-f)+(b-d)*(1-t);
+    return Math.max(0,h-cut);
+  }
   const park=original?null:createEscarpment(x0,z0,spacing/4,survey,g);
   const heightAt=park?(x,z)=>park.height(x,z)??survey(x,z):survey;
-  const refined=(i,j)=>mountains.refined(i,j)||park?.floor(i,j)!==undefined;
+  const refined=(i,j)=>banks.has(key(i,j))||mountains.refined(i,j)||park?.floor(i,j)!==undefined;
+  const outline=reliefOutline(x0,z0,step,scaleX,scaleZ);
+  const skin=h=>h<1e-8?-.038:h-.018;
   const tri=(a,b,c,color,mat=36)=>g.terrainTri?g.terrainTri(a,b,c,color,mat):g.tri(a,b,c,color,mat);
 
   // Light the continuous survey, not the diagonal chosen for a particular
@@ -113,21 +146,30 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains,orig
     const k=j*cols+i,ha=heights[k],hb=heights[k+1],hc=heights[k+cols],hd=heights[k+cols+1];
     // A sculpted gully can dip below the four coarse survey heights.
     // Include every triangle touching this cell in the occlusion floor.
-    visibility.put(i,j,Math.min(ha-.018,hb-.018,hc-.018,hd-.018,park?.floor(i,j)??Infinity));
+    visibility.put(i,j,Math.min(banks.has(key(i,j))?-.018:Infinity,ha-.018,hb-.018,hc-.018,hd-.018,park?.floor(i,j)??Infinity));
     if(refined(i,j)){
       const step=spacing/4;
       for(let zz=0;zz<4;zz++)for(let xx=0;xx<4;xx++){
-        if(park?.cell(i*4+xx,j*4+zz))continue;
+        const ix=i*4+xx,iz=j*4+zz;
+        if(park?.cell(ix,iz)){
+          outline.add(ix,iz,1,true,true);
+          continue;
+        }
         const x=wx(i)+xx*step,z=wz(j)+zz*step;
-        const p=(dx,dz)=>[x+dx,heightAt(x+dx,z+dz)-.018,z+dz];
+        const p=(dx,dz)=>[x+dx,skin(heightAt(x+dx,z+dz)),z+dz];
         const a=p(0,0),b=p(step,0),c=p(0,step),d=p(step,step);
-        terrainFace(a,c,b);terrainFace(b,c,d);
+        const first=Math.max(a[1],c[1],b[1])>-.038,last=Math.max(b[1],c[1],d[1])>-.038;
+        outline.add(ix,iz,1,first,last);
+        if(first)terrainFace(a,c,b);
+        if(last)terrainFace(b,c,d);
       }
       continue;
     }
     if(!(ha||hb||hc||hd))continue;
-    const a=[wx(i),ha-.018,wz(j)],b=[wx(i+1),hb-.018,wz(j)],c=[wx(i),hc-.018,wz(j+1)],d=[wx(i+1),hd-.018,wz(j+1)];
-    if(ha||hb||hc)terrainFace(a,c,b);if(hb||hc||hd)terrainFace(b,c,d);
+    const a=[wx(i),skin(ha),wz(j)],b=[wx(i+1),skin(hb),wz(j)],c=[wx(i),skin(hc),wz(j+1)],d=[wx(i+1),skin(hd),wz(j+1)];
+    const first=!!(ha||hb||hc),last=!!(hb||hc||hd);
+    outline.add(i*4,j*4,4,first,last);
+    if(first)terrainFace(a,c,b);if(last)terrainFace(b,c,d);
   }
   // Clip the road polygon against the two planes in each terrain cell. This
   // keeps painted centre lines flush even where the slope changes mid-curve.
@@ -181,5 +223,5 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains,orig
       }
     }
   }
-  return {heightAt,survey,drape,terrainFace,hiddenFrom:cam=>visibility.hiddenFrom(cam,heightAt),isMountainAt:(x,z)=>refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
+  return {outline:outline.rings(),heightAt,survey,drape,terrainFace,hiddenFrom:cam=>visibility.hiddenFrom(cam,heightAt),isMountainAt:(x,z)=>refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
 }

@@ -1,4 +1,6 @@
 import {cedarSampler,timberAxes,timberFrame} from './canvas-cedar.js';
+import {meadowBrush,meadowPaint,meadowField} from './canvas-meadow.js';
+import {bankMask} from './canvas-coast.js';
 import {bankBrush} from './bank-light.js';
 import {sandFace,sandSampler,beachBrush} from './canvas-strand.js';
 import {canvasStrata,reliefAxes} from './canvas-strata.js';
@@ -87,7 +89,7 @@ function unit(v){const m=Math.hypot(...v)||1;return v.map(t=>t/m)}
 const palette=new Map(),materials=[];
 function colorIndex(c){const key=c||'#999999';if(!palette.has(key)){palette.set(key,materials.length);materials.push(rgb(c));}return palette.get(key)}
 function makeBuilder(){
- const tiles=new Map(),relief=new Map(),ground=[],shadows=[];
+ const tiles=new Map(),relief=new Map(),ground=[],shadows=[],banks=[];
  function add(points,col,mat=0,solid=false,landscape=false,normal=null,rock=false,planks=null){
   const ink=col?.encode?col:null;
   if(ink||col==='#545767'||col==='#565967'){col='#4c4e54';mat=8}
@@ -164,10 +166,12 @@ function makeBuilder(){
   }else if(mat===203){
    // A canal wall can span several street cells. Frustum-test the
    // whole face like the hills, never just the cell at its centroid.
+   if(a[1]===b[1])banks.push([a,b]);
    add([a,b,c],col,mat,true,true);
   }else add([a,b,c],col,mat,false,false,null,false,mat===199?tones:null);
  }
- return {roadInk,ground,tiles,relief,shadows,architecture,box,cyl,quad,
+ return {roadInk,ground,tiles,relief,shadows,banks,architecture,box,cyl,quad,
+   farMeadow:(...points)=>ground.push({points,col:'#78865f',cy:-.038}),
    terrainTri:(a,b,c,col,mat=0,n,field,contact,bones,tones)=>add([a,b,c],col,mat,false,true,n,!!tones),
    tri,water(){},material(){}};
 }
@@ -198,6 +202,7 @@ function groundTexture(builder,world,filterEdges=false){
  }
  const known=Array.from(new Set(builder.ground.map(f=>f.col))).filter(c=>typeof c==='string').map(c=>({color:rgb(c),mat:surfaceMaterial(c)}));
  known.push({color:rgb(water),mat:3},{color:rgb('#439da1'),mat:3});
+ const grass=colorIndex('#718865'),forest=colorIndex('#647d58'),city=colorIndex('#9ba784'),sand=colorIndex('#efcda1');
  const types=new Uint8Array(materials.length);
  for(const id of cache.values()){
   const sample=materials[id];let best=Infinity;
@@ -206,7 +211,8 @@ function groundTexture(builder,world,filterEdges=false){
    if(error<best){best=error;types[id]=v.mat;}
   }
  }
- types[sea]=3;
+ types[sea]=3;types[grass]=9;types[forest]=9;types[city]=9;types[sand]=16;
+ const bank=bankMask(builder.banks,b.minX,b.minZ,w,h,s);
  const seaKey=(93>>3)*1024+(159>>3)*32+(162>>3);
  // A local texel covers almost half a metre. Blend just boundary texels
  // around a road or pier so diagonal edges stay smooth at walking distance.
@@ -215,7 +221,7 @@ function groundTexture(builder,world,filterEdges=false){
   const i=z*w+x,id=indices[i];
   if(id!==indices[i+1]||id!==indices[i+w]||id!==indices[i+w+1])edges[i]=1;
  }
- return {indices,types,edges,w,h,s,x:b.minX,z:b.minZ,sea:cache.get(seaKey)??sea};
+ return {indices,types,edges,grass,forest,city,sand,bank,w,h,s,x:b.minX,z:b.minZ,sea:cache.get(seaKey)??sea};
 }
 function distantVehicle(car,crush){
  const faces=[];
@@ -292,7 +298,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const radius=150,minX=x-radius,maxX=x+radius,minZ=z-radius,maxZ=z+radius;
   const ground=localSources.filter(f=>f.maxX>=minX&&f.minX<=maxX&&f.maxZ>=minZ&&f.minZ<=maxZ).map(s=>s.f);
   const shadows=localShadows.filter(p=>Math.abs(p.x-x)<radius+p.w/2+14&&Math.abs(p.z-z)<radius+p.d/2+14);
-  localAtlas=groundTexture({ground,shadows},{bounds:{minX,maxX,minZ,maxZ}},true);
+  localAtlas=groundTexture({ground,shadows,banks:stage.banks},{bounds:{minX,maxX,minZ,maxZ}},true);
  }
  const stripes=stage.ground.filter(f=>f.cy>=.048&&f.cy<.082 || f.col==='#958d8e').map(f=>{
   const mid=f.points.reduce((v,p)=>[v[0]+p[0]/f.points.length,v[1]+p[2]/f.points.length],[0,0]);
@@ -353,6 +359,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const cloudImage=cloudCtx.createImageData(cloudLayer.width,cloudLayer.height);
  const texture=materialTile.data;
  const {sampleTile,reliefTone,filtered}=terrainSampler(materialTile);
+ const grassField=meadowField(filtered);
  for(let y=0;y<144;y++)for(let x=0;x<768;x++){
   const u=x/768,alt=y/144;
   const fetch=(dx,dy,channel)=>texture[(((Math.floor(dy)&127)*128+(Math.floor(dx)&127))*4)+channel]/255;
@@ -466,6 +473,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(!lowRes||lowRes.width!==gw||lowRes.height!==gh){shot.width=gw;shot.height=gh;lowRes=groundCtx.createImageData(gw,gh);packed=new Uint32Array(lowRes.data.buffer)}
   const minRow=clamp(Math.floor(horizonY*gh/h),0,gh),scalePer=2*xlim/gw,sharp=materials.length;
   const waterTime=frame.reducedMotion?0:(frame.time||0)*128;
+  const haze=.06363/((frame.flight?32+Math.min(1,frame.flight.y/370)*125:32)*(1-.47*rain));
+  const fieldStep=previousEye?Math.hypot(cam.x-previousEye[0],cam.z-previousEye[2]):0;
+  const meadow=meadowPaint(grassField,shades[atlas.grass],lighting.horizon,haze,
+    fieldStep<1.8?Math.min(.74,fieldStep*2.48):0);
   const localReach=98/Math.sqrt(1+xlim*xlim);
   const spotlights=(frame.airUnits||[]).map(u=>u.beam).filter(b=>b&&Math.hypot(b.x-cam.x,b.z-cam.z)<160);
   const blastLight=explosionLights(frame.sky,camPos);
@@ -490,16 +501,28 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const ny=(.5-(row+.5)/gh)*ylim*2,ry=forward[1]+up[1]*ny;
    const t=(-.04-cam.y)/Math.min(-.00001,ry),fog=clamp(Math.floor((t-25)/((frame.flight?32+Math.min(1,frame.flight.y/370)*125:32)*(1-.47*rain))),0,11),base=fog*sharp,start=row*gw;
    const current=localAtlas&&t<localReach?localAtlas:atlas;
-   const {indices:ti,types,w:tw,h:th,s:sc,sea}=current,texScale=8/sc;
+   const {indices:ti,types,w:tw,h:th,s:sc,sea,bank}=current,texScale=8/sc;
    const dx=t*right[0]*scalePer*sc,dz=t*right[2]*scalePer*sc;
    let xx=(cam.x-current.x+t*(forward[0]-right[0]*xlim+up[0]*ny))*sc,zz=(cam.z-current.z+t*(forward[2]-right[2]*xlim+up[2]*ny))*sc;
    // Fade grain when a pixel spans several texels on a grazing surface.
    const footprint=t*scalePer*8/Math.max(.035,-ry);
    const nearTexture=clamp((4-footprint)/3,0,1),seaDepth=clamp((t-4)/240,0,1);
    for(let j=0;j<gw;j++,xx+=dx,zz+=dz){
-    const ix=Math.floor(xx),iz=Math.floor(zz);const idx=ix>=0&&iz>=0&&ix<tw&&iz<th?ti[iz*tw+ix]:sea;
+    const ix=Math.floor(xx),iz=Math.floor(zz),key=ix>=0&&iz>=0&&ix<tw&&iz<th?iz*tw+ix:-1;
+    let idx=key>=0?ti[key]:sea;
+    const bankPixel=bank&&(bank[key>>3]&(1<<(key&7)))&&world.coastMask?.shoreline&&
+      (types[idx]===3||types[idx]===9||types[idx]===16);
+    if(bankPixel){
+     const kind=world.coastMask.shoreline(current.x+xx/sc,current.z+zz/sc);
+     idx=kind==='water'?sea:kind==='city'?current.city:kind==='sand'?current.sand:current.grass;
+    }
+    if((idx===current.grass||idx===current.forest)&&(!current.edges||!current.edges[key])){
+     const x=current.x+xx/sc,z=current.z+zz/sc,color=meadow(x,z,t,footprint/8);
+     packed[start+j]=spotlights.length?litPixel(color,x,z):color;
+     continue;
+    }
     let packedColor=shades[base+idx];
-    if(current.edges){
+    if(current.edges&&!bankPixel){
      const x0=Math.floor(xx-.5),z0=Math.floor(zz-.5),i=z0*tw+x0;
      if(current.edges[i]){
       const u=xx-.5-x0,v=zz-.5-z0;
@@ -515,7 +538,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     if(mat===3||nearTexture>0&&mat||frame.flight&&mat===9){
      const tx=xx*texScale+current.x*8,tz=zz*texScale+current.z*8;
      let offset=0;
-     if(mat===3){
+     if(mat===3&&seaDepth<1){
       // Same swell spectrum as WebGL. Fade the shortest waves first
       // as a row projects across more metres of the surface.
       const a=sampleTile(.2192*tx+.007*waterTime,.2192*tz-.011*waterTime,2,ocean)-127.5;
@@ -616,6 +639,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const travel=previousEye?minus(camPos,previousEye):null;
   const roadCamera={cam,w,h,lens,right,up,forward,travel:travel&&dot(travel,travel)<144?travel:null};
   previousEye=camPos;
+  const hillside=meadowBrush(roadCamera,meadow);
   const materialAxes=reliefAxes(roadCamera,reliefTone,strata.sample);
   const lines=[colorIndex('#e8e7d9'),colorIndex('#e4b65b'),colorIndex('#746f68'),colorIndex('#c5aa69')];
   function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1,projected=null,panel=null,ink=null,rock=false,planks=null){
@@ -631,7 +655,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const facing=solid?incidence:rock?Math.max(0,incidence):Math.abs(incidence);
    const nd=.83*facing+.17*Math.max(0,coach===cabinOrigin?dot(n,planeUp):n[1]);
    if(panel){id=colorIndex('#ffffff');cz=cameraPoint([panel.cx,panel.cy,panel.cz])[2]}
-   const fog=mat===203?0:clamp(Math.floor(Math.max(0,cz-30)/(cam.spyglass?86-rain*29:17-rain*7)),0,12);
+   const slope=mat===36&&!rock?.corners;
+   const fog=mat===203||slope?0:clamp(Math.floor(Math.max(0,cz-30)/(cam.spyglass?86-rain*29:17-rain*7)),0,12);
    let color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat),middle=points[0];
    // An illuminated cabin strip has its own output. Sun direction must
    // never modulate it through a bank or a refresh of the depth layer.
@@ -672,7 +697,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    // at depth d the projected cosine is plane distance / d. Check the
    // closest vertex so a large triangle never swaps detail at its centre.
    let earth=0;
-   if(mat===203||(mat===36||mat===37||mat===202||planks&&cedar.sample)&&points3.some(p=>p[2]<140)){
+   if(slope||mat===203||(mat===36||mat===37||mat===202||planks&&cedar.sample)&&points3.some(p=>p[2]<140)){
      const a=points[0];
      const plane=Math.abs((a[0]-cam.x)*n[0]+(a[1]-cam.y)*n[1]+(a[2]-cam.z)*n[2]);
      const axis=planks?timberAxes(roadCamera,planks,cedar.sample):rock&&mat===36&&materialAxes.shelf?
@@ -680,7 +705,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
        materialAxes.flat;
      earth={axis,scale:1/(lens*Math.max(.01,plane))};
    }
-   let polish=mat>=192&&mat<196?brush:null;
+   let polish=slope?hillside:mat>=192&&mat<196?brush:null;
    if(earth&&mat===203)polish=bankBrush(roadCamera,earth,filtered,n,light,waterTime/128,id===colorIndex('#968e82'),horizon,cam.spyglass?86-rain*29:17-rain*7);
    if(earth&&rock?.sand)polish=beachBrush(roadCamera,rock,earth,drift.sample,c=>{
      const light=.83*Math.max(0,dot(c.n,sun))+.17*Math.max(0,c.n[1]);
@@ -1090,7 +1115,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     }else if(polish){
       for(let j=yy*w+xx0;j<stop;j++,dep+=step){
         if(dep<=zBuffer[j])continue;
-        zBuffer[j]=dep;colorBuffer[j]=polish(j-yy*w+.5,y,dep,colour);
+        zBuffer[j]=dep;colorBuffer[j]=polish(j-yy*w+.5,y,dep,colour,earth);
       }
     }else if(earth){
       const v=(h*.5-y)/lens,u=(xx0+.5-w*.5)/lens;
