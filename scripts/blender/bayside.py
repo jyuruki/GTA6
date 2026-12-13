@@ -540,6 +540,10 @@ def assemble(stage,models,places):
                 for k in ob.animation_data.action.fcurves[0].keyframe_points:k.interpolation='LINEAR'
         used.add(key)
     assert set(table)==used, set(table)-used
+    preview_shell()
+
+
+def preview_shell():
     # A mock-up of the walkable shell. The runtime inserts the real front door,
     # exterior walls and panorama at the address in the player's map.
     shell=kit('Shell')
@@ -552,7 +556,7 @@ def assemble(stage,models,places):
     for x,w in ((-5.38,2.85),(5.88,1.88)):p.box((x,1.49,-5.34),(w,2.98,.22),'chalk')
     for x,w in ((-3.79,6.041),(3.87,5.881)):p.box((x,1.64,5.312),(w,3.28,.12),'pale')
     p.box((.09,2.875,5.312),(1.68,.823,.12),'pale')
-    shell.finish()
+    return shell.finish()
 
 
 def light_set(stage):

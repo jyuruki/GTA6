@@ -683,3 +683,71 @@
  #menu[data-page=trails] h2{font-size:25px}
 }
 .watchGroup{margin:14px 0 8px;color:#c3d7ce;font-weight:500;font-size:16px}
+
+/* The camera keeps a fixed aspect ratio while the dial, controls and
+   progress stay in the document at text size. */
+#menu[data-page=stove] .sheet{
+  width:min(100%,900px,max(421px,calc((100dvh - 319px)*1.85 + 46px)));padding:16px 19px;
+  position:relative;background:linear-gradient(140deg,#21363a,#12212a);border-color:#faeac23d
+}
+#menu[data-page=stove] .sheetTop{position:absolute;right:16px;top:12px}
+#menu[data-page=stove] .kicker{display:none}
+#menu[data-page=stove] .menuStatus{color:#a5ddc9;font:600 14px/1.2 system-ui;margin:5px 44px 13px 0}
+#menu[data-page=stove] h2{font-size:clamp(22px,3.3vw,31px);letter-spacing:-.042em;margin:1px 42px 0 1px}
+#menu[data-page=stove] .menuitems{
+  position:relative;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:center
+}
+.cookFocus{position:relative;overflow:hidden;border-radius:10px;background:radial-gradient(ellipse at center,#50645c,#112827)}
+#menu .cookFocus{grid-column:1/-1;aspect-ratio:1.85;width:100%}
+.cookFocus .foodImage{position:absolute;inset:0;max-width:95%;height:86%;width:auto;margin:auto;object-fit:contain}
+.cookFocus.live .foodImage{display:none!important}
+.stoveImage{position:absolute;inset:0;display:block;width:100%;height:100%}
+.cookInfo{grid-column:1/3;padding:1px 4px}
+.cookInfo b{font-size:clamp(17px,2.5vw,21px);letter-spacing:-.022em}
+.cookInfo p{font-size:14px;color:#fce3bc;margin:5px 0;line-height:1.3}
+.cookInfo .cookSteps{max-width:310px;margin:9px 0 0}
+#menu[data-page=stove] .cookDial{margin:8px 5px 10px;height:21px;border-radius:5px;background:#a0593c}
+#menu[data-page=stove] .cookDial div{background:#3db58b}
+#menu[data-page=stove] .menuitems button{
+  text-align:center;font-size:14px;padding:10px 6px;color:#fff4db;background:#2b444e;
+  min-height:46px;line-height:1.22;grid-column:auto;border-radius:8px;align-self:stretch
+}
+#menu[data-page=stove] .menuitems button.strong{background:#a1e5ce;color:#123234;border-color:#aceed1}
+#menu[data-page=stove] .menuitems button.menuBack{color:#f2dabb;background:#162b30}
+#menu[data-page=stove] .menuitems button.cookView{
+  grid-column:3;grid-row:2;min-height:40px;align-self:center;justify-self:end;
+  border-radius:30px;color:#b8f2db;background:#0e2b2c;padding:7px 15px
+}
+#menu[data-page=stove] .menuitems button:not(:disabled):hover{border-color:#a5f9da;filter:brightness(1.12)}
+@media(orientation:portrait) and (max-width:620px){
+  #menu[data-page=stove] .sheet{padding:14px 11px}
+  #menu[data-page=stove] .sheetTop{right:7px;top:9px}
+  #menu[data-page=stove] .menuitems{gap:8px;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr)}
+  #menu .cookFocus{aspect-ratio:1.478}
+  #menu[data-page=stove] .menuitems button.cookView{grid-column:2;grid-row:2;font-size:12px;padding:9px}
+  .cookInfo{grid-column:1;min-width:0}
+  .cookInfo p{font-size:13px}
+  #menu[data-page=stove] .menuitems button.menuBack{grid-column:1/-1;min-height:38px}
+  #menu[data-page=stove] .menuitems button{font-size:13px}
+}
+@media(orientation:landscape) and (max-height:580px){
+  #menu[data-page=stove]{padding-block:5px}
+  #menu[data-page=stove] .sheet{width:min(100%,980px);padding:10px 13px}
+  #menu[data-page=stove] .menuitems{
+    grid-template-columns:minmax(0,1.85fr) minmax(156px,1fr);
+    grid-auto-rows:auto;gap:6px 12px
+  }
+  #menu[data-page=stove] h2{font-size:22px}
+  #menu[data-page=stove] .menuStatus{font-size:12px;margin:1px 0 7px}
+  #menu[data-page=stove] .sheetTop{right:10px;top:5px}
+  #menu .cookFocus{grid-column:1;grid-row:1/6;align-self:stretch;aspect-ratio:auto;min-height:min(34vw,100dvh - 93px)}
+  .cookInfo{grid-column:2;padding:0}
+  .cookInfo p{font-size:12px;margin:3px 0}
+  .cookInfo .cookSteps{margin-top:5px}
+  #menu[data-page=stove] .cookDial{grid-column:2;height:16px;margin:7px 4px}
+  #menu[data-page=stove] .menuitems button{grid-column:2;padding:6px;min-height:34px;font-size:13px}
+  #menu[data-page=stove] .menuitems button.cookView{
+    position:absolute;bottom:6px;left:6px;grid-area:1/1/6/2;justify-self:start;align-self:end;
+    min-height:32px;padding:5px 10px;background:#17242adc
+  }
+}

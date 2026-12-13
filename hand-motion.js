@@ -108,6 +108,17 @@ function reachHand(mesh,m,side,t,scale,target=lapFrame(mesh,m,side,scale),room=.
   orient(m,hand,base,{x,y,z:cross(x,y)},j[hand],end);
 }
 
+// The cook grips a point along each handle. Measure the target from the
+// middle of the curled fingers and share the turn with the forearm.
+function kitchenHand(mesh,m,side,handle){
+  const {x,y,z,point:goal,curl}=handle,s=2*side-1;
+  const base=mesh.handFrames[side];
+  const offset=sub(mesh.pivots[39+side],gripSocket(mesh,s));
+  const wrist=add(add(add(goal,x,dot(offset,base.x)),y,dot(offset,base.y)),z,dot(offset,base.z));
+  reachHand(mesh,m,side,1,1,{x,y,wrist},.174,.104);
+  return curl;
+}
+
 // Fit the wrist to the actual tilted rim. The knuckle line is tangent
 // to the circle. Vary the roll of the palm with reach and steering,
 // keeping the thumb above the four fingers at both steering limits.
@@ -290,6 +301,7 @@ export function animateHands(p,mesh,state,time,offset){
     if(pose==='readPass'||p.ternTicket){
       readPass(mesh,m,side,time,offset,p.scale||1,p.ternTicket?p.reading:undefined);keyCurl=.114;
     }
+    else if(p.cooking?.[side])keyCurl=kitchenHand(mesh,m,side,p.cooking[side]);
     else if(p.delivery)keyCurl=bowlingGrip(p,mesh,state,side);
     else if(p.basket)keyCurl=courtGrip(p,mesh,m,side);
     else if(pose==='counter')keyCurl=typeAtDesk(p,mesh,m,side,time,offset);

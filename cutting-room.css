@@ -165,3 +165,29 @@
 @media(max-width:540px),(max-height:470px){
   .shortStage video:not(:fullscreen)::cue{font-size:14px}
 }
+
+#cuttingRoom[data-view=supper] .cutPanel{width:min(1050px,100%);gap:17px}
+#cuttingRoom[data-view=supper] .cutRecipe{grid-template-columns:minmax(0,1.62fr) minmax(220px,1fr);gap:20px}
+#cuttingRoom .cutDish.cookFocus{min-height:0;aspect-ratio:1.5;width:100%;align-self:center;overflow:hidden}
+#cuttingRoom .cutDish .stoveImage{object-fit:cover}
+#cuttingRoom .cutDish.cookFocus .foodImage{height:80%;width:auto;max-width:100%}
+#cuttingRoom button.cookView{color:#a5ddc9;background:#163234;border-radius:20px;font-size:13px;padding:6px 12px;min-height:37px}
+@media(orientation:portrait) and (max-width:740px){
+  #cuttingRoom[data-view=supper] .cutRecipe{grid-template-columns:1fr;gap:15px}
+  #cuttingRoom .cutDish.cookFocus{max-height:36dvh}
+  #cuttingRoom[data-view=supper] .cutInstructions{gap:10px}
+  #cuttingRoom[data-view=supper] .cutPanel{padding:14px}
+  #cuttingRoom[data-view=supper] .cutButtons{gap:7px}
+  #cuttingRoom[data-view=supper] button{padding-inline:9px}
+}
+@media(orientation:landscape) and (max-height:520px){
+  #cuttingRoom[data-view=supper]{padding:7px 12px}
+  #cuttingRoom[data-view=supper] .cutPanel{gap:8px;padding:9px 14px}
+  #cuttingRoom[data-view=supper] .cutRecipe{grid-template-columns:minmax(0,1.56fr) minmax(212px,1fr);gap:14px}
+  #cuttingRoom[data-view=supper] .cutInstructions{gap:7px}
+  #cuttingRoom .cutDish.cookFocus{max-height:calc(100dvh - 100px)}
+  #cuttingRoom[data-view=supper] h3{font-size:18px}
+  #cuttingRoom[data-view=supper] h2{font-size:23px;margin:2px 0}
+  #cuttingRoom[data-view=supper] .cutBody{font-size:12px;line-height:1.28}
+  #cuttingRoom[data-view=supper] button{padding:5px 9px;min-height:34px;font-size:12px}
+}

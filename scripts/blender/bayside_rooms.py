@@ -603,4 +603,4 @@ def surroundings():
                 s=.152*sin(pi*v)**.48
                 p.face([point(u,-r),point(u,r),point(v,s),point(v,-s)],
                        ('leaf','green','basil')[k%3],(0,1,0))
-    m.finish()
+    return m.finish()

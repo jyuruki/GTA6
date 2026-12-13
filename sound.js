@@ -108,6 +108,29 @@ export function createSound(){
  }
  function effect(name){
   if(!ac||ac.state!=='running')return;const t=ac.currentTime;
+  if(name.startsWith('cook-')){
+    if(mute||document.hidden)return;
+    // Short tails stop naturally on a cut. No looping stove or timer
+    // survives the menu, a hidden tab or a suspended audio context.
+    if(name==='cook-sizzle'){
+      noise(t,.321,.048,4130,'highpass');
+      for(let i=0;i<3;i++)noise(t+.08*i,.037,.029,2466+153*i,'bandpass');
+    }else if(name==='cook-bubble'){
+      noise(t,.298,.053,820);
+      tone(314+68*Math.random(),t+.07,.055,.014);
+    }else if(name==='cook-stir'){
+      noise(t,.155,.091,1168);tone(923,t+.039,.093,.017);
+    }else if(name==='cook-chop'){
+      noise(t,.065,.238,1060);tone(224,t,.072,.065);
+    }else if(name==='cook-pour'){
+      noise(t,.298,.083,1820,'bandpass');noise(t+.098,.182,.057,706);
+    }else if(name==='cook-flip'){
+      noise(t,.147,.158,1972);tone(353,t,.101,.026);
+    }else if(name==='cook-zest'||name==='cook-whisk'){
+      noise(t,.213,.068,name==='cook-whisk'?2470:4690,'bandpass');
+    }
+    return;
+  }
   if(name.startsWith('corner-')){
     if(name==='corner-deep'){tone(127,t,.19,.19);tone(225,t,.092,.071);noise(t,.038,.14,750)}
     else if(name==='corner-rim'){noise(t,.046,.11,2300);tone(422,t,.065,.077)}

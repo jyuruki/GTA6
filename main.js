@@ -1,3 +1,4 @@
+import {leaveStove} from './stove-view.js';
 import {filmList,screenShort,shorts} from './short-films.js';
 import {createCuttingRoom} from './cutting-room.js';
 import {displayName} from './crew-names.js';
@@ -186,7 +187,7 @@ function stopShort(){shortPlayer?.dispose();shortPlayer=null}
 function playShort(film,back){
  shortPlayer=screenShort(film,{page,button,back,muted:audio.muted,refresh});
 }
-function closeAll(){stopShort();backPage=null;if(overlay==='photo')watch?.cancelView();overlay='';returnTo='';unpause();clearInput();refresh()}
+function closeAll(){stopShort();leaveStove();backPage=null;if(overlay==='photo')watch?.cancelView();overlay='';returnTo='';unpause();clearInput();refresh()}
 function openMenu(){if(!active||game.status==='scene')return;doorApproach=null;audio.stopVoice();pauseAction();overlay='menu';menu();refresh()}
 function openMap(){if(!active||game.status==='scene')return;returnTo=overlay==='menu'?'menu':'';if(game.interior)maps.focusPlayer(game.player);
  pauseAction();togglePlaces(false);overlay='atlas';refresh();mapPaint()}
@@ -773,7 +774,7 @@ function counterMenu(){
  button(row,'Leave the counter',closeAll,'menuBack');refresh();
 }
 function page(title,status,back){
- stopShort();
+ stopShort();leaveStove();
  overlay='sub';backPage=back;$('menu').dataset.page='section';setText('menuTitle',title);setText('menuStatus',status||'');
  const row=$('menuItems');row.replaceChildren();return row;
 }
@@ -932,7 +933,7 @@ function cityBag(){
  finishPage(row,journal);
 }
 function menu(){
- stopShort();
+ stopShort();leaveStove();
  overlay='menu';backPage=null;$('menu').dataset.page='pause';const row=$('menuItems');row.replaceChildren();
  setText('menuTitle',game.status==='failed'?'Checkpoint':'Paused');setText('menuStatus',game.status==='failed'?game.toast:game.district+' · '+displayName(game.protagonist));
  if(game.status==='failed'){button(row,'Retry checkpoint',()=>{game.act('retry');closeAll();if(game.interior)void resumeBuilding()},'strong');return}
@@ -1199,7 +1200,7 @@ function goBack(){
 window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){titleScreen();return}if(!active||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;
  if(shortPlayer){if(k==='escape')goBack();else shortPlayer.key(k);return}
  if(overlay==='cutting'){cuttingRoom.key(e,k);return}
- if(overlay==='sub'&&k===' '&&$('menu').dataset.page==='food'){$('menu').querySelector('[data-cook]')?.click();return}
+ if(overlay==='sub'&&k===' '&&$('menu').dataset.page==='stove'){$('menu').querySelector('[data-cook]')?.click();return}
  if(game.sports.active&&!overlay){
    if(k==='escape')goBack();else sportControls.key(k,true);
    return;
@@ -1552,8 +1553,9 @@ function drawFrame(now){
  const frameSeconds=tLast?Math.max(0,(now-tLast)/1000):1/60;
  const dt=Math.min(.145,frameSeconds);tLast=now;clock+=dt;
  if(game&&!restarting)pollController(now,dt);
- if(game&&active&&!document.hidden&&overlay==='cutting'){
-   cuttingRoom.tick(frameSeconds);audio.update({status:'pause',player:{speed:0}},0);
+ if(game&&active&&!document.hidden&&(overlay==='cutting'||shortPlayer||overlay==='sub'&&$('menu').dataset.page==='stove')){
+   if(overlay==='cutting')cuttingRoom.tick(frameSeconds);
+   audio.update({status:'pause',player:{speed:0}},0);
    nextFrame(drawFrame);return;
  }
  if(game&&active&&!document.hidden){

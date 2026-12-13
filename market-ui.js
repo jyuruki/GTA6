@@ -1,5 +1,6 @@
 import {sections,products,catalog,recipes,cookbook,pantryLimit,mealLimit,valueOfDish,cookBand,dialAt} from './kitchen.js';
 import {previewFood} from './market-art.js';
+import {cookCamera,prepareStove} from './stove-view.js';
 import {drawPreview} from './wardrobe.js';
 
 const thumbs=new Map();
@@ -202,6 +203,13 @@ export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,ma
     redraw();end(row,close,'Keep shopping');
   }
 
+  function liveHero(row,img,title,subtitle){
+    document.getElementById('menu').dataset.page='stove';
+    const screen=tag(row,'div','cookFocus');preview(screen,img);
+    const text=tag(row,'div','cookInfo');
+    tag(text,'b','',title);tag(text,'p','',subtitle);
+    return {text,screen};
+  }
   function stove(last){
     const b=data.batch;
     if(!b){home();return}
@@ -209,8 +217,8 @@ export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,ma
     const row=sheet(recipe.name,'Step '+(index+1)+' of 3  ·  '+(last||'Ingredients ready'),home);
     const [lo,hi]=cookBand(recipe,index);
     const stages=recipe.id==='parfait'?['orange','yogurt','dish-parfait']:['prep-'+recipe.id,'pan-'+recipe.id,'dish-'+recipe.id];
-    const text=hero(row,stages[index],
-      recipe.steps[index],'Press when the marker reaches the green area, or use assisted cooking.');
+    const {text,screen}=liveHero(row,stages[index],
+      recipe.steps[index],'Press in the green band or use Assist.');
     const progress=tag(text,'div','cookSteps');
     for(let i=0;i<3;i++){
       const tick=tag(progress,'i');
@@ -220,11 +228,11 @@ export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,ma
     const dial=tag(row,'div','cookDial');
     const band=tag(dial,'div');band.style.left=lo*100+'%';band.style.width=(hi-lo)*100+'%';
     const marker=tag(dial,'i');
-    const start=performance.now();
-    let frame=0,position=0;
+    let frame=0,position=0,elapsed=0,previous=performance.now();
     function animate(t){
       if(!row.isConnected||!dial.isConnected||document.getElementById('menu').hidden)return;
-      position=dialAt(Math.max(0,t-start),index);
+      if(!document.hidden)elapsed+=Math.max(0,Math.min(t-previous,160));
+      previous=t;position=dialAt(elapsed,index);
       marker.style.left=position*100+'%';
       frame=requestAnimationFrame(animate);
     }
@@ -241,17 +249,22 @@ export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,ma
     const submit=select(row,recipe.steps[index],()=>cook(false),true);
     submit.dataset.cook='timed';
     select(row,'Assist this step',()=>cook(true));
+    const camera=button(row,'View',null,'cookView');
+    cookCamera(screen,game,recipe,index,camera,{effect:sound,elapsed:()=>elapsed*.001});
     end(row,home,'Save for later');
   }
   function plate(meal){
     const recipe=cookbook[meal.id];
-    const row=sheet('Ready to serve','Bayside kitchen · '+data.cooked+' meals cooked',home);
-    hero(row,'dish-'+meal.id,recipe.name,marks(meal.stars)+'  ·  +'+valueOfDish(meal)+' health');
+    const row=sheet('Ready to serve','Bayside kitchen · '+data.cooked+(data.cooked===1?' meal cooked':' meals cooked'),home);
+    const {screen}=liveHero(row,'dish-'+meal.id,recipe.name,marks(meal.stars)+'  ·  +'+valueOfDish(meal)+' health');
     select(row,'Eat now',()=>{const response=kitchen.eat(data.meals.indexOf(meal));close();notify(response)},true);
     select(row,'Save in fridge',()=>{close();notify('Saved '+recipe.name+' in Food & pantry.')});
+    const camera=button(row,'View',null,'cookView'),start=performance.now();
+    cookCamera(screen,game,recipe,3,camera,{elapsed:()=>(performance.now()-start)*.001});
     end(row,home,'Cook another dish');
   }
   function home(){
+    prepareStove();
     const row=sheet('Bayside kitchen',kitchen.pantryCount+' ingredients · '+data.meals.length+' meals · '+balance(),close);
     if(data.batch){
       const recipe=cookbook[data.batch.id];

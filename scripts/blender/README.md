@@ -339,6 +339,25 @@ renderer applies the lighting only after testing opaque surfaces for depth.
 The interior front wall must remain inside the street facade. Keeping the two
 inner planes apart prevents flicker behind the hifi on a moving camera.
 
+[Bayside • Mise en place](../../art/Bayline-galley.blend) opens on all 12 meals.
+Select the Overhead camera to inspect the 55 individual models. The film
+table uses the exact transforms returned by [platter](../../galley-food.js).
+Use Blender 4.3 and Node on the same path to rebuild the file and export
+the packed meshes for both renderers.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --python-exit-code 1 -P scripts/blender/galley.py
+npm run release:assets
+node --test tests/galley.mjs tests/kitchen.mjs tests/supper-service.mjs
+```
+
+The insert camera loads from the stove or from *One Pot*. The controls
+remain usable with a static thumbnail if the optional art download fails.
+All tool origins are at the working end. The positive Y axis points toward
+the grip except for the bent turner, which stores the axis and grip centre
+in Blender. The cook and worktop share local metres. X points to the
+cook’s right and negative Z points across the counter.
+
 [Bayline Market](../../art/Bayline-market.blend) contains all 21 products, 12
 finished dishes, the produce crates, basket, till and kitchen equipment. Each
 plated dish has a separate serving mesh so the kitchen can place the cooked

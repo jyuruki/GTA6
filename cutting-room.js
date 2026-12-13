@@ -1,6 +1,7 @@
 import {rolls,storyRecipe,tableDial,openTable,operateTable} from './supper-table.js';
 import {cookBand,mealStars} from './kitchen.js';
 import {endTitles,projector,still} from './first-print.js';
+import {cookCamera,leaveStove} from './stove-view.js';
 import {preview} from './market-ui.js';
 
 function make(parent,tag,cls='',text=''){
@@ -29,7 +30,7 @@ export function createCuttingRoom(root,sound,leave){
   function close(){
     if(!view)return;
     if(!copy&&record?.open)game.useTable('close');
-    player?.destroy();player=needle=null;
+    leaveStove();player?.destroy();player=needle=null;
     view=game=record=null;root.replaceChildren();root.hidden=true;
     leave();
   }
@@ -39,7 +40,7 @@ export function createCuttingRoom(root,sound,leave){
     }else close();
   }
   function stop(){
-    player?.destroy();player=needle=null;
+    leaveStove();player?.destroy();player=needle=null;
     view=game=record=null;root.replaceChildren();root.hidden=true;
   }
   function action(key){
@@ -69,7 +70,7 @@ export function createCuttingRoom(root,sound,leave){
     const n=record.hits.length,done=n===3;
     const card=panel('Bayside   /   Kitchen',storyRecipe.name);
     const split=make(card,'div','cutRecipe');
-    const plate=make(split,'div','cutDish');
+    const plate=make(split,'div','cutDish cookFocus');
     preview(plate,['prep-','pan-','dish-','dish-'][n]+storyRecipe.id);
     const details=make(split,'section','cutInstructions');
     make(details,'p','cutOverline',done?'Ready to serve':'Step '+(n+1)+' of 3');
@@ -92,6 +93,9 @@ export function createCuttingRoom(root,sound,leave){
     const go=button(row,done?'Serve supper':'Cook',()=>action(done?'serve':'cook'),'primary');
     go.dataset.default='1';
     button(row,done?'Try again':'Ask Cleo',()=>action(done?'retry':'assist'));
+    const camera=button(row,'View',null,'cookView'),start=performance.now();
+    cookCamera(plate,game,storyRecipe,n,camera,{effect:key=>sound.effect(key),
+      elapsed:()=>done?(performance.now()-start)*.001:record.time});
     go.focus({preventScroll:true});
   }
   function editing(){
