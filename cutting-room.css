@@ -117,6 +117,15 @@
 .screening small{color:var(--aqua);font:700 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
 .screening b{font-size:24px;letter-spacing:-.045em}
 .screening .bill span{font-size:14px;color:#e2d7da;font-weight:400;line-height:1.38}
+@media(min-width:850px){
+  #menu[data-page=screenings] .sheet{width:min(1040px,100%)}
+  #menu[data-page=screenings] .menuitems{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #menu .screening{grid-template-columns:40% minmax(0,1fr);gap:12px}
+  .screening .bill{padding:11px 12px 11px 0;gap:5px}
+  .screening small{font-size:10px;letter-spacing:.04em}
+  .screening b{font-size:21px}
+  .screening .bill span{font-size:13px}
+}
 #menu[data-page=screening]{background:#090811ee}
 #menu[data-page=screening] .sheet{
   position:relative;width:min(100%,1152px,max(400px,calc((100dvh - 187px)*16/9 + 26px)));

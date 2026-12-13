@@ -26,7 +26,7 @@ export function preview(root,name){
 }
 const listNames=ids=>ids.map(id=>catalog[id].name).join(', ');
 const marks=n=>'★'.repeat(n)+'☆'.repeat(3-n);
-export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,markets,notify,sound,paid}){
+export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,markets,notify,sound,paid,showFilm}){
   const kitchen=game.city.kitchen;
   const {data}=kitchen;
   const balance=()=>'$'+Math.floor(game.cash);
@@ -90,10 +90,14 @@ export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,ma
     if(data.list)select(row,'Shopping list · '+cookbook[data.list].name,()=>pick(data.list,venue,guide,reopen),true);
     cards(row,r=>pick(r.id,venue,guide,reopen),venue?.id);end(row,back);
   }
+  function marketShort(row,back){
+    if(showFilm)select(row,'Watch Half a Dozen',()=>showFilm('half-a-dozen',back));
+  }
   function inventory(back,message){
     const reopen=msg=>inventory(back,msg);
     const row=sheet('Food & pantry',message||kitchen.pantryCount+' / '+pantryLimit+' ingredients · '+data.meals.length+' / '+mealLimit+' meals',back);
     select(row,'Recipe book',()=>book(reopen),true);
+    marketShort(row,reopen);
     if(!game.interior){
       for(const venue of markets)select(row,venue.name+' · '+kitchen.basket(venue.id).count+' in basket',()=>routeShop(venue));
       select(row,'Mark Bayside kitchen',routeHome);
@@ -193,6 +197,7 @@ export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,ma
       end(places,reopen);
     });
     select(row,'Plan a meal',()=>book(reopen,venue,guide));
+    if(store==='palmmarket'&&(department==='fruit'||register))marketShort(row,reopen);
     if(node.action){
       const txt={snack:'Bakery snack',groceries:'Grocery pack · 3 servings',drink:'Chilled drink',meal:'Deli lunch'}[node.action];
       select(row,txt+' · $'+game.city.price(node.action,venue),()=>{

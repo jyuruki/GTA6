@@ -663,6 +663,14 @@ test also checks the boarding window and the next flight past midnight.
 
 ### Palm Grove Market and Harbor Fresh
 
+[Half a Dozen](../cinema/half-a-dozen.mp4) takes Mara and Ellis to the
+fruit stand. The [Blender scene](../art/Bayline-basket.blend) keeps both
+performances, a carried basket, six limes and the phone in the same aisle
+for seven camera angles. The 264 frames play at 24 fps with stereo sound
+and [English captions](../cinema/half-a-dozen.vtt). The film can be opened
+from the Journal, the pantry, the fruit stand or checkout at Palm Grove.
+Backing out returns to the same menu without changing your order.
+
 The 24 fixed views included both ends of the two aisles, each service
 counter, the bakery, the street entrance and the view along the cooler
 doors. The two runs used the same dressed store, lighting, actors and

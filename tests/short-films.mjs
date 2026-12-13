@@ -8,6 +8,7 @@ import {filmFile,shorts,transcript} from '../short-films.js';
 const cuts={
   'spare-keys':[24,1,58,142,205],
   'last-light':[24,1,38,85,147,214],
+  'half-a-dozen':[24,1,42,64,92,134,178,221],
   'last-possession':[30,1,57,102,140,182,211]
 };
 function boxes(bytes,key){

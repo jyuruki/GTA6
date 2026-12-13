@@ -195,6 +195,7 @@ function stopShort(){shortPlayer?.dispose();shortPlayer=null}
 function playShort(film,back){
  shortPlayer=screenShort(film,{page,button,back,muted:audio.muted,refresh});
 }
+function showFilm(id,back){playShort(shorts.find(f=>f.id===id),back)}
 function closeAll(){if(game?.swimClub.current?.result)game.swimClub.leave();activityView?.dispose();activityView=null;stopShort();leaveStove();backPage=null;if(overlay==='photo')watch?.cancelView();overlay='';returnTo='';unpause();clearInput();refresh()}
 function openMenu(){if(!active||game.status==='scene')return;doorApproach=null;audio.stopVoice();pauseAction();overlay='menu';menu();refresh()}
 function openMap(){if(game?.swimClub.active){openMenu();return}if(!active||game.status==='scene')return;returnTo=overlay==='menu'?'menu':'';if(game.interior)maps.focusPlayer(game.player);
@@ -286,7 +287,7 @@ function gameEvent(name){
  }
  if(name==='open-sport'){
    pauseAction();playMenu(game,{page,button,closeAll,refresh,
-   showFilm:(id,back)=>playShort(shorts.find(f=>f.id===id),back),start(mode,kit){
+   showFilm,start(mode,kit){
      if(!game.sports.start(mode,null,kit))return;
      cam=null;journalMarker=null;clearWaypoint();closeAll();
    }});return;
@@ -927,7 +928,7 @@ function markKitchen(){
  if(wasInside&&game.interior?.id!=='apartment')indoorHUD?.walkOutside();
 }
 function food(){
- return foodPages(game,{page,button,refresh,close:closeAll,sound:gameEvent,notify:info,paid:bill=>indoorHUD?.paid?.(bill),
+ return foodPages(game,{page,button,refresh,showFilm,close:closeAll,sound:gameEvent,notify:info,paid:bill=>indoorHUD?.paid?.(bill),
    markets:(world.venues||[]).filter(v=>v.type==='grocery').sort((a,b)=>dist(game.player,a.door)-dist(game.player,b.door)),
    routeHome:markKitchen,routeShop(s){closeAll();pinVenue(s);routeAt=0;refresh();info('Shopping · '+s.name)}});
 }
@@ -967,7 +968,7 @@ function keyGuide(back=recreationMenu){
      button(row,'Route to '+p.name,()=>{pinTransit(p);closeAll();info('Follow the timber walk to the striped gate')});
    }
  }
- button(row,'Watch Last Light',()=>playShort(shorts.find(f=>f.id==='last-light'),()=>keyGuide(back)));
+ button(row,'Watch Last Light',()=>showFilm('last-light',()=>keyGuide(back)));
  if(book.complete&&legacyDoor(world,'apartment'))button(row,'Route to the Bayside stereo',markKitchen);
  finishPage(row,back);
 }
