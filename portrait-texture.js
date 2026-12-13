@@ -1,12 +1,15 @@
 // The folded knees and all facial marks stay on the undeformed surface.
 // No second UV stream is needed. The colour pass interpolates aPos, the
-// shadow shader drops it, and the two leads share one filtered atlas.
+// shadow shader drops it, and the cast share two filtered atlases.
 export const portraitURL=new URL('./art/portraits-1fe694dd98a6.webp',import.meta.url).href;
 
+export const ensembleURL=new URL('./art/ensemble-bfd5a0d53312.webp',import.meta.url).href;
+
 export function dressSpace(p,mesh){
-  if((p.lead!=='Lucia'&&p.lead!=='Jason')||!mesh.pivots?.[32])return;
+  const index=p.lead==='Lucia'?1:p.lead==='Jason'?2:mesh.panel;
+  if(!index||!mesh.pivots?.[32])return;
   const scale=1/(p.scale||1),head=mesh.pivots[32];
-  return new Float32Array([p.lead==='Lucia'?1:2,scale,head[1]*scale-1.518,head[2]*scale+.012]);
+  return new Float32Array([index,scale,head[1]*scale-1.518,head[2]*scale+.012]);
 }
 
 // Draws use either the four door controls or a costume, never both.
@@ -16,12 +19,22 @@ export function dressSpace(p,mesh){
 export const portraitMap=`
 vec4 portraitUV(vec3 point,float material,float tag,vec4 dress){
   vec3 p=point*dress.y-vec3(0.,dress.z,dress.w);
-  float male=step(1.5,dress.x);
+  bool town=dress.x>2.5;
+  float male=town?step(.25,fract(dress.x)):step(1.5,dress.x);
   vec2 q=p.xy-vec2(0.,1.518);
   if(abs(material+28.)<.25){
+    float face=(1.-smoothstep(-.075,.015,p.z))*smoothstep(-.009,.012,q.y);
+    if(town){
+      // 28 fitted swatches. The two bottom right squares carry the
+      // full turn of the hair and a common cloth grain respectively.
+      float cell=floor(dress.x)-3.;
+      vec2 offset=cell<24.?vec2(mod(cell,6.),floor(cell/6.)):
+                          vec2(mod(cell,2.),4.+floor((cell-24.)*.5));
+      vec2 uv=vec2(.5+q.x/.248,1.-(q.y+.011)/.272);
+      return vec4((2.+170.*(offset+clamp(uv,vec2(.035),vec2(.965))))/1024.,face,-1.);
+    }
     vec2 uv=q/vec2(mix(.935,1.025,male),mix(.975,1.015,male));
     uv=vec2(.5+uv.x/.23,1.-(uv.y+.008)/.258);
-    float face=(1.-smoothstep(-.075,.015,p.z))*smoothstep(-.009,.012,q.y);
     return vec4(.5*(clamp(uv,vec2(.02),vec2(.98))+vec2(male,0.)),face,-1.);
   }
   if(abs(material+29.)<.25){
@@ -30,12 +43,14 @@ vec4 portraitUV(vec3 point,float material,float tag,vec4 dress){
     float side=atan(abs(p.x)+.00001,-p.z-.024)/3.141593;
     vec2 uv=vec2(.038+.924*side,1.-(q.y-.061*p.z)/.419);
     float beard=(1.-smoothstep(.092,.153,q.y))*(1.-smoothstep(.0,.053,p.z));
+    if(town)return vec4((vec2(342.,682.)+340.*clamp(uv,vec2(.019),vec2(.981)))/1024.,.986,mix(male,2.,beard));
     return vec4(vec2(0.,.5)+.5*clamp(uv,vec2(.019),vec2(.981)),.986,male*(1.+beard));
   }
   // The first 13 joints and the weighted sleeves carry garments.
   // Objects in a hand or on the prop joint keep their own finish.
   if(material> -27.25&&(tag> -13.5||tag< -511.5)){
     vec2 uv=vec2(.5+(p.x+.387*p.z)/1.04,1.-(p.y+.049+.14*p.z)/1.93);
+    if(town)return vec4((682.+340.*clamp(uv,vec2(.019),vec2(.981)))/1024.,1.-smoothstep(.015,.024,q.y),0.);
     return vec4(vec2(.5)+.5*clamp(uv,vec2(.019),vec2(.981)),1.-smoothstep(.015,.024,q.y),0.);
   }
   return vec4(0.);
@@ -54,7 +69,7 @@ vec3 paintActor(vec3 base,vec4 ink,float dist){
 
 // Upload after decode at the beginning of a draw. A late callback must
 // not change a texture binding in a different pass or after disposal.
-export function portraitAtlas(gl,anisotropy,create=()=>new Image()){
+export function portraitAtlas(gl,anisotropy,create=()=>new Image(),url=portraitURL){
   const tex=gl.createTexture();
   let closed=false,source=null,uploaded=false,image,release;
   const ready=new Promise(resolve=>{release=resolve});
@@ -77,7 +92,7 @@ export function portraitAtlas(gl,anisotropy,create=()=>new Image()){
     image=create();
     image.onload=()=>finish(true);
     image.onerror=()=>finish(false);
-    image.src=portraitURL;
+    image.src=url;
   }catch{if(image)finish(false);else release(false)}
   return {
     ready,

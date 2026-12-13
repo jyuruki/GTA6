@@ -8,8 +8,9 @@ const surfaces=new Map();
 for(const [group,list] of [
   [1,'skin blush shade freckle lip rose'],
   [2,'hair lock shine fade beard stubble brow lash'],
-  [3,'sclera iris pupil glint lens glass echo'],
-  [4,'gold metal button dial brass']
+  [3,'sclera iris pupil glint'],
+  [4,'gold metal button dial brass'],
+  [5,'lens glass echo']
 ])for(const name of list.split(' '))surfaces.set(name,group);
 export const actorFinish=slot=>surfaces.get(slot)||0;
 // An insert on an arm uses the long form of the plain finish. It follows
@@ -32,7 +33,9 @@ export const actorJointShader=`${expressionShader}
     float slot=-aMat-1.;
     if(slot>62.5){
       slot-=63.;
-      material=-27.-floor(slot/32.);
+      // Sunglasses sit on the head joint. Use a half step so the new
+      // finish stays in the actor range alongside eyes and jewellery.
+      material=slot>=160.?-30.5:-27.-floor(slot/32.);
       slot=mod(slot,32.);
     }
     mat4 bone=uJoint[int(slot)];
@@ -58,11 +61,14 @@ export const portraitLightShader=`
      float bright=uLight*vis*(1.-uWeather.x*.85);
      vec3 light=vec3(0.);
      if(abs(vMat+28.)<.2){
+       // A darker diffuse base keeps direct light directional across
+       // the bridge of the nose, even on very pale complexions.
+       c*=1.-.142*close*bright;
        float wrap=clamp(.5+.5*dot(n,uSun),0.,1.);
        vec3 bounceTint=mix(vec3(1.,.628,.445),vec3(1.,.85,.712),wrap);
        light=vColor*(vec3(.093,.052,.037)+fill*cool*(.261-.115*uLight));
        light+=vColor*bounceTint*(.112*bright*(1.-wrap));
-       light+=cool*(.013+.059*pow(skySpec,9.)+.031*edge)*fill;
+       light+=cool*(.011+.060*pow(skySpec,9.)+.031*edge)*fill;
        light+=sunColor*(.086*pow(direct,14.)+.046*edge)*bright;
      }else if(abs(vMat+29.)<.2){
        float strand=1.-smoothstep(.02,.51,abs(reflected.y-.57));
@@ -72,6 +78,14 @@ export const portraitLightShader=`
        light=vec3(.022,.019,.017)+vColor*cool*(.16+.135*fill)*(1.-.7*uLight);
        light+=cool*(.137*pow(skySpec,25.)+.059*edge);
        light+=sunColor*.27*bright*pow(direct,31.);
+     }else if(abs(vMat+30.5)<.2){
+       // Convex tinted lenses. Keep a moving horizon and sky band even
+       // when the reflected sun is hidden by the brim of a cap.
+       float sky=smoothstep(-.12,.42,reflected.y);
+       float band=1.-smoothstep(.025,.137,abs(reflected.y-.051));
+       light=mix(vec3(.037,.027,.019),cool*.237,sky)*(.3+.7*uLight);
+       light+=cool*(.083*band+.207*edge+.091*pow(skySpec,13.));
+       light+=sunColor*bright*.577*pow(direct,47.);
      }else if(abs(vMat+31.)<.2){
        float strip=1.-smoothstep(.03,.24,abs(reflected.y-.31));
        light=vColor*cool*(.128+.53*strip+.22*edge);
@@ -82,7 +96,7 @@ export const portraitLightShader=`
      // Suppress the fill on an already bright face. Scale by the strongest
      // channel to retain skin hue instead of clipping the channels in turn.
      float level=max(max(c.r,c.g),c.b);
-     float headroom=1.-.83*smoothstep(.47,.892,level);
+     float headroom=1.-.69*smoothstep(.47,.892,level);
      c+=light*close*headroom;
    }
 `;

@@ -10,7 +10,7 @@ import {order,parents,jointIndex,skinPoint,skinChild,blendBody} from './actor-sk
 import {fitStride,stridePose} from './locomotion.js';
 import {fitDriver} from './driving-pose.js';
 import {drawingOutfit} from './clothes.js';
-import {castKey,appendCast,limb} from './studio-actor.js';
+import {castKey,appendCast,limb,portraitPanel,shoePattern} from './studio-actor.js';
 import {applyVehicleRagdoll} from './vehicle-ragdoll.js';
 import {fitResident,residentIdentity,residentStyle} from './resident-style.js';
 import {appearanceVariant} from './human-appearance.js';
@@ -48,10 +48,30 @@ export function actorKey(p,detail=true){
 // The sun can request a pose before the colour pass chooses a portrait.
 // Both fitted lead meshes have identical joints and soles. A walking
 // silhouette should never require decoding the close-up hair and face.
+const walkingRigs=new WeakMap();
 export function supportMesh(p,walking){
   if(!walking)return actorGeometry(p,false);
-  if(castKey(p.lead))return geometry.get(actorKey(p,true))||actorGeometry(p,'mid');
-  return actorGeometry(p,true);
+  const detailed=geometry.get(actorKey(p,true));
+  if(detailed)return detailed;
+  if(castKey(p.lead))return actorGeometry(p,'mid');
+  if(meshPose(p)!=='idle')return actorGeometry(p,true);
+  // The distant pedestrian already has the high rig's 27 pivots, but
+  // its simplified shoes would shift the ankle at toe-off. Fit only
+  // the high soles to this build, leaving the visible mesh untouched.
+  const rig=actorGeometry(p,false);
+  let step=walkingRigs.get(rig);
+  if(!step){
+    const {body,build}=residentStyle(p);
+    const soles=shoePattern(body).map(point=>{
+      const v=point.slice();
+      fitResident(v,v[3],0,build);
+      if(p.scale&&p.scale!==1)for(let j=0;j<3;j++)v[j]*=p.scale;
+      return v;
+    });
+    step={...rig,soles};
+    walkingRigs.set(rig,step);
+  }
+  return step;
 }
 export function actorGeometry(p,detail=true,retain=true){
   const key=actorKey(p,detail);
@@ -214,7 +234,7 @@ export function actorGeometry(p,detail=true,retain=true){
   const frames=handFrames(pivots);
   const phoneGrip=pose==='phone'?phoneFit({pivots},p.scale):null;
   if(phoneGrip)attachPhone({vertices,faces,pivots,handFrames:frames,occlusion,phoneGrip},detail,p.scale);
-  const result={vertices,faces,phoneGrip,ear,contactDepth,roadGrip:pose==='roadGrip',closedHand:pose==='fists',handFrames:frames,skinned:pose==='phone'||vertices.some(v=>v[4]<-32),headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
+  const result={vertices,faces,panel:detail?portraitPanel(costume):0,phoneGrip,ear,contactDepth,roadGrip:pose==='roadGrip',closedHand:pose==='fists',handFrames:frames,skinned:pose==='phone'||vertices.some(v=>v[4]<-32),headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
   if(!retain)return result;
   if(geometry.size>=128)geometry.delete(geometry.keys().next().value);
   geometry.set(key,result);

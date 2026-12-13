@@ -10,12 +10,12 @@ def point(x,y,z):
     return (x,1.518+y,z-.024)
 
 
-def crown(p,n,high,cut):
+def street_crown(p,n,cut):
     rings=[]
     # Keep a distinct temple break. Taper the asymmetric part towards the crown.
     length=cut in ('Bob','Shag','Braids','Twists')
     fade=cut in ('Fade','Silver')
-    for k in ([0,1,2,3,4,5] if high else [0,2,4]):
+    for k in (0,2,4):
         row=[]
         for i in range(n):
             a=i*TAU/n
@@ -67,19 +67,6 @@ def crown(p,n,high,cut):
     # The underside of a long hairstyle is open at the face. Use a separate
     # turned-in rim instead of stretching a single polygon through the neck.
     p.loft(rings,lambda j,i:'lock' if fade and j==0 else 'hair',False)
-    if high and cut in ('Twists','Bob','Braids','Coils','Shag','Puff'):
-        # Fluted locks with a raised ridge down the centre of each segment.
-        for i in range(n):
-            if cut=='Bob' and i%2:
-                continue
-            col=['hair','lock','shine','lock'][(i*11)%4]
-            path=[]
-            for k,row in enumerate(rings):
-                r=i+k*.34
-                a,b=row[int(r)%n],row[(int(r)+1)%n]
-                x,y,z=[v+(r%1)*(w-v) for v,w in zip(a,b)]
-                path.append((x*1.04,y+.0012*k,(z+.024)*1.046-.024))
-            p.pipe(path,[.002,.006,.008,.008,.007,.002],col,5,False)
     p.face(rings[-1][::-1],'hair')
     edge=[(x*.83,y+.009,(z+.024)*.84-.024) for x,y,z in rings[0]]
     p.loft([edge,rings[0]],'hair',False)
@@ -89,7 +76,10 @@ def cut_mesh(model,cut,level):
     high=level==0
     mid=level==1
     p=model.part(cut+' • hairline',32)
-    crown(p,24 if high else 12 if mid else 7,high,cut)
+    if high or mid and cut=='Bob':
+        from salon import scalp
+        scalp(p,cut,high)
+    else:street_crown(p,12 if mid else 7,cut)
     def strand(pts,r,col,n=5):
         p.pipe([point(*v) for v in pts],r,col,n,False)
     def tuft(v,r,col,n=7,m=4,a=0):
@@ -122,62 +112,28 @@ def cut_mesh(model,cut,level):
             for i in range(count):
                 a=(i+.36*j)*TAU/count
                 tuft((w*sin(a),y+.009*sin(19*i+j),-d*cos(a)),(r,r*.93,r),fiber[(3*i+j)%5],6 if high else 5,4 if high else 3)
-    if cut in ('Twists','Braids','Bob'):
-        count=21 if high else 10 if mid else 6
+    if not high and (cut in ('Twists','Braids') or cut=='Bob' and level==2):
+        count=10 if mid else 6
         for i in range(count):
             t=1.+(TAU-2.)*i/(count-1)
             s,c=sin(t),cos(t)
-            end=(.020 if cut=='Bob' else -.040 if cut=='Twists' else -.090)+.012*sin(i*2.2)
+            end=(.020 if cut=='Bob' else .004 if cut=='Twists' else -.025)+.012*sin(i*2.2)
             wav=sin(i*7.8)*.009
             pts=[(.073*s,.229,-.088*c),(.105*s,.178,-.124*c),(.108*s,.116,-.136*c),
                  (.112*s,.064,-.144*c),(.119*s,.046+end*.5,-.139*c+.013),(.111*s+wav,end+.024,-.132*c+.024),
                  (.100*s,end,-.134*c+.035)]
             if cut=='Bob':
                 pts=[(x*(1.04 if j<6 else .94),y,z-.029*max(0,c)) for j,(x,y,z) in enumerate(pts)]
-            if high:
-                r=.011 if cut=='Braids' else .015
-                if cut=='Twists':
-                    for j in (-1,1):
-                        strand([(x+.009*j*sin(2.1*k+i),y,z+.009*j*cos(2.1*k+i)) for k,(x,y,z) in enumerate(pts)],
-                               [.004,.012,.012,.011,.011,.010,.006],fiber[(i*3+j)%5])
-                else:
-                    strand(pts,[.007,r,r,r,r*.96,r*.79,r*.32],fiber[(i*3)%5])
-                if cut=='Braids' and i%3==0:
-                    x,y,z=pts[-2]
-                    strand([(x,y+.005,z),(x,y-.006,z)],[.0118,.011],'gold',6)
-            else:
-                strand(pts[::3],[.015,.025 if mid else .043,.012 if mid else .024],['lock','hair'][i%2],4)
-    if cut=='Waves':
-        for i in range(7 if high else 3 if mid else 1):
-            t=(i/(6 if high else 2 if mid else 1))-.38
+            strand(pts[::3],[.015,.025 if mid else .043,.012 if mid else .024],['lock','hair'][i%2],4)
+    if cut=='Waves' and not high:
+        for i in range(3 if mid else 1):
+            t=i*.5-.38
             d=-.102+.135*t
-            pts=[(-.075,.183-.022*t,d+.04),(-.067,.246-.038*t,d+.016),
-                 (-.038,.275-.038*t,d+.010),(.023,.286-.032*t,d+.020),
-                 (.082,.253-.021*t,d+.046),(.097,.188,d+.064)]
-            if high:
-                strand(pts,[.005,.019,.021,.024,.019,.002],fiber[i%5],7)
-            else:
-                strand(pts[::2]+[pts[-1]],[.005,.041,.036,.003],'lock',5)
-    if high and cut in ('Shag','Crop','Puff','Silver','Knot','Fade'):
-        for i in range(17):
-            t=TAU*i/17
-            c,s=cos(t),sin(t)
-            start=.128+.058*c+.014*max(0,c)**3
-            reach=.010
-            if cut=='Crop':
-                start+=.025-.015*abs(s)
-            if cut=='Shag':
-                start-=.064+.018*cos(7*t+.3)
-                if c>.65:start=max(start,.149+.009*sin(t*4))
-                reach=.019
-            if cut=='Silver':
-                start+=.045
-            pts=[(.094*s,start,-(.105 if c>0 else .119)*c),
-                 (.100*sin(t+.06),.184+.021*c,-.117*cos(t+.06)),(.088*sin(t+.21),.218+.005*c,-.100*cos(t+.21)),
-                 (.064*sin(t+.42),.239,-.079*cos(t+.42)+.009),(.023,.25,.024)]
-            if cut in ('Puff','Knot','Shag'):
-                pts=[(x,y+.005*j,z) for j,(x,y,z) in enumerate(pts)]
-            strand(pts,[.0015,reach*.79,reach,reach,.003],fiber[(i*3)%5])
+            pts=[(-.075,.183-.022*t,d+.04),(-.038,.251-.038*t,d+.010),(.082,.223-.021*t,d+.046),(.097,.188,d+.064)]
+            strand(pts,[.005,.041,.036,.003],'lock',5)
+    if high and cut in ('Shag','Crop','Silver'):
+        from salon import short_front
+        short_front(p,cut)
     p.build()
     if cut in ('Ballcap','Field','Visor'):
         headwear(model,cut,level)
@@ -234,7 +190,7 @@ def headwear(model,cut,level):
 def eyewear(model,frame,level):
     p=model.part('Acetate • '+frame,32)
     aviator=frame=='Sun'
-    n=14 if level==0 else 8
+    n=30 if level==0 else 8
     for s in (-1,1):
         points=[]
         for i in range(n):
@@ -245,12 +201,35 @@ def eyewear(model,frame,level):
                 x=.041+.034*sin(a)
                 y=.119+.025*cos(a)
                 if cos(a)<0:
-                    y+=.014*(x-.033)/.034
+                    y+=.010*(x-.033)/.034*(-cos(a))**.7
             points.append(point(x*s,y,-.128+.016*(x/.075)**2))
         if aviator:
-            p.face(points,'lens',(0,0,-1))
+            if level:
+                p.face(points,'lens',(0,0,-1))
+            else:
+                center=point(s*.041,.119,-.128+.016*(.041/.075)**2)
+                rings=[]
+                for t in (0,.47,.78,1):
+                    rings.append([(x*t+center[0]*(1-t),y*t+center[1]*(1-t),
+                                   z*t+center[2]*(1-t)-.0035*(1-t*t)) for x,y,z in points])
+                for lo,hi in zip(rings,rings[1:]):
+                    for i in range(n):
+                        k=(i+1)%n
+                        f=[lo[i],hi[i],hi[k],lo[k]]
+                        p.face(f,'lens',(0,0,-1))
         if level==0 or not aviator:
-            p.pipe(points+[points[0]],.0022 if aviator else .0028,'frame',5 if level==0 else 3,False,axis=(0,0,1))
+            # A fully closed section avoids doubled ends on the top
+            # seam. Keep the thickness constant around the teardrop.
+            radius=.00165 if aviator else .00205
+            tube=[]
+            for i,(x,y,z) in enumerate(points):
+                a,b=points[i-1],points[(i+1)%n]
+                dx,dy=b[0]-a[0],b[1]-a[1]
+                scale=radius/(dx*dx+dy*dy)**.5
+                steps=6 if not level else 3
+                tube.append([(x+dy*scale*sin(j*TAU/steps),y-dx*scale*sin(j*TAU/steps),
+                              z+radius*cos(j*TAU/steps)) for j in range(steps)])
+            p.loft(tube+[tube[0]],'frame',False)
         if level==0:
             p.pipe([point(s*x,y,z) for x,y,z in [(.07,.125,-.115),(.092,.128,-.096),(.096,.131,-.027),(.098,.124,.003)]],
                    [.0035,.004,.003,.002],'frame',5)

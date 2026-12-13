@@ -16,6 +16,7 @@ import {actorGeometry,articulatePoint} from '../../actor-model.js';
 const kind=process.argv[2];
 const source={cast:'motion',residents:'lineup',company:'company',tailor:'outfit-poses'}[kind];
 const close=kind==='flex';
+const fitted=['residents','company','team'].includes(kind);
 // Two completed prints use the original rigid jawline and the same
 // corrective shapes. Keep testing every one of their facial samples.
 const retired=kind==='portraits'||kind==='breakwater'?
@@ -35,7 +36,7 @@ const actors=kind==='cast'?[
 const checks={};
 for(const {person,look,frames,props,positions,expressions} of actors){
   const mesh=actorGeometry(person,true);
-  const points=mesh.vertices.filter(v=>v[4]<-32?(close||skinChild(v[4])!==32):
+  const points=mesh.vertices.filter(v=>v[4]<-32?(close||fitted||skinChild(v[4])!==32):
     v[3]===37||v[3]===38||v[3]>=47||close&&v[3]===32&&v[1]<1.616&&v[2]<-.05);
   if(retired)for(const [x,y,z] of retired[look.face])points.push([x/10000,y/10000,z/10000,32]);
   const rest=points.map(v=>[...v.slice(0,3),v[4]<-32?skinChild(v[4]):v[3]]);

@@ -714,6 +714,35 @@ alternate haircuts, glasses, clothes and simplified meshes. The suffixes
 two garment patterns. The builds vary in height, breadth and waist shape,
 with the eyes, mouth and hair fitted to each face.
 
+The close models meet the collars along a common sixteen-point loop.
+Five further loops carry dual-quaternion weights tuned for each chin.
+Where a beard meets the neck the cut runs through the skin itself.
+The stubble, skin and beard share positions and interpolate the same
+weights. Look at the **Tailoring influence** attribute to inspect the
+blend. The positive weight on the shirt matches the negative one on
+the lower edge of the head.
+
+The eight residents, seventeen principals and three coaches share
+one packed image. The 28 fitted face regions hold skin detail. The two
+larger regions carry hair fibres and fabric. In the game, the image
+loads for the first nearby character. A change of costume, seating
+position or pose maps back to the same head coordinates. The WebGL
+colour pass shares the lead portrait texture unit and fades to the
+vertex colours between 3.75 and 8.95 m. Canvas retains the vertex
+colours and the same weighted geometry. A walker in the shadow pass
+can use the distant body with the original shoe contact points.
+
+To change the face paint, edit `ensemble_paint.py`. Run the command
+below with Blender 4.3 and FFmpeg. If the digest changes, replace the
+old ensemble WebP in `art/` and set `ensembleURL` in
+`portrait-texture.js` to the generated filename. Keep the swatch order
+in `resident_faces.py` consistent across all three exports. The saved
+scenes pack their own copy of the paint.
+
+```bash
+blender -b --factory-startup --python-exit-code 1 -P scripts/blender/ensemble_paint.py
+```
+
 From the repository root, regenerate the preview motion and Blender source
 with the same version of the game. To regenerate missing browser assets
 before running `lineup.mjs`, set `KIT_ONLY=1` on the residents Blender
@@ -724,7 +753,8 @@ command and optionally set `PORTRAITS=1` for two groups of close-ups.
 node scripts/blender/lineup.mjs > /tmp/bayline-lineup.json
 LINEUP=/tmp/bayline-lineup.json BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/residents.py
 npm run release:assets
-node --test tests/blender-cast.mjs tests/blender-residents.mjs tests/human-animation.mjs
+node --test tests/blender-cast.mjs tests/blender-residents.mjs tests/human-animation.mjs tests/portrait-neck.mjs tests/portrait-texture.mjs
+blender -b art/Bayline-residents.blend -t 2 --python-exit-code 1 -P scripts/blender/verify_motion.py
 ```
 
 The cast and resident builders bake a short-range lighting pass onto each
@@ -759,7 +789,7 @@ The walking surface index takes the vertices of raised decks, sidewalks and publ
 
 ## Recurring cast
 
-[Bayline Company](../../art/Bayline-company.blend) contains 17 rigged principals, including Pearl at the Lantern Key cottage. The first two collections are the two rows of performers. An expanded portrait library holds 48 sculpts. The lower detail versions keep the distinctive proportions of each jaw, brow and skull. The close versions include eyelids, lips, ears, age lines and hair fitted to those proportions. The people in the club, hotel and marina use the same casting records as the story cameras.
+[Bayline Company](../../art/Bayline-company.blend) contains 17 rigged principals, including Pearl at the Lantern Key cottage. The first two collections are the two rows of performers. The library holds 51 portraits across the three distance settings. The lower detail versions keep the distinctive proportions of each jaw, brow and skull. The close versions include eyelids, lips, ears, age lines and hair fitted to those proportions. The people in the club, hotel and marina use the same casting records as the story cameras.
 
 Run these commands from the game root. Blender invokes Node to sample the poses in `company.mjs`. When rebuilding from a missing portrait export, first run the Blender command with `KIT_ONLY=1`. Add `RENDER=1` to the second run to render both rows.
 
@@ -767,6 +797,7 @@ Run these commands from the game root. Blender invokes Node to sample the poses 
 BLENDER_OUT="$PWD/art" blender --background --factory-startup --python-exit-code 1 -P scripts/blender/company.py
 npm run release:assets
 node --test tests/company-cast.mjs
+blender -b art/Bayline-company.blend -t 2 --python-exit-code 1 -P scripts/blender/verify_motion.py
 ```
 
 Mara and Ellis still use the two original, persistent save slots. [crew-names.js](../../crew-names.js) translates the slot keys for menus, speech and the map. Keep the slot keys unchanged to preserve each character’s progress.

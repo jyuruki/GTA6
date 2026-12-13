@@ -65,7 +65,10 @@ CHECK = """async () => {
   field('aNorm',3,gl.BYTE,true,12);
   field('aMat',1,gl.SHORT,false,18);
   gl.enable(gl.RASTERIZER_DISCARD);
+  const club=await import('/shore-team.js');
+  if(!await club.loadShoreTeam())throw Error('Missing club library');
   const cast=[
+    ...Object.keys(club.team).map(shoreKit=>({shoreKit})),
     ...['Lucia','Jason'].flatMap(lead=>outfits.map(({id:outfit})=>({lead,outfit}))),
     ...Object.keys(companyCast).map(company=>({company})),
     ...['Yvette','Gil','Lin','Andre','Sora','Emil','Paloma','Victor'].map(portrait=>({portrait}))
@@ -94,9 +97,10 @@ CHECK = """async () => {
       const rotation={matrices:state.matrices};
       const verts=mesh.vertices.filter(v=>v[4]<-32||v[3]===37||v[3]===38||v[3]>=47||pose==='talk'&&v[3]===32);
       if(!verts.length)throw Error('No blended vertices on '+mesh.key);
+      const finish=(v,i)=>v[4]<-32?i%5:i%6;
       const raw=[];
       for(const [i,v] of verts.entries()){
-        const rigid=actorMaterial(v[3],i%5);
+        const rigid=actorMaterial(v[3],finish(v,i));
         raw.push(v[0],v[1],v[2],+(i%3===0),+(i%3===1),+(i%3===2),1,1,1,v[4]<-32?weightedTag(v[4],rigid):rigid);
       }
       gl.bufferData(gl.ARRAY_BUFFER,packMesh(raw),gl.STREAM_DRAW);
@@ -113,8 +117,8 @@ CHECK = """async () => {
       if(gl.getError())throw Error('GPU error '+mesh.key);
       for(let i=0;i<verts.length;i++){
         const v=verts[i],p=articulatePoint(v,state);
-        const group=i%5;
-        const expect=group||v[4]<-32?-27-group:actorMaterial(v[3]);
+        const group=finish(v,i);
+        const expect=group===5?-30.5:group||v[4]<-32?-27-group:actorMaterial(v[3]);
         if(values[i*7+6]!==expect)throw Error('Material changed at '+mesh.key+' '+i);
         // Each normal starts on the shaped point. A one-metre normal
         // tip is a direction and must not be sampled as another lip.

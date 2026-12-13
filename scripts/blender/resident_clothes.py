@@ -78,6 +78,10 @@ def layers(model,narrow,cloth,rings):
     p.build()
     p=piece('Transit • tailored lapels and brass buttons','blazer')
     band(p,'tee')
+    # Meet the curved front of the turned collar at the actual ribbing.
+    # The notch behind the knot used to expose a thread of jacket cloth.
+    for s in (-1,1):
+        patch(p,mirrored(s,[(0,1.454),(.075,1.454),(.066,1.465),(.035,1.471),(0,1.468)]),'tee',.010)
     for s in (-1,1):
         for lo,w,hi,r in [(1.164,0,1.25,.021),(1.25,.021,1.341,.046),(1.341,.046,1.399,.063),(1.399,.063,1.454,.075)]:
             patch(p,[(0,lo),(s*w,lo),(s*r,hi),(0,hi)],'tee',.010)

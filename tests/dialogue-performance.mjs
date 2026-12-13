@@ -19,7 +19,7 @@ test('every combination of finish, joint and blend keeps a distinct signed verte
   }
   for(let finish=0;finish<=4;finish++){
     for(const id of order)add(actorMaterial(id,finish));
-    for(const id of [10,11,12,13,14,15,16,17,38,39,40,41,42,43,44,45,46]){
+    for(const id of [32,10,11,12,13,14,15,16,17,38,39,40,41,42,43,44,45,46]){
       const child=jointIndex[id];
       for(let w=1;w<128;w++){
         const t=skinTag(parents[child],id,w);
@@ -32,9 +32,11 @@ test('every combination of finish, joint and blend keeps a distinct signed verte
       }
     }
   }
+  // The tinted eyewear has a dedicated finish and stays on a rigid joint.
+  for(const id of order)add(actorMaterial(id,5));
   const packed=new Int16Array(packMesh(data));
   assert.deepEqual([...packed.filter((_,i)=>i%10===9)],[...all]);
-  assert.deepEqual(['coat','blush','lock','iris','gold'].map(actorFinish),[0,1,2,3,4]);
+  assert.deepEqual(['coat','blush','lock','iris','gold','lens'].map(actorFinish),[0,1,2,3,4,5]);
 });
 
 test('body gestures share a neutral mesh with the listener and leave held objects in their original socket',()=>{

@@ -82,14 +82,15 @@ def shot_coverage(scene, rigs, market, glass=False):
         print('Market |', sights, 'fruit rays')
 
 
-def throat():
+def throat(kind='flex'):
     from mathutils.bvhtree import BVHTree
     script = Path(__file__).with_name('verify-neck.mjs')
     count = 0
-    with subprocess.Popen(['node', str(script)], stdout=subprocess.PIPE, text=True) as poses:
+    with subprocess.Popen(['node', str(script), kind], stdout=subprocess.PIPE, text=True) as poses:
         for row in poses.stdout:
             data = json.loads(row)
             if isinstance(data, dict):
+                name = data['name']
                 triangles, moving = data['triangles'], data['moving']
                 groups = [set(t) for t in triangles]
                 assert sum(moving) > 600
@@ -97,10 +98,11 @@ def throat():
             tree = BVHTree.FromPolygons(data, triangles, all_triangles=True)
             for i, j in tree.overlap(tree):
                 if i < j and (moving[i] or moving[j]):
-                    assert not groups[i].isdisjoint(groups[j]), (count, i, j)
+                    assert not groups[i].isdisjoint(groups[j]), (name, count, i, j)
             count += 1
         assert poses.wait() == 0
-    assert count == 2*(1+9*9*3+240)
+    actors = {'team': 15, 'company': 17, 'residents': 8, 'flex': 2}[kind]
+    assert count == actors*(1+9*9*3+(240 if kind == 'flex' else 0))
     print('Neck and jaw |', count, 'poses without self-intersection')
 
 
@@ -108,6 +110,10 @@ def verify():
     kind = Path(bpy.data.filepath).stem.split('-')[-1]
     module = Path(__file__).with_name('verify-motion.mjs')
     scene = bpy.context.scene
+    fitted = kind in ('residents', 'company', 'team')
+    if fitted:
+        paint = bpy.data.images['Bayline • ensemble swatches']
+        assert paint.packed_file and tuple(paint.size) == (1024, 1024)
     turns = list(scene['wheel_turns']) if kind == 'drivers' else None
     frames = range(1, len(turns)+1) if turns else [1, *range(12, 45)]
     shoots = {
@@ -166,6 +172,8 @@ def verify():
                 if ob['joint'] in (32, 38):
                     assert ob.data.shape_keys.key_blocks['Rounded vowel']
                     assert ob.data.shape_keys.key_blocks['Mouth corners']
+            if fitted:
+                assert ob.data.uv_layers.get('Portrait • fitted') and ob.data.attributes.get('Tint')
             face = cheek or ob['joint'] in (37, 38, 47, 48, 49)
             if not layer and not face:
                 continue
@@ -212,6 +220,8 @@ def verify():
                 assert delta < .00015, (frame, ob.name, vertex, index, delta)
                 peak = max(peak, delta)
                 count += 1
+    if fitted:
+        throat(kind)
     if kind == 'flex':
         shot_coverage(scene, rigs, False, True)
         throat()

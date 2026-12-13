@@ -55,6 +55,33 @@ function joinCollar(neck,collar,faces,color){
   }
 }
 
+const texturedCurls=new Set(['Coils','Puff','Twists','Braids','Fade']);
+// Use the fractional part for the fibre channel. No extra vertex
+// attribute or texture unit is required, even for a mixed crowd.
+export function portraitPanel(costume){
+  if(!costume)return 0;
+  const {face,cut}=costume;
+  const panel=(company[face]||residents[face]||shoreModels?.[face])?.meta?.panel;
+  return panel?panel+(texturedCurls.has(cut)?.5:0):0;
+}
+
+const bootPoint=([x,y,z],ankle)=>[x,y,z+ankle-.015];
+const patterns=new WeakMap();
+export function shoePattern(body){
+  const source=residents[body]||shoreModels?.[body];
+  let soles=patterns.get(source);
+  if(soles)return soles;
+  soles=[];
+  for(const {bone,vertices} of studioMesh(source)){
+    if(bone!==34&&bone!==35)continue;
+    for(const point of vertices){
+      if(point[1]<.041)soles.push([...bootPoint(point,.015),bone]);
+    }
+  }
+  patterns.set(source,soles);
+  return soles;
+}
+
 export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,vertices,faces,occlusion}){
   const narrow=key?key==='Mara':costume.slim;
   const look=key?drawingOutfit(p.outfit):costume;
@@ -87,7 +114,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     const elbow=[s*(narrow?.246:.271),1.158,.013],wrist=[s*(narrow?.235:.26),.916,-.032];
     change[10+j]=limb(hip,knee,pivots[10+j],pivots[14+j]);
     change[14+j]=limb(knee,ankle,pivots[14+j],pivots[34+j]);
-    change[34+j]=([x,y,z])=>[x,y,z+pivots[34+j][2]-.015];
+    change[34+j]=v=>bootPoint(v,pivots[34+j][2]);
     change[12+j]=limb(shoulder,elbow,pivots[12+j],pivots[16+j]);
     const socket=hands[j?'right':'left'],forearm=change[16+j]=limb(elbow,wrist,pivots[16+j],socket);
     // A prop may stretch the forearm in a fitted pose. The hand itself
@@ -105,7 +132,8 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     pivots[43+j]=marker(.004,.109,-.008);
     pivots[45+j]=marker(-.006,.027,-.019);
   }
-  const fitNeck=key&&detail===true&&!p.headDestroyed;
+  const fitNeck=detail===true&&(key||portrait?.meta?.neck)&&!p.headDestroyed;
+  const throatTone=fitNeck&&(key?cast[key].palette.skin:costume.colors.skin);
   const neck=fitNeck&&new Map(),collar=fitNeck&&new Map();
   const bends={},seams=new Map();
   function skin(part,i){
@@ -178,7 +206,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
           for(const i of ids)if(part.vertices[i][1]<1.50)collar.set(start+i,part.vertices[i]);
           continue;
         }
-        const color=throat?cast[key].palette.skin:colors[slot]||slot;
+        const color=throat?throatTone:colors[slot]||slot;
         faces.push({ids:ids.map(i=>start+i),color,bone,finish:actorFinish(slot)});
       }
     }
@@ -200,6 +228,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
   }
   const head=company[costume.face+suffix]||residents[costume.face+suffix]||shoreModels?.[costume.face+suffix];
   apply(head);
+  if(fitNeck)joinCollar(neck,collar,faces,throatTone);
   // Fit every cut and spectacle frame to the corresponding sculpt. All
   // take the head transform, including when the rider is leaning forward.
   const {width,height}=head.meta;

@@ -113,7 +113,7 @@ def portrait(model,narrow,low,traits=None,*,focus=None,neck=False):
     rings=[ring(row) for row in profile]
     if neck:
         from nape import jaw_arc
-        jaw_arc(rings)
+        jaw_arc(rings,traits_map.get("chin_lift",0))
     beard=traits_map.get('beard',not narrow)
     if beard:
         from beard import cut_beard
@@ -130,7 +130,7 @@ def portrait(model,narrow,low,traits=None,*,focus=None,neck=False):
         p.loft(rings,'skin')
     if neck:
         from nape import anatomy,attach
-        weights=anatomy(p,rings,len(coords)-1,narrow)
+        weights=anatomy(p,rings,len(coords)-1,narrow,beard,traits_map.get('influences'))
     def patch(points,color,obj=p):
         # The raised centre gives lips, lids and eyes a convex silhouette.
         def at(v):

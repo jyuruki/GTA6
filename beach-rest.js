@@ -9,7 +9,7 @@ export function recline(p,mesh,state,time,joint){
   const lift=glance*.098;
   const x=-.324+.06*h;
   const y=.405+.038*h;
-  const spine=.635+.329*h+.003*breath-.185*lift;
+  const spine=.648+.201*h+.003*breath-.185*lift;
   const pelvis=.551;
   joint(m,0,null,j[0],pelvis,0,0,0,y-j[0][1],-x-j[0][2]);
   joint(m,33,0,j[33],spine-pelvis,0,0);

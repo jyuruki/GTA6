@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import watch from '../studio-watch.js';
 import {buildStateWorld} from '../state-world.js';
 import {createCollisionWorld} from '../physics.js';
 import {actorGeometry,actorMovement,articulatePoint} from '../actor-model.js';
@@ -125,6 +126,8 @@ function sling(x,y,u){
 }
 test('the full seated cast fits the sling, pillow, footrest and moving head pose',()=>{
   const {state,tick}=scene(),seats=new Set();
+  const [cz,cy,r,half]=watch.BeachSling.meta.roll;
+  assert.ok(r>=.03&&half>=.23);
   for(const s of stations){
     Object.assign(state.player,s.counter);
     for(const p of tick().filter(p=>p.recliner)){
@@ -132,7 +135,7 @@ test('the full seated cast fits the sling, pillow, footrest and moving head pose
       seats.add(p.shoreKit);
       const mesh=actorGeometry(p);
       for(const turn of [0,-1,1]){
-        let cloth=Infinity,head=Infinity,feet=Infinity;
+        let cloth=Infinity,head=Infinity,feet=Infinity,body=Infinity;
         const rest={...p,recliner:{...p.recliner,turn,look:Math.abs(turn)}};
         const m=actorMovement(rest,2.491+turn,mesh);
         for(const v of mesh.vertices){
@@ -140,14 +143,15 @@ test('the full seated cast fits the sling, pillow, footrest and moving head pose
           const distance=sling(x,y,-z);
           cloth=Math.min(cloth,distance);
           if(v[3]===34||v[3]===35)feet=Math.min(feet,distance);
-          if(v[3]===32){
-            const axis=Math.max(-.25,Math.min(.23,x));
-            head=Math.min(head,.089*(Math.hypot((.758-z)/.089,(y-.853)/.098,(x-axis)/.086)-1));
-          }
+          const axis=Math.max(-half,Math.min(half,x));
+          const pad=Math.hypot(cz-z,y-cy,x-axis)-r;
+          body=Math.min(body,pad);
+          if(v[3]===32)head=Math.min(head,pad);
         }
         assert(cloth>=-.001&&cloth<.006,p.shoreKit+' cloth '+cloth);
         assert(feet>=-.001&&feet<.012,p.shoreKit+' feet '+feet);
-        assert(head>=-.001&&head<.053,p.shoreKit+' head '+head);
+        assert(body>=0,p.shoreKit+' pillow clearance '+body);
+        assert(head>=0&&head<.053,p.shoreKit+' head '+head);
       }
     }
   }

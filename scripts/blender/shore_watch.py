@@ -411,11 +411,14 @@ def recliner():
     for j in (0,3,7):
         u,y,_=cover(j,0)
         b.pipe([(u,y,-.356),(u,y,.356)],.033,'ivory',6)
-    t.pipe([(-.758,.853,z) for z in (-.25,-.232,-.199,.174,.211,.231)],
-           [(.044,.075),(.074,.091),(.089,.098),(.089,.098),(.074,.092),(.042,.072)],
-           lambda j,k:'ivory' if j in (1,3) else 'berry',8)
+    # Neck roll sits at the head end of the sloped canvas. Bounds are
+    # measured from the shirt, neck and hair of all six resting guests.
+    t.pipe([(-.799,.909,z) for z in (-.25,-.236,-.207,.207,.236,.25)],
+           [.019,.028,.030,.030,.028,.019],
+           lambda j,k:'ivory' if j in (1,3) else 'berry',10)
     for s in (-1,1):
-        d.pipe([(-.812,.893,.21*s),(-.862,.867,.324*s),(-.775,.724,.328*s)],.016,'cord',6)
+        d.pipe([(-.799,.909,.235*s),(-.824,.913,.315*s),(-.842,.903,.342*s),
+                (-.812,.876,.35*s),(-.793,.844,.326*s)],.009,'cord',6)
     return m.finish()
 
 
@@ -558,6 +561,8 @@ def build():
     L.lot('South beach')
     pieces=[frame(),hut(),number(1),number(2),number(3),flag(),gates(),float_ball(),turnaround(),
             start(),parasol(),recliner(),cooler()]
+    for item in pieces:
+        if item.key=='BeachSling':item.meta={'roll':[.799,.909,.03,.25]}
     export(pieces,'studio-watch.js')
     install(L,{m.key:m for m in pieces})
     out=Path(os.getenv('BLENDER_OUT','/tmp'))

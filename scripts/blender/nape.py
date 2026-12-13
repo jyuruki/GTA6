@@ -14,24 +14,27 @@ def base_loop():
     return section(0,THROAT,.001,.055,.054,16)
 
 
-def influence(t,slim):
+def influence(t,slim,profile=None):
     # Fit the five rings to each jaw. The narrower chin needs more
     # movement near the collar and less shear just behind the jaw.
     if t==1:return 1.
-    levels=(17,51,94,116,124) if slim else (12,49,93,118,126)
+    levels=profile or ((17,51,94,116,124) if slim else (12,49,93,118,126))
     return levels[ROWS.index(t)]/128
 
 
-def jaw_arc(rings):
+def jaw_arc(rings,chin_lift=0):
     # A chin is lowest at its point. Lift the sides of the jaw as they
     # recede, leaving clearance for the throat when looking down.
     at_ear=rings[7][0][1]
-    for ring in rings[:11]:
+    for k,ring in enumerate(rings[:11]):
         for j,(x,y,z) in enumerate(ring):
             slope=ease((z+.096)/.058)
             t=ease((at_ear-y)/.06)*slope
             roll=.008*slope*ease((y-1.536)/.04)*ease((1.617-y)/.044)*ease((.067-z)/.052)
-            ring[j]=(x+.008*t*(1 if x>0 else -1),y+max(0,at_ear-y)*.50*slope,z+roll)
+            # Keep the underside clear of the neck on a long chin. Fade
+            # the correction below the lower lip, before cutting stubble.
+            lift=chin_lift*ease((-z-.036)/.043)*ease(1-k/4)
+            ring[j]=(x+.008*t*(1 if x>0 else -1),y+max(0,at_ear-y)*.50*slope+lift,z+roll)
 
 
 # Keep the entire anterior surface, including the mouth, and open a
@@ -61,7 +64,7 @@ def join(p,lower,upper):
             p.face([a,b,upper[j%len(upper)]],'skin')
 
 
-def anatomy(p,rings,side,slim):
+def anatomy(p,rings,side,slim,beard=None,profile=None):
     # A fixed loop meets every high-detail garment. Each column first
     # follows the column of the neck and then flares into the jaw. The
     # underside of the chin has far less vertical travel than the nape.
@@ -103,10 +106,10 @@ def anatomy(p,rings,side,slim):
             q.x+=u*bulge
             q.z-=v*bulge
             ring.append(tuple(q))
-            store(q,influence(t,slim))
+            store(q,influence(t,slim,profile))
         arcs.append(ring)
     join(p,anchor,arcs[0])
-    if slim:
+    if slim or beard is False:
         p.loft([*arcs,edge],'skin',False)
     else:
         def level(t,ring):
@@ -121,7 +124,7 @@ def anatomy(p,rings,side,slim):
                 if index>=side+3:bound=1+.062*(index-side-3)
                 elif index==side+2:bound=1-.052
                 elif index==side+1:bound=.804
-                weight=influence(t,slim)
+                weight=influence(t,slim,profile)
                 # Merge cuts close to a ring. The 0.1 mm export should
                 # never round the ends of a thin sliver onto one point.
                 value=t-bound

@@ -56,7 +56,7 @@ import {samplerMesh} from './marina-sampler.js';
 import {isExposureSet,exposureMesh} from './exposure-scenery.js';
 import {basketGeometry} from './shopping.js';
 import {cinematicActorGeometry} from './cinematic-props.js';
-import {dressSpace,portraitMap,portraitPaint,portraitAtlas} from './portrait-texture.js';
+import {dressSpace,portraitMap,portraitPaint,portraitAtlas,ensembleURL} from './portrait-texture.js';
 import {actorJointShader,portraitLightShader,weightedTag} from './actor-light.js';
 import {skinPalette,jointFloats,order as actorJoints} from './actor-skin.js';
 import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articulatePoint,supportMesh} from './actor-model.js';
@@ -904,6 +904,15 @@ void main(){
    c=mix(vColor*.55,mix(horizon(),zenith(),max(0.,env.y)),.28+.53*smoothstep(-.14,.16,env.y));
    alpha=.31+.43*edge*edge;}
  ${wetSwimmer}
+ // Long before the blue channel clips, noon light can push the red
+ // channel of a cheek through white. Compress the full colour together
+ // first. Keep neutral highlights on eyes, lenses, buckles and pins.
+ if(vMat<-.5&&vMat> -29.5&&dist<38.){
+   float peak=max(c.r,max(c.g,c.b));
+   float high=max(peak-.706,0.);
+   float recovery=.758*high*high/((.528+high)*max(peak,.706));
+   c*=1.-recovery*(1.-smoothstep(10.,38.,dist));
+ }
  // A soft highlight shoulder retains detail on sunlit sidewalks and shirts.
  vec3 excess=max(c-.79,0.);
  c=min(c,vec3(.79))+excess/(1.+excess*4.4);
@@ -1442,6 +1451,7 @@ export function createRenderer(canvas,buildWorld){
   const paint=courtTextures(gl,anisotropy,finishes);
   if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(2,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   const portraits=portraitAtlas(gl,anisotropy);
+  let ensemble;
   const strata=stoneAtlas(gl,anisotropy,world.ridgeTexture);
   const cedar=stoneAtlas(gl,anisotropy,world.cedarTexture);
   const contacts=sandContacts(gl,world.watch);
@@ -1943,6 +1953,7 @@ export function createRenderer(canvas,buildWorld){
     }
     gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
     gl.uniform4f(u.uDoor,0,0,0,0);
+    let actorAtlas=portraits;
     for(const p of [...(f.people||[]),...riders]){
       if(!markers&&(p.flight||p.swim?.afloat>.8)||f.cam.helm&&p.carrier?.pilot)continue;
       const floor=actorFloor(p,heightAt,world.walkHeightAt),py=actorElevation(p,f.time||0);
@@ -1996,7 +2007,23 @@ export function createRenderer(canvas,buildWorld){
         gl.uniform3f(u.uFlight,p.flight.bank,p.flight.pitch,0);gl.uniform1f(u.uBodyPivot,2.53);
         gl.uniform4f(u.uModel,...p.seatPoint,p.a);
       }else modelPose(p.x,floor+py,p.z,p.a||0);
-      const dress=markers&&m.dress&&range2<100&&portraits.loaded;
+      // The crowd can be much larger than the number of visible faces.
+      // Start decoding only at conversation distance. Consecutive actors
+      // sharing the same atlas need no change to the texture bindings.
+      const close=markers&&m.dress&&range2<100;
+      if(close){
+        const local=m.dress[0]>2.5;
+        if(local&&!ensemble){
+          gl.activeTexture(gl.TEXTURE4);
+          ensemble=portraitAtlas(gl,anisotropy,undefined,ensembleURL);
+        }
+        const next=local?ensemble:portraits;
+        if(next!==actorAtlas){
+          next.bind(u);gl.activeTexture(gl.TEXTURE0);
+          actorAtlas=next;
+        }
+      }
+      const dress=close&&actorAtlas.loaded;
       if(dress)gl.uniform4fv(u.uDoor,m.dress);
       const immersion=markers&&p.swimming&&!cabin&&range2<1024?(p.swim?.sea??-.62)-eye[1]:0;
       if(immersion<-.08){
@@ -2011,6 +2038,7 @@ export function createRenderer(canvas,buildWorld){
         drawMesh(shader,basket);
       }
     }
+    if(actorAtlas!==portraits){portraits.bind(u);gl.activeTexture(gl.TEXTURE0)}
     // Filter leaf coverage over the actual backdrop, including the sky
     // and moving traffic. Keep the same silhouettes in the sunlight pass.
     if(markers){illuminate(null);background()}
@@ -2276,7 +2304,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    districts.dispose();shore?.dispose();contacts.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    districts.dispose();shore?.dispose();contacts.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();ensemble?.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();
@@ -2285,7 +2313,7 @@ export function createRenderer(canvas,buildWorld){
     streetLamps.dispose();rubble.dispose();avenue.dispose();quays.dispose();waterLight.destroy();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
-  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,landscapeReady,get grovePainted(){return !!grove?.painted},get driftPainted(){return drift.loaded},get cedarPainted(){return cedar.loaded},get ridgePainted(){return strata.loaded},get portraitPainted(){return portraits.loaded}};
+  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,landscapeReady,get ensembleReady(){return ensemble?.ready},get ensemblePainted(){return !!ensemble?.loaded},get grovePainted(){return !!grove?.painted},get driftPainted(){return drift.loaded},get cedarPainted(){return cedar.loaded},get ridgePainted(){return strata.loaded},get portraitPainted(){return portraits.loaded}};
 }
 
 // Reuse the authored vehicle mesh on browsers without a GPU canvas.

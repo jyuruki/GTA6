@@ -5,6 +5,7 @@ import os
 import json
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bpy
+import bmesh
 from studio import Model,clear,export,material,xyz,game
 from actors import palettes
 from barber import CUTS,cut_mesh,eyewear
@@ -45,6 +46,39 @@ def library(kit):
     return models
 
 
+def blend_neck(model,data,fit):
+    # The low-detail shirts keep a straight neck inside the head.
+    # For the close rig cut that cylinder at exactly the same row as
+    # studio-actor.js. Bridge the real shirt to the new weighted head.
+    from nape import collar,attach
+    shade=[j for j,m in enumerate(data.materials) if m.name.endswith(' / shade')]
+    if not shade:return
+    bm=bmesh.new()
+    bm.from_mesh(data)
+    upper=set()
+    join=set()
+    for f in bm.faces:
+        if f.material_index not in shade or max(p.co.z for p in f.verts)<=1.50:
+            continue
+        for p in f.verts:
+            if p.co.z>1.50:upper.add(p)
+            else:join.add(game(p.co))
+    if upper:
+        assert len(join) in (14,16),len(join)
+        bmesh.ops.delete(bm,geom=list(upper),context='VERTS')
+        bm.to_mesh(data)
+        data.update()
+        part=model.part('Throat • fitted bridge',33)
+        weights=collar(part,join)
+        obj=part.build()
+        attach(obj,weights)
+        for v in obj.data.vertices:
+            v.co=xyz(fit(game(v.co),32 if v.co.z>1.50 else 33))
+        for i in shade:
+            data.materials[i]=material(model.key+' / skin',model.palette['skin'])
+    bm.free()
+
+
 def styled(models,preset,i,folder,*,continuous=None):
     look=preset['look']
     face,body=look['face'],look['body']
@@ -69,6 +103,8 @@ def styled(models,preset,i,folder,*,continuous=None):
             if ob['variants'] not in ['all','open']+look['layers']:
                 continue
             data=ob.data.copy()
+            if key==body and ob['joint']==33 and model.meta.get('neck'):
+                blend_neck(model,data,fit)
             if key not in [body,face]:
                 shape=models[face].meta
                 for v in data.vertices:
@@ -86,6 +122,9 @@ def styled(models,preset,i,folder,*,continuous=None):
             obj['variants']=ob['variants']
             obj['library']=key
             model.objects.append(obj)
+    if model.meta.get('panel'):
+        from ensemble_paint import paint
+        paint(model,look)
     skeleton(model,preset['frames'],look['slim'],fit,continuous=continuous)
     return model
 

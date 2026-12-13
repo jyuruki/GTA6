@@ -5,16 +5,28 @@ import {skinChild} from '../../actor-skin.js';
 import {castKey} from '../../crew-names.js';
 import cast from '../../studio-actors.js';
 import {glass} from './flex.mjs';
+import {residentStyle} from '../../resident-style.js';
+import {companyCast} from '../../company-cast.js';
+import {loadShoreTeam,team} from '../../shore-team.js';
 
-for(const {lead,frames,expressions} of glass().cast){
-  const person={lead,pose:'talk',acting:{arms:[null,null],smile:.8},lips:.9,lipRound:.5};
-  const mesh=actorGeometry(person),name=castKey(lead);
-  const palette=cast[name].palette;
+const kind=process.argv[2];
+if(kind==='team')await loadShoreTeam();
+const ensemble=kind==='team'?Object.keys(team).map(shoreKit=>({shoreKit})):
+  kind==='company'?Object.keys(companyCast).map(company=>({company})):
+  kind==='residents'?'Yvette Sora Paloma Lin Andre Gil Victor Emil'.split(' ').map(portrait=>({portrait})):null;
+const samples=ensemble||glass().cast;
+for(const sample of samples){
+  const {lead,frames,expressions}=sample;
+  const person={...(ensemble?sample:{lead}),pose:'talk',acting:{arms:[null,null],smile:.8},lips:.9,lipRound:.5};
+  const look=ensemble?residentStyle(person):null;
+  const mesh=actorGeometry(person),name=ensemble?look.face:castKey(lead);
+  const offset=look?.build[0]||0;
+  const palette=look?.colors||cast[name].palette;
   const colors=new Set([palette.skin,palette.beard,palette.stubble]);
   const neck=i=>mesh.vertices[i][4]<-32&&skinChild(mesh.vertices[i][4])===32;
   const near=i=>{
     const [,h,,bone]=mesh.vertices[i];
-    return (bone===32||bone===33)&&h<1.623&&h>1.46;
+    return (bone===32||bone===33)&&h<1.623+offset&&h>1.46+offset;
   };
   const ids=new Map(),triangles=[],moving=[];
   const id=i=>ids.has(i)?ids.get(i):ids.set(i,ids.size).get(i);
@@ -37,5 +49,5 @@ for(const {lead,frames,expressions} of glass().cast){
     person.acting.tilt=tilt;
     emit(actorMovement(person,2.375,mesh));
   }
-  frames.forEach((matrices,i)=>emit({matrices,expression:expressions[i]}));
+  frames?.forEach((matrices,i)=>emit({matrices,expression:expressions[i]}));
 }
