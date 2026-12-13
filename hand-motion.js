@@ -348,6 +348,23 @@ function bowlingGrip(p,mesh,state,side){
   return side?.116+.157*weight:.193;
 }
 
+// Rotate around the measured elbow-to-wrist line. The hand enters
+// palm down, pushes water behind the body and relaxes during recovery.
+function swimHand(water,j,m,side,base){
+  const {stroke,drive,scull,afloat}=water;
+  const s=2*side-1,fore=16+side,hand=39+side;
+  const t=(stroke/(Math.PI*2)+side*.5)%1;
+  const release=smooth((t-.345)/.235)*(1-smooth((t-.682)/.197));
+  const catchRoll=1.51+.074*Math.cos(2*Math.PI*t);
+  const sweep=1.08-.65*Math.cos(scull-.074);
+  const turn=s*afloat*(sweep*(1-drive)+catchRoll*(1-release)*drive);
+  hinge(m,fore,fore,j[fore],unit(sub(j[fore],j[hand])),turn*.72);
+  hinge(m,hand,fore,j[hand],base.y,turn*.28);
+  const flex=.067+.083*release+.071*Math.sin(t*Math.PI*2)*drive;
+  hinge(m,hand,hand,j[hand],base.z,-s*afloat*flex);
+  return .207+afloat*(-.154+.133*release*drive);
+}
+
 export function animateHands(p,mesh,state,time,offset){
   const m=state.matrices,j=mesh.pivots,pose=p.pose||'idle';
   const leaving=pose==='unboard'&&p.passenger;
@@ -367,7 +384,8 @@ export function animateHands(p,mesh,state,time,offset){
     const pulling=pose==='luggage'&&side;
     const trug=p.shopBag&&!side,phone=side&&(p.shopList||pose==='phone');
     let keyCurl=0;
-    if(pose==='readPass'||p.ternTicket){
+    if(p.swim?.afloat)keyCurl=swimHand(p.swim,j,m,side,base);
+    else if(pose==='readPass'||p.ternTicket){
       readPass(mesh,m,side,time,offset,p.scale||1,p.ternTicket?p.reading:undefined);keyCurl=.114;
     }
     else if(trug)keyCurl=carryBasket(p,mesh,m,time,offset);

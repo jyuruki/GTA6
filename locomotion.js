@@ -174,7 +174,7 @@ export function trackStride(p,dt,distance,heading,ground,court=false){
     const previous=track.center??average;
     track.center=mix(previous-slope*distance,average,1-Math.exp(-dt*18));
     sample.center=clamp(track.center-height,-.114,.114)*p.gaitBlend;
-  }
+  }else if(p.swimming)track.center=undefined;
   track.slope=mix(track.slope??slope,slope,1-Math.exp(-dt*13));
   const bias=clamp(.51*track.slope,-.216,.216);
   sample.rise-=(.04+.053*sample.jog)*Math.abs(track.slope)*p.gaitBlend;

@@ -2,6 +2,8 @@ import {rigidTag} from './actor-light.js';
 import {animateFace} from './facial-motion.js';
 import {expression,shapeMouth} from './expressions.js';
 import {attachPhone,phoneFit} from './handset.js';
+import {swimPose} from './swim-motion.js';
+import {swimmerHeight} from './swimming.js';
 import {handFrames,animateHands} from './hand-motion.js';
 import {order,parents,jointIndex,skinPoint,skinChild,blendBody} from './actor-skin.js';
 import {fitStride,stridePose} from './locomotion.js';
@@ -241,8 +243,8 @@ function joint(m,bone,parent,p,x,y,z,dx=0,dy=0,dz=0){
   m[off+15]=1;
 }
 export function actorElevation(p,time){
-  if(Number.isFinite(p.y))return p.y;
-  return p.swimming?(p.walk?-1.29:-1.49)+.035*Math.sin(time*2.4):0;
+  if(p.swimming)return swimmerHeight(p,time);
+  return Number.isFinite(p.y)?p.y:0;
 }
 export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   if(Number.isFinite(p.sportClock))time=p.sportClock;
@@ -310,7 +312,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const load=reload?Math.sin(Math.PI*t):0,weight=melee||guard||aiming||reload?.085:0;
   const exitStep=exit?Math.sin(Math.PI*t):0,doorSide=p.doorSide||-1;
   const walking=stepping&&(!actionPoses.has(pose)||aiming||carrying||melee||guard||reload)&&pose!=='sit'&&pose!=='helm';
-  const swim=p.swimming?1:0,crawl=swim&&stepping?1:0;
+  const swim=p.swimming&&(!p.swim||p.swim.afloat>=1)?1:0;
   const braced=armedPoses.has(pose)&&pose!=='driveFire';
   const launcher=p.weapon==='launcher',longGun=launcher||['moreland','carbine','marksman','compact'].includes(p.weapon);
   const steps=walking&&!swim&&!p.treads&&!braced&&!guard&&!melee&&!p.dogPat&&pose!=='dance'&&pose!=='cower'?
@@ -354,13 +356,13 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const joy=clamp(p.ovation||0),loss=clamp(-p.ovation||0);
   const crouched=ready&&steps?(1-clamp(gait))*(pose==='defend'?1:.79):0;
   const tip=lean+.178*crouched+.169*loss-.143*joy+(typing?.065+.063*working:0)+(settling?.21*Math.sin(seated*Math.PI):0);
-  const rootPitch=-leanIn+fall*1.49-run*.13-swim*.26-crawl*.70-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
+  const rootPitch=-leanIn+fall*1.49-run*.13-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,twist+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
     shift+.016*settle+.063*step,-.071*crouched-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight+rise+.003*relaxed*breath+impact,0);
-  joint(m,33,0,j[33],-tip-(acting?.lean||0)+.008*breath-.041*accent+seatLean*seated-.09*run+.09*crawl*Math.cos(phase)-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.24*crawl*Math.sin(phase)+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
+  joint(m,33,0,j[33],-tip-(acting?.lean||0)+.008*breath-.041*accent+seatLean*seated-.09*run-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
   const focus=p.eyeContact;
   const gaze=pose==='readPass'?.03*glance:typing?-.183*working+.034*glance+.68*(focus?.yaw||0):focus ? .7*focus.yaw+.052*glance : (pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
-  joint(m,32,33,j[32],(acting?.nod||0)-(pose==='readPass'?.38+.052*breath:0)-working*(.272+.074*Math.sin(time*1.471+offset))+(focus?.pitch||0)*.78+.62*lean+.139*crouched+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+.44*crawl+((pose==='talk'&&!acting||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
+  joint(m,32,33,j[32],(acting?.nod||0)-(pose==='readPass'?.38+.052*breath:0)-working*(.272+.074*Math.sin(time*1.471+offset))+(focus?.pitch||0)*.78+.62*lean+.139*crouched+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+((pose==='talk'&&!acting||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
     .25*seatTurn+(steps?-.69*(twist+counter):0)+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),(acting?.tilt||0)+.023*glance-.07*fall+.012*settle);
   for(let side=0;side<2;side++){
     const sign=side===0?-1:1,cycle=phase+side*Math.PI;
@@ -372,8 +374,8 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       const lift=Math.max(0,Math.cos(cycle+.28)),swing=gait*lift*lift;
       const contact=gait*Math.max(0,-Math.cos(cycle));
       const bounce=dance*(.11+.27*Math.max(0,sign*step));
-      const thigh=fold+leanIn+.63*lowSeat+bounce+(.47+.10*run)*stride+.32*swing+.07*contact+.05*gait+swim*(.22+.24*Math.sin(cycle))+legFold*seated+.48*crouch+.37*fall+(down?.027*breath:0)+.67*weight+(melee?(side?.13:-.17)*jab:0)+exitStep*(sign===doorSide?.33:-.20);
-      const knee=-2*fold+.60*lowSeat-1.8*bounce-(.76+.43*run)*swing-.14*contact-.10*gait-swim*(.32+.30*Math.max(0,Math.sin(cycle+.5)))-(legFold+.14)*seated-.99*crouch-fall*(side?.40:.63)-1.13*weight-exitStep*(sign===doorSide?.17:.42);
+      const thigh=fold+leanIn+.63*lowSeat+bounce+(.47+.10*run)*stride+.32*swing+.07*contact+.05*gait+legFold*seated+.48*crouch+.37*fall+(down?.027*breath:0)+.67*weight+(melee?(side?.13:-.17)*jab:0)+exitStep*(sign===doorSide?.33:-.20);
+      const knee=-2*fold+.60*lowSeat-1.8*bounce-(.76+.43*run)*swing-.14*contact-.10*gait-(legFold+.14)*seated-.99*crouch-fall*(side?.40:.63)-1.13*weight-exitStep*(sign===doorSide?.17:.42);
       joint(m,10+side,0,j[10+side],thigh,0,.42*lateral*gait*Math.sin(cycle)+sign*(.025*gait+fall*(side?.17:.28)+.04*seated+.26*exitStep*(sign===doorSide?1:.4)));
       joint(m,14+side,10+side,j[14+side],knee,0,0);
       joint(m,34+side,14+side,j[34+side],fold-1.16*lowSeat+.8*bounce-(.39+.09*run)*stride+.31*swing+.07*contact+.05*gait+.12*seated,0,0);
@@ -399,12 +401,6 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       upper+=resting*(.098*easy-.036+.04*Math.sin(.79*time+offset+side));
       elbow+=resting*(easy?.24:.045)*(.86+.14*breath);
       spread+=resting*(.028*sign*easy+.033*stance);
-    }
-    if(swim){
-      const recovery=Math.max(0,-Math.sin(cycle));
-      upper=crawl?1.19+1.51*Math.cos(cycle+.18*Math.sin(cycle)):.43+.18*Math.cos(cycle);
-      elbow=crawl?.17+1.04*recovery+.33*Math.max(0,Math.sin(cycle-.37)):.47+.45*Math.sin(cycle+.41);
-      spread=sign*(crawl?.18+.64*recovery:.63+.19*Math.sin(cycle));
     }
     if(pose==='talk'&&!acting){
       upper+=side?.12*beat+.15*accent:-.06*beat;
@@ -532,6 +528,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   }else if(pet||dance||(walking&&!swim)||reach>1e-5||fall>1e-5||crouch>1e-5||weight||flinch){
     plantFeet(mesh,m,walking?.024:.014,1-ramp(seated,0,.98));
   }
+  if(p.swimming)swimPose(p,mesh,state,time,joint,segmentMatrix,articulatePoint);
   if(p.treads?.weight)fitSteps(p,mesh,state);
   return finishImpactPose(p,mesh,state,time);
 }

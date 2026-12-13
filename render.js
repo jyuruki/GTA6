@@ -1,6 +1,8 @@
 import {cedarShader,cedarVertex} from './cedar-light.js';
 import {districtBuffers} from './district-buffer.js';
 import {bankLight} from './bank-light.js';
+import {createSwimWake,foamPatch} from './swim-wake.js';
+import {refractSwimmer,wetSwimmer,drawSwimmer} from './swim-light.js';
 import {strandLight,sandContacts} from './strand-light.js';
 import {stoneAtlas,stoneLight,stoneShader} from './strata-light.js';
 import {roadInk,inkVertex,inkFragment} from './road-ink.js';
@@ -316,7 +318,7 @@ const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;attribute vec4 aObjectPose;
 uniform mat4 uView,uSunMat;uniform mat3 uCoachTilt;uniform vec4 uModel,uAnchor;uniform float uAnimal;
-uniform vec2 uBreeze;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[${actorJoints.length}];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;uniform vec4 uColumn;
+uniform vec2 uBreeze,uSwim;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[${actorJoints.length}];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;uniform vec4 uColumn;
 varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
 ${portraitMap}
 void main(){
@@ -409,6 +411,7 @@ void main(){
  vec3 relative=uAnchor.w!=0.?p+uAnchor.xyz:p-uOrigin;
  vShadow=uSunMat*vec4(uAnchor.w!=0.?relative+uOrigin:p,1.);
  gl_Position=uView*vec4(seatedView?local:relative,1.);
+ ${refractSwimmer}
  // Separate layered road paint by a few depth units, independent of grade.
  if(abs(aMat-27.)<.1)gl_Position.z-=gl_Position.w*.00000048;
  // At altitude a centimetre of vertical separation can be smaller than one
@@ -495,7 +498,7 @@ const mainFrag=`
 precision highp float;
 varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
 ${waterUniforms}
-uniform vec4 uDials[2];
+uniform vec4 uDials[2];uniform vec2 uSwim;
 uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vColor;
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
@@ -899,6 +902,7 @@ void main(){
  if(vMat>37.5&&vMat<39.5){float edge=1.-abs(dot(n,ray));vec3 env=reflect(ray,n);
    c=mix(vColor*.55,mix(horizon(),zenith(),max(0.,env.y)),.28+.53*smoothstep(-.14,.16,env.y));
    alpha=.31+.43*edge*edge;}
+ ${wetSwimmer}
  // A soft highlight shoulder retains detail on sunlit sidewalks and shirts.
  vec3 excess=max(c-.79,0.);
  c=min(c,vec3(.79))+excess/(1.+excess*4.4);
@@ -956,16 +960,18 @@ void main(){
 // Low-poly struts are shared by float rigging, undercarriage and delivery parachutes.
 const weatherVert=`
 attribute vec3 aPosition;attribute vec2 aUv;attribute vec4 aTint;attribute float aKind;
-uniform mat4 uView;varying lowp vec4 vTint;varying mediump vec2 vUv;varying lowp float vKind;
+uniform mat4 uView;varying lowp vec4 vTint;varying mediump vec2 vUv;varying mediump float vKind;
 void main(){vUv=aUv;vTint=aTint;vKind=aKind;gl_Position=uView*vec4(aPosition,1.);}
 `;
 const weatherFrag=`
-precision mediump float;varying lowp vec4 vTint;varying mediump vec2 vUv;varying lowp float vKind;
+precision mediump float;uniform sampler2D uArtwork;varying lowp vec4 vTint;varying mediump vec2 vUv;varying mediump float vKind;
 void main(){
  float edge=max(0.,1.-dot(vUv,vUv));
  float alpha=vKind>1.5?edge*edge:vKind>.5?edge:sqrt(edge)*(.72-.25*vUv.y);
  vec3 color=vTint.rgb;
- if(vKind< -2.5){
+ if(vKind< -3.5){
+   ${foamPatch}
+ }else if(vKind< -2.5){
    vec2 q=abs(vUv);
    float edgeDist=max(q.x,q.y)+.125*min(q.x,q.y);
    alpha=1.-smoothstep(.36,1.,edgeDist);
@@ -1322,6 +1328,7 @@ export function createRenderer(canvas,buildWorld){
     }
     return cutaway;
   }
+  const swimWake=createSwimWake();
   const visitWeather=createWeatherEffects(world,lampBroken,vehicleDamageProfile,nearbyRoofs);
   const effectBuffer=gl.createBuffer(),effectVertices=new Float32Array(1250*6*10);
   const cornerU=[-1,1,1,-1,1,-1],cornerV=[-1,-1,1,-1,1,1];
@@ -1923,12 +1930,12 @@ export function createRenderer(canvas,buildWorld){
     gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
     gl.uniform4f(u.uDoor,0,0,0,0);
     for(const p of [...(f.people||[]),...riders]){
-      if(!markers&&p.flight||f.cam.helm&&p.carrier?.pilot)continue;
-      const floor=actorFloor(p,heightAt,world.walkHeightAt);
-      if(!sphereVisible(planes,p.x,floor+(p.y||0)+.9,p.z,1.2))continue;
+      if(!markers&&(p.flight||p.swim?.afloat>.8)||f.cam.helm&&p.carrier?.pilot)continue;
+      const floor=actorFloor(p,heightAt,world.walkHeightAt),py=actorElevation(p,f.time||0);
+      if(!sphereVisible(planes,p.x,floor+py+.9,p.z,p.swimming?1.64:1.2))continue;
       const range2=(p.x-eye[0])**2+(p.z-eye[2])**2;
       if(range2>230*230)continue;
-      const detail=markers&&castDetail(p,range2+(floor+(p.y||0)+.9-eye[1])**2,f.cam);
+      const detail=markers&&castDetail(p,range2+(floor+py+.9-eye[1])**2,f.cam);
       if(hiddenResident(pass.roomCover,p,floor))continue;
       const m=cached('p:'+actorKey(p,detail)+(p.cinemaProp||'')+(p.wheelView?'/arms':''),()=>makePerson(p,detail));
       const localSeat=p.flight&&pass.seatView;
@@ -1937,7 +1944,6 @@ export function createRenderer(canvas,buildWorld){
       // the original sixteen matrices. Keep those uploads at 1 KiB.
       const palette=m.skinned?skinPalette(motion.matrices,skinBuffer,motion.expression):motion.body||motion.matrices.subarray(0,256);
       gl.uniformMatrix4fv(u['uJoint[0]'],false,palette);
-      const py=actorElevation(p,f.time||0);
       // Indoor floors and raised courts sit above the underlying street.
       // Use their own plane so contact shadows remain under moving feet.
       const ground=p.groundY??floor,offset=floor+py-ground;
@@ -1978,7 +1984,12 @@ export function createRenderer(canvas,buildWorld){
       }else modelPose(p.x,floor+py,p.z,p.a||0);
       const dress=markers&&m.dress&&range2<100&&portraits.loaded;
       if(dress)gl.uniform4fv(u.uDoor,m.dress);
-      drawMesh(shader,m);
+      const immersion=markers&&p.swimming&&!cabin&&range2<1024?(p.swim?.sea??-.62)-eye[1]:0;
+      if(immersion<-.08){
+        drawSwimmer(gl,u,immersion,f.reducedMotion?0:f.time||0,()=>drawMesh(shader,m));
+        swimWake.watch(p,actorGeometry(p,false),motion,floor+py,f,Math.sqrt(range2));
+      }
+      else drawMesh(shader,m);
       if(dress)gl.uniform4f(u.uDoor,0,0,0,0);
       if(p.shopBag){
         const basket=cached('basket:'+p.shopBag.key+Number(detail===true),
@@ -2100,7 +2111,7 @@ export function createRenderer(canvas,buildWorld){
     const relative=multiply(lens,lookAt([0,0,0],forward,up));
     const alley=laneLight(world.recreationSites,eye),half=Math.tan(fov*Math.PI/360);
     const enclosed=hallEnclosed(alley,eye,forward,right,up,half*aspect,half);
-    effectSize=0;effectEye=eye;poses.clear();prepareMovingGeometry(f,eye,planes,enclosed);
+    effectSize=0;effectEye=eye;poses.clear();swimWake.begin();prepareMovingGeometry(f,eye,planes,enclosed);
     const day=Number.isFinite(f.day)?f.day:.72;
     const elevation=-Math.cos(day*TAU),angle=(day-.5)*TAU;
     const sun=unit([-Math.sin(angle)*.53,elevation*.97,-.78]);
@@ -2202,6 +2213,7 @@ export function createRenderer(canvas,buildWorld){
     const seatView=cam.local&&f.flight?multiply(lens,lookAt(cam.local.eye,cam.local.aim)):null;
     drawObjects(street,planes,f,eye,true,background,
       {view:relative,motion,sweep,seatView,roomCover,enclosed,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,district,streetPower,head,headY,room});
+    swimWake.draw(effect,right,up,light);
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
       const sea=world.waterHeightAt?.(a.x,a.z)??-.62;
@@ -2239,6 +2251,7 @@ export function createRenderer(canvas,buildWorld){
     }
     if(effectSize){
       bindProgram(rainfall);matrix(rainfall.u.uView,relative);
+      if(swimWake.active)drift.bind(rainfall.u);
       gl.bindBuffer(gl.ARRAY_BUFFER,effectBuffer);
       gl.bufferSubData(gl.ARRAY_BUFFER,0,effectVertices.subarray(0,effectSize));
       const a=rainfall.a;

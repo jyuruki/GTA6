@@ -700,3 +700,25 @@ The browser check holds all scene inputs fixed, then moves just the light query 
 ![Three shoreline comparisons in Canvas 3D at Ocean Beach and in the pine woods](banks.webp)
 
 The earlier shoreline sampled the centre of each roughly 12.5 m map cell. A tree could grow over the water, or a small cove could be missing from the collision map. Along the new shore both walking and swimming use the visible boundary. The checks in [coastline.mjs](../tests/coastline.mjs) step along each exposed bank and compare ground cover 2 mm to either side. The long canal edges in Canvas now stay visible even when their midpoint is well behind the camera.
+
+### Swimming at Ocean Beach
+
+Walk in from the sand or take the bathing steps beside Palm Court Landing.
+The bottom shelves over the next few metres. The leads wade, lift their
+feet and start swimming without a button press. Release the stick to
+tread water. Hold Shift, the Sprint button or LB / L1 for a faster crawl.
+On a keyboard, hold C for an easy pace. A turn back toward shore shortens
+the pull, pivots the body and accelerates out of the turn.
+
+Each hand has its own entry, catch, pull and recovery. A six-beat kick
+follows the stroke. The head turns with the shoulder for a breath. At
+rest, the hands sweep out while the knees alternate under the surface.
+Foot contacts use the submerged slope until buoyancy takes over. The
+camera tracks the shore under the walker, then settles above the swimmer.
+
+In WebGL, the depth pass isolates the nearest skin or fabric before
+compositing over the waves. The software renderer bends the same rays
+and estimates transmission per pixel. Both retain the dry portion above
+the surface. Water contacts trigger the wake and stereo foley. Reduced
+motion stops the moving refraction and spray. Reloading a save in deep
+water begins in a resting float at the saved position.

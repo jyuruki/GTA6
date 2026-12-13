@@ -1,6 +1,8 @@
 import {cedarSampler,timberAxes,timberFrame} from './canvas-cedar.js';
 import {meadowBrush,meadowPaint,meadowField} from './canvas-meadow.js';
 import {bankMask} from './canvas-coast.js';
+import {createSwimWake} from './swim-wake.js';
+import {canvasSwimmer} from './swim-light.js';
 import {bankBrush} from './bank-light.js';
 import {sandFace,sandSampler,beachBrush} from './canvas-strand.js';
 import {canvasStrata,reliefAxes} from './canvas-strata.js';
@@ -282,7 +284,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const coast=world.coastMask?coastField(world.coastMask,world.bounds,1024):null;
  const heightAt=world.heightAt||(()=>0),roadPose=createRoadPose(world);
  const visitWeather=createWeatherEffects(world,lampBroken,vehicleDamageProfile,nearbyRoofs);
- const particleColors=new Map(),softStamps=new Map();
+ const particleColors=new Map(),softStamps=new Map(),swimWake=createSwimWake();
  let stormPanorama;
  const ocean=waveTile().data,materialTile=createSurfaceTexture(),trails=createVehicleTrails(world.heightAt),wheelPose=createWheelAnimation();
  const broad=atlas.s<1;
@@ -1006,6 +1008,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const animalFace=(a,b,c,color,mat)=>dynamic([a,b,c],color,mat);
   drawWildlife(frame.wildlife,camPos,visible,animalFace,true,animalShadow);
   drawExhibits(frame.rooms,camPos,visible,animalFace,true,animalShadow);
+  swimWake.begin();
   for(const p of [...(frame.people||[]),...riders]){
    if(cam.helm&&p.carrier?.pilot)continue;
    const floor=actorFloor(p,heightAt,world.walkHeightAt);
@@ -1035,14 +1038,19 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
    coach=cabin;
    if(range<29&&p.blood?.marks?.length)visitActorInjuries(p,mesh,worldPoint,(a,b,c,col)=>dynamic([a,b,c],col));
+   const water=p.swimming&&range<32&&!cabin?canvasSwimmer(roadCamera,p.swim?.sea??-.62,waterTime/128,light):null;
+   if(water)swimWake.watch(p,mesh,motion,y,frame,range);
    function piece(body){
      const transformed=body.vertices.map(worldPoint);
+     const bent=water&&transformed.map(water.bend);
      for(const f of body.faces){
       if(p.wheelView&&!visibleFromSeat(f.bone))continue;
       const points=f.ids.map(i=>transformed[i]);
       const normal=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
       if(normal[0]*(eye[0]-points[0][0])+normal[1]*(eye[1]-points[0][1])+normal[2]*(eye[2]-points[0][2])<=0)continue;
-      emit(points,colorIndex(actorColor(body,f)),normal,0,c[2],1,false);
+      const start=queue.length;
+      emit(water?f.ids.map(i=>bent[i]):points,colorIndex(actorColor(body,f)),normal,0,c[2],1,false);
+      if(water&&queue.length>start)queue[start].polish=water.polish;
      }
    }
    piece(mesh);
@@ -1245,19 +1253,30 @@ export function createSoftwareRenderer(canvas,buildWorld){
       ctx.lineWidth=clamp(Math.abs(du)*1.35,.55,1.65);
       ctx.moveTo(sx-lu,sy-lv);ctx.lineTo(sx+lu,sy+lv);ctx.stroke();
     }else if(Math.abs(du*lv-dv*lu)>.001){
-      const stampKey=kind>2.5?'fire:'+color.join(','):color;
+      const stampKey=kind>2.5?'fire:'+color.join(','):kind===-1||kind===-4?kind+':'+style:color;
       let stamp=softStamps.get(stampKey);
       if(!stamp){
         stamp=docCanvas(40,40);
         const paint=stamp.getContext('2d'),fade=paint.createRadialGradient(20,20,0,20,20,20);
         const rgb=color.map(v=>Math.round(v*255)).join(',');
         if(kind>2.5){fade.addColorStop(0,'rgba('+rgb+',1)');fade.addColorStop(.43,'rgba('+rgb+',.95)');fade.addColorStop(.77,'rgba(226,54,5,.72)');fade.addColorStop(1,'rgba(198,26,1,0)')}
-        else{fade.addColorStop(0,'rgba('+rgb+',.91)');fade.addColorStop(.52,'rgba('+rgb+',.55)');fade.addColorStop(1,'rgba('+rgb+',0)')}
-        paint.fillStyle=fade;paint.fillRect(0,0,40,40);softStamps.set(stampKey,stamp);
+        else if(kind===-1){
+          for(const [u,a] of [[0,0],[.7,0],[.814,.76],[.91,0],[1,0]])fade.addColorStop(u,'rgba('+rgb+','+a+')');
+        }else{fade.addColorStop(0,'rgba('+rgb+',.91)');fade.addColorStop(.52,'rgba('+rgb+',.55)');fade.addColorStop(1,'rgba('+rgb+',0)')}
+        paint.fillStyle=fade;paint.fillRect(0,0,40,40);
+        if(kind===-1||kind===-4){
+          paint.globalCompositeOperation='destination-out';
+          for(let i=0;i<56;i++){
+            paint.fillStyle=i%3?'rgba(0,0,0,.91)':'rgba(0,0,0,.55)';
+            paint.beginPath();paint.arc(20+19*Math.cos(i*17.7),20+19*Math.sin(i*16.4),1.61+i%4*.42,0,TAU);paint.fill();
+          }
+        }
+        softStamps.set(stampKey,stamp);
       }
       ctx.save();ctx.transform(du,dv,lu,lv,sx,sy);ctx.drawImage(stamp,-1,-1,2,2);ctx.restore();
     }
   };
+  swimWake.draw(paintEffect,right,up,light,true);
   visitExplosionParticles(frame.sky,camPos,right,up,paintEffect);
   if(!enclosed){
     lampGlows(district,cam,right,up,streetPower,paintEffect);

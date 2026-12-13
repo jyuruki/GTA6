@@ -34,6 +34,7 @@ import {openKeeper} from './keeper-view.js';
 import {createStormWatch} from './storm-watch.js';
 import {stageCrewConversation} from './crew-conversation.js';
 import {buildStateWorld as buildWorld} from './state-world.js';
+import {shoreFrame,swimView} from './swimming.js';
 import {createCameraClip,walkView} from './camera.js';
 import {createRenderer} from './render.js';
 import {createGame} from './sim.js';
@@ -1452,7 +1453,8 @@ function refresh(){
    setText('cueWanted','Cue '+cue.index+' / '+cue.count+' · Wait for '+cue.wanted);
    setText('cueCard',cue.card);$('cueBoard').classList.toggle('onCue',cue.card===cue.wanted);
  }
- const p=game.player,foot=!game.vehicle;
+ const p=game.player,foot=!game.vehicle,water=game.swim;
+ setText('run',water?'Sprint':'Run');
  if(hud.classList.contains('onfoot')!==foot)routeAt=0;
  hud.classList.toggle('onfoot',foot);
  const detail=game.remainingTime?' · '+Math.floor(game.remainingTime/60)+':'+String(game.remainingTime%60).padStart(2,'0'):game.cargo!==null?' · Cargo '+game.cargo+'%':'';
@@ -1536,13 +1538,14 @@ function refresh(){
  visible('surrender',game.canSurrender&&!game.surrendering);
  visible('driveShoot',!!game.vehicle&&game.canShoot);visible('footActions',game.canFight&&!game.surrendering);visible('cycleWeapon',gear.owned.length>1);$('reload').disabled=!gear.canReload;
  hud.classList.toggle('boarding',game.boarding);
- setText('keyboard',controllerMode?(controllerType==='playstation'?'Create / Share  Map     Options  Pause     ↑  Quick actions':'View  Map     Menu  Pause     ↑  Quick actions'):
+ setText('keyboard',water?controllerMode?'Left stick  Move    LB / L1  Sprint    Release stick  Float':
+   'WASD '+(water.afloat>.53?'Swim':'Wade')+'   C Slow   Shift Sprint   '+(action?'E '+action+'   ':'')+'V Switch   M Map':controllerMode?(controllerType==='playstation'?'Create / Share  Map     Options  Pause     ↑  Quick actions':'View  Map     Menu  Pause     ↑  Quick actions'):
    playing?'WASD Move   E '+(event.label||'Interact')+'   Shift Run   Esc Pause':foot?'WASD Move   C Walk   E Interact   Q Melee   Z Weapon   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD Drive   E Interact   F Horn   X Shoot   V Switch   M Map');
  setText('airCaption',indoorHUD?.call?.cue.caption||game.airline.announcement?.cue.caption||'');
  setText('toast',performance.now()<localNoticeUntil?localNotice:game.toast||'');
  const target=playing?null:custom||game.target;if(routeAt<=clock){path=travelPath(target);routeAt=clock+(foot&&hike&&target===hikeGoal() ? .14 : .55)}
  setText('navStep',cue?'':game.interior?.legacy?indoorHUD?.guide||'':game.autoDriving&&game.autoDriveStatus?game.autoDriveStatus:target?navigation():'');
- $('ammo').disabled=!game.canFight||gear.owned.length<2;setText('ammo',foot||game.time-lastFire<2?gear.ammo:'');maps.drawMini(game,path,custom||null);
+ $('ammo').disabled=!game.canFight||gear.owned.length<2;setText('ammo',water?'':foot||game.time-lastFire<2?gear.ammo:'');maps.drawMini(game,path,custom||null);
 }
 let atEyeLevel=false;
 function camera(dt,scene){
@@ -1552,6 +1555,7 @@ function camera(dt,scene){
  const plane=game.vehicle?.style==='seaplane',land=world.heightAt&&!plane&&game.vehicle?.style!=='boat';
  const floor=(x,z)=>land?world.heightAt(x,z):plane?Math.max(0,game.vehicle.y||0):0;
  const alt=floor(p.x,p.z);
+ const water=!scene&&!isCar&&game.swim,wet=water&&swimView(water);
  if(scene&&game.marinaActive&&game.vehicle?.style==='boat'){
    const speaker=game.people.find(q=>q.lead===game.scene.speaker);
    if(speaker){
@@ -1586,13 +1590,14 @@ function camera(dt,scene){
  if(scene){const i=game.scene?.index||1;a=p.a+(i%2?-.97:2.32)+Math.sin(sceneClock*.25)*.15;back=(isCar?6.6:3.6)+Math.min(1.4,sceneClock*.08);height=i%2?2.2:1.65;lead=0;ty=isCar?.9:1.1}
  else if(camMode===1&&isCar){back=-1.26;lead=13;height=1.42;ty=1.15;a=p.a+orbit}
  if(plane&&!scene&&camMode!==1){back+=6;height+=3;lead+=5}
+ if(wet){back=wet.back;lead=wet.lead}
  const forward={x:Math.sin(a),z:-Math.cos(a)},side={x:Math.cos(a),z:Math.sin(a)};
  // Frame both fighters when a strike starts. Looking around releases the view.
  const paired=!scene&&!isCar&&!drag&&meleePartner&&game.time<framePartnerUntil&&
    dist(p,meleePartner)<3.5&&!motionPreference.matches;
  meleeFraming+=((paired?1:0)-meleeFraming)*(1-Math.exp(-dt*(paired?6:4)));
  if(meleeFraming<.005&&!paired){meleeFraming=0;meleePartner=null}
- const shoulder=!isCar&&!scene ? .75+meleeFraming*1.85 : 0;
+ const shoulder=wet?wet.shoulder:!isCar&&!scene ? .75+meleeFraming*1.85 : 0;
  back-=meleeFraming*1.75;height-=meleeFraming*.30;
  let tx=p.x+forward.x*lead+side.x*shoulder*.45,tz=p.z+forward.z*lead+side.z*shoulder*.45;
  if(meleePartner&&meleeFraming){
@@ -1601,17 +1606,23 @@ function camera(dt,scene){
    ty-=meleeFraming*(groundedActor(meleePartner) ? .35 : .12);
  }
  let bx=p.x-forward.x*back+side.x*shoulder,bz=p.z-forward.z*back+side.z*shoulder,cy=height;
- const fov=scene?53:(innerHeight>innerWidth?77:66)+Math.min(7,v*.16)-meleeFraming*5;
+ const fov=scene?53:(innerHeight>innerWidth?77:66)+Math.min(7,v*.16)-meleeFraming*5-(wet?.zoom||0);
  // A long camera boom can reach the shore while the player is
  // several storeys up. Keep the camera tied to the active stair plane.
  const key=world.lantern;
- const cameraFloor=land&&!isCar&&key&&Math.abs(p.x-key.x)<14&&Math.abs(p.z-key.z)<14?
+ const cameraFloor=wet?(x,z)=>world.ground(x,z)==='water'?water.sea:floor(x,z):
+   land&&!isCar&&key&&Math.abs(p.x-key.x)<14&&Math.abs(p.z-key.z)<14?
    (x,z)=>key.cameraFloor(p,alt,x,z):floor;
- const wanted={x:bx,y:cy+cameraFloor(bx,bz),z:bz,tx,ty:ty+cameraFloor(tx,tz),tz,fov};
+ const wanted={x:bx,y:wet?wet.height:cy+cameraFloor(bx,bz),z:bz,tx,
+   ty:wet?wet.focus:ty+cameraFloor(tx,tz),tz,fov};
+ if(land&&!isCar&&!wet&&!scene&&!game.interior&&!meleeFraming)shoreFrame(world,p,alt,wanted);
  if(!cam||dist({x:cam.x,z:cam.z},p)>36)cam=wanted;else{const k=camMode===1&&!scene?1:1-Math.exp(-dt*(scene?4:12));for(const key of Object.keys(wanted))cam[key]+=(wanted[key]-cam[key])*k}
  if(land)cam.y=Math.max(cam.y,cameraFloor(cam.x,cam.z)+.35);
- if(back>0&&clipCamera){clipCamera(p,ty+alt,cam);world.clipRoomCamera?.(p,ty+(p.worldY??alt),cam)}
- const view=!scene&&!isCar?walkView(p,p.worldY??alt,cam,a,atEyeLevel):cam;
+ if(back>0&&clipCamera){
+   clipCamera(p,wet?wet.focus:ty+alt,cam);
+   world.clipRoomCamera?.(p,wet?wet.focus:ty+(p.worldY??alt),cam);
+ }
+ const view=!scene&&!isCar?walkView(p,wet?wet.head-1.608:p.worldY??alt,cam,a,atEyeLevel):cam;
  atEyeLevel=!!view.walkEye;
  return aimWithPitch(view,scene?0:orbitPitch)
 }

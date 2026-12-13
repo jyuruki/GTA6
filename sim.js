@@ -1,3 +1,4 @@
+import {advanceSwim,swimGlide,swimPace,walkingBottom,shorePace} from './swimming.js';
 import {trackStride,resetStride,stridePhase} from './locomotion.js';
 import {onDeck} from './harbor-motion.js';
 import {displayName} from './crew-names.js';
@@ -303,7 +304,7 @@ export function createGame(world, callbacks={}) {
   const injuredResidents=new Map();
   const transientLife=createWorldLifecycle(),residentLife=createWorldLifecycle({distance:300,grace:90});
   let encounterActors=[],activeCar,parkedCar,partner,footPerson, story=0, stage=0, missionOn=false, side=null, preScene, lines=[], lineIndex=0, afterScene=()=>{}, currentSceneTitle='';
-  let checkpoint=null, missionVan=null, eventMessage='', messageTimer=0, timer=0, cargo=100, heatMeter=0, crimeDelay=0, contactDelay=0, shotDelay=0, feet=0, partnerDistance=0;
+  let checkpoint=null, missionVan=null, eventMessage='', messageTimer=0, timer=0, cargo=100, heatMeter=0, crimeDelay=0, contactDelay=0, shotDelay=0, partnerDistance=0;
   let steerNow=0, skidAngle=0, mapTimer=0, route=[], autoSaveTimer=0, hornTimer=0, invisibleGrace=0;
   let district='',target=null,targetName='',nearestRoad={d:0,edge:null}, nearestCar=null, currentAction='', active=true, saved;
   let lastDay=.738, completedSide=0;
@@ -487,6 +488,7 @@ export function createGame(world, callbacks={}) {
     get interior(){return building},get storyRoom(){return currentStep()?.room||null},get roomTask(){return step()?.room?step().label:null},
     get cookingAtHome(){return currentStep()?.mode==='supper'},
     get storyTrail(){const id=step()?.trail;return id&&world.trails?.find(t=>t.id===id)},syncInterior,leaveInterior,
+    get swim(){return !activeCar&&!building&&!boardingCar?footPerson?.swim:null},
     player,cars:fleet,people:[],fx,get items(){const props=packageDrop?films.concat(packageDrop):marina.active?marina.items:valet.active?valet.items:films;return props.concat(courier.items(player),fieldJobs.items(player,s.time),showScenery(),recreation.items());},status:'ready',health:100,cash:180,day:lastDay,time:0,elapsedSeconds:0,
     get city(){return city},get neighbors(){return neighbors},get encounters(){return encounters},
     rentVehicle,rentalIssue,
@@ -545,7 +547,7 @@ export function createGame(world, callbacks={}) {
     get storyFinished(){return campaigns.length>0&&story===campaigns.length},
     get storyCue(){return readCue(step(),cueBoard)},get storyRadio(){return radioDial},get lastStoryResult(){return lastStoryResult},
     get nextMission(){return campaigns[story]?.title||'';},get target(){return target;},get targetName(){return targetName;},get route(){return route;},
-    get vehicleLabel(){return activeCar?labelFor(activeCar):(world.ground(player.x,player.z)==='water'?'Swimming':'On foot');},
+    get vehicleLabel(){return activeCar?labelFor(activeCar):s.swim?(s.swim.afloat>.53?'Swimming':'Wading'):'On foot';},
     get scene(){return s.status==='scene'?neighbors.scene||encounters.scene||{speaker:lines[lineIndex][0],text:lines[lineIndex][1],title:currentSceneTitle,direction:sceneDirection,episode:sceneDirection?.episode,beat:sceneDirection?.beat,placeId:sceneDirection?.place,index:lineIndex+1,count:lines.length}:null;},
     get actionLabel(){return currentAction;},get toast(){return eventMessage;},get remainingTime(){return Math.max(0,Math.ceil(timer));},get cargo(){return missionOn&&step()?.mode==='fragile'?Math.round(cargo):null;},
     get canContinue(){return !!validSave();},get courier(){return courier},get fieldJobs(){return fieldJobs},get sideActive(){return fieldJobs.active||courier.active||!!side||marina.active||valet.active;},get canStartFishing(){return !courier.active&&canStartFishing()},get fishingDone(){return fishingComplete;},get fishingActive(){return fishing();},get fishingProgress(){return fishing()?side.phase:-1;},get routeMode(){if(valet.active)return valet.direct?'direct':'road';return fishing()||marina.active&&!marina.roadApproach?'direct':'road';},get safehouse(){return fishingComplete?fishingHome():null;},get vehicleHealth(){return activeCar?Math.round((1-activeCar.damaged)*100):null;},
@@ -570,6 +572,7 @@ export function createGame(world, callbacks={}) {
   const notify=(msg,sec=3)=>{eventMessage=msg;messageTimer=sec;callbacks.toast?.(msg);};
   const signal=name=>callbacks.event?.(name);
   const isWater=p=>world.ground(p.x,p.z)==='water';
+  const feetSurface=walkingBottom(world);
   const inBounds=(p,r=1)=>p.x>=world.bounds.minX+r&&p.x<=world.bounds.maxX-r&&p.z>=world.bounds.minZ+r&&p.z<=world.bounds.maxZ-r;
   const city=createCityServices(s,()=>activeCar||parkedCar,save,()=>setHeat(Math.min(5,Math.ceil(heatMeter)+1)));
   const safe=(p,r=.4)=>inBounds(p,r)&&!spatial.hit(p,r);
@@ -830,13 +833,21 @@ export function createGame(world, callbacks={}) {
     changed:()=>{chooseTarget();refreshPeople();refreshContext()},
     scene:(title,lines)=>makeScene(title,lines,()=>notify(valet.objective,3))
   });
-  function setPlayer(p,a){stopAutoDrive();player.x=p.x;player.z=p.z;player.a=a;player.speed=0;feet=0;resetStride(footPerson);resetStride(partner);mapTimer=0;}
+  function clearWater(){
+    for(const p of [footPerson,partner])if(p?.swimming){p.swimming=false;delete p.swim}
+  }
+  function setPlayer(p,a){stopAutoDrive();clearWater();player.x=p.x;player.z=p.z;player.a=a;player.speed=0;resetStride(footPerson);resetStride(partner);mapTimer=0;}
   function makePartner(){footPerson={...point(player),a:player.a,lead:crew,color:crewColors[crew],walk:0};const other=crew==='Lucia'?'Jason':'Lucia';
-    partner={...beside(player,player.a,-1),a:player.a,lead:other,color:crewColors[other],walk:0};}
+    partner={...beside(player,player.a,-1),a:player.a,lead:other,color:crewColors[other],walk:0};
+    if(!activeCar&&!building){
+      if(isWater(footPerson))advanceSwim(footPerson,world,0,0);
+      if(isWater(partner))advanceSwim(partner,world,0,0);
+    }
+  }
   function stopImpactMotion(v){
     delete v.impactMotion;v.impactYaw=v.impactX=v.impactZ=0;
   }
-  function sit(c){hiking.stop();if(parkedCar&&parkedCar!==c)parkedCar.abandoned=true;delete c.abandoned;if(standby?.parkedRef===c)standby.parkedRef=null;delete c.inactiveLead;stopAutoDrive();c.waitingDriver=false;parkedCar=null;if(activeCar)activeCar.occupied=false;activeCar=c;c.driver=null;c.occupied=true;c.route=null;setPlayer(c,c.a);player.speed=c.speed;skidAngle=c.a;steerNow=0;c.lateral=0;c.roll=0;c.bodyPitch=0;c.skid=0;stopImpactMotion(c);makePartner();refreshPeople();}
+  function sit(c){hiking.stop();clearWater();if(parkedCar&&parkedCar!==c)parkedCar.abandoned=true;delete c.abandoned;if(standby?.parkedRef===c)standby.parkedRef=null;delete c.inactiveLead;stopAutoDrive();c.waitingDriver=false;parkedCar=null;if(activeCar)activeCar.occupied=false;activeCar=c;c.driver=null;c.occupied=true;c.route=null;setPlayer(c,c.a);player.speed=c.speed;skidAngle=c.a;steerNow=0;c.lateral=0;c.roll=0;c.bodyPitch=0;c.skid=0;stopImpactMotion(c);makePartner();refreshPeople();}
   function insideVehicle(p,r,except){
     return spatial.coachAt(p,r)||fleet.some(c=>c!==except&&(c.y||0)<2&&Math.abs(c.x-p.x)<6+r&&Math.abs(c.z-p.z)<6+r&&spatial.touchesVehicle(p,r,c));
   }
@@ -1283,7 +1294,7 @@ export function createGame(world, callbacks={}) {
       delete v.boarding;boardingCar=null;v.braking=false;
       if(b.mode==='exit'){
         for(const p of [footPerson,partner]){delete p.doorSide;delete p.doorReach;delete p.passenger;delete p.actionT;delete p.y;p.pose=undefined;p.walk=p.speed=0}
-        feet=0;resetStride(footPerson);resetStride(partner);mapTimer=0;refreshPeople();signal('exit');notify('On foot · '+displayName(crew),1.4);
+        resetStride(footPerson);resetStride(partner);mapTimer=0;refreshPeople();signal('exit');notify('On foot · '+displayName(crew),1.4);
       }else{
         sit(v);signal('enter');
         if(b.transfer){setHeat(0);completeStep()}else notify(labelFor(v),1.5);
@@ -1767,16 +1778,22 @@ export function createGame(world, callbacks={}) {
     const formerX=player.x,formerZ=player.z;
     const attack=streetCombat.playerPose(),aiming=attack?.pose==='fire'||attack?.pose==='aim';
     const magnitude=Math.hypot(mx,my),view=Number.isFinite(input.viewAngle)?input.viewAngle:player.a;
-    if(magnitude>.05&&attack?.pose!=='tackle'){
+    const wet=footPerson.swim?.afloat>.16&&footPerson.swim;
+    const driving=magnitude>.05;
+    if((driving||wet&&player.speed>0)&&attack?.pose!=='tackle'){
       const stairs=world.lantern?.near(player.x,player.z)&&world.lantern.onStairs(player);
       const pace=stairs?(input.sprint?2.28:input.stroll?1.08:1.52):
-        isWater(player)?2.3:input.sprint?8:input.stroll?1.52:encounters.pace;
-      const a=view+Math.atan2(mx,my),speed=pace*Math.min(1,magnitude),q=forward(player,a,speed*dt);
+        isWater(player)?swimPace(footPerson,input.sprint,input.stroll):
+        shorePace(world,player,input.sprint?8:input.stroll?1.52:encounters.pace,input.sprint,input.stroll);
+      const a=driving?view+Math.atan2(mx,my):player.a;
+      const speed=driving?pace*Math.min(1,magnitude):0;
+      const glide=wet&&swimGlide(player,wet,dt,a,speed);
+      const q=glide?forward(player,glide.travel,glide.speed*dt):forward(player,a,speed*dt);
       const walkable=k=>safe(k,.36)&&!insideVehicle(k,.31);
       const alreadyInside=insideVehicle(player,.31);
       const sx={x:q.x,z:player.z};if(walkable(sx)||alreadyInside&&safe(sx,.36))player.x=sx.x;
       const sz={x:player.x,z:q.z};if(walkable(sz)||alreadyInside&&safe(sz,.36))player.z=sz.z;
-      player.a=aiming?attack.a:turn(player.a+turn(a-player.a)*Math.min(1,dt*12));
+      player.a=aiming?attack.a:turn(glide?glide.facing:player.a+turn(a-player.a)*Math.min(1,dt*12));
       player.speed=Math.hypot(player.x-formerX,player.z-formerZ)/dt;
     }else player.speed=0;
     if(player.speed>4&&!attack&&!isWater(player)){
@@ -1786,39 +1803,43 @@ export function createGame(world, callbacks={}) {
         player.x=formerX;player.z=formerZ;player.speed*=.45;break;
       }
     }
-    animateFoot(dt,Math.atan2(player.x-formerX,formerZ-player.z),streetCombat.playerPose(),Math.hypot(player.x-formerX,player.z-formerZ));
+    animateFoot(dt,Math.atan2(player.x-formerX,formerZ-player.z),streetCombat.playerPose(),Math.hypot(player.x-formerX,player.z-formerZ),input.sprint);
 
     const behind=beside(forward(player,player.a,-1.15),player.a,-1.25),d=distance(partner,behind);
+    const oldX=partner.x,oldZ=partner.z;
     if((paired()||fishing())&&d>1.2){
-      const a=angleTo(partner,behind),q=forward(partner,a,Math.min(d,dt*6));
+      const a=angleTo(partner,behind),pace=partner.swimming?
+        Math.min(2.83,Math.max(1.2,player.speed)+(d-1.2)*1.5):6;
+      const q=forward(partner,a,Math.min(d,dt*pace));
       if(safe(q,.4)){
         const travelled=distance(partner,q);
         partner.x=q.x;partner.z=q.z;partner.a=a;partnerDistance=0;
-        trackStride(partner,dt,travelled,a,world.walkHeightAt||world.heightAt);
+        trackStride(partner,dt,travelled,a,feetSurface(partner));
       }else{
-        trackStride(partner,dt,0,partner.a,world.walkHeightAt||world.heightAt);
+        trackStride(partner,dt,0,partner.a,feetSurface(partner));
         partnerDistance+=dt;
       }
       if(d>16||partnerDistance>4){const p=safe(behind,.4)?behind:point(player);partner.x=p.x;partner.z=p.z;partnerDistance=0;
         resetStride(partner);partner.walk=partner.speed=0;}
-    }else if(partner.walk||partner.speed)trackStride(partner,dt,0,partner.a,world.walkHeightAt||world.heightAt);
+    }else if(partner.walk||partner.speed)trackStride(partner,dt,0,partner.a,feetSurface(partner));
+    if((paired()||fishing())&&isWater(partner)){
+      advanceSwim(partner,world,dt,Math.min(dt*2.83,Math.hypot(partner.x-oldX,partner.z-oldZ)),partner.speed>2.24);
+    }else if(partner.swimming){partner.swimming=false;delete partner.swim}
     for(let i=films.length-1;i>=0;i--){
       const item=films[i];if(distance(player,item)<2.9){found.add(item.id);films.splice(i,1);s.cash+=50;s.health=Math.min(100,s.health+10);notify('Film roll '+found.size+' / 8 · +$50',3);signal('collect');save();}
     }
   }
-  function animateFoot(dt,travelYaw,attack,travelled=player.speed*dt){
+  function animateFoot(dt,travelYaw,attack,travelled=player.speed*dt,sprint=false){
     const aiming=attack?.pose==='fire'||attack?.pose==='aim';
     footPerson.strideAngle=aiming&&player.speed>.1?turn(travelYaw-attack.a):0;
     footPerson.groundY=building?player.worldY:undefined;
     footPerson.x=player.x;footPerson.z=player.z;footPerson.a=player.a;
     footPerson.y=building?(player.worldY||0)-(world.heightAt?.(player.x,player.z)||0):0;
     footPerson.swimming=!building&&isWater(player);
-    if(footPerson.swimming){
-      resetStride(footPerson);
-      feet=(feet+travelled*2.5)%(Math.PI*2);
-      footPerson.speed=player.speed;footPerson.walk=player.speed>.1?feet:0;
-      footPerson.gaitBlend=Math.min(1,player.speed/1.6);
-    }else trackStride(footPerson,dt,travelled,travelYaw,building?null:world.walkHeightAt||world.heightAt);
+    if(footPerson.swimming)advanceSwim(footPerson,world,dt,travelled,sprint);
+    else if(footPerson.swim)delete footPerson.swim;
+    trackStride(footPerson,dt,travelled,travelYaw,building?null:feetSurface(footPerson));
+    if(footPerson.swim)footPerson.swim.step=footPerson.walk;
     footPerson.carryParcel=courier.carrying||missionOn&&campaigns[story].key==='morningedition'&&stage>0;
     const performance=s.surrendering?{pose:'surrender',actionT:clamp(police.surrenderTime/.65,0,1)}:recreation.performance||attack;
     if(performance){Object.assign(footPerson,performance);footPerson.combatPose=true}
@@ -2064,6 +2085,7 @@ export function createGame(world, callbacks={}) {
     if(world.roadProps?.update(dt,player,recordImpact))signal('bump');
     weather.update(dt);
     s.time+=dt;s.elapsedSeconds+=dt;s.day=(s.day+dt/1060)%1;
+    if(!crewTogether&&!standby?.vehicleRef&&standby?.actor?.swim)advanceSwim(standby.actor,world,dt,0);
     crimeDelay=Math.max(0,crimeDelay-dt);contactDelay=Math.max(0,contactDelay-dt);shotDelay=Math.max(0,shotDelay-dt);hornTimer=Math.max(0,hornTimer-dt);
     messageTimer-=dt;if(messageTimer<=0)eventMessage='';
     neighbors.tick();
@@ -2236,7 +2258,7 @@ export function createGame(world, callbacks={}) {
       const scene=beginBoarding(v,player,q=>safe(q,.30)&&!isWater(q)&&!insideVehicle(q,.27));
       if(!scene){notify('The driver’s door is blocked.',2);return}
       scene.originalDriver=v.driver;scene.waiting=v.waitingDriver;
-      v.boarding=scene;boardingCar=v;v.driver=null;v.waitingDriver=false;v.braking=true;
+      clearWater();v.boarding=scene;boardingCar=v;v.driver=null;v.waitingDriver=false;v.braking=true;
       // Traffic yields at the door before the player reaches for it.
       scene.stopping=Math.abs(v.speed)>.15;if(!scene.stopping)v.speed=0;
       v.lateral=0;stopImpactMotion(v);
@@ -2249,7 +2271,7 @@ export function createGame(world, callbacks={}) {
       if(v.incident?.driver){
         const driver=incidents.releaseDriver(v);if(driver)releasePedestrian(driver,false);crime();
       }
-      b.transfer=!!boardTransfer;v.boarding=b;boardingCar=v;v.braking=true;v.driver=null;
+      clearWater();b.transfer=!!boardTransfer;v.boarding=b;boardingCar=v;v.braking=true;v.driver=null;
       v.speed=v.lateral=0;stopImpactMotion(v);refreshPeople();refreshContext();save();return;
     }
     if(v.incident?.driver){
@@ -2279,8 +2301,10 @@ export function createGame(world, callbacks={}) {
       vehicle:crewTogether?(activeCar?labelFor(activeCar):null):(standby.vehicleRef?labelFor(standby.vehicleRef):null)};
   }
   function streetActor(record){
-    return {...point(record),a:record.a,lead:record.name,color:crewColors[record.name],walk:0,
+    const actor={...point(record),a:record.a,lead:record.name,color:crewColors[record.name],walk:0,
       y:record.interior?(record.interior.worldY||0)-(world.heightAt?.(record.x,record.z)||0):0};
+    if(!record.interior&&isWater(record))advanceSwim(actor,world,0,0);
+    return actor;
   }
   function parkDriver(v,name){
     if(!v)return;
@@ -2304,7 +2328,9 @@ export function createGame(world, callbacks={}) {
       side:activeSide,checkpoint:activeSide?checkpoint:null,timer:activeSide?timer:0,
       vehicleRef:activeCar,parkedRef:parkedCar,flightSpeed:activeCar?.style==='seaplane'?activeCar.speed:0,
       interior:building?{...building,worldY:player.worldY}:null};
-    record.actor=streetActor(record);return record;
+    record.actor=streetActor(record);
+    if(record.actor.swim&&footPerson?.swim)record.actor.swim=footPerson.swim;
+    return record;
   }
   function standbyRecord(){
     if(!standby)return null;
@@ -2395,8 +2421,14 @@ export function createGame(world, callbacks={}) {
     }
     if(crewTogether){
       const pos=!activeCar&&partner?{...point(partner),a:partner.a}:null,old={...point(player),a:player.a};
+      const currentSwim=footPerson?.swim,otherSwim=partner?.swim;
       changeRole(otherLead(),pos?()=>setPlayer(pos,pos.a):null);
-      if(pos)Object.assign(partner,old);
+      if(pos){
+        Object.assign(partner,old);
+        if(footPerson.swim&&otherSwim)footPerson.swim=otherSwim;
+        if(currentSwim){partner.swim=currentSwim;partner.swimming=true}
+        else{delete partner.swim;partner.swimming=false}
+      }
     }else{
       const next=standby;
       hiking.stop();signal('switch-away');
@@ -2411,6 +2443,7 @@ export function createGame(world, callbacks={}) {
         if(activeCar.style==='seaplane'){activeCar.speed=next.flightSpeed||0;player.speed=activeCar.speed}
       }else{
         parkedCar=next.parkedRef&&fleet.includes(next.parkedRef)?next.parkedRef:null;makePartner();
+        if(footPerson.swim&&next.actor?.swim)footPerson.swim=next.actor.swim;
       }
       district=placeAt(player);nearestRoad=graph.nearestEdge(player);
       if(regional)populateRegion(true);
