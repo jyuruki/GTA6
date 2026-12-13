@@ -1,3 +1,4 @@
+import {rootPlate,groundPlant} from './root-slope.js';
 import {broadleafCrown,sabalCrown,baldCypress,vegetationDetail} from './wilderness-plants.js';
 // Each tile owns the same trees for collision, close geometry and distant crowns.
 // Deterministic generation lets a driver cross the whole state with bounded memory.
@@ -15,7 +16,7 @@ const greens={
 function crown(g,t,lod){
   if(g.plant?.(t))return;
   if(t.kind==='sabal'){sabalCrown(g,t,lod);return;}
-  const {x,z,baseY:y,h,kind,variant}=t,color=greens[kind][variant];
+  const {x,z,h,kind,variant}=t,y=t.baseY-(t.buried||0),color=greens[kind][variant];
   const sides=lod?4:5,a=t.phase;
   function ring(yy,rad,dx=0,dz=0){
     return Array.from({length:sides},(_,i)=>[x+dx+Math.cos(a+tau*i/sides)*rad,y+yy,z+dz+Math.sin(a+tau*i/sides)*rad]);
@@ -106,8 +107,14 @@ export function createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ
         const plantSize=type==='rock'?1+high*2.8+details*2.6:1.3+details*3.04;
         if(clearSite(px,pz,type==='rock'?plantSize:1.1)){
           const plant={x:px,z:pz,y:landHeightAt(px,pz),kind:type,a:details*16,size:plantSize};
-          plants.push(plant);
-          if(type==='rock')rocks.push({x:px,z:pz,r:plantSize*.81,h:plantSize*.67,baseY:plant.y,kind:'rock'});
+          if(type==='rock'){
+            const slope=rootPlate(landHeightAt,px,pz,plant.y,plantSize);
+            if(slope<1.28){
+              plant.fall=slope;
+              plants.push(plant);
+              rocks.push({x:px,z:pz,r:plantSize*.81,h:plantSize*.67,baseY:plant.y,kind:'rock'});
+            }
+          }else if(groundPlant(landHeightAt,plant))plants.push(plant);
         }
       }
       // Group shorter undergrowth in hummocks, leaving the walking corridor
@@ -117,7 +124,9 @@ export function createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ
           const th=hash(ix+n*59,iz-17)*tau;
           const px=x+Math.cos(th)*(4.4+n*2),pz=z+Math.sin(th)*(4.4+n*2);
           const type=kind==='cypress'||kind==='mangrove'?'reed':n===1?'fern':'grass';
-          if(clearSite(px,pz,.9))plants.push({x:px,z:pz,y:landHeightAt(px,pz),kind:type,a:th,size:1.5+1.85*hash(iz+n*3,ix-71)});
+          if(!clearSite(px,pz,.9))continue;
+          const p=groundPlant(landHeightAt,{x:px,z:pz,y:landHeightAt(px,pz),kind:type,a:th,size:1.5+1.85*hash(iz+n*3,ix-71)});
+          if(p)plants.push(p);
         }
       }
       if(hash(ix+617,iz-41)>=density||!clearSite(x,z,2.5))continue;
@@ -126,7 +135,10 @@ export function createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ
       const species=kind==='pine'&&mix<.14&&high<.5?'hardwood':kind==='cypress'&&mix<.14?'hardwood'
         :kind==='mangrove'&&mix<.23?'sabal':kind==='mangrove'&&mix>.88?'hardwood':kind;
       const h=(species==='pine'?9+roll*19:species==='mangrove'?3.4+roll*7:species==='cypress'?8+roll*16:species==='sabal'?6+roll*7:8+roll*13)*(1-.59*high);
-      trees.push({x,z,r:.14+h*.015,h,baseY:y,kind:species,variant:Math.floor(hash(iz+12,ix)*4),phase:roll*tau});
+      const slope=rootPlate(landHeightAt,x,z,y,Math.max(1,h*.086));
+      if(slope>(species==='pine'?1.19:.82))continue;
+      const buried=h*.032*Math.min(1,slope);
+      trees.push({x,z,r:.14+h*.015,h,baseY:y,buried,kind:species,variant:Math.floor(hash(iz+12,ix)*4),phase:roll*tau});
     }
     const tile={trees,plants,solids:trees.concat(rocks)};tiles.set(key,tile);
     if(tiles.size>192)tiles.delete(tiles.keys().next().value);

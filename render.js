@@ -1,3 +1,4 @@
+import {stoneAtlas,stoneLight,stoneShader} from './strata-light.js';
 import {roadInk,inkVertex,inkFragment} from './road-ink.js';
 import {lampPower,lampGlows,streetLighting,lampShader,lampProgram} from './lamp-grid.js';
 import {visitRamp,rampKey,rampMesh} from './apron-models.js';
@@ -133,7 +134,8 @@ export function createSurfaceTexture() {
     data[j+1]=clamp(128+ripple*24+patch*70+aggregate*35,0,255);
     data[j+2]=clamp(128+64*Math.sin(TAU*(u*2+v*4)+1.75*Math.sin(TAU*(u+v)))+
       30*Math.sin(TAU*(u*5-v*7)+1.5*Math.sin(TAU*u))+fine*40,0,255);
-    data[j+3]=255;
+    // Gravel is independent of the three existing surface channels.
+    data[j+3]=clamp(128+aggregate*126+(field(u,v,35)-.5)*97,0,255);
   }
   return {size,data};
 }
@@ -243,7 +245,7 @@ export function addStreetDetails(g,world){
 function builder(tiled=false,scenery=false) {
   const map=new Map(),buildings=[];
   let material=0,nearTile=110,oceanBatch=null;
-  function triangle(a,b,c,col,tag=material,normal,cornerNormals,contact,bones) {
+  function triangle(a,b,c,col,tag=material,normal,cornerNormals,contact,bones,terrainInk) {
     const loX=Math.min(a[0],b[0],c[0]), hiX=Math.max(a[0],b[0],c[0]),loZ=Math.min(a[2],b[2],c[2]),hiZ=Math.max(a[2],b[2],c[2]);
     const span=Math.max(hiX-loX,hiZ-loZ);
     // Group fine street furniture separately from large terrain triangles.
@@ -264,7 +266,7 @@ function builder(tiled=false,scenery=false) {
     let corner=0;
     for(const p of [a,b,c]){
       const lightNormal=cornerNormals?cornerNormals[corner]:n,k=contact?contact[corner]:1;
-      const ink=striped?col.encode(p):co;
+      const ink=striped?col.encode(p):terrainInk?terrainInk[corner]:co;
       part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],ink[0]*k,ink[1]*k,ink[2]*k,striped?ink[3]:bones?bones[corner]:tag<0&&p[4]<-32?weightedTag(p[4],tag):tag);
       corner++;
       for(let i=0;i<3;i++){part.min[i]=Math.min(part.min[i],p[i]);part.max[i]=Math.max(part.max[i],p[i]);}
@@ -464,7 +466,7 @@ uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vCol
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
-`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+inkFragment+`
+`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+inkFragment+stoneShader+`
 void main(){
  vColor=vCoat;
  if(vCoat.b<-.5)vColor=texture2D(uArtwork,vCoat.xy).rgb;
@@ -540,6 +542,13 @@ void main(){
     if(uChart.x>0.&&vMat>8.5&&vMat<16.5){
       // Stable metre-scale patches, plus coastal scrub seen from aircraft.
       vec3 cover=texture2D(uSurface,vPos.xz*.00241,.7).rgb-.5;
+      if(dist>215.){
+        vec2 uv=mat2(.802,.594,-.594,.802)*vPos.xz*.000139;
+        vec3 drainage=texture2D(uSurface,uv,.42).rgb-.5;
+        vec2 brush=vPos.xz*.00076+drainage.rg*.61;
+        vec3 patch=texture2D(uSurface,brush,.74).rgb-.5;
+        cover=mix(cover,.48*drainage+.59*patch,smoothstep(215.,1090.,dist));
+      }
       float shore=texture2D(uCoast,vPos.xz*uChart.xy+uChart.zw).r;
       float distanceFade=smoothstep(70.,290.,dist);
       if(vMat<9.5){
@@ -602,6 +611,7 @@ void main(){
      c*=1.-.25*uWeather.z;
    }
    if(vMat>35.5&&vMat<37.5){
+    ${stoneLight}{
     // The same world-space grain runs across triangle and scenery tile edges.
     vec2 ground=vPos.xz+vPos.y*vec2(.31,-.16);
     // Keep fast lateral motion from stepping a full noise texel
@@ -615,6 +625,14 @@ void main(){
       // whole survey cell. Both texture scales share world coordinates
       // across a road bank, mountain patch and the coarse foothill mesh.
       vec3 wide=texture2D(uSurface,vPos.xz*.00238,.6).rgb;
+      if(dist>218.){
+        vec2 uv=mat2(.64,.768,-.768,.64)*vPos.xz*.000172;
+        vec3 ground=texture2D(uSurface,uv,.38).rgb-.5;
+        vec3 under=texture2D(uSurface,vPos.xz*.000935+ground.rg*.46,.65).rgb-.5;
+        float farHill=smoothstep(218.,1180.,dist);
+        wide=mix(wide,.5+ground*.57+under*.58,farHill);
+        patch=mix(patch,vec3(.5)+under*.59-ground*.28,farHill);
+      }
       float slope=1.-clamp(n.y,0.,1.);
       float wind=dot(n.xz,vec2(.47,-.69));
       float zone=vPos.y+37.*(wide.g-.5)+12.*(patch.r-.5);
@@ -631,6 +649,7 @@ void main(){
       c=pigment*(skyFill+sunColor*diff*vis*(.12+.66*uLight))+vec3(.014,.021,.033)*(1.-uLight);
     }else{
       c*=1.+(patch.r-.5)*.28+grit*nearGround;
+    }
     }
    }
    if(abs(vMat-32.)<.1&&dist<180.){
@@ -1315,6 +1334,8 @@ export function createRenderer(canvas,buildWorld){
   const paint=courtTextures(gl,anisotropy,finishes);
   if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(2,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   const portraits=portraitAtlas(gl,anisotropy);
+  const strata=stoneAtlas(gl,anisotropy,world.ridgeTexture);
+  let previousEye,previousForward;
   // The city is permanent. Allow temporary outfits and traffic colours to
   // expire on long trips, retaining the last two seconds even at 60 Hz.
   function cached(key,fn){
@@ -2009,7 +2030,14 @@ export function createRenderer(canvas,buildWorld){
 
     matrix(u.uView,relative);gl.uniform3fv(u.uOrigin,eye);matrix(u.uSunMat,sunMatrix);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uSun,sun);gl.uniform1f(u.uDusk,dusk);gl.uniform1f(u.uLight,light);gl.uniform1f(u.uTime,time);
     gl.uniform4f(u.uWeather,cloud,rain,wet,flash);gl.uniform1f(u.uSignalTime,(f.simTime??time)%44);
-    gl.uniform1i(u.uArtwork,0);
+    strata.bind(u);
+    const travel=previousEye?Math.hypot(eye[0]-previousEye[0],eye[1]-previousEye[1],eye[2]-previousEye[2]):0;
+    const turn=previousForward?Math.hypot(forward[0]-previousForward[0],forward[1]-previousForward[1],forward[2]-previousForward[2]):0;
+    const cut=travel>12||turn>.68;
+    const from=cut||!previousEye?eye:previousEye,look=cut||!previousForward?forward:previousForward;
+    gl.uniform4f(u.uTread,eye[0]-from[0],eye[1]-from[1],eye[2]-from[2],2*Math.tan(fov*Math.PI/360)/height);
+    gl.uniform3f(u.uSweep,forward[0]-look[0],forward[1]-look[1],forward[2]-look[2]);
+    previousEye=eye;previousForward=forward;
     const streetPower=enclosed?0:lampPower(light,rain);
     const district=streetLamps.set(u,cam,streetPower);
     installAlley(gl,u,alley,eye,f,pinBuffer);
@@ -2094,7 +2122,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    strata.dispose();portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();
@@ -2103,7 +2131,7 @@ export function createRenderer(canvas,buildWorld){
     streetLamps.dispose();avenue.dispose();quays.dispose();waterLight.destroy();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
-  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,get portraitPainted(){return portraits.loaded}};
+  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,landscapeReady:strata.ready,get ridgePainted(){return strata.loaded},get portraitPainted(){return portraits.loaded}};
 }
 
 // Reuse the authored vehicle mesh on browsers without a GPU canvas.

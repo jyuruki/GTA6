@@ -1,3 +1,4 @@
+import {canvasStrata,reliefAxes} from './canvas-strata.js';
 import {reliefBatches,visibleRelief} from './canvas-terrain.js';
 import {roadInk} from './road-ink.js';
 import {canvasRoad} from './canvas-road.js';
@@ -83,7 +84,7 @@ const palette=new Map(),materials=[];
 function colorIndex(c){const key=c||'#999999';if(!palette.has(key)){palette.set(key,materials.length);materials.push(rgb(c));}return palette.get(key)}
 function makeBuilder(){
  const tiles=new Map(),relief=new Map(),ground=[],shadows=[];
- function add(points,col,mat=0,solid=false,landscape=false,normal=null){
+ function add(points,col,mat=0,solid=false,landscape=false,normal=null,rock=false){
   const ink=col?.encode?col:null;
   if(ink||col==='#545767'||col==='#565967'){col='#4c4e54';mat=8}
   if(col==='#a89e84')col='#887f6b';
@@ -100,7 +101,7 @@ function makeBuilder(){
   let r2=0;
   for(const p of points)r2=Math.max(r2,(p[0]-cx)**2+(p[1]-cy)**2+(p[2]-cz)**2);
   const rad=Math.sqrt(r2),area=Math.hypot(...cross(minus(points[1],points[0]),minus(points[2],points[0])))*(points.length===3?.5:1);
-  if(area<(mat===35||ink||mat===36||mat===8?1e-7:.005) || cy<-.3)return;
+  if(area<(mat===35||ink||mat===36||mat===37||mat===8?1e-7:.005) || cy<-.3)return;
   const grid=landscape?relief:tiles,step=landscape?480:CELL;
   const id=Math.floor(cx/step)+","+Math.floor(cz/step);
   if(!grid.has(id))grid.set(id,{x:(Math.floor(cx/step)+.5)*step,z:(Math.floor(cz/step)+.5)*step,faces:[]});
@@ -109,7 +110,7 @@ function makeBuilder(){
    const seed=Math.sin(Math.floor(cx*.52)*13.19+Math.floor(cy*.82)*7.23+Math.floor(cz*.52)*31.71)*23457.32;
    if(seed-Math.floor(seed)>.70)material=18;
   }
-  const f={points,cx,cy,cz,n,id:colorIndex(col),mat:material,rad,area,solid,ink};
+  const f={points,cx,cy,cz,n,id:colorIndex(col),mat:material,rad,area,solid,ink,rock};
   grid.get(id).faces.push(f);
  }
  function quad(a,b,c,d,col,m=0){
@@ -150,7 +151,7 @@ function makeBuilder(){
   if(!site.open&&y<.12)shadows.push({x,z,w:14*sx*Math.abs(c)+12*sz*Math.abs(s),
    d:12*sz*Math.abs(c)+14*sx*Math.abs(s),h:site.top-y-3});
  }
- return {roadInk,ground,tiles,relief,shadows,architecture,box,cyl,quad,terrainTri:(a,b,c,col,mat=0,n)=>add([a,b,c],col,mat,false,true,n),tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
+ return {roadInk,ground,tiles,relief,shadows,architecture,box,cyl,quad,terrainTri:(a,b,c,col,mat=0,n,field,contact,bones,tones)=>add([a,b,c],col,mat,false,true,n,!!tones),tri:(a,b,c,col,mat=0)=>add([a,b,c],col,mat),water(){},material(){}};
 }
 function groundTexture(builder,world,filterEdges=false){
  const b=world.bounds,spanX=b.maxX-b.minX,spanZ=b.maxZ-b.minZ;
@@ -219,7 +220,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const castDetail=createCastDetail(true),paintPanel=flatArtwork(finishes);
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
  const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
- const hills=reliefBatches(stage.relief);
+ const hills=reliefBatches(stage.relief),strata=canvasStrata(world.ridgeTexture);
  const airport=world.venues?.find(v=>v.ramp);
  const grove=canvasGrove();
  // Only fit the Blender templates in sight. Keep recently used levels
@@ -590,8 +591,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const clip=door?{x:door.x-.09*Math.sin(door.a),z:door.z+.09*Math.cos(door.a),nx:Math.sin(door.a),nz:-Math.cos(door.a)}:null;
   const painted=[],land=[];
   const roadCamera={cam,w,h,lens,right,up,forward};
+  const materialAxes=reliefAxes(roadCamera,reliefTone,strata.sample);
   const lines=[colorIndex('#e8e7d9'),colorIndex('#e4b65b'),colorIndex('#746f68'),colorIndex('#c5aa69')];
-  function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1,projected=null,panel=null,ink=null){
+  function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1,projected=null,panel=null,ink=null,rock=false){
    if(clip){points=exteriorHalfSpace(points,clip);if(points.length<3)return}
    let points3=projected||points.map(cameraPoint);
    if(points3.every(p=>p[2]<near)||points3.every(p=>p[0]<-p[2]*xlim)||points3.every(p=>p[0]>p[2]*xlim)||points3.every(p=>p[1]<-p[2]*ylim)||points3.every(p=>p[1]>p[2]*ylim))return;
@@ -599,9 +601,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const xy=new Array(points3.length*2),iz=new Array(points3.length);let depth=0;
    for(let i=0;i<points3.length;i++){const v=points3[i],inv=lens/v[2];xy[i*2]=w*.5+v[0]*inv;xy[i*2+1]=h*.5-v[1]*inv;iz[i]=1/v[2];depth+=v[2]}
    let area2=0;for(let i=0,j=xy.length-2;i<xy.length;j=i,i+=2)area2+=xy[j]*xy[i+1]-xy[i]*xy[j+1];
-   if(Math.abs(area2)<(ink||mat===8||mat===36?.001:mat>=40||mat===35?.065:cut) || solid&&area2>0)return;
+   if(Math.abs(area2)<(ink||mat===8||mat===36||mat===37?.001:mat>=40||mat===35?.065:cut) || solid&&area2>0)return;
    const incidence=dot(n,coach===cabinOrigin?planeSun:sun);
-   const facing=solid?incidence:Math.abs(incidence);
+   const facing=solid?incidence:rock?Math.max(0,incidence):Math.abs(incidence);
    const nd=.83*facing+.17*Math.max(0,coach===cabinOrigin?dot(n,planeUp):n[1]);
    if(panel){id=colorIndex('#ffffff');cz=cameraPoint([panel.cx,panel.cy,panel.cz])[2]}
    const fog=clamp(Math.floor(Math.max(0,cz-30)/(cam.spyglass?86-rain*29:17-rain*7)),0,12);
@@ -648,7 +650,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if((mat===36||mat===37)&&points3.some(p=>p[2]<140)){
      const a=points[0];
      const plane=Math.abs((a[0]-cam.x)*n[0]+(a[1]-cam.y)*n[1]+(a[2]-cam.z)*n[2]);
-     earth=1/(lens*Math.max(.01,plane));
+     const axis=rock&&mat===36&&materialAxes.shelf?
+       Math.abs(n[1])>.73?materialAxes.shelf:Math.abs(n[0])>Math.abs(n[2])?materialAxes.east:materialAxes.north:
+       materialAxes.flat;
+     earth={axis,scale:1/(lens*Math.max(.01,plane))};
    }
    let polish=mat>=192&&mat<196?brush:null;
    if(ink&&points3.some(p=>p[2]<240)){
@@ -702,7 +707,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   });
   if(!enclosed&&hills.length){
    visibleRelief(hills,cam,forward,right,up,xlim,ylim,near,performanceScale<.79?2800:4000,
-    world.hiddenFrom?.(cam),(p,d)=>emit(p.points,p.id,p.n,p.mat,d,p.area,false,0,1,null,null,p.ink));
+    world.hiddenFrom?.(cam),(p,d)=>emit(p.points,p.id,p.n,p.mat,d,p.area,false,0,1,null,null,p.ink,p.rock));
   }
   foliage?.update(cam.x,cam.z);
   const breeze=frame.reducedMotion?0:1+rain;
@@ -1052,12 +1057,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
       }
     }else if(earth){
       const v=(h*.5-y)/lens,u=(xx0+.5-w*.5)/lens;
-      let rx=forward[0]+v*up[0]+u*right[0],rz=forward[2]+v*up[2]+u*right[2];
-      const du=right[0]/lens,dv=right[2]/lens,red=colour&255,green=colour>>>8&255,blue=colour>>>16&255;
+      const {axis,scale}=earth;
+      let rx=axis.a+v*axis.c+u*axis.e,rz=axis.b+v*axis.d+u*axis.f;
+      const {du,dv}=axis,red=colour&255,green=colour>>>8&255,blue=colour>>>16&255;
       for(let j=yy*w+xx0;j<stop;j++,dep+=step,rx+=du,rz+=dv){
         if(dep<=zBuffer[j])continue;
-        const d=1/dep,wx=cam.x+rx*d,wz=cam.z+rz*d;
-        const tone=reliefTone(wx,wz,d,Math.max(d/lens,d*d*earth));
+        const d=1/dep,wx=axis.x+rx*d,wz=axis.z+rz*d;
+        const tone=axis.read(wx,wz,d,Math.max(d/lens,d*d*scale));
         zBuffer[j]=dep;colorBuffer[j]=0xff000000|Math.min(255,blue*tone)<<16|Math.min(255,green*tone)<<8|Math.min(255,red*tone);
       }
     }else{
@@ -1188,5 +1194,5 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;
   if(++frames%35===0){if(average>33)performanceScale=Math.max(.65,performanceScale-.10);else if(average<18)performanceScale=Math.min(1,performanceScale+.045)}
  }
- return {world,draw,dispose(){cabinCache=null;foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
+ return {world,draw,landscapeReady:strata.ready,get ridgePainted(){return !!strata.sample},dispose(){strata.dispose();cabinCache=null;foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
 }

@@ -149,10 +149,14 @@ Search for **hiking** at a Breeze stop, or choose **Breeze toâ€¦** on the trailâ
 | --- | --- | ---: | --- |
 | [Mount Kalaga Summit Trail](https://jyuruki.github.io/GTA6/?trail=kalaga-summit) | B199 | 3.7 km | Follow switchbacks through pine forest and exposed rock to the lookout at about 808 m elevation. |
 | [Sawtooth Ridge Trail](https://jyuruki.github.io/GTA6/?trail=sawtooth-ridge) | B200 | 2.4 km | Climb past pine and scrub to the ridge crest. |
-| Red Bluff Spiral Trail | B204 | 2.05 km | Follow the orange blazes around the hill for 390 m of climbing. |
+| [Red Bluff Spiral Trail](https://jyuruki.github.io/GTA6/?trail=red-bluff) | B204 | 2.05 km | Follow the orange blazes around the hill for 390 m of climbing. |
 | [Cedar Crown Trail](https://jyuruki.github.io/GTA6/?trail=cedar-falls) | B201 | 1.3 km | Walk a shorter summit route through woodland. |
 | [Grassrivers Slough Boardwalk](https://jyuruki.github.io/GTA6/?trail=grassriver-walk) | B202 | 880 m | Cross a wetland on a raised plank walkway with rails and a viewing deck. |
 | [Abismo Key Hammock Walk](https://jyuruki.github.io/GTA6/?trail=keys-hammock) | B203 | 570 m | Follow the low coastal trail through the Keys. |
+
+On the four mountain routes, follow the gravel through the ledges to the rim. Red Bluff cuts through rust-coloured sandstone. Look south from Cedar Crown toward Mount Kalaga. The ground beneath your feet follows the same [Blender surface](art/Bayline-escarpment.blend) you see from the air.
+
+![The same views of Kalaga, Sawtooth, Red Bluff and Cedar Crown before and after the mountain rebuild](docs/escarpments.webp)
 
 ![Breeze shelters along the trails, a printed route map and an evening departure](docs/waystation.webp)
 

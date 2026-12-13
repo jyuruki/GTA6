@@ -1,3 +1,4 @@
+import {rockFile} from './studio-escarpment.js';
 import {pavementPoint,joinPavement} from './road-joints.js';
 import {installTownLots} from './town-lots.js';
 import {walkwayIndex} from './walk-surfaces.js';
@@ -98,7 +99,7 @@ function project(p,r) {
   return {x,z,dist:(x-p.x)**2+(z-p.z)**2};
 }
 
-export function buildStateWorld(geometry) {
+export function buildStateWorld(geometry,{survey=false}={}) {
   const paths=walkwayIndex();
   const g=geometry.quad?{...geometry,pave:paths.add}:{...geometry,pave:paths.add,quad(a,b,c,d,col,mat){geometry.tri(a,b,c,col,mat);geometry.tri(a,c,d,col,mat);}};
   let oceanHotel=null,waterLine=null,quays=null,lantern=null,venueSites=null,wilderness=null,storySites=null;
@@ -131,7 +132,7 @@ export function buildStateWorld(geometry) {
     const u=Math.floor((x-bounds.minX)/(scaleX*pixelStep)),v=Math.floor((z-bounds.minZ)/(scaleZ*pixelStep));
     return u>=0&&u<mapWidth&&v>=0&&v<mapHeight?mapColor[groundRaster[u+v*mapWidth]]:'water';
   }
-  const relief=createStateRelief(chartBounds,scaleX,scaleZ,terrain,g,roadChains);
+  const relief=createStateRelief(chartBounds,scaleX,scaleZ,terrain,g,roadChains,survey);
   const landHeightAt=relief.heightAt;
   const flatLayers=new Map();
   function plot(color,l,t,r,b){
@@ -186,7 +187,9 @@ export function buildStateWorld(geometry) {
   const nearbyRoad=(x,z,margin=0)=>(roadCells.get(bin(x,z))||[]).find(r=>project({x,z},r).dist<=(r.w/2+margin)**2);
   function heightAt(x,z){
     if(lantern?.near(x,z))return lantern.height(x,z,true);
-    const base=landHeightAt(x,z);
+    return gradeAt(x,z,landHeightAt(x,z));
+  }
+  function gradeAt(x,z,base){
     let top=base;
     for(const r of roadCells.get(bin(x,z))||[]){
       const grades=approaches.get(r);
@@ -297,7 +300,8 @@ export function buildStateWorld(geometry) {
     for(const r of i<towns.length?chartRoads:roads){const q=project(target,r);if(!best||q.dist<best.dist){best=q;edge=r;}}
     return {id,name,northCounty:i>=towns.length&&v<100,x:best.x,z:best.z,a:Math.atan2(edge.x2-edge.x1,edge.z1-edge.z2),grid:atlasGrid(u,v)};
   });
-  wilderness=buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight:heightAt,nearbyRoad,solids});
+  wilderness=buildWildernessTrails({wx,wz,terrain,landHeightAt,alignment:relief.survey,
+    roadHeight:(x,z)=>gradeAt(x,z,relief.survey(x,z)),nearbyRoad,solids,survey});
   for(const trail of wilderness.trails){
     const {road}=trail,u=road.x/scaleX+310,v=road.z/scaleZ+425;
     places.push({...road,id:trail.id,name:trail.name,grid:atlasGrid(u,v)});
@@ -608,7 +612,7 @@ export function buildStateWorld(geometry) {
   }
   const coastMask={data:groundRaster,width:mapWidth,height:mapHeight};
   if(waterLine)lantern=buildKey(waterLine.ports[1],{...g,plant},quays,blocks,solids,coastMask,bounds);
-  const stateWorld=installRoadside(g,{kind:'state',hiddenFrom:relief.hiddenFrom,coastMask,lantern,beachFurniture,storyDoors:storySites.doors,transferBay:storySites.transferBay,
+  const stateWorld=installRoadside(g,{kind:'state',ridgeTexture:new URL('./art/'+rockFile,import.meta.url).href,hiddenFrom:relief.hiddenFrom,coastMask,lantern,beachFurniture,storyDoors:storySites.doors,transferBay:storySites.transferBay,
     tackleBay:venueSites.venues.find(site=>site.id==='tackle').serviceBay,venues:venueSites.venues,fieldSites:fieldPlaces.sites,recreationSites:recreation.sites,
     venueReserved:(x,z,r)=>storySites.reserved(x,z,r)||venueSites.reserved(x,z,r)||fieldPlaces.reserved(x,z,r)||recreation.reserved(x,z,r),
     venuePeopleAt:(t,p)=>venueSites.peopleAt(t,p).concat(fieldPlaces.peopleAt(t,p)),hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),quays?.support(x,z)||0),landHeightAt:(x,z)=>lantern?.near(x,z)?Math.max(0,lantern.ground(x,z)):landHeightAt(x,z),

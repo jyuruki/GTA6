@@ -10,7 +10,7 @@ function bilinear(bytes,mask,row,x,z,channel){
   return a*(1-fz)+b*fz;
 }
 
-export function terrainSampler({size,data}){
+export function terrainSampler({size,data,mineral=false}){
   const mask=size-1,row=4*size;
   function sampleTile(x,z,channel,tile=data){
     return bilinear(tile,mask,row,x,z,channel);
@@ -39,6 +39,12 @@ export function terrainSampler({size,data}){
   }
   function reliefTone(x,z,depth,footprint){
     if(depth>=140)return 1;
+    if(mineral){
+      const u=x*19.1,v=z*23.1;
+      const rock=(filtered(u,v,0,Math.max(3.98,footprint*28.875))-128)*0.00191;
+      const bed=(filtered(x*4.24,z*6.39,1,Math.max(2.54,footprint*7.9875))-128)*0.00231;
+      return 1+(rock+bed)*Math.min(1,(140-depth)/65);
+    }
     const grain=depth>=105?0:(filtered(x*7,z*7,0,footprint*7)-128)*.0011*(1-depth/105);
     const patch=(filtered(x*.90,z*.90,1,footprint*.9)-128)*.0008*Math.min(1,(140-depth)/45);
     return 1+grain+patch;

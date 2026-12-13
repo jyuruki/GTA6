@@ -93,7 +93,7 @@ export function plantInstance(t){
   const scale=bed?t.size*.47:t.h/10;
   const breadth=bed?1:.94+.115*Math.sin(angle*5);
   const light=.974+.09*Math.cos((t.variant||0)*1.205+angle*3.96);
-  const root=new Float32Array([t.x,bed?t.y:t.baseY,t.z,scale,co,si,breadth,light]);
+  const root=new Float32Array([t.x,(bed?t.y:t.baseY)-(t.buried||0),t.z,scale,co,si,breadth,light]);
   return {root,name,bed,radius:scale*(bed?2.6:8.6),level:-1};
 }
 export function plantLevel(q,d){

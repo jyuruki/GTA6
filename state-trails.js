@@ -1,3 +1,6 @@
+import {groundPlant} from './root-slope.js';
+import {firstCut} from './escarpment.js';
+import {fitTrailEdges,trailSide} from './trail-width.js';
 import {vegetationDetail} from './wilderness-plants.js';
 import {wildernessRoutes} from './wilderness-routes.js';
 import {trailFixture} from './highland-art.js';
@@ -31,7 +34,7 @@ function direction(a,b){
   const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz)||1;
   return {x:dx/length,z:dz/length};
 }
-export function buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight,nearbyRoad,solids}){
+export function buildWildernessTrails({wx,wz,terrain,landHeightAt,alignment=landHeightAt,roadHeight,nearbyRoad,solids,survey=false}){
   const segments=new Map(),tiles=new Map(),props=new Map(),decks=[],deckTiles=new Map(),trails=[];
   function query(x,z,margin=0){
     let best=null,min=Infinity;
@@ -66,15 +69,15 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight,nea
       const nx=-back.z-ahead.z,nz=back.x+ahead.x,mag=Math.hypot(nx,nz)||1;
       const ux=nx/mag,uz=nz/mag,extend=width/Math.max(.72,ux*(-ahead.z)+uz*ahead.x);
       p.ox=ux*extend;p.oz=uz*extend;
-      const base=landHeightAt(p.x,p.z);
-      const edge=Math.max(base,landHeightAt(p.x+p.ox,p.z+p.oz),landHeightAt(p.x-p.ox,p.z-p.oz));
+      const base=alignment(p.x,p.z);
+      const edge=Math.max(base,alignment(p.x+p.ox,p.z+p.oz),alignment(p.x-p.ox,p.z-p.oz));
       p.y=board?(.13+.94*clamp(p.s/14,0,1)):Math.max(roadHeight(p.x,p.z),edge)+.14;
     }
     const dir=direction(points[points.length-2],end),right={x:-dir.z,z:dir.x};
     const endAt=(u,v)=>[end.x+u*right.x+v*dir.x,end.z+u*right.z+v*dir.z];
     for(const u of [-3.1,0,3.1])for(const v of [0,2.1,4.2]){
       const [x,z]=endAt(u,v);
-      end.y=Math.max(end.y,landHeightAt(x,z)+.23);
+      end.y=Math.max(end.y,alignment(x,z)+.23);
     }
     // A retaining shoulder carries the level tread around steep cross slopes.
     // Run a grade envelope over both directions so a rock lip never makes a step.
@@ -85,6 +88,7 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight,nea
         p.y=Math.max(p.y,prev.y-Math.abs(p.s-prev.s)*grade);
       }
     }
+    fitTrailEdges(points);
     const trail={id:spec.id,name:spec.name,biome:spec.biome,sign:spec.sign,color:spec.color,road,points,trailhead:points[0],lookout:end,
       width:width*2,length:end.s,ascent:0,markers:[]};
     trails.push(trail);
@@ -117,11 +121,12 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight,nea
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z;
       const s={a,b,dx,dz,inv:1/(dx*dx+dz*dz),width,trail,board,index:i};
-      const ax=a.x-a.ox,az=a.z-a.oz,bx=b.x+b.ox,bz=b.z+b.oz,dy=b.y-a.y;
+      const l=trailSide(a,-1),r=trailSide(a,1),t=trailSide(b,-1),u=trailSide(b,1);
+      const ax=a.x+l*a.ox,az=a.z+l*a.oz,bx=b.x+u*b.ox,bz=b.z+u*b.oz,dy=b.y-a.y;
       s.faces=[
         face(ax,az,a.x,a.z,b.x,b.z,a.y,dy,false),
-        face(ax,az,b.x,b.z,b.x-b.ox,b.z-b.oz,a.y,dy,true),
-        face(a.x,a.z,a.x+a.ox,a.z+a.oz,bx,bz,a.y,dy,false),
+        face(ax,az,b.x,b.z,b.x+t*b.ox,b.z+t*b.oz,a.y,dy,true),
+        face(a.x,a.z,a.x+r*a.ox,a.z+r*a.oz,bx,bz,a.y,dy,false),
         face(a.x,a.z,bx,bz,b.x,b.z,a.y,dy,true)
       ];
       trail.ascent+=Math.max(0,dy);
@@ -156,14 +161,19 @@ export function buildWildernessTrails({wx,wz,terrain,landHeightAt,roadHeight,nea
       const x=a.x+nx*offset-nz*along,z=a.z+nz*offset+nx*along,kind=kinds[(index+i)%3];
       if(nearbyRoad(x,z,1.2)||query(x,z,1.1)||deckAt(x,z,1.4))continue;
       const water=terrain(x,z)==='water';if(water&&kind!=='reed')continue;
-      vegetationDetail(g,{x,z,y:water?-.58:landHeightAt(x,z),kind,a:phase+i,size:(wet?1.42:1.05)+.38*Math.sin(phase+i)},0);
+      const p=groundPlant(landHeightAt,{x,z,y:water?-.58:landHeightAt(x,z),kind,a:phase+i,size:(wet?1.42:1.05)+.38*Math.sin(phase+i)});
+      if(p)vegetationDetail(g,p,0);
     }
   }
   function draw(g,tx,tz,lod){
     for(const s of tiles.get(key(tx,tz))||[]){
       if(!lod)trailVerge(g,s);
       const {a,b,board,index,trail}=s;
-      const pt=(q,side,extra=0)=>[q.x+side*q.ox,q.y+extra,q.z+side*q.oz];
+      // The uphill tread belongs to the static Blender mesh. Keep the
+      // shorter approach and its junction with the last trail bus stop.
+      const cut=survey?Infinity:firstCut(trail.id);
+      if(index>cut)continue;
+      const pt=(q,side,extra=0)=>[q.x+trailSide(q,side)*q.ox,q.y+extra,q.z+trailSide(q,side)*q.oz];
       const left=pt(a,1),right=pt(a,-1),endL=pt(b,1),endR=pt(b,-1);
       const color=board?(index%3===1?'#a28c69':'#a69070'):trail.biome==='coastal'?'#d4c291':a.y>505?'#c5b89d':'#b29b73';
       const mid=[a.x,a.y,a.z],endMid=[b.x,b.y,b.z];

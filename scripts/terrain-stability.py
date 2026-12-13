@@ -1,10 +1,11 @@
-"""Check the Canvas hillside renderer in Chromium.
+"""Check the hillside renderers in Chromium.
 
 Render the same view twice with the simulation clock held still. For a motion
 control, substitute the original point sampling with a valid texture binding.
-Only the two ground texture reads change. Report full-frame temporal error
+On WebGL compare the same scene with the camera-motion filter disabled. Report full-frame temporal error
 for a small sideways tracking move across each walking surface.
 """
+import argparse
 import functools
 import http.server
 from pathlib import Path
@@ -12,14 +13,17 @@ import shutil
 import threading
 from playwright.sync_api import sync_playwright
 
-VIEW = """async count=>{
+VIEW = """async ([count,gpu])=>{
   let stamp=0;performance.now=()=>stamp;
   const {createSoftwareRenderer}=await import('/software.js');
   const {buildStateWorld}=await import('/state-world.js');
   const c=document.createElement('canvas');
   c.style.cssText='width:421px;height:240px';document.body.replaceChildren(c);
-  const engine=createSoftwareRenderer(c,buildStateWorld),w=engine.world;
-  const context=c.getContext('2d'),results=[];
+  const gl=gpu?c.getContext('webgl',{preserveDrawingBuffer:true,antialias:true,alpha:false}):null;
+  const create=gpu?(await import('/render.js')).createRenderer:createSoftwareRenderer;
+  const engine=create(c,buildStateWorld),w=engine.world;
+  if(!await engine.landscapeReady)throw Error('Missing stone texture');
+  const context=gpu?null:c.getContext('2d'),results=[];
   for(const [id,s,dx,dz] of [['kalaga-summit',.867,0,1],['sawtooth-ridge',.51,1,0],
                                ['cedar-falls',.73,-1,0],['red-bluff',.72,0,-1]]){
     const trail=w.trails.find(q=>q.id===id),i=Math.floor(s*trail.points.length);
@@ -29,17 +33,26 @@ VIEW = """async count=>{
       const cam={x,y,z,tx:x+dx*8,ty:origin.y-3.5,tz:z+dz*8,fov:49};
       window.point=point;
       stamp+=33;
-      engine.draw({cam,time:7,day:.467,cars:[],people:[],reducedMotion:true,forceRender:true});
+      engine.draw({cam,time:7,simTime:point?35:7,day:.467,cars:[],people:[],reducedMotion:true,forceRender:true});
     }
-    function pixels(){return context.getImageData(0,0,c.width,c.height).data}
-    for(let n=0;n<16;n++)draw(0,false);
+    function pixels(){
+      if(!gpu)return context.getImageData(0,0,c.width,c.height).data;
+      const out=new Uint8Array(c.width*c.height*4);
+      gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,out);
+      if(!engine.ridgePainted||gl.getError())throw Error('No mineral pass');
+      return out;
+    }
+    for(let n=0;n<24;n++)draw(0,false);
     const fixed=pixels();
     draw(0,false);
     const stable=pixels().every((v,i)=>v===fixed[i]);
     let matched=0,control=0,filtered=0,severe=0,reference=0;
     let a,b,u,v,min=255,max=0;
+    const source=[];
+    for(let j=0;j<count;j++){draw(j,true);source.push(pixels())}
+    draw(0,false);
     for(let j=0;j<count;j++){
-      draw(j,true);const raw=pixels();
+      const raw=source[j];
       draw(j,false);const image=pixels();
       for(let k=1;k<raw.length;k+=4){
         const val=image[k];
@@ -67,7 +80,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def check(browser,root,port):
+def check(browser,root,port,gpu):
     page=browser.new_page()
     # A broken variable in the historical renderer threw before it could
     # draw slopes. Supply a working nearest-neighbour read as the control.
@@ -76,14 +89,24 @@ def check(browser,root,port):
     probe='  return {sampleTile,reliefTone};'
     if source.count(probe)!=1:
         raise SystemExit('Update the Canvas relief sampler probe')
-    control="""  const point=(x,z,k)=>data[((Math.floor(z)&127)*128+(Math.floor(x)&127))*4+k];
+    control="""  const point=(x,z,k)=>data[((Math.floor(z)&mask)*size+(Math.floor(x)&mask))*4+k];
   return {sampleTile,reliefTone:(x,z,d,span)=>window.point?
+    mineral?1+((point(x*19.1,z*23.1,0)-128)*0.00191+(point(x*4.24,z*6.39,1)-128)*0.00231)*Math.min(1,Math.max(0,(140-d)/65)):
     1+(point(x*7,z*7,0)-128)*.0011*Math.max(0,1-d/100)+(point(x*.9,z*.9,1)-128)*.0008:
     reliefTone(x,z,d,span)};"""
-    page.route('**/terrain-sampler.js',lambda route:route.fulfill(
-        content_type='application/javascript',body=source.replace(probe,control)))
+    if gpu:
+        source=(root/'strata-light.js').read_text()
+        probe='vec3 move=uTread.xyz+dist*uSweep;'
+        control=probe+'if(uSignalTime>18.)move=vec3(0.);'
+        if source.count(probe)!=1:
+            raise SystemExit('Update the WebGL stone sampler probe')
+        page.route('**/strata-light.js',lambda route:route.fulfill(
+            content_type='application/javascript',body=source.replace(probe,control)))
+    else:
+        page.route('**/terrain-sampler.js',lambda route:route.fulfill(
+            content_type='application/javascript',body=source.replace(probe,control)))
     page.goto(f'http://127.0.0.1:{port}/README.md')
-    results=page.evaluate(VIEW,18)
+    results=page.evaluate(VIEW,[18,gpu])
     for row in results:
         n=row['matched']
         print(f"{row['id']:18} fixed {row['stable']}   "
@@ -99,14 +122,19 @@ def check(browser,root,port):
 
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--webgl',action='store_true')
+    parser.add_argument('--desktop',action='store_true')
+    args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
     handler=functools.partial(Quiet,directory=str(root))
     with http.server.ThreadingHTTPServer(('127.0.0.1',0),handler) as server:
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             with sync_playwright() as pw:
-                browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=True)
-                check(browser,root,server.server_port)
+                flags=['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl'] if args.desktop else ['--enable-unsafe-swiftshader']
+                browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=not args.desktop,args=flags)
+                check(browser,root,server.server_port,args.webgl)
                 browser.close()
         finally:
             server.shutdown()

@@ -1,3 +1,4 @@
+import {createEscarpment} from './escarpment.js';
 import {createRidgeBounds} from './terrain-visibility.js';
 import {createMountainPatches} from './state-mountains.js';
 // A continuous triangular height field under both the trail mesh and tyre probes.
@@ -10,7 +11,7 @@ function bump(u,v,x,z,rx,rz,angle){
   const t=Math.max(0,1-a*a-b*b);
   return t*t;
 }
-export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
+export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains,original=false){
   const spacing=82,cols=Math.ceil((bounds.maxX-bounds.minX)/spacing)+1,rows=Math.ceil((bounds.maxZ-bounds.minZ)/spacing)+1;
   const heights=new Float32Array(cols*rows),shore=new Float32Array(cols*rows);
   const x0=bounds.minX,z0=bounds.minZ;
@@ -65,13 +66,16 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
   }
   const visibility=createRidgeBounds(x0,z0,spacing,cols,rows);
   const mountains=createMountainPatches({x0,z0,spacing,scaleX,scaleZ});
-  function heightAt(x,z){
+  function survey(x,z){
     const gx=(x-x0)/spacing,gz=(z-z0)/spacing,i=Math.floor(gx),j=Math.floor(gz);
     if(i<0||j<0||i+1>=cols||j+1>=rows)return 0;
     const fx=gx-i,fz=gz-j,k=j*cols+i,a=heights[k],b=heights[k+1],c=heights[k+cols],d=heights[k+cols+1];
     const base=fx+fz<=1?a+(b-a)*fx+(c-a)*fz:d+(c-d)*(1-fx)+(b-d)*(1-fz);
     return mountains.refined(i,j)?base+mountains.height(x,z):base;
   }
+  const park=original?null:createEscarpment(x0,z0,spacing/4,survey,g);
+  const heightAt=park?(x,z)=>park.height(x,z)??survey(x,z):survey;
+  const refined=(i,j)=>mountains.refined(i,j)||park?.floor(i,j)!==undefined;
   const tri=(a,b,c,color,mat=36)=>g.terrainTri?g.terrainTri(a,b,c,color,mat):g.tri(a,b,c,color,mat);
 
   // Light the continuous survey, not the diagonal chosen for a particular
@@ -107,12 +111,13 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
   }
   for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
     const k=j*cols+i,ha=heights[k],hb=heights[k+1],hc=heights[k+cols],hd=heights[k+cols+1];
-    // Mountain displacement is nonnegative. Coarse cells also supply a
-    // conservative floor for every triangle of the finer summit mesh.
-    visibility.put(i,j,Math.min(ha,hb,hc,hd)-.018);
-    if(mountains.refined(i,j)){
+    // A sculpted gully can dip below the four coarse survey heights.
+    // Include every triangle touching this cell in the occlusion floor.
+    visibility.put(i,j,Math.min(ha-.018,hb-.018,hc-.018,hd-.018,park?.floor(i,j)??Infinity));
+    if(refined(i,j)){
       const step=spacing/4;
       for(let zz=0;zz<4;zz++)for(let xx=0;xx<4;xx++){
+        if(park?.cell(i*4+xx,j*4+zz))continue;
         const x=wx(i)+xx*step,z=wz(j)+zz*step;
         const p=(dx,dz)=>[x+dx,heightAt(x+dx,z+dz)-.018,z+dz];
         const a=p(0,0),b=p(step,0),c=p(0,step),d=p(step,step);
@@ -161,7 +166,7 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
         poly=clip(poly,fn);if(poly.length<3)break;
       }
       if(poly.length<3)continue;
-      const divisions=mountains.refined(i,j)?4:1,size=spacing/divisions;
+      const divisions=refined(i,j)?4:1,size=spacing/divisions;
       for(let y=0;y<divisions;y++)for(let x=0;x<divisions;x++){
         const l=left+x*size,t=top+y*size;
         let local=poly;
@@ -176,5 +181,5 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
       }
     }
   }
-  return {heightAt,drape,terrainFace,hiddenFrom:cam=>visibility.hiddenFrom(cam,heightAt),isMountainAt:(x,z)=>mountains.refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
+  return {heightAt,survey,drape,terrainFace,hiddenFrom:cam=>visibility.hiddenFrom(cam,heightAt),isMountainAt:(x,z)=>refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
 }
