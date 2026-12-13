@@ -93,7 +93,7 @@ These measurements compare `c650264` with the plant update in Chromium
 using SwiftShader. Each camera moved laterally 6 mm per frame at 800 × 450.
 The figures count the last frame after a 30-frame warmup and 12 samples.
 Buffer sizes count allocations including scenery and exclude textures.
-The atlas adds about 1.33 MiB of RGBA pixels including mipmaps.
+That version’s atlas added about 1.33 MiB of RGBA pixels including mipmaps.
 
 | View | Triangles before | Triangles after | Buffer MB before | Buffer MB after |
 | --- | ---: | ---: | ---: | ---: |
@@ -115,6 +115,44 @@ python3 scripts/visibility-check.py
 python3 scripts/visual-benchmark.py --view red-bluff --capture /tmp/bluff.png
 python3 scripts/visual-benchmark.py --view red-bluff --no-instancing --capture /tmp/portable.png
 python3 scripts/visual-benchmark.py --view red-bluff --stationary
+```
+
+## Wind and leaf edges
+
+![The previous plants on the left and the same views with the new Blender branches on the right](canopies.webp)
+
+The [Blender collection](../art/Bayline-botany.blend) has curved palm fronds,
+folded fans, flower stems, tapered cypress knees and wrapped bark. A shared
+action moves the plants in the studio. A frame-by-frame check of the wind
+against the browser's displacement formula covered 3,615,900 vertex positions
+over 300 frames. The largest difference was 0.002 mm. The anchors stayed fixed.
+
+WebGL draws solid leaf centers first, then sorts translucent tips and samples
+along the camera motion. Canvas uses smaller copies with transparent borders
+and filtered samples. The full leaf and bark textures use about 22.7 MiB of
+RGBA storage with mipmaps on WebGL, up from 1.33 MiB. The two downloads
+total about 1 MiB. Geometry is shared across instances.
+
+The checks below compare the same plants and camera paths with the motion
+filter switched off and on. Each view moves sideways in 18 steps with the
+wind held still. A reversal counts a green channel change greater than eight
+levels followed by a return within three levels of the first value. This
+measure can include actual edges crossing a pixel. It tests six paths through
+pine, oak, coconut, palmetto, cattails and ferns. Two stationary frames in
+each view matched exactly.
+
+| Chromium renderer | Pixel triplets per run | Reversals off | Reversals on |
+| --- | ---: | ---: | ---: |
+| Desktop WebGL | 9,699,840 | 172,001 | 59,646 |
+| Desktop WebGL without derivatives | 9,699,840 | 172,131 | 58,053 |
+| SwiftShader WebGL | 9,699,840 | 172,116 | 59,435 |
+| Canvas | 12,188,928 | 233,263 | 49,190 |
+
+```sh
+python3 scripts/terrain-stability.py --foliage --desktop --webgl
+python3 scripts/terrain-stability.py --foliage --desktop --webgl --no-derivatives
+python3 scripts/terrain-stability.py --foliage --desktop
+python3 scripts/terrain-stability.py --foliage --webgl
 ```
 
 ## Street cast

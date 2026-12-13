@@ -1,5 +1,7 @@
 import {lampShader,bindDistrict,lampProgram} from './lamp-grid.js';
-import {foliageStream,plantMesh,plantStride,plantInstance,plantLevel,leafAtlas} from './grove-models.js';
+import {foliageStream,plantMesh,plantStride,plantInstance,plantLevel} from './grove-models.js';
+import {barkURL,crownAtlas} from './grove-paint.js';
+import {stoneAtlas} from './strata-light.js';
 
 // Every stem is rooted at the collision position. Branches bend in the same
 // breeze in both passes, including the alpha-tested shadow silhouettes.
@@ -7,11 +9,16 @@ const vertex=`
 attribute vec3 aPoint;
 attribute vec4 aFace,aTint,aRoot,aPlacement;
 attribute vec2 aUv;
-uniform vec2 uBreeze;
+uniform vec2 uBreeze,uPixels;
+uniform vec3 uSweep;
+uniform vec4 uMotion;
+varying highp vec2 vFlow;
 uniform mat4 uView,uSunMat;
 uniform vec3 uOrigin;
 varying highp vec3 vWorld;
-varying mediump vec3 vUV,vNormal,vTone;
+varying highp vec3 vUV;
+varying mediump vec3 vCell;
+varying mediump vec3 vNormal,vTone;
 varying highp vec4 vShadow;
 void main(){
   vec2 r=aPlacement.xy;
@@ -27,23 +34,45 @@ void main(){
   vNormal=aFace.xyz;
   vNormal.xz=yaw*vNormal.xz;
   vUV=vec3(aUv,aTint.w);
+  float cell=floor(255.*aTint.w+.5);
+  float radius=cell>=128.&&cell<192.?.0625:.125;
+  vCell=vec3(vec2(mod(cell,8.),mod(floor(cell*.125),8.))*.125+radius,radius);
   vTone=aTint.xyz*aPlacement.w;
   vShadow=uSunMat*vec4(p,1.);
-  gl_Position=uView*vec4(p-uOrigin,1.);
+  vec4 clip=uView*vec4(p-uOrigin,1.);
+  gl_Position=clip;
+  float d=max(.237,clip.w);
+  vec4 slip=uView*vec4(uMotion.xyz+d*uSweep,0.);
+  vFlow=uPixels*(slip.xy-clip.xy*(slip.w/d))/d;
 }`;
 const cut=`
 precision highp float;
 uniform sampler2D uAtlas;
-varying mediump vec3 vUV;
-vec4 spray(){
+varying highp vec3 vUV;
+varying mediump vec3 vCell;
+vec4 spray(float bias,vec2 reach){
   if(vUV.z<.05)return vec4(.55,0.,0.,1.);
-  vec4 mask=texture2D(uAtlas,vUV.xy,.84);
+  // A multisampled triangle can cover a corner of a pixel whose
+  // centre lies outside the chart. Reject extrapolated texture lookups
+  // before they leak a hairline from the neighbouring species.
+  vec2 edge=abs(vUV.xy-vCell.xy)/vCell.z;
+  float rim=max(edge.x,edge.y);
+  if(rim>=1.)discard;
+  vec4 mask=texture2D(uAtlas,vUV.xy,.84+bias);
+  #ifdef LEAF_FOOTPRINT
+  if(dot(reach,reach)>.000000074){
+    vec2 lo=vCell.xy-vCell.z+.002,hi=vCell.xy+vCell.z-.002;
+    vec4 p=texture2D(uAtlas,clamp(vUV.xy-reach,lo,hi),.74+bias);
+    vec4 q=texture2D(uAtlas,clamp(vUV.xy+reach,lo,hi),.74+bias);
+    mask=.41*mask+.295*(p+q);
+  }
+  #endif
   if(mask.a<.09)discard;
-  return vec4(mask.rgb/mask.a,min(1.,mask.a*1.32));
+  return vec4(mask.rgb/mask.a,min(1.,mask.a*1.32)*(1.-smoothstep(.935,1.,rim)));
 }`;
 const depth=cut+`
 void main(){
-  if(spray().a<.55)discard;
+  if(spray(0.,vec2(0.)).a<.55)discard;
   vec3 v=fract(gl_FragCoord.z*vec3(1.,255.,65025.));
   v.xy-=v.yz/255.;
   gl_FragColor=vec4(v,1.);
@@ -53,17 +82,42 @@ varying highp vec3 vWorld;
 varying mediump vec3 vNormal,vTone;
 varying highp vec4 vShadow;
 uniform vec3 uEye,uSun,uExteriorPlane;
+varying highp vec2 vFlow;
 uniform float uLight,uDusk,uShadows,uShadowSize,uFogDensity,uCoverage;
-uniform sampler2D uDepth;
+uniform sampler2D uDepth,uRind;
 `;
 const body=`
 void main(){
   if(dot(vec3(vWorld.xz,1.),uExteriorPlane)>0.)discard;
-  vec4 sampleLeaf=spray();
-  if(uCoverage<.5&&sampleLeaf.a<.51)discard;
   vec3 ray=vWorld-uEye;
   float distance=length(ray);
   ray/=max(distance,.0001);
+  vec2 reach=vec2(0.);
+  float bias=-.64*(1.-smoothstep(.0,1.52,dot(vFlow,vFlow)));
+  if(vUV.z>.05){
+    // Project the lens motion through the blades and integrate in
+    // that direction. A side step need not blur a long horizontal leaf.
+    #ifdef LEAF_FOOTPRINT
+    vec2 u=dFdx(vUV.xy),v=dFdy(vUV.xy);
+    vec2 travel=u*vFlow.x+v*vFlow.y;
+    float span=max(1.e-11,max(dot(u,u),dot(v,v)));
+    float stride=dot(travel,travel)/span;
+    float along=smoothstep(1.42,5.,stride)*(1.-smoothstep(3.9,8.6,distance));
+    float width=mix(1.49*dot(vFlow,vFlow),.678*stride,along);
+    bias+=min(3.37,.493*log2(1.+width));
+    reach=travel*min(.324,.026/max(.0001,length(travel)))*along;
+    #else
+    bias+=min(3.28,.479*log2(1.+.91*dot(vFlow,vFlow)));
+    #endif
+  }
+  vec4 sampleLeaf=spray(bias,reach);
+  if(vUV.z>.05)sampleLeaf.a*=smoothstep(.311,1.193,distance);
+  // Fill the solid core before the remaining edges. A nearly clear
+  // fragment should never prevent a darker branch behind it from drawing.
+  if(uCoverage>.5){
+    if(sampleLeaf.a<.878)discard;
+    sampleLeaf.a=1.;
+  }else if(sampleLeaf.a<.036)discard;
   vec3 n=normalize(vNormal);
   float cloud=uWeather.x;
   float light=dot(n,uSun);
@@ -74,12 +128,27 @@ void main(){
     // single pixel averages several overlapping leaf tips.
     col*=vec3(.99,.936,1.055)*(.644+.458*sampleLeaf.r);
     vec3 wood=vec3(.34,.253,.155)*(.64+.73*sampleLeaf.b);
-    if(vUV.z<.47)wood=mix(vec3(.921,.494,.182),vec3(1.,.86,.563),sampleLeaf.b);
+    if(vUV.z<.5)wood=mix(vec3(.921,.494,.182),vec3(1.,.86,.563),sampleLeaf.b);
     col=mix(col,wood,clamp(sampleLeaf.g,0.,1.));
     light=(light+.36)/1.63;
-  }else{
-    float bands=sin(vWorld.y*28.+dot(vWorld.xz,vec2(5.7,9.1)));
-    col*=1.+(.075*bands+.127*(noise(vWorld.xz*8.+vWorld.y*.63)-.5))*(1.-smoothstep(8.,32.,distance));
+  }else if(vUV.z>.005&&distance<52.){
+    // Each channel describes a different bark. Read the height and
+    // local slopes on the same chart that was used by Blender.
+    vec3 key=vUV.z<.018?vec3(1.,0.,0.):vUV.z<.029?vec3(0.,1.,0.):vec3(0.,0.,1.);
+    vec2 st=vUV.xy*vec2(2.,8.);
+    float lod=min(3.65,.55+.49*log2(1.+.94*dot(vFlow,vFlow)));
+    float relief=dot(texture2D(uRind,st,lod).rgb,key)-.5;
+    float detail=1.-smoothstep(18.,52.,distance);
+    if(distance<16.){
+      float dx=dot(texture2D(uRind,st+vec2(.0039,0.),lod).rgb,key)-.5;
+      float dy=dot(texture2D(uRind,st+vec2(0.,.0039),lod).rgb,key)-.5;
+      vec3 side=vec3(-n.z,0.,n.x);
+      vec3 axis=cross(side,n);
+      n=normalize(n+((relief-dx)*side+(relief-dy)*axis)*(.81*(1.-smoothstep(6.,16.,distance))));
+      light=dot(n,uSun);
+    }
+    vec3 patina=mix(vec3(1.06,1.,.914),vec3(.973,1.,1.05),smoothstep(-.38,.28,relief));
+    col*=mix(vec3(1.),patina*(1.+relief*1.07),detail);
   }
   vec3 sunColor=mix(vec3(1.,.979,.906),vec3(1.,.73,.5),uDusk);
   vec3 sky=mix(vec3(.63,.752,.84),vec3(.76,.72,.81),uDusk);
@@ -103,20 +172,14 @@ void main(){
 export function createGrove(gl,{createProgram,bindProgram,volumeVisible,lightCode,shadowCode}){
   const ext=gl.getExtension('ANGLE_instanced_arrays');
   if(gl.getParameter(gl.MAX_VERTEX_ATTRIBS)<6)return null;
-  const shader=createProgram(gl,vertex,lampProgram(gl,cut+color+lightCode+shadowCode+lampShader+body));
+  const mode=gl.getExtension('OES_standard_derivatives')?
+    '#extension GL_OES_standard_derivatives : enable\n#define LEAF_FOOTPRINT\n':'';
+  const shader=createProgram(gl,vertex,mode+lampProgram(gl,cut+color+lightCode+shadowCode+lampShader+body));
   const shadow=createProgram(gl,vertex,depth);
-  const smooth=!!gl.getContextAttributes()?.antialias;
-  const atlas=gl.createTexture(),instances=gl.createBuffer();
-  gl.bindTexture(gl.TEXTURE_2D,atlas);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,leafAtlas());
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.generateMipmap(gl.TEXTURE_2D);
+  const atlas=crownAtlas(gl),bark=stoneAtlas(gl,null,barkURL),instances=gl.createBuffer();
   // Group only plants visible in this frustum. Near, grove and horizon
   // share one buffer per species across every tile in the stream.
-  const batches=new Map();
+  const batches=new Map(),order=[];
   const portable=ext?null:foliageStream();
   function allocate(target,data){
     const buffer=gl.createBuffer();
@@ -132,7 +195,7 @@ export function createGrove(gl,{createProgram,bindProgram,volumeVisible,lightCod
   }
   let stream=new Float32Array(0);
   function add(name,lod){
-    const src=plantMesh(name,lod),group={n:src.indices.length,placements:[]};
+    const src=plantMesh(name,lod),group={n:src.indices.length,solid:src.solid,placements:[],lod};
     if(ext){
       group.geometry=gl.createBuffer();group.elements=gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER,group.geometry);
@@ -140,7 +203,7 @@ export function createGrove(gl,{createProgram,bindProgram,volumeVisible,lightCod
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,group.elements);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,src.indices,gl.STATIC_DRAW);
     }else group.mesh=src;
-    batches.set(name+lod,group);
+    batches.set(name+lod,group);order.push(group);order.sort((a,b)=>b.lod-a.lod);
     return group;
   }
   function collect(terrain,planes,eye,hidden){
@@ -180,7 +243,8 @@ export function createGrove(gl,{createProgram,bindProgram,volumeVisible,lightCod
     const z=pass.depth,program=z?shadow:shader;
     const {a,u}=program;
     bindProgram(program);
-    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,atlas);gl.uniform1i(u.uAtlas,3);
+    if(!z)bark.bind({uArtwork:u.uRind});
+    atlas.bind(u);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniformMatrix4fv(u.uView,false,pass.view);
     if(z)gl.uniform3f(u.uOrigin,0,0,0);
@@ -197,8 +261,10 @@ export function createGrove(gl,{createProgram,bindProgram,volumeVisible,lightCod
         const x=Math.sin(clip.a),y=-Math.cos(clip.a);
         gl.uniform3f(u.uExteriorPlane,x,y,-x*clip.x-y*clip.z+.09);
       }else gl.uniform3f(u.uExteriorPlane,0,0,-1);
-      gl.uniform1f(u.uCoverage,smooth?1:0);
-      if(smooth)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+      gl.uniform4f(u.uMotion,pass.motion[0],pass.motion[1],pass.motion[2],pass.pixelAngle);
+      gl.uniform3fv(u.uSweep,pass.sweep);
+      gl.uniform2f(u.uPixels,gl.drawingBufferWidth*.5,gl.drawingBufferHeight*.5);
+      gl.uniform1f(u.uCoverage,1);
     }
     gl.uniform2f(u.uBreeze,(frame.time||0)*1.34,frame.reducedMotion?0:1+Math.min(1,frame.weather?.rain||0));
     function bindBuffers(batch,offset){
@@ -212,33 +278,46 @@ export function createGrove(gl,{createProgram,bindProgram,volumeVisible,lightCod
       gl.vertexAttribPointer(a.aRoot,4,gl.FLOAT,false,32,offset);
       gl.vertexAttribPointer(a.aPlacement,4,gl.FLOAT,false,32,offset+16);
     }
-    if(ext){
-      ext.vertexAttribDivisorANGLE(a.aRoot,1);ext.vertexAttribDivisorANGLE(a.aPlacement,1);
-      for(const batch of batches.values()){
-        if(!batch.placements.length)continue;
-        bindBuffers(batch,batch.offset);
-        ext.drawElementsInstancedANGLE(gl.TRIANGLES,batch.n,gl.UNSIGNED_SHORT,0,batch.placements.length);
+    function submit(range){
+      if(ext){
+        ext.vertexAttribDivisorANGLE(a.aRoot,1);ext.vertexAttribDivisorANGLE(a.aPlacement,1);
+        for(const batch of order){
+          if(!batch.placements.length)continue;
+          const start=range===2?batch.solid:0;
+          const end=range===1&&batch.lod?batch.solid:batch.n;
+          if(start===end)continue;
+          bindBuffers(batch,batch.offset);
+          ext.drawElementsInstancedANGLE(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,2*start,batch.placements.length);
+        }
+        ext.vertexAttribDivisorANGLE(a.aRoot,0);ext.vertexAttribDivisorANGLE(a.aPlacement,0);
+      }else{
+        bindBuffers(portable,0);
+        portable.write(order,(vertices,indices,roots)=>{
+          gl.bindBuffer(gl.ARRAY_BUFFER,portable.geometry);
+          gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices);
+          gl.bindBuffer(gl.ARRAY_BUFFER,instances);
+          gl.bufferSubData(gl.ARRAY_BUFFER,0,roots);
+          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,0,indices);
+          gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+        },range);
       }
-      ext.vertexAttribDivisorANGLE(a.aRoot,0);ext.vertexAttribDivisorANGLE(a.aPlacement,0);
-    }else{
-      bindBuffers(portable,0);
-      portable.write(batches.values(),(vertices,indices,roots)=>{
-        gl.bindBuffer(gl.ARRAY_BUFFER,portable.geometry);
-        gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices);
-        gl.bindBuffer(gl.ARRAY_BUFFER,instances);
-        gl.bufferSubData(gl.ARRAY_BUFFER,0,roots);
-        gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,0,indices);
-        gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
-      });
     }
-    if(!z&&smooth)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    // Distant cards are a single layer. Only nearby plants need an
+    // opaque interior pass ahead of their fine translucent edges.
+    submit(z?0:1);
+    if(!z){
+      gl.uniform1f(u.uCoverage,0);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);submit(2);
+      gl.depthMask(true);gl.disable(gl.BLEND);
+    }
     return true;
   }
   return {
-    place:plantInstance,draw,
+    place:plantInstance,draw,ready:Promise.all([atlas.ready,bark.ready]),get painted(){return atlas.loaded&&bark.loaded},
     dispose(){
       for(const b of portable?[portable]:batches.values()){gl.deleteBuffer(b.geometry);gl.deleteBuffer(b.elements)}
-      gl.deleteProgram(shader.p);gl.deleteProgram(shadow.p);gl.deleteTexture(atlas);gl.deleteBuffer(instances);
+      gl.deleteProgram(shader.p);gl.deleteProgram(shadow.p);atlas.dispose();bark.dispose();gl.deleteBuffer(instances);
     }
   };
 }

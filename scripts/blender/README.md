@@ -587,18 +587,26 @@ node --test tests/hiking.mjs tests/hike-navigation.mjs tests/wilderness-terrain.
 
 ## Botany
 
-[Bayline Botany](../../art/Bayline-botany.blend) includes seven trees, five
-understory patches, the leaf textures, a camera and studio lights. Press F12
-to render the collection. The two simpler versions of each plant are hidden
-in the Outliner. The browser uses all three detail levels. Branches and
-fronds supply the source silhouettes for the distant trees. The 512 × 512
-atlas includes the leaves, grasses, flowering stems and tree profiles.
+[Bayline Botany](../../art/Bayline-botany.blend) includes seven trees, six
+understory patches, two packed textures, a camera and studio lights. Play
+the timeline to see ten seconds of wind at 30 fps. Select a tree, open
+**Object Data → Shape Keys** and adjust the two sway and two flutter curves.
+The action is shared across the collection. The knees stay fixed. Press F12
+to render a frame. Expand a collection in the Outliner to see all three
+levels of detail for a tree or both levels for a ground patch.
+
+The 2048 × 2048 leaf atlas includes curved fronds, grass, flowering stems
+and 256 × 256 tree profiles cut from near branches. A 512 × 512 texture
+wraps each trunk. WebGL uses an embedded 512 × 512 leaf atlas until the
+full version loads. It keeps that fallback on hardware with a smaller
+maximum texture size or if the image is unavailable.
 
 Run from the repository root. Set `RENDER=1` before the Blender command to
 also write a studio render named `arboretum.png` to the output directory.
 
 ```bash
 BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/botany.py
+blender -b -t 3 art/Bayline-botany.blend --python-exit-code 1 -P scripts/blender/check_breeze.py
 npm run release:assets
 node --test tests/groves.mjs tests/hiking.mjs
 ```

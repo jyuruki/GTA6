@@ -1,4 +1,4 @@
-"""Check the hillside, talus, beach and boardwalk renderers in Chromium.
+"""Check the foliage, hillside, talus, beach and boardwalk renderers in Chromium.
 
 Render the same view twice with the simulation clock held still. For a motion
 control, substitute the original point sampling with a valid texture binding.
@@ -13,18 +13,30 @@ import shutil
 import threading
 from playwright.sync_api import sync_playwright
 
-VIEW = """async ([count,gpu,wood,talus,beach,bank,meadow])=>{
+VIEW = """async ([count,gpu,wood,talus,beach,bank,meadow,foliage])=>{
   let stamp=0;performance.now=()=>stamp;
   const {createSoftwareRenderer}=await import('/software.js');
   const {buildStateWorld}=await import('/state-world.js');
   const c=document.createElement('canvas');
   c.style.cssText='width:421px;height:240px';document.body.replaceChildren(c);
   const gl=gpu?c.getContext('webgl',{preserveDrawingBuffer:true,antialias:true,alpha:false}):null;
+  // Choose the readback path up front. Switching Chromium's gradient
+  // rasterizer on the first pixel capture can change a sky channel by one.
+  const context=gpu?null:c.getContext('2d',{alpha:false,willReadFrequently:true});
   const create=gpu?(await import('/render.js')).createRenderer:createSoftwareRenderer;
   const engine=create(c,buildStateWorld),w=engine.world;
   if(!await engine.landscapeReady)throw Error('Missing stone texture');
-  const context=gpu?null:c.getContext('2d'),results=[];
-  const views=meadow?[['Cedar Crown',0,-626.331,-7455.308],['lake meadow',0,296.502,-6513.317],
+  const results=[];
+  // Walk across rather than toward each branch. Both captures use
+  // identical geometry, lighting, masks and depth settings.
+  const views=foliage?[
+      ['mountain pine',0,532.1374,-5878.0716,[-17.2538,-15.4719,43.2164,44.4919,49],.057],
+      ['live oak',0,758.7305,-5568.2948,[-2.2105,-5.8941,41.7061,42.3795,51],.039],
+      ['coconut palm',0,5637.1424,578.0859,[-1.3467,-3.591,6.9925,7.4028,51],.036],
+      ['palmetto',0,-453.9961,3048.9055,[-1.374,-2.3623,.7329,.5763,49],.019],
+      ['cattails',0,-761.9432,2935.914,[-2.4098,-4.1433,1.2855,1.0108,49],.032],
+      ['fern bed',0,557.5328,-6058.8788,[-1.697,-2.9178,4.8432,4.6498,49],.026]]:
+              meadow?[['Cedar Crown',0,-626.331,-7455.308],['lake meadow',0,296.502,-6513.317],
                        ['Sawtooth',0,1670.491,-6514.304],['south grove',0,751.222,-5817.991]]:
               bank?[['ocean join',0,5930.326,-116,0,1],['east turn',0,5861.742,792,.02128,.99977],
                     ['north canal',0,-4090,-3807.913,-1,0],['clay bank',0,5930.326,-241,0,1]]:
@@ -39,7 +51,7 @@ VIEW = """async ([count,gpu,wood,talus,beach,bank,meadow])=>{
                               [['kalaga-summit',.867,0,1],['sawtooth-ridge',.51,1,0],
                                ['cedar-falls',.73,-1,0],['red-bluff',.72,0,-1]];
   for(const [id,s,dx,dz,alongX,alongZ] of views){
-    const trail=meadow||beach||bank?w.trails[0]:w.trails.find(q=>q.id===(wood?'grassriver-walk':id)),i=Math.floor(s*trail.points.length);
+    const trail=foliage||meadow||beach||bank?w.trails[0]:w.trails.find(q=>q.id===(wood?'grassriver-walk':id)),i=Math.floor(s*trail.points.length);
     const origin=trail.points[i],next=trail.points[i+1]||origin;
     const k=1/Math.max(.01,next.s-origin.s);
     const ux=(next.x-origin.x)*k,uz=(next.z-origin.z)*k;
@@ -80,6 +92,12 @@ VIEW = """async ([count,gpu,wood,talus,beach,bank,meadow])=>{
         cam.x=dx+f;cam.y=y+1.47;cam.z=dz+1.34;
         cam.tx=dx+f;cam.ty=y-.58;cam.tz=dz-.31;cam.fov=53;
       }
+      if(foliage){
+        const [tx,tz,y,ty,fov]=alongX;
+        const travel=alongZ*(step-.5*count)/Math.hypot(tx,tz);
+        cam.x=dx+tz*travel;cam.z=dz-tx*travel;cam.y=y;
+        cam.tx=cam.x+tx;cam.tz=cam.z+tz;cam.ty=ty;cam.fov=fov;
+      }
       window.point=point;
       stamp+=33;
       engine.draw({cam,time:7,simTime:point?35:7,day:.467,cars:[],people:[],reducedMotion:true,forceRender:true});
@@ -94,6 +112,7 @@ VIEW = """async ([count,gpu,wood,talus,beach,bank,meadow])=>{
     for(let n=0;n<24;n++)draw(0,false);
     if(wood&&!engine.cedarPainted)throw Error('Missing boardwalk texture');
     if(beach&&!engine.driftPainted)throw Error('Missing sand texture');
+    if(foliage&&!engine.grovePainted)throw Error('Missing bark or canopy texture');
     const fixed=pixels();
     draw(0,false);
     const stable=pixels().every((v,i)=>v===fixed[i]);
@@ -131,7 +150,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def check(browser,root,port,gpu,wood,talus,beach,bank,meadow,legacy):
+def check(browser,root,port,gpu,wood,talus,beach,bank,meadow,foliage,legacy):
     page=browser.new_page()
     if legacy:
         page.add_init_script('''const get=WebGLRenderingContext.prototype.getExtension;
@@ -148,7 +167,17 @@ def check(browser,root,port,gpu,wood,talus,beach,bank,meadow,legacy):
     mineral?1+((point(x*19.1,z*23.1,0)-128)*0.00191+(point(x*4.24,z*6.39,1)-128)*0.00231)*Math.min(1,Math.max(0,(140-d)/65)):
     1+(point(x*7,z*7,0)-128)*.0011*Math.max(0,1-d/100)+(point(x*.9,z*.9,1)-128)*.0008:
     reliefTone(x,z,d,span)};"""
-    if gpu and meadow:
+    if gpu and foliage:
+        file='grove-render.js'
+        source=(root/file).read_text()
+        probe='gl.uniform2f(u.uPixels,gl.drawingBufferWidth*.5,gl.drawingBufferHeight*.5);'
+        control='if(window.point)gl.uniform2f(u.uPixels,0,0);else '+probe
+    elif foliage:
+        file='software.js'
+        source=(root/file).read_text()
+        probe='const leafyView={cam,flow,'
+        control='const leafyView={cam,flow:window.point?null:flow,'
+    elif gpu and meadow:
         file='render.js'
         source=(root/file).read_text()
         # Restore the previous normal-based shadow test as well as
@@ -202,7 +231,7 @@ def check(browser,root,port,gpu,wood,talus,beach,bank,meadow,legacy):
     page.route('**/'+file,lambda route:route.fulfill(
         content_type='application/javascript',body=source.replace(probe,control)))
     page.goto(f'http://127.0.0.1:{port}/README.md')
-    results=page.evaluate(VIEW,[18,gpu,wood,talus,beach,bank,meadow])
+    results=page.evaluate(VIEW,[18,gpu,wood,talus,beach,bank,meadow,foliage])
     for row in results:
         n=row['matched']
         print(f"{row['id']:18} fixed {row['stable']}   "
@@ -223,6 +252,7 @@ def main():
     parser.add_argument('--desktop',action='store_true')
     parser.add_argument('--no-derivatives',action='store_true',help='Test WebGL without fragment derivatives')
     route=parser.add_mutually_exclusive_group()
+    route.add_argument('--foliage',action='store_true',help='Cross six moving views of trees and ground cover')
     route.add_argument('--meadow',action='store_true',help='Jog across a lake shore and three foothills')
     route.add_argument('--bank',action='store_true',help='Track along exposed shore and canal banks')
     route.add_argument('--beach',action='store_true',help='Cross dry and wet sand at Ocean Beach')
@@ -237,7 +267,7 @@ def main():
             with sync_playwright() as pw:
                 flags=['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl'] if args.desktop else ['--enable-unsafe-swiftshader']
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=not args.desktop,args=flags)
-                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus,args.beach,args.bank,args.meadow,args.no_derivatives)
+                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus,args.beach,args.bank,args.meadow,args.foliage,args.no_derivatives)
                 browser.close()
         finally:
             server.shutdown()

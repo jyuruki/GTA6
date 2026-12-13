@@ -1433,7 +1433,7 @@ export function createRenderer(canvas,buildWorld){
   const strata=stoneAtlas(gl,anisotropy,world.ridgeTexture);
   const cedar=stoneAtlas(gl,anisotropy,world.cedarTexture);
   const drift=stoneAtlas(gl,anisotropy,world.strand?.texture);
-  const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready]).then(([rocks])=>rocks);
+  const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove?.ready]).then(([rocks])=>rocks);
   let previousEye,previousForward;
   // The city is permanent. Allow temporary outfits and traffic colours to
   // expire on long trips, retaining the last two seconds even at 60 Hz.
@@ -1723,7 +1723,6 @@ export function createRenderer(canvas,buildWorld){
     if(cityView&&markers)cedar.bind(u);
     if(cityView)pavement.draw(shader,foliage,chunk=>boxVisible(planes,chunk)&&!obscured(chunk));
     if(!pass.enclosed&&blocks.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
-    if(cityView&&grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     gl.uniform1i(u.uStatic,0);
     dynamicOrigin();
     if(cityView){
@@ -1982,9 +1981,15 @@ export function createRenderer(canvas,buildWorld){
         drawMesh(shader,basket);
       }
     }
+    // Filter leaf coverage over the actual backdrop, including the sky
+    // and moving traffic. Keep the same silhouettes in the sunlight pass.
+    if(markers){illuminate(null);background()}
+    if(cityView&&grove?.draw(foliage,planes,eye,f,pass,hidden)){
+      bindProgram(shader);
+      // The foliage pass borrows the portrait unit for its canopy.
+      if(markers){portraits.bind(u);gl.activeTexture(gl.TEXTURE0)}
+    }
     if(!markers){gl.uniform4f(u.uAnchor,0,0,0,0);return}
-    illuminate(null);
-    background();
     if(glazing.length){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
       for(const {v,m,pose,y,door,angle,craft,cabin=null} of glazing.sort((a,b)=>b.range-a.range)){
@@ -2151,8 +2156,9 @@ export function createRenderer(canvas,buildWorld){
     const turn=previousForward?Math.hypot(forward[0]-previousForward[0],forward[1]-previousForward[1],forward[2]-previousForward[2]):0;
     const cut=travel>12||turn>.68;
     const from=cut||!previousEye?eye:previousEye,look=cut||!previousForward?forward:previousForward;
-    gl.uniform4f(u.uTread,eye[0]-from[0],eye[1]-from[1],eye[2]-from[2],2*Math.tan(fov*Math.PI/360)/height);
-    gl.uniform3f(u.uSweep,forward[0]-look[0],forward[1]-look[1],forward[2]-look[2]);
+    const motion=sub(eye,from),sweep=sub(forward,look);
+    gl.uniform4f(u.uTread,motion[0],motion[1],motion[2],2*Math.tan(fov*Math.PI/360)/height);
+    gl.uniform3fv(u.uSweep,sweep);
     previousEye=eye;previousForward=forward;
     const streetPower=enclosed?0:lampPower(light,rain);
     const district=streetLamps.set(u,cam,streetPower);
@@ -2190,7 +2196,7 @@ export function createRenderer(canvas,buildWorld){
     const roomCover=f.rooms?.length&&roomWalls(cam,null,aspect,f.rooms);
     const seatView=cam.local&&f.flight?multiply(lens,lookAt(cam.local.eye,cam.local.aim)):null;
     drawObjects(street,planes,f,eye,true,background,
-      {view:relative,seatView,roomCover,enclosed,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,district,streetPower,head,headY,room});
+      {view:relative,motion,sweep,seatView,roomCover,enclosed,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,district,streetPower,head,headY,room});
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
       const sea=world.waterHeightAt?.(a.x,a.z)??-.62;
@@ -2247,7 +2253,7 @@ export function createRenderer(canvas,buildWorld){
     streetLamps.dispose();rubble.dispose();avenue.dispose();quays.dispose();waterLight.destroy();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
-  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,landscapeReady,get driftPainted(){return drift.loaded},get cedarPainted(){return cedar.loaded},get ridgePainted(){return strata.loaded},get portraitPainted(){return portraits.loaded}};
+  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,landscapeReady,get grovePainted(){return !!grove?.painted},get driftPainted(){return drift.loaded},get cedarPainted(){return cedar.loaded},get ridgePainted(){return strata.loaded},get portraitPainted(){return portraits.loaded}};
 }
 
 // Reuse the authored vehicle mesh on browsers without a GPU canvas.

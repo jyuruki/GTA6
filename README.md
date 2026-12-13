@@ -145,6 +145,10 @@ Follow any of eight passages between the dunes. The paved one leads to Palm Cour
 
 ## Wilderness and hiking
 
+![The seven tree species, ferns, palmettos, grasses, wetland flowers and cypress knees in the Blender studio](docs/arboretum.webp)
+
+Look for cypress knees along the Grassrivers boardwalk and fan palms on the coastal paths. The wind bends the leaves and branches, with stronger gusts in the rain. **Reduced motion** keeps them still.
+
 Open **Map → Places → Trailheads**, select a hike and follow the road waypoint. Auto-drive can take your car to the approach. Park and get out to switch to the walking route. The minimap follows the bends in the marked path. You can join a route partway, stop at the lookout or clear it from the map.
 
 **Journal → Home & recreation → Trail guide** shows the six elevation profiles and each character’s trail passport. At a trail, use **Trail guide** to follow the path to the lookout or back to the road. Move to take control. A full hike from the road earns a stamp, a moving time and three field notes. Partial progress survives a reload. At the deck, choose **Photograph lookout** to pan and zoom from the mounted viewer. Review the picture under **Journal → Photo album**.

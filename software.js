@@ -247,9 +247,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const hills=reliefBatches(stage.relief),strata=canvasStrata(world.ridgeTexture);
  const cedar=canvasStrata(world.cedarTexture,undefined,cedarSampler);
  const drift=canvasStrata(world.strand?.texture,undefined,sandSampler);
- const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready]).then(([rocks])=>rocks);
- const airport=world.venues?.find(v=>v.ramp);
  const grove=canvasGrove();
+ const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove.ready]).then(([rocks])=>rocks);
+ const airport=world.venues?.find(v=>v.ramp);
  // Only fit the Blender templates in sight. Keep recently used levels
  // bounded even when a driver travels the whole regional map.
  const fitted=new Map();
@@ -444,7 +444,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   ctx.restore();
  }
- let previousEye=null;
+ let previousEye=null,previousLook=null;
  function draw(frame){
   if(disposed||!frame.cam)return false;
   frame={...frame,cam:explosionCamera(frame.cam,frame.sky,frame.reducedMotion)};
@@ -638,7 +638,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const painted=[],land=[];
   const travel=previousEye?minus(camPos,previousEye):null;
   const roadCamera={cam,w,h,lens,right,up,forward,travel:travel&&dot(travel,travel)<144?travel:null};
-  previousEye=camPos;
+  const sight=previousLook?minus(forward,previousLook):null;
+  const flow=roadCamera.travel&&sight&&dot(sight,sight)<.11?
+    [dot(travel,right),-dot(travel,up),dot(travel,forward),dot(sight,right),-dot(sight,up)]:null;
+  previousEye=camPos;previousLook=forward;
   const hillside=meadowBrush(roadCamera,meadow);
   const materialAxes=reliefAxes(roadCamera,reliefTone,strata.sample);
   const lines=[colorIndex('#e8e7d9'),colorIndex('#e4b65b'),colorIndex('#746f68'),colorIndex('#c5aa69')];
@@ -797,7 +800,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   if(!enclosed)for(const tile of nearbyCells)renderTile(tile);
-  const leafyView={cam,cameraPoint,w,h,lens,xlim,ylim,near,far,light,cloud,queue,wind:breeze,time:frame.time||0,
+  const leafyView={cam,flow,cameraPoint,w,h,lens,xlim,ylim,near,far,light,cloud,queue,wind:breeze,time:frame.time||0,
+    barkTint(points,color){
+      const n=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
+      const nd=.83*Math.max(0,dot(n,sun))+.17*Math.max(0,n[1]);
+      const c=shade(colorIndex(color),Math.round((.42+.55*nd)*15),0,0);
+      return px([(c&255)*1.38,(c>>8&255)*1.38,(c>>16&255)*1.38]);
+    },
     opaque(points,color,d){
       const n=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
       emit(points,colorIndex(color),n,0,d,1,false);
@@ -1256,5 +1265,5 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;
   if(++frames%35===0){if(average>33)performanceScale=Math.max(.65,performanceScale-.10);else if(average<18)performanceScale=Math.min(1,performanceScale+.045)}
  }
- return {world,draw,landscapeReady,get driftPainted(){return !!drift.sample},get cedarPainted(){return !!cedar.sample},get ridgePainted(){return !!strata.sample},dispose(){drift.dispose();cedar.dispose();strata.dispose();cabinCache=null;foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
+ return {world,draw,landscapeReady,get grovePainted(){return grove.painted},get driftPainted(){return !!drift.sample},get cedarPainted(){return !!cedar.sample},get ridgePainted(){return !!strata.sample},dispose(){grove.dispose();drift.dispose();cedar.dispose();strata.dispose();cabinCache=null;foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
 }
