@@ -1,11 +1,15 @@
-import {castKey} from './studio-actor.js';
+import {castKey} from './crew-names.js';
+import {portraitDetail} from './portrait-library.js';
 
 // The two cameras in the sun pass use the simplest meshes. Only the
 // visible camera updates the history, keyed by identity for transient
 // riders and indoor actors that are reconstructed each simulation tick.
 export function createCastDetail(software=false){
   const remembered=new Map();
-  return function detail(p,distanceSquared,cam){
+  // Begin warming close models in the middle band. History tracks the
+  // requested range, so a slow response never shrinks the inner band.
+  return (p,distance,cam)=>portraitDetail(p,choose(p,distance,cam));
+  function choose(p,distanceSquared,cam){
     // The seat pitch, rather than the view's angle to the ground, sets
     // how large a face is in a fixed cabin shot. A bank cannot trigger
     // a switch from a portrait mesh to a passenger seen down the aisle.
@@ -30,5 +34,5 @@ export function createCastDetail(software=false){
     if(remembered.size>=256)remembered.delete(remembered.keys().next().value);
     remembered.set(id,next);
     return next;
-  };
+  }
 }

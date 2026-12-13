@@ -14,6 +14,15 @@ export function phoneFit(mesh,scale=1){
 // and accessories. The hand should not shift at a change of detail.
 const widths=new WeakMap();
 export function earWidth(model,wide=1,tall=1){
+  // The street kit carries a short table of changes in padded width
+  // measured against the finished locks, in thousandths of head scale.
+  const contour=model.meta?.receiver;
+  if(contour){
+    const h=Math.round(tall*1000);
+    let i=0;
+    while(i+2<contour.length&&h>=contour[i+2])i+=2;
+    return contour[i+1]/10000*wide;
+  }
   let cache=widths.get(model);
   if(!cache){cache=new Map();widths.set(model,cache)}
   const key=wide+'/'+tall;

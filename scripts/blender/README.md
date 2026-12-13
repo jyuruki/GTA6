@@ -718,6 +718,17 @@ alternate haircuts, glasses, clothes and simplified meshes. The suffixes
 two garment patterns. The builds vary in height, breadth and waist shape,
 with the eyes, mouth and hair fitted to each face.
 
+The game starts with `studio-residents-street.js` and
+`studio-company-street.js`. When someone enters the middle distance band,
+the renderer requests the corresponding `-close.js` sets. Both levels
+place the eyes at the same pivots. A short table in the middle model
+stores the clearance between the receiver and each haircut at different
+head heights. A failed request keeps the middle model on screen. Browser
+retries preserve the asset hash in the import map. The two modules
+`studio-residents.js` and `studio-company.js` expose the complete sets
+for offline inspection. Run `node --test tests/portrait-library.mjs`
+to check the fitted contacts and download recovery.
+
 The close models meet the collars along a common sixteen-point loop.
 Five further loops carry dual-quaternion weights tuned for each chin.
 Where a beard meets the neck the cut runs through the skin itself.

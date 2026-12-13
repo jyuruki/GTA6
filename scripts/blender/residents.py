@@ -6,7 +6,8 @@ import json
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bpy
 import bmesh
-from studio import Model,clear,export,material,xyz,game
+from studio import Model,clear,material,xyz,game
+from portrait_library import publish
 from actors import palettes
 from barber import CUTS,cut_mesh,eyewear
 from resident_faces import NAMES,profile
@@ -201,7 +202,7 @@ def main():
     from contact import bake
     for model in models.values():
         bake(model)
-    export(models.values(),'studio-residents.js')
+    publish(models,'residents')
     kit.hide_viewport=kit.hide_render=True
     if os.environ.get('KIT_ONLY'):
         return

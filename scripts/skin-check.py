@@ -12,6 +12,8 @@ import threading
 from playwright.sync_api import sync_playwright
 
 CHECK = """async () => {
+  const {preparePortraits}=await import('/portrait-library.js');
+  if(!await preparePortraits())throw Error('Missing portraits');
   const {actorGeometry,actorMovement,articulatePoint,actorMaterial}=await import('/actor-model.js');
   const {packMesh}=await import('/mesh-buffer.js');
   const {shapeMouth}=await import('/expressions.js');

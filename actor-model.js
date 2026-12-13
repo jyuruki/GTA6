@@ -1,3 +1,4 @@
+import {portraitDetail} from './portrait-library.js';
 import {rigidTag} from './actor-light.js';
 import {animateFace} from './facial-motion.js';
 import {expression,shapeMouth} from './expressions.js';
@@ -42,6 +43,9 @@ const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const unit=a=>{const l=Math.hypot(...a)||1;return a.map(n=>n/l)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function actorKey(p,detail=true){
+  return meshKey(p,detail===true?portraitDetail(p,detail,false):detail);
+}
+function meshKey(p,detail){
   const identity=castKey(p.lead)?p.lead+'/'+drawingOutfit(p.outfit).id:residentIdentity(p);
   return [identity,p.scale||1,meshPose(p)+(p.ternTicket?'/pass':''),armedPoses.has(p.pose)?p.weapon||'sidearm':'',p.headDestroyed?'headless':'',detail==='mid'?2:detail?1:0].join('/');
 }
@@ -51,7 +55,7 @@ export function actorKey(p,detail=true){
 const walkingRigs=new WeakMap();
 export function supportMesh(p,walking){
   if(!walking)return actorGeometry(p,false);
-  const detailed=geometry.get(actorKey(p,true));
+  const detailed=geometry.get(meshKey(p,true));
   if(detailed)return detailed;
   if(castKey(p.lead))return actorGeometry(p,'mid');
   if(meshPose(p)!=='idle')return actorGeometry(p,true);
@@ -74,7 +78,8 @@ export function supportMesh(p,walking){
   return step;
 }
 export function actorGeometry(p,detail=true,retain=true){
-  const key=actorKey(p,detail);
+  if(detail===true)detail=portraitDetail(p,detail);
+  const key=meshKey(p,detail);
   // Reuse the current cast. Limit retained poses as visits to new districts
   // introduce different outfits and extras.
   const hit=geometry.get(key);

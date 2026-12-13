@@ -2,8 +2,7 @@ import {shoreModels} from './shore-team.js';
 import {earWidth} from './handset.js';
 import {actorFinish} from './actor-light.js';
 import {skinTag,fitBlend,parents,jointIndex} from './actor-skin.js';
-import company from './studio-company.js';
-import residents from './studio-residents.js';
+import {residents,company} from './portrait-library.js';
 import grips from './studio-grips.js';
 import cast from './studio-actors.js';
 import closeups from './studio-portraits.js';
@@ -55,13 +54,17 @@ function joinCollar(neck,collar,faces,color){
   }
 }
 
+function profile(face){
+  return company[face+'Md']||residents[face+'Md']||shoreModels?.[face];
+}
+
 const texturedCurls=new Set(['Coils','Puff','Twists','Braids','Fade']);
 // Use the fractional part for the fibre channel. No extra vertex
 // attribute or texture unit is required, even for a mixed crowd.
 export function portraitPanel(costume){
   if(!costume)return 0;
   const {face,cut}=costume;
-  const panel=(company[face]||residents[face]||shoreModels?.[face])?.meta?.panel;
+  const panel=profile(face)?.meta?.panel;
   return panel?panel+(texturedCurls.has(cut)?.5:0):0;
 }
 
@@ -93,12 +96,12 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     32:([x,y,z])=>[x,y+base,z+depth]
   };
   change[37]=change[38]=change[47]=change[48]=change[49]=change[32];
-  // Use the full portrait for the pivot at every distance. A change of
-  // detail should never change the axes of the underlying motion.
-  const portrait=key?cast[key]:company[costume.face]||residents[costume.face]||shoreModels?.[costume.face];
+  // Each view and each shadow pass use the same axes, even while
+  // higher-resolution silhouettes and hair are still in transit.
+  const portrait=key?cast[key]:profile(costume.face);
   let ear;
   if(pose==='phone'){
-    const cut=costume&&residents[costume.cut];
+    const cut=costume&&residents[costume.cut+'Md'];
     const {width,height}=portrait.meta||{};
     const widthAtEar=Math.max(earWidth(portrait),cut?earWidth(cut,width,height):0);
     ear=Math.max(.096,widthAtEar+.0058);
@@ -132,7 +135,10 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     pivots[43+j]=marker(.004,.109,-.008);
     pivots[45+j]=marker(-.006,.027,-.019);
   }
-  const fitNeck=detail===true&&(key||portrait?.meta?.neck)&&!p.headDestroyed;
+  const suffix=detail==='mid'?'Md':detail?'':'Lo';
+  const faceId=!key&&costume.face+suffix;
+  const head=!key&&(company[faceId]||residents[faceId]||shoreModels?.[faceId]);
+  const fitNeck=detail===true&&(key||head?.meta?.neck)&&!p.headDestroyed;
   const throatTone=fitNeck&&(key?cast[key].palette.skin:costume.colors.skin);
   const neck=fitNeck&&new Map(),collar=fitNeck&&new Map();
   const bends={},seams=new Map();
@@ -211,7 +217,6 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
       }
     }
   }
-  const suffix=detail==='mid'?'Md':detail?'':'Lo';
   apply(key?cast[key+(detail?'':'Lo')]:residents[costume.body+suffix]||shoreModels?.[costume.body+suffix]);
   if(key&&detail===true)apply(closeups[key],null,false,true);
   if(wheel)apply(grips[narrow?'Mara':'Ellis'],null,true);
@@ -226,7 +231,6 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     if(fitNeck)joinCollar(neck,collar,faces,cast[key].palette.skin);
     return ear;
   }
-  const head=company[costume.face+suffix]||residents[costume.face+suffix]||shoreModels?.[costume.face+suffix];
   apply(head);
   if(fitNeck)joinCollar(neck,collar,faces,throatTone);
   // Fit every cut and spectacle frame to the corresponding sculpt. All

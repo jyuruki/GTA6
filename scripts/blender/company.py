@@ -4,7 +4,8 @@ from pathlib import Path
 import sys,json,subprocess
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bpy
-from studio import Model,clear,xyz,export
+from studio import Model,clear,xyz
+from portrait_library import publish
 from residents import library,base,styled,collection,SUFFIX
 from actors import studio
 from resident_faces import sculpt
@@ -57,7 +58,7 @@ def build():
     clear()
     kit=collection('Principal sculpts • all distances')
     models=portraits(kit)
-    export(models.values(),'studio-company.js')
+    publish(models,'company')
     if os.getenv('KIT_ONLY'):
         return
     library_set=collection('Shared tailoring and hair')
