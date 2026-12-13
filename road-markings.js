@@ -14,11 +14,11 @@ export function paintRoadMarkings(g,r,heightAt){
   };
   const stroke=(a,b,o,w,color,level=.071)=>{
     if(b<=a)return;
-    const parts=Math.max(1,Math.ceil((b-a)/(r.bed||r.deck?12:80)));
+    const parts=Math.max(1,Math.ceil((b-a)/(g.graded?114:r.bed||r.deck?12:80)));
     for(let i=0;i<parts;i++){
       const p=a+(b-a)*i/parts,q=a+(b-a)*(i+1)/parts;
       const v=[vertex(p,o+w/2,level),vertex(q,o+w/2,level),vertex(q,o-w/2,level),vertex(p,o-w/2,level)];
-      if(r.bed||r.deck){
+      if(!g.graded&&(r.bed||r.deck)){
         const tri=g.terrainTri||g.tri;tri(v[0],v[1],v[2],color);tri(v[0],v[2],v[3],color);
       }else g.quad(...v,color);
     }

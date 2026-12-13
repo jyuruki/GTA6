@@ -16,6 +16,7 @@ import {buildQuays} from './island-sites.js';
 import {buildOceanHotel} from './ocean-hotel.js';
 import {beachHotel} from './shop-displays.js';
 import {dressHotel} from './beach-frontage.js';
+import {gradePainter} from './bridge-surface.js';
 import {installRoadside} from './roadside.js';
 import {addRegionalRoads,regionalPlaces} from './regional-highways.js';
 import {addTownStreets,townStops} from './state-town-streets.js';
@@ -30,7 +31,7 @@ import {summits} from './state-mountains.js';
 import {islandLine} from './island-line.js';
 import {buildHarbors} from './state-harbors.js';
 import {townStyle,drawTownBuilding,drawRegionalLandmark} from './state-architecture.js';
-import {buildBridgeProfiles,deckLift,paintBridge} from './state-bridges.js';
+import {buildBridgeProfiles,paintBridge,shoulderLift,bridgeApproaches} from './state-bridges.js';
 import {northLandContours,northCityContours,northFieldAt} from './state-north-county.js';
 import {landContours, cityContours, sandContours, roadChains, supplementalPlaces, mapCoverAt as chartCoverAt} from './state-geography.js';
 
@@ -183,9 +184,12 @@ export function buildStateWorld(geometry) {
     const base=landHeightAt(x,z);
     let top=base;
     for(const r of roadCells.get(bin(x,z))||[]){
-      if(!r.bed&&!r.deck)continue;
+      const grades=approaches.get(r);
+      if(!r.bed&&!grades)continue;
       const dist=project({x,z},r).dist;
-      if(r.deck&&dist<=(r.w/2+1.2)**2)top=Math.max(top,base+deckLift(r,x,z));
+      if(grades&&dist<=(r.w/2+1.2)**2){
+        for(const other of grades)top=Math.max(top,base+shoulderLift(other,x,z));
+      }
       if(r.bed&&dist<=(r.bed.radius+4.8)**2)top=Math.max(top,roadbedHeight(r,x,z,base));
     }
     return top;
@@ -207,15 +211,15 @@ export function buildStateWorld(geometry) {
     const length=r.lengthMetres,dx=(r.x2-r.x1)/length,dz=(r.z2-r.z1)/length;
     const point=(x,z,side,end)=>[x-dz*(offset+side*width/2)+end*dx*extension,y,z+dx*(offset+side*width/2)+end*dz*extension];
     const sample=r.bed?.points||r.deck||[{x:r.x1,z:r.z1},{x:r.x2,z:r.z2}];
-    const surfaceHeight=r.deck?(x,z)=>landHeightAt(x,z)+deckLift(r,x,z):landHeightAt;
     for(let i=1;i<sample.length;i++){
       const a=sample[i-1],b=sample[i];
       const corners=[point(a.x,a.z,1,-1),point(b.x,b.z,1,1),point(b.x,b.z,-1,1),point(a.x,a.z,-1,-1)];
-      if(r.bed){
+      if(grade.has(r))grade.get(r).paint(corners,color);
+      else if(r.bed){
         for(const v of corners)v[1]+=heightAt(v[0],v[2]);
         const tri=g.terrainTri||g.tri;
         tri(corners[0],corners[1],corners[2],color);tri(corners[0],corners[2],corners[3],color);
-      }else relief.drape(corners,color,surfaceHeight);
+      }else relief.drape(corners,color,landHeightAt);
     }
   }
   for(const [rank,...coords] of roadChains){
@@ -234,11 +238,13 @@ export function buildStateWorld(geometry) {
   }
   const bridgeSections=buildBridgeProfiles(roads,terrain),piers=new Set();
   buildRoadbeds(roads,landHeightAt);
+  const approaches=bridgeApproaches(roads);
+  const grade=gradePainter(approaches,relief.drape);
   for(const road of roads){
     if(road.bed)paintRoadShoulders(g,road,landHeightAt);
     const {w}=road;
     paintRoad(road,0,w+1.8,.005,'#a89e84');paintRoad(road,0,w,.035,'#545767');
-    paintBridge(g,road,solids,landHeightAt,piers);
+    paintBridge(g,road,solids,landHeightAt,piers,heightAt);
   }
   // A short evenly sided junction patch connects lane surfaces at road bends.
   for(const j of joints.values()){
@@ -249,7 +255,10 @@ export function buildStateWorld(geometry) {
       relief.drape([[j.x,.056,j.z],[j.x+Math.cos(b)*rad,.056,j.z+Math.sin(b)*rad],[j.x+Math.cos(a)*rad,.056,j.z+Math.sin(a)*rad]],'#565967',heightAt);
     }
   }
-  for(const r of roads)paintRoadMarkings(g,r,heightAt);
+  for(const r of roads){
+    if(grade.has(r))paintRoadMarkings(grade.get(r),r,()=>0);
+    else paintRoadMarkings(g,r,heightAt);
+  }
   for(const j of interchanges)paintExitApproach(g,j,heightAt);
   // Established destinations retain their surveyed approaches on the original network.
   const chartRoads=roads.filter(r=>!r.streetDistrict&&!r.regionalId);
