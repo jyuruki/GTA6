@@ -47,6 +47,13 @@ function foot(right,t,lateral,base){
     lift+=.121*smooth(t,.795,.99)-.064*smooth(t,.995,1.38);
     pitch-=.623*smooth(t,.802,.998);
     yaw+=.606*w;
+    // Recover the trail foot behind the planted slide shoe before
+    // shifting the body upright. Keep its path clear of the left heel.
+    const returnStep=smooth(t,1.369,2.047);
+    x+=.517*returnStep;z-=.209*returnStep;
+    lift+=.066*Math.sin(Math.PI*returnStep)-.057*returnStep;
+    pitch+=.623*returnStep;
+    yaw-=.532*returnStep;
   }else{
     z-=.379*smooth(t,.863,1.043);
     yaw-=.076*smooth(t,.749,.907);
@@ -54,7 +61,7 @@ function foot(right,t,lateral,base){
   return {side:x-lateral,z:z-base-.015,ox:0,oz:0,oa:0,yaw,pitch,lift,contact:true,cycle:.14};
 }
 
-export function delivery(t,power=.68,hook=0){
+export function delivery(t,power=.68,hook=0,reaction=0){
   const [base,lateral,depth,tip,pendulum,tilt]=spline(carry,t);
   const finish=smooth(t,.53,1),push=smooth(t,.028,.318);
   const lean=finish*(1-.29*smooth(t,1,1.42));
@@ -65,6 +72,21 @@ export function delivery(t,power=.68,hook=0){
   // Counter-rotate the head to keep the eyes over the lane.
   const torso=[[-tip*.41,-.32*turn,-.073*lean],[-tip*.59,turn,-.182*lean],
     [.806*tip-.045,-.66*turn,.137*lean]];
+  const settle=smooth(t,1.403,2.291),breath=Math.sin((t-2.369)*5.24);
+  if(settle>0){
+    const win=Math.max(0,reaction),miss=Math.max(0,-reaction);
+    const ease=(i,from,to)=>{torso[i]=from.map((v,j)=>v+(to[j]-v)*settle)};
+    // Match the authored finish at the binding frame. The spare arm
+    // lowers first. A late fist pump follows the confirmed mark.
+    ease(0,torso[0],[-.049+.031*win,.051,-.026]);
+    ease(1,torso[1],[-.071-.119*miss+.012*breath+.124*win,.024+.197*win,-.042+.074*win]);
+    ease(2,torso[2],[.112-.173*miss-.039*win,-.083+.063*breath-.581*win,.017]);
+    ease(9,[.63,.24,-1.19],[.071+.013*breath+.126*win,.092,-.171-.157*win]);
+    ease(10,[2.26,-.21,-.18],[.183-.019*breath+.757*win,-.12-.087*win,.236+.369*win]);
+    ease(11,[.14,0,0],[.221+.173*win,0,0]);
+    ease(12,[.32,0,0],[.296+1.489*win,.016,.023]);
+    stride.center+=settle*(.239+.012*breath+.025*win-.083*miss);
+  }
   const speed=5+power*4.5;
   const extension=smooth(t,.787,.901)*(1-smooth(t,1.012,1.123));
   // Match the free-rolling velocity at contact. This cubic also passes
@@ -76,5 +98,8 @@ export function delivery(t,power=.68,hook=0){
   const along=dt<0?dt*(speed+dt*24):across;
   const release=[.342-lateral,.132+dt*dt*(dt>0?9.1:33),along-base];
   const yaw=-.177-.344*(1-push)-.242*hook*finish;
-  return {t,x:-.342+lateral,z:base,stride,torso,pendulum,tilt,yaw,speed,extension,release};
+  const shift=.116*settle;
+  for(const foot of stride.feet)foot.side-=shift;
+  return {t,x:-.342+lateral+shift,z:base,stride,torso,pendulum,tilt,yaw,speed,extension,release,
+    fist:Math.max(0,reaction)};
 }

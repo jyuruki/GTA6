@@ -244,7 +244,7 @@ function bowlingGrip(p,mesh,state,side){
   const weight=side?1-smooth((t-1.043)/.231):1-smooth((t-.12)/.181);
   if(weight<=0){
     hinge(m,hand,f,j[hand],b.x,0);
-    return .094;
+    return .094+(side?.747*(p.delivery.fist||0):0);
   }
   const c=Math.cos(tilt),s=Math.sin(tilt),a=Math.cos(yaw),d=Math.sin(yaw);
   const normal=side?[-d*c,-s,a*c]:unit([.92,.251,-.289]);

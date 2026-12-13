@@ -491,6 +491,13 @@
 #sportStick{left:var(--edge);width:128px;height:128px;display:grid;place-items:center;border-radius:50%;background:#1123369e;border:1px solid #ffffff8a;touch-action:none}
 #sportStick i{background:#ffedd3b3;width:43%;height:43%;border-radius:50%;pointer-events:none}
 .sportHelp{position:absolute;bottom:12px;width:100%;text-align:center;font-size:13px;color:#fff8df;font-weight:650;text-shadow:0 1px 4px #000,0 1px 3px #000}
+#sportHud.following #sportStick,#sportHud.following .sportButtons,#sportHud.following #sportFrames,
+#sportHud.following .sportHelp{display:none}
+#sportHud[data-game=bowling].following .sportPanel{width:min(326px,calc(100vw - 155px));padding:9px 13px}
+#sportHud.following #sportNotice{width:max-content;max-width:77vw;left:50%;bottom:max(14px,env(safe-area-inset-bottom))}
+@media(max-width:510px) and (orientation:portrait){
+ #sportHud[data-game=bowling].following .sportPanel{width:calc(100vw - 71px)}
+}
 #sportHud.finished .sportPanel,#sportHud.finished #sportStick,#sportHud.finished #sportNotice,#sportHud.finished #lanePins,#sportHud.finished .sportHelp{display:none}
 #sportHud.finished .matchFinal{display:block;left:50%;top:44%;transform:translate(-50%,-50%);padding:24px;width:min(410px,90vw);text-align:center}
 .matchFinal strong{color:var(--sea);font-size:21px}

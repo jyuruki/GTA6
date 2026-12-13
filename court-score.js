@@ -1,6 +1,6 @@
 // Shared LED layout for the physical scoreboard and the Blender replay.
 export const counterFace={x:[-1.474,0,1.474],y:-.088,z:.115,width:.429,height:.748,spacing:.558};
-const digits=[63,6,91,79,102,109,125,7,127,111];
+export const digits=[63,6,91,79,102,109,125,7,127,111];
 const pair=n=>[Math.floor(n/10)%10,n%10];
 export function scoreLights({score,shotClock}){
   return [...pair(score[0]),...pair(Math.ceil(shotClock)),...pair(score[1])].map(n=>digits[n]);

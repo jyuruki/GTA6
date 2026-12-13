@@ -1,12 +1,18 @@
-// Convert the two flat painted surfaces to mipmapped artwork. Both are
+// Convert flat painted surfaces to mipmapped artwork. All four are
 // single planes in Blender. Keep the untextured edges, trim and hardware
 // in their original detail groups and replace only the coplanar faces.
 import {studioMesh} from './studio-mesh.js';
-import library from './studio-hardcourt.js';
+import court from './studio-hardcourt.js';
+import bowling from './studio-lanes.js';
+import {laneTags} from './lane-finish.js';
+
+const library={...court,SugarMaple:bowling.SugarMaple,Mirage:bowling.Mirage};
 
 export const panels={
   Breakwater:{axis:2,depth:.042,x:-9.5,y:-16,w:19,h:32,size:[1024,2048],slot:'three'},
-  EveningTide:{axis:1,depth:.137,x:-8.175,y:.03,w:16.35,h:3.05,size:[2048,512],slot:'ocean'}
+  EveningTide:{axis:1,depth:.137,x:-8.175,y:.03,w:16.35,h:3.05,size:[2048,512],slot:'ocean'},
+  SugarMaple:{axis:2,depth:.149,x:-.5335,y:-10.24,w:1.067,h:24.18,size:[256,2048],slot:'board2',tag:laneTags.maple,fixed:true},
+  Mirage:{axis:1,depth:.031,x:-6.6925,y:2.356,w:13.385,h:2.413,size:[2048,512],slot:'indigo',tag:laneTags.mural,fixed:true}
 };
 const cache=new Map();
 function split(model){
@@ -15,7 +21,7 @@ function split(model){
   const pt=(u,v)=>axis===2?[u,depth,v]:[u,v,depth];
   const vertices=[pt(x,y),pt(x+w,y),pt(x+w,y+h),pt(x,y+h)];
   const ids=axis===2?[0,3,2,1]:[0,1,2,3];
-  const pieces=[{bone:0,vertices,faces:[{ids,slot,overlay:true}]}];
+  const pieces=[{bone:0,vertices,faces:[{ids,slot,overlay:panels[model].tag||35}]}];
   const artwork=[];
   for(const part of studioMesh(data)){
     const faces=[];
@@ -66,7 +72,11 @@ export function paintPanel(model,palette,maxSize=2048){
   return {w,h,pixels};
 }
 
-// The texture belongs to the nearby park. The hard cap also covers
+function colors(model,dye,tints){
+  return panels[model].fixed?library[model].palette:{...library[model].palette,...tints[dye]};
+}
+
+// The texture belongs to the nearby venue. The hard cap also covers
 // devices which lose their GL context and initialise a new renderer.
 export function courtTextures(gl,anisotropy,tints){
   const store=new Map();
@@ -74,14 +84,14 @@ export function courtTextures(gl,anisotropy,tints){
   function bind(part,frame){
     const {model,dye}=part;
     if(!panels[model])return;
-    const name=model+'|'+dye;
+    const name=panels[model].fixed?model:model+'|'+dye;
     let slot=store.get(name);
     gl.activeTexture(gl.TEXTURE3);
     if(!slot){
       slot={texture:gl.createTexture(),stamp:frame};
       store.set(name,slot);
       gl.bindTexture(gl.TEXTURE_2D,slot.texture);
-      const {w,h,pixels}=paintPanel(model,{...library[model].palette,...tints[dye]},limit);
+      const {w,h,pixels}=paintPanel(model,colors(model,dye,tints),limit);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixels.buffer));
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -113,7 +123,7 @@ export function flatArtwork(tints){
     const {axis,x,y,w,h}=panels[model];
     let texture=current.get(model);
     if(!texture||texture.dye!==dye){
-      texture=paintPanel(model,{...library[model].palette,...tints[dye]},1024);
+      texture=paintPanel(model,colors(model,dye,tints),model==='SugarMaple'?2048:1024);
       texture.dye=dye;
       current.set(model,texture);
     }

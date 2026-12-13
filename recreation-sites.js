@@ -46,7 +46,8 @@ export function buildRecreationSites(g,world){
     if(!p)continue;
     world.markSite(p.x,p.z,20);
     const id=anchorId+'-lanes',name='Palm Lanes · '+district;
-    const site={...p,id,name,kind:'bowling',point:bowlingAlley(g,p,world)};
+    const site={...p,id,name,kind:'bowling'};
+    site.point=bowlingAlley(g,site,world);
     sites.push(site);alleys.push(site);
     world.places.push({...p.road,id,name,recreation:true});
   }

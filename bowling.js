@@ -2,6 +2,8 @@ import {foul,headPin,laneY} from './bowling-alley.js';
 import {freshPins,aimLine,scoreSheet,throwBall} from './bowling-physics.js';
 import {sportBasis,heldBowlingBall} from './sport-art.js';
 import {delivery,deliveryTime} from './bowling-delivery.js';
+import {leagueSeats} from './lane-crowd.js';
+import {pinsetter,sweptPin,pinMask,cycleTime,returnBall} from './lane-cycle.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
@@ -10,6 +12,7 @@ const signed=v=>(v>0?'+':'')+v;
 export function createBowling(site,mode,io){
   const {world,camera,angle}=sportBasis(site);
   const color=io.dye||0;
+  const dyes=[color,color===2?0:2];
   let pins=freshPins(),rackStart=pins.map(p=>({...p})),phase='aim',round=null,index=0,age=0,clock=0;
   let start=0,aim=0,hook=0,power=.8,feedback='',result=null;
   const players=[{name:'You',rolls:[],score:scoreSheet([])}];
@@ -49,6 +52,10 @@ export function createBowling(site,mode,io){
       io.finish(result);
     }
   }
+  function changingRack(){
+    const {complete,delivery,standing}=player().score;
+    return complete||standing===10&&(delivery===1||pins.every(p=>p.down));
+  }
   function next(){
     const p=player(),score=p.score,reset=score.standing===10||score.complete;
     if(result){phase='final';return}
@@ -70,7 +77,13 @@ export function createBowling(site,mode,io){
   function update(dt,input={}){
     if(phase==='final')return;
     age+=dt;clock+=dt;
-    if(phase==='review'){if(age>1.58)next();return}
+    if(phase==='review'){
+      for(const [at,cue] of [[.088,'setter'],[.653,'sweep'],[1.203,'lift'],[1.55,'return'],[1.807,'spot']]){
+        if(age-dt<at&&age>=at)io.sound(cue);
+      }
+      if(age>=cycleTime)next();
+      return;
+    }
     if(canAim()){
       aim=clamp(aim+(input.moveX||0)*dt*.026,-.055,.055);
       hook=clamp(hook+(input.moveY||0)*dt*.81,-1,1);
@@ -88,11 +101,23 @@ export function createBowling(site,mode,io){
   }
   function view(aspect){
     const actor=io.athlete(index),items=[],guides=[];
-    const t=phase==='windup'?age/deliveryTime:round?1+round.age/deliveryTime:0;
-    const dye=index===1?(color===2?0:2):color;
-    const motion=delivery(t,power,hook),c=Math.cos(aim),s=Math.sin(aim);
+    const t=phase==='windup'?age/deliveryTime:round?
+      1+(round.age+(phase==='review'||phase==='final'?age:0))/deliveryTime:0;
+    const dye=dyes[index];
+    const review=phase==='review'||phase==='final';
+    const cycle=review?pinsetter(age,changingRack()):null;
+    const mark=review&&(round.result===10||!pins.some(p=>!p.down));
+    const reaction=review?(mark?1:round.result===0?-.86:.14)*
+      ease((age-.063)/.293)*(1-ease((age-.841)/.757)):0;
+    const motion=delivery(t,power,hook,reaction),c=Math.cos(aim),s=Math.sin(aim);
     const x=start+c*motion.x-s*motion.z,z0=foul-s*motion.x-c*motion.z;
+    const distance=headPin-z0;
+    const eyeContact={
+      yaw:Math.atan2(-x,distance)-aim-.318*Math.max(0,reaction),
+      pitch:Math.atan2(-1.391,distance)-.079*(1-ease(clock/.635))+.107*reaction,distance
+    };
     Object.assign(actor,world(x,0,z0),{a:angle(aim),pose:'bowl',actionT:clamp(t*.75,0,1),
+      eyeContact,emphasis:.88*reaction-.257,lips:.269*Math.max(0,reaction),
       delivery:motion,sportClock:clock,y:laneY-.023,groundY:site.baseY+laneY});
     if(!round){
       const held=heldBowlingBall(actor,clock,site.baseY);
@@ -100,7 +125,8 @@ export function createBowling(site,mode,io){
       if(canAim())for(let i=1;i<=24;i++){
         const d=i*.76,x=aimLine(start,aim,hook,charging()?meter():.74,d);
         if(Math.abs(x)>.54)break;
-        guides.push({...world(x,laneY+.037,foul+d),r:i===24?.043:.021,color:'#ffeec4'});
+        guides.push({...world(x,laneY+.021,foul+d),r:i===24?.079:i%4===0?.053:.028,
+          color:i===24?'#fff9ed':'#b2fff1',sight:true});
       }
     }else if(!round.ball.done){
       const p=round.ball,{tilt,yaw}=round.release;
@@ -108,24 +134,48 @@ export function createBowling(site,mode,io){
       items.push({...world(p.x,laneY+.109-(p.gutter?.059:0),p.z),name:'HouseBall',dye,blur:ease(round.age/.09)*Math.min(1,p.vz/7),
         a:angle(aim+yaw*(1-run)+hook*.216*run),spin:tilt-p.spin,lean:run*hook*.428});
     }
-    for(const p of pins){
+    const active=cycle?.loaded?freshPins():pins;
+    for(const source of active){
+      const p=cycle?.loaded?{...source,lift:cycle.height}:sweptPin(source,cycle);
+      if(!p)continue;
       const low=p.down&&Math.abs(p.x)>.571?.091:0;
-      items.push({...world(p.x,laneY+.056*Math.sin(p.tilt)-low,p.z),name:'Pin',a:angle(p.angle),spin:-p.tilt});
+      const h=laneY+.056*Math.sin(p.tilt)-low+(p.lift||0);
+      items.push({...world(p.x,h,p.z),id:p.id,name:'Pin',a:angle(p.angle),spin:-p.tilt});
+    }
+    const returned=review&&returnBall(age);
+    if(returned&&site.house){
+      const part=site.house.returns.find(p=>p.row===(index?-1:1));
+      items.push({name:'HouseBall',dye,returned:true,a:part.a,spin:returned.spin,
+        x:part.x-part.s*returned.z,y:part.y+returned.y,z:part.z+part.c*returned.z});
     }
     // Follow the ball down the lane, clear the return machine, and ease into
     // a close-up of the deck as the last pins fall.
     const z=round?Math.min(round.ball.z,headPin+.11):foul;
     const f=ease((z-foul)/5),close=ease((z-5)/4);
-    const eyeZ=Math.max(-14.37,z-5.07+close*2.4);
-    const eyeX=.88*(1-f)+.19*f;
-    const eyeY=3.15-1.88*f-.29*close;
-    const cam=camera([eyeX,eyeY,eyeZ],[0,.37,Math.min(headPin+.36,z+3.96)],aspect<.96?73:58);
-    return {actors:[actor],items,guides,cam};
+    const portrait=ease((1.16-aspect)/.63);
+    const steps=ease(t*.934);
+    const eyeZ=z-5.07-1.61*(1-steps)+close*2.4;
+    const eyeX=(.996-.62*portrait+start*.64)*(1-f)+.19*f;
+    const eyeY=2.377+.574*steps-(1.107+.574*steps)*f-.29*close;
+    const cheer=mark&&age>.245;
+    const cam=cheer?camera([x-1.103+.347*ease((age-.245)/1.75),1.303,z0+2.321],
+      [x,1.197,z0],49+8*portrait):
+      camera([eyeX,eyeY,eyeZ],[start*.52*(1-f),.396,Math.min(headPin+.36,z+3.96)],58+15*portrait);
+    const mask=pinMask(active);
+    const boards=players.map((p,i)=>({
+      frame:p.score.frame,total:p.score.total,standing:i===index?
+        active.filter(p=>!p.down).length:p.score.standing
+    }));
+    const actors=[actor];
+    const focus=!round?items[0]:world(round.ball.x,laneY+.109,z);
+    leagueSeats(site,actors,players.length===2?io.athlete(1-index):null,focus,clock,
+      review?age:0,round?.result||0,index);
+    return {actors,items,guides,cam,lane:{id:site.id,cycle,boards,mask,dyes}};
   }
   function hud(){
     const p=player(),score=p.score;
     const dial=charging()?meter():0;
-    const hint=result?result.label:index?'Sam is bowling':charging()?'Release to roll':phase==='aim'?'Aim across the lane. Move up or down for hook.':feedback;
+    const hint=result?result.label:index?'Sam is bowling':charging()?'Release to roll':phase==='aim'?'Aim left or right. Move up or down for hook.':feedback;
     return {kind:'bowling',score:players.map(p=>p.score.total),index,players,phase,age,title:p.name+'  ·  Frame '+score.frame+'  /  10',
       hint,power:dial,band:[.68,.91],active:charging(),done:phase==='final',result,
       pins:pins.filter(p=>!p.down).map(p=>p.id),

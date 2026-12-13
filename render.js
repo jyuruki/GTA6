@@ -10,7 +10,9 @@ import {flightMesh,flightJoints} from './flight-art.js';
 import {courtTextures,panels} from './court-paint.js';
 import {finishes,parkLight,visitCourts,courtKey,courtMesh,netBones,lampMesh} from './court-models.js';
 import {drawSportGuides,equipment} from './sport-art.js';
+import {alleyLighting,installAlley} from './lane-light.js';
 import {resinShader} from './lane-finish.js';
+import {visitLanes,laneKey,laneMesh,laneLight,hallEnclosed} from './bowling-alley.js';
 import {signFaces} from './transit-signs.js';
 import {coachLightShader,coachRig,coachOf} from './coach-light.js';
 import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
@@ -337,7 +339,7 @@ void main(){
   // Keep seats, characters and their props in a single local space
   // through projection. World-space normals still turn into the sun.
   if(seatedView){p+=uModel.xyz;local=p;}
-  if((aMat<22.5||abs(aMat-31.)<.1||abs(aMat-33.)<.45||abs(aMat-34.)<.1||abs(aMat-38.5)<1.)&&abs(uFlight.x)+abs(uFlight.y)>.0001){
+  if((aMat<22.5||abs(aMat-31.)<.1||(aMat>191.5&&aMat<196.5)||abs(aMat-34.)<.1||abs(aMat-38.5)<1.)&&abs(uFlight.x)+abs(uFlight.y)>.0001){
    mat2 roll=mat2(cos(uFlight.x),-sin(uFlight.x),sin(uFlight.x),cos(uFlight.x));
    mat2 pitch=mat2(cos(uFlight.y),sin(uFlight.y),-sin(uFlight.y),cos(uFlight.y));
    p.y-=uBodyPivot;p.xy=roll*p.xy;p.yz=pitch*p.yz;p.y+=uBodyPivot;n.xy=roll*n.xy;n.yz=pitch*n.yz;
@@ -354,7 +356,13 @@ void main(){
  // and the car length on transit. Keep offsets small through projection
  // and interpolation. Reconstruct world space for sunlight and fog.
  vScene=p;vNorm=n;vCoat=aColor;vMat=uAnimal!=0.?uAnimal:material;
- if(!uStatic&&aMat>32.94&&aMat<33.43)vCoat=aPos/.108+vec3(0.,0.,2.);
+ if(!uStatic&&aMat>191.5&&aMat<195.5)vCoat=aPos/.108+vec3(0.,0.,2.);
+ if(!uStatic&&abs(aMat-197.)<.3){
+   vCoat=vec3((aPos.xz+vec2(.5335,10.24))/vec2(1.067,24.18),-2.);
+ }
+ if(!uStatic&&abs(aMat-198.)<.3){
+   vCoat=vec3((aPos.xy+vec2(6.6925,-2.356))/vec2(13.385,2.413),-2.);
+ }
  if(!uStatic&&abs(aMat-35.)<.1){
    // Preserve UV precision on the two planar parts with the colour
    // interpolator. Other models leave the same varying as vertex RGB.
@@ -421,7 +429,7 @@ uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vCol
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
-`+coachLightShader+ternShader+resinShader+`
+`+coachLightShader+ternShader+resinShader+alleyLighting+`
 void main(){
  vColor=vCoat;
  if(vCoat.b<-.5)vColor=texture2D(uArtwork,vCoat.xy).rgb;
@@ -431,8 +439,8 @@ void main(){
  #endif
  vec3 n=normalize(gl_FrontFacing?vNorm:-vNorm),deltaEye=uAnchor.w!=0.?vScene+uAnchor.xyz:vPos-uEye;
  float dist=length(deltaEye);vec3 ray=deltaEye/max(.001,dist),c;
- bool poured=vMat>32.94&&vMat<33.43;
- if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,(vMat-33.)*8.);
+ bool poured=vMat>191.5&&vMat<195.5;
+ if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,vMat-192.);
  if(vMat>2.5&&vMat<3.5){
    vec2 w=vPos.xz;
    vec2 drift=vec2(.016,-.009)*uTime;
@@ -609,7 +617,7 @@ void main(){
      c*=1.+nearTile*(grit.r*.27+grit.g*.15-joint*.26)+.056*(hash(floor(q))-.5)*(1.-smoothstep(44.,138.,dist));
      c*=1.-.19*uWeather.z;
    }
-   if(vCoat.b<-.5&&n.y>.95){
+   if(vCoat.b<-.5&&vCoat.b> -1.5&&n.y>.95){
      // Broom-finished paint and aggregate. Screen derivatives select
      // mip levels. Both frequencies fade before a grazing view aliases.
      vec2 q=vPos.xz;
@@ -694,7 +702,7 @@ void main(){
    if(vMat>28.5&&vMat<29.5)c=mix(c,vec3(1.,.92,.73),max(1.-uLight,uWeather.y*.71));
    if(vMat>29.5&&vMat<30.5)c=mix(c,vColor*.84,.78*(1.-uLight));
    if(vMat>30.5&&vMat<31.5)c=mix(vColor*.53,vec3(1.,.68,.16),uHazards);
-   if(vMat>39.5){
+   if(vMat>39.5&&vMat<171.5){
      float tag=floor(vMat+.5)-40.,phase=floor(tag/3.),lamp=mod(tag,3.);
      `+signalShader+`
      c=abs(activeLamp-lamp)<.3?min(vec3(1.),vColor*1.25+.02):vec3(.065,.073,.073)+vColor*.08;
@@ -703,8 +711,9 @@ void main(){
    if(vMat>5.5&&vMat<6.5){c=mix(vColor*.22,vColor*1.65,uDispatch*step(.52,fract(uTime*2.85)));}
    if(vMat>6.5&&vMat<7.5){c=mix(vColor*.22,vColor*1.65,uDispatch*step(fract(uTime*2.85),.52));}
  }
+ if(uAlley.w>.5&&dist<74.)c=leagueLight(c,vColor,deltaEye,n,ray,vMat,dist);
  if(poured)c=lacquer(c,n,ray,dist);
- if(abs(vMat-32.75)<.07)c=mix(c,lacquer(c,n,ray,dist),.53);
+ if(abs(vMat-196.)<.3)c=mix(c,lacquer(c,n,ray,dist),.53);
  if(uDials[0].w>0.&&uAnchor.w<0.&&dist<1.6&&vMat<21.5){
    // Light from the recessed gauges and console wraps around the fingers
    // and spokes. Work from the eye, independently of the map position.
@@ -1090,6 +1099,7 @@ function boxVisible(planes,b){return planes.every(p=>p[0]*(p[0]<0?b.min[0]:b.max
 function ease(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
 
 export function createRenderer(canvas,buildWorld){
+  const pinBuffer=new Float32Array(40);
   const castDetail=createCastDetail();
   let gl;
   try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});}catch{}
@@ -1325,7 +1335,7 @@ export function createRenderer(canvas,buildWorld){
     effect(x,y+.026,z,c*u,Math.tan(animal.roll||0)*u,s*u,-s*v,-Math.tan(animal.pitch||0)*v,c*v,
       [.026,.035,.064],alpha,2);
   });
-  function prepareMovingGeometry(frame,eye,planes){
+  function prepareMovingGeometry(frame,eye,planes,enclosed){
     if(movingMesh)movingMesh.count=0;
     let n=0;
     function triangle(a,b,c,color,material=0,cornerNormals){
@@ -1341,7 +1351,7 @@ export function createRenderer(canvas,buildWorld){
         movingVertices.set(normal||cornerNormals[corner++],n+3);movingVertices.set(tint,n+6);movingVertices[n+9]=material;n+=10;
       }
     }
-    world.roadProps?.drawNear(eye[0],eye[2],260,triangle);
+    if(!enclosed)world.roadProps?.drawNear(eye[0],eye[2],260,triangle);
     const visible=(x,y,z,r)=>sphereVisible(planes,x,y,z,r);
     visitAirSupport(frame.airUnits,eye,triangle,visible);
     visitInstruments(frame,eye,triangle);
@@ -1353,7 +1363,7 @@ export function createRenderer(canvas,buildWorld){
       }
       dials[3]=.87;dials[7]=.61;
     });
-    visitSkyTraffic(frame.sky,eye,triangle);
+    if(!enclosed)visitSkyTraffic(frame.sky,eye,triangle);
     drawSportGuides(frame.sport,triangle);
     for(const p of frame.items||[]){
       if(p.type!=='corner-object'||!p.moving||!sphereVisible(planes,p.x,p.floor+p.y+.36,p.z,1.42))continue;
@@ -1436,13 +1446,14 @@ export function createRenderer(canvas,buildWorld){
       drawMesh(shader,movingMesh);
       gl.uniform4f(u.uAnchor,0,0,0,0);
     }
-    const ridge=markers&&!pass.room&&world.hiddenFrom?.(f.cam);
-    const wall=markers&&!pass.room&&wallView(f.cam,foliage,pass.aspect);
+    const cityView=!pass.room&&!pass.enclosed;
+    const ridge=markers&&cityView&&world.hiddenFrom?.(f.cam);
+    const wall=markers&&cityView&&wallView(f.cam,foliage,pass.aspect);
     const hidden=!ridge?wall:!wall?ridge:
       (x,z,r,t,h,b)=>wall(x,z,r,t,h,b)||ridge(x,z,r,t,h);
     const obscured=chunk=>hidden&&hidden(chunk.min[0],chunk.min[2],chunk.max[0],chunk.max[2],chunk.max[1],chunk.min[1]);
     let visible=0;
-    if(!pass.room)for(const chunk of city){
+    if(cityView)for(const chunk of city){
       if(!markers&&(chunk.ocean||chunk.paint))continue;
       if(chunk.fine&&(eye[0]<chunk.min[0]-425||eye[0]>chunk.max[0]+425||
         eye[2]<chunk.min[2]-425||eye[2]>chunk.max[2]+425))continue;
@@ -1459,13 +1470,13 @@ export function createRenderer(canvas,buildWorld){
       if(multi)multi.multiDrawArraysWEBGL(gl.TRIANGLES,starts,0,counts,0,visible);
       else for(let i=0;i<visible;i++)gl.drawArrays(gl.TRIANGLES,starts[i],counts[i]);
     }
-    if(!pass.room)foliage?.forEach(({chunks})=>{for(const chunk of chunks)if(boxVisible(planes,chunk)&&!obscured(chunk))drawMesh(shader,chunk);});
-    if(blocks.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
-    if(!pass.room&&grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
+    if(cityView)foliage?.forEach(({chunks})=>{for(const chunk of chunks)if(boxVisible(planes,chunk)&&!obscured(chunk))drawMesh(shader,chunk);});
+    if(!pass.enclosed&&blocks.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
+    if(cityView&&grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     gl.uniform1i(u.uStatic,0);
     dynamicOrigin();
     animalBatch.draw(shader,eye);
-    if(airport&&!pass.room)visitRamp(airport,eye,f,
+    if(airport&&cityView)visitRamp(airport,eye,f,
       (x,y,z,r)=>sphereVisible(planes,x,y,z,r),false,(part,level,angle)=>{
         if(markers&&level&&part.contact){
           const [w,d]=part.contact;
@@ -1475,7 +1486,7 @@ export function createRenderer(canvas,buildWorld){
         modelPose(part.x,part.y,part.z,angle);
         drawMesh(shader,mesh);
       },pass.roomCover);
-    if(!pass.room)visitCourts(world.recreationSites,eye,f,
+    if(cityView)visitCourts(world.recreationSites,eye,f,
       (x,y,z,r)=>sphereVisible(planes,x,y,z,r),false,(part,level,rows,display)=>{
         if(markers&&panels[part.model]){
           paint.bind(part,frameNum);
@@ -1487,6 +1498,22 @@ export function createRenderer(canvas,buildWorld){
         drawMesh(shader,mesh);
         if(display)drawMesh(shader,cached('tally:'+display.code,()=>lampMesh(builder(),display)));
       },pass.roomCover);
+    let covered=false;
+    if(!pass.room)visitLanes(world.recreationSites,eye,f,
+      (x,y,z,r)=>sphereVisible(planes,x,y,z,r),false,(part,level,display,interior)=>{
+        if(markers&&covered!==interior){
+          covered=interior;gl.uniform1i(u.uUnderRoof,covered?1:0);
+        }
+        if(markers&&panels[part.model]){
+          paint.bind(part,frameNum);
+          gl.uniform1i(u.uArtwork,3);
+        }
+        const mesh=cached('lane:'+laneKey(part,level),()=>laneMesh(builder(),part,level));
+        modelPose(part.x,part.y,part.z,part.a);
+        drawMesh(shader,mesh);
+        if(display?.faces.length)drawMesh(shader,cached('score:'+display.code,()=>lampMesh(builder(),display)));
+      },pass.roomCover,!markers,planes);
+    if(covered)gl.uniform1i(u.uUnderRoof,0);
     if(f.sport){
       // Reuse one indexed pin for a whole rack. Tilt, then lean, then yaw,
       // in the same order as the fallback renderer's visitSportItems().
@@ -1773,12 +1800,14 @@ export function createRenderer(canvas,buildWorld){
     const fov=clamp(cam.fov||61,cam.optics?20:32,100),aspect=width/height;
     const lens=perspective(fov,aspect,.24,world.kind==='state'?6500:2700);
     const view=multiply(lens,lookAt(eye,target,up)),planes=clipPlanes(view);
-    effectSize=0;effectEye=eye;poses.clear();prepareMovingGeometry(f,eye,planes);
+    const alley=laneLight(world.recreationSites,eye),half=Math.tan(fov*Math.PI/360);
+    const enclosed=hallEnclosed(alley,eye,forward,right,up,half*aspect,half);
+    effectSize=0;effectEye=eye;poses.clear();prepareMovingGeometry(f,eye,planes,enclosed);
     const day=Number.isFinite(f.day)?f.day:.72;
     const elevation=-Math.cos(day*TAU),angle=(day-.5)*TAU;
     const sun=unit([-Math.sin(angle)*.53,elevation*.97,-.78]);
     const light=ease(-.23,.17,elevation),dusk=(1-ease(.035,.54,Math.abs(elevation)))*ease(-.29,-.015,elevation);
-    const time=(f.time||0)%36000,shadows=canShadow&&light>.13&&(f.weather?.cloud||0)<.86;
+    const time=(f.time||0)%36000,shadows=!enclosed&&canShadow&&light>.13&&(f.weather?.cloud||0)<.86;
     const cloud=cloudCover(f),rain=f.weather?.rain||0,wet=f.weather?.wetness||0,flash=skyFlash(f);
     if(!shadows)lastShadow=-Infinity;
     const shadowInterval=scale<.83?.14:avgDt<.028?.040:.083;
@@ -1815,6 +1844,7 @@ export function createRenderer(canvas,buildWorld){
     });
     gl.uniform1i(u.uArtwork,0);
     gl.uniform4fv(u['uStreet[0]'],streetPositions);
+    installAlley(gl,u,alley,eye,f,pinBuffer);
     const park=parkLight(world.recreationSites,eye,light,rain);
     if(park){
       gl.uniform4f(u.uCourt,park.x,park.y,park.z,park.power);
@@ -1846,7 +1876,7 @@ export function createRenderer(canvas,buildWorld){
     const roomCover=f.rooms?.length&&roomWalls(cam,null,aspect,f.rooms);
     const seatView=cam.local&&f.flight?multiply(lens,lookAt(cam.local.eye,cam.local.aim)):null;
     drawObjects(street,planes,f,eye,true,background,
-      {view:relative,seatView,roomCover,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY,room});
+      {view:relative,seatView,roomCover,enclosed,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY,room});
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
       const sea=world.waterHeightAt?.(a.x,a.z)??-.62;
@@ -1875,7 +1905,8 @@ export function createRenderer(canvas,buildWorld){
     }
     roomMeshes.draw(f.rooms||[],relative,eye,roomCover);
     steam.draw(f.cars,f.time||0,view,right,up,eye,heightAt);
-    visitExplosionParticles(f.sky,eye,right,up,effect);visitWeather(f,forward,right,up,light,effect);
+    visitExplosionParticles(f.sky,eye,right,up,effect);
+    if(!enclosed)visitWeather(f,forward,right,up,light,effect);
     if(effectSize){
       bindProgram(rainfall);matrix(rainfall.u.uView,relative);
       gl.bindBuffer(gl.ARRAY_BUFFER,effectBuffer);

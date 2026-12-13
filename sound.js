@@ -125,6 +125,20 @@ export function createSound(){
     for(let n=0;n<4;n++){noise(t+n*.022,.094,.127,1400+n*412);tone(253+n*63,t+n*.024,.078,.037,'triangle')}
     return;
   }
+  if(name==='setter'||name==='lift'){
+    noise(t,.139,.069,562);tone(105,t,.285,.045,'triangle');
+    tone(name==='lift'?240:168,t+.082,.143,.017);return;
+  }
+  if(name==='sweep'){
+    noise(t,.542,.076,437,'bandpass');tone(83,t,.537,.046,'triangle');
+    for(let i=0;i<5;i++)noise(t+.162+.071*i,.046,.047,806+137*i);
+    return;
+  }
+  if(name==='return'||name==='spot'){
+    const hard=name==='spot';
+    noise(t,.078,hard?.075:.052,hard?1250:478);
+    tone(hard?168:109,t,.118,.067);tone(hard?242:73,t+.067,.104,.041);return;
+  }
   if(name==='roll'){noise(t,.75,.052,240);tone(65,t,.39,.052,'triangle');return}
   if(name==='gutter'){tone(145,t,.23,.061);noise(t,.34,.153,530);return}
   if(name==='swish-air'||name==='net'){noise(t,name==='net'?.23:.12,.059,2500,'bandpass');return}

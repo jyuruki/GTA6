@@ -38,6 +38,10 @@ The four touch buttons show the current actions. A saved game restores the score
 
 At **Palm Lanes**, choose **Solo game** or **Bowl against Sam**. The ball button cycles through Amethyst, Lagoon, Tangerine and Hibiscus. The finishes play alike. Your choice stays with the scorecard through saves and replays.
 
+Ocean Beach, Bayside and Gellhorn each have a five-lane hall. Walk through the open doors to the marked approach on lane three. In a game against Sam, the left board shows your frame, score and pins. The right board shows Sam’s. In solo play both boards show your score. The ten lights beside the **3** on the pin deck show which pins are still up. Follow the mint dots to aim for the pocket.
+
+After the first roll, watch the table lift the standing pins out of the way of the sweep. These are the pins left for your second shot. An end-of-frame reset brings down a fresh rack. The last frame can have up to three deliveries.
+
 | Control | Keyboard | Standard controller |
 | --- | --- | --- |
 | Aim left or right | A / D or arrows | Left stick across |

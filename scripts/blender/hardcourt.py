@@ -731,7 +731,7 @@ def dress_players(show):
     models=library(kit)
     for player in show['cast']:
         if 'lead' in player['person']:
-            model=dressed(player,(0,0,0),'Last possession')
+            model=dressed(player,(0,0,0),show.get('title','Last possession'))
         else:
             name=player['look']['face']
             model=styled(models,player,3.5,collection('Stand • '+name),continuous='Supporters')

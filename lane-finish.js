@@ -1,5 +1,8 @@
 // The same poured cover can be cast in four colourways. The distant
 // models keep the corresponding bands baked into the Blender mesh.
+// Keep these integers above the 40–171 traffic signal range. Model
+// buffers store identifiers as signed shorts, including the colourway.
+export const laneTags={resin:192,pin:196,maple:197,mural:198};
 export const covers=[
   ['Amethyst','#29194e','#573196','#8751c2','#ba83dd','#f1cee5'],
   ['Lagoon','#123453','#126175','#1b9f96','#6cdebc','#fff1bd'],

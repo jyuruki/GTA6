@@ -18,6 +18,7 @@ def verify():
     turns = list(scene['wheel_turns']) if kind == 'drivers' else None
     frames = range(1, len(turns)+1) if turns else [1, *range(12, 45)]
     shoots = {
+        'lanes': (30, 270, [1, 31, 68, 98, 143, 182, 212, 246]),
         'hardcourt': (30, 270, [1, 57, 102, 140, 182, 211]),
         'keys': (24, 312, [1, 58, 142, 205]),
     }
@@ -26,7 +27,7 @@ def verify():
         assert (scene.render.fps, scene.frame_end) == (fps, count)
         audio = scene.sequence_editor.sequences[0]
         assert audio.frame_final_duration == scene.frame_end
-        # Both stereo mixes have signed 16-bit samples and a PCM WAV header.
+        # All stereo mixes have signed 16-bit samples and a PCM WAV header.
         expected = count*44100*4//fps + 44
         assert audio.sound.packed_file.size == expected, (audio.sound.packed_file.size, expected)
         print(kind, '| packed audio', audio.sound.packed_file.size, 'bytes')

@@ -2,7 +2,7 @@ import {actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
 import library from './studio-recreation.js';
 import court from './studio-hardcourt.js';
 import {studioMesh} from './studio-mesh.js';
-import {resinColor} from './lane-finish.js';
+import {laneTags,resinColor} from './lane-finish.js';
 
 function profile(vertices){
   const rows=new Map();
@@ -33,7 +33,7 @@ export function equipment(g,name,transform,dye=0){
     }):null;
     for(const {ids,slot} of faces){
       const resin=ten?resinColor(slot,dye):null;
-      const mat=resin?33+dye*.125:pin?32.75:slot==='metal'||slot==='silver'?1:slot==='light'?4:0;
+      const mat=resin?laneTags.resin+dye:pin?laneTags.pin:slot==='metal'||slot==='silver'?1:slot==='light'?4:0;
       const color=resin||source.palette[slot]||slot;
       if(smooth&&(resin||ball||pin&&!ids.every(i=>vertices[i][1]===vertices[ids[0]][1]))){
         const [a,b,c,d]=ids;
@@ -65,7 +65,8 @@ export function visitSportItems(items,tri,compact=false){
     const {name,x,y,z,spin=0,a=0,lean=0}=item;
     const c=Math.cos(a),s=Math.sin(a),f=Math.cos(spin),r=Math.sin(spin);
     const l=Math.cos(lean),k=Math.sin(lean);
-    const shape=compact?(name==='Pin'?'LanePin':name==='Basketball'?'ParkBall':name==='HouseBall'?'RackBall':name):name;
+    const simple=typeof compact==='function'?compact(item):compact;
+    const shape=simple?(name==='Pin'?'LanePin':name==='Basketball'?'ParkBall':name==='HouseBall'?'RackBall':name):name;
     equipment({tri},shape,([u,v,w])=>{
       const h=v*f-w*r,d=v*r+w*f,t=l*u-k*h;
       return [x+c*t-s*d,y+k*u+l*h,z+s*t+c*d];
@@ -96,14 +97,18 @@ export function drawSportScene(sport,tri,compact=false){
 }
 export function drawSportGuides(sport,tri){
   if(!sport)return;
-  for(const {x,y,z,r,color,ring} of sport.guides){
+  for(const {x,y,z,r,color,ring,sight} of sport.guides){
     const n=ring?22:8;
-    const pt=(i,t)=>[x+t*Math.cos(i*2*Math.PI/n),y,z+t*Math.sin(i*2*Math.PI/n)];
+    const pt=(i,t)=>[x+t*Math.cos(i*2*Math.PI/n),y,z+t*Math.sin(i*2*Math.PI/n)*(sight?2.16:1)];
     for(let i=0;i<n;i++){
       const a=pt(i,r),b=pt(i+1,r);
       if(ring){
         const c=pt(i+1,r-.052),d=pt(i,r-.052);
         tri(a,d,c,color,4);tri(a,c,b,color,4);
+      }else if(sight){
+        const c=pt(i,r+.014),d=pt(i+1,r+.014);
+        tri(a,b,c,'#153348',0);tri(b,d,c,'#153348',0);
+        tri([x,y,z],b,a,color,4);
       }else tri([x,y,z],b,a,color,0);
     }
   }

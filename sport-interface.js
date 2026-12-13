@@ -102,12 +102,15 @@ export function bindSportControls(get,pause){
     if(old!==game){old=game;clear();cards=''}
     const d=game.hud(),bowling=d.kind==='bowling';
     hud.dataset.game=d.kind;
+    const follow=bowling&&!d.canAim&&!d.done;
+    hud.classList.toggle('following',follow);
     hud.dataset.away=String(!!d.coral);
     hud.classList.toggle('finished',d.done);
     hud.classList.toggle('powerOn',d.active);
     put($('sportHint'),d.hint);
     put($('sportTitle'),d.title);
-    put($('sportDetail'),d.detail??(d.team?'Visitors’ ball':'Home ball'));
+    const tally=follow?d.players.map(p=>p.name+' '+p.score.total).join('  ·  '):null;
+    put($('sportDetail'),tally??d.detail??(d.team?'Visitors’ ball':'Home ball'));
     if(bowling)drawCards(d);
     else{
       put($('homeLabel'),d.practice?'MADE':'HOME');

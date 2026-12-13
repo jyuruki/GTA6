@@ -15,7 +15,7 @@ export function fixtureKit(library,tints,finish,geometry=studioMesh){
       const polygons=[];
       for(const {ids,slot,overlay} of faces){
         const color=tints[part.dye][slot]||source.palette[slot];
-        const mat=overlay?35:finish(slot,part.model);
+        const mat=overlay||finish(slot,part.model);
         const light=occlusion?ids.map(i=>1-occlusion[i]/37.5):null;
         polygons.push({ids,color,mat,light});
       }

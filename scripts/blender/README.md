@@ -262,6 +262,35 @@ npm run release:assets
 node --test tests/recreation.mjs tests/sports.mjs tests/court-handling.mjs tests/hardcourt.mjs tests/palm-lanes.mjs
 ```
 
+[Bayline Lanes](../../art/Bayline-lanes.blend) contains the five-lane Palm Lanes building and
+the nine-second **League Night** animation. The eight cuts follow Ellis’s final bonus ball
+at Ocean Beach from 170–185 to 190–185. The five armatures, ball, moving table, sweep and
+each numbered pin can be selected separately. The stereo mix is packed in the sequence editor.
+Scrub to frame 93 for the handoff, 156 for the first impact and 205 for the score.
+
+The layout in `lanes.py` places the actual collision shapes, return rails, seats and
+rain cover for each of the three halls. The game reuses its paint geometry as filtered
+textures. Each inlay shares edges with the neighbouring maple boards. The pin lamps
+and score digits use the live game bit masks. `league.mjs` samples the same game at
+120 steps per second and records every fourth step, including the hand and face bones.
+The ball’s procedural swirl follows the bore positions through the roll.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 3 --python-exit-code 1 -P scripts/blender/lanes.py
+blender -b -t 2 art/Bayline-lanes.blend --python-exit-code 1 -P scripts/blender/verify_motion.py
+npm run release:assets
+node --test tests/lane-hall.mjs tests/palm-lanes.mjs tests/sports.mjs
+```
+
+Use `DATA_ONLY=1` on the first command for just the game meshes. For a picture export
+use Python with Blender's `bpy` module, FFmpeg, and an empty frame directory for a new
+revision. A partial render of the same revision resumes from the first missing image.
+
+```sh
+python scripts/blender/picture/opening.py /tmp/bayline-lanes --film league-night --threads 3
+python scripts/blender/picture/opening.py /tmp/bayline-lanes --film league-night --encode
+```
+
 Open **Journal → Home & recreation**, choose a court or bowling alley and
 walk to the marker. The menu lists the three districts and your records.
 Both games work with the on-screen stick and buttons. Pause to leave a match.
