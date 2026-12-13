@@ -25,6 +25,8 @@ function bake(model,{width=1,height=1,depth=1,angle=0,lift=0,colors={},omit=[]})
   const key=JSON.stringify([width,height,depth,angle,lift,colors,omit]);
   if(cache.has(key))return cache.get(key);
   const paint={...model.palette,...colors};
+  // Hand-painted still lifes also use literal colours as material slots.
+  for(const [,,slots] of model.parts)for(const slot of slots)if(slot[0]==='#')paint[slot]??=slot;
   for(const slot in paint)paint[slot]=parseInt(paint[slot].slice(1),16);
   const co=Math.cos(angle),si=Math.sin(angle);
   const normal=([a,b,c])=>{
@@ -113,7 +115,7 @@ function pack(shape){
   return out;
 }
 
-export function* fittingBuffers(items){
+export function* fittingBuffers(items,split=false){
   const cells=new Map();
   for(const item of items){
     // An animated object stays in local space. Its yaw and position are
@@ -128,11 +130,21 @@ export function* fittingBuffers(items){
     }
     group.entries.push({item,stream});group.size+=size;group.count+=stream.indices.length;
   }
-  for(const groups of cells.values())for(const {size,count,entries} of groups){
+  const batches=[];
+  for(const groups of cells.values())for(const group of groups){
+    const prior=batches.at(-1);
+    // A room with individual frustum checks can share one static buffer
+    // across cells. Keep the old index order and the 16-bit vertex limit.
+    if(split&&prior&&!prior.entries[0].item.movable&&!group.entries[0].item.movable&&
+       prior.size+group.size<=65535){
+      prior.entries.push(...group.entries);prior.size+=group.size;prior.count+=group.count;
+    }else batches.push(group);
+  }
+  for(const {size,count,entries} of batches){
     const vertices=new Uint8Array(size*20),xyz=new Float32Array(vertices.buffer);
     const indices=new Uint16Array(count);
     let start=0,first=0;
-    const boxes=[];
+    const boxes=[],parts=split&&entries.length>1?[]:null;
     for(const {item,stream} of entries){
       const n=stream.vertices.length/20;
       vertices.set(stream.vertices,start*20);
@@ -142,10 +154,11 @@ export function* fittingBuffers(items){
       }
       const bounds=fittingBounds(item);
       boxes.push(bounds.slice(0,3),bounds.slice(3));
+      if(parts)parts.push({bounds,start:first-stream.indices.length,end:first});
       start+=n;
     }
     const {item}=entries[0];
-    yield {vertices,indices,count,bounds:boundsOf(boxes),motion:item.movable?item:null};
+    yield {vertices,indices,count,parts,bounds:boundsOf(boxes),motion:item.movable?item:null};
   }
 }
 
@@ -165,7 +178,7 @@ function clipNear(list,near){
 
 // In software, transform each visible point once. Keep indexed quads until
 // after clipping so an edge crossing the near plane cannot leave a pinhole.
-export function projectFittings(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue){
+export function projectFittings(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue,polish=null){
   const lx=.5*w/lens,ly=.5*h/lens;
   for(const item of room.scene.fittings){
     if(item.hidden)continue;
@@ -209,7 +222,7 @@ export function projectFittings(room,cameraPoint,{w,h,lens,near,cam,roomCover},q
         }
         for(let i=0,j=xy.length-2;i<xy.length;j=i,i+=2)area+=xy[i]*xy[j+1]-xy[i+1]*xy[j];
         if(Math.abs(area)<.021)continue;
-        queue.push({xy,iz,color,alpha:1,depth:depth/count,coverage:1});
+        queue.push({xy,iz,color,polish,alpha:1,depth:depth/count,coverage:1});
       }
     }
   }

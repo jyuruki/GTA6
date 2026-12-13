@@ -648,7 +648,7 @@ async function goInside(kind,objective,resume=null){
        return;
      }
      if(done&&kind==='marina'&&available){fishingTracked=false;clearWaypoint();game.marinaOfficeVisit();routeAt=0;refresh()}
-   },{world,bridge,resume,objective,storyMeeting:()=>storyMeeting(kind),roomTask:()=>game.roomTask,cookingAtHome:()=>game.cookingAtHome,onMission:()=>game.missionActive,
+   },{world,bridge,resume,objective,audio,storyMeeting:()=>storyMeeting(kind),roomTask:()=>game.roomTask,cookingAtHome:()=>game.cookingAtHome,onMission:()=>game.missionActive,
      completeMeeting(){game.act('interact');routeAt=0;refresh()},
      rest(){game.health=100;game.save();info('Rested at Bayside · progress saved')},
      activities(){pauseAction();recreationMenu()},

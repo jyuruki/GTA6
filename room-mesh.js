@@ -1,7 +1,7 @@
 import {boundsOf,localFrustum,inFrustum,worldBounds} from './room-visibility.js';
 import {fittingBounds,fittingBuffers,projectFittings} from './room-fittings.js';
 import {indexMesh} from './mesh-buffer.js';
-import {bakeRoomLighting} from './room-lighting.js';
+import {bakeRoomLighting,windowMap,windowBrush} from './room-lighting.js';
 const colors=new Map();
 export function roomColor(css){
   if(colors.has(css))return colors.get(css);
@@ -26,20 +26,32 @@ void main(){
 }`;
 const frag=`
 precision mediump float;
-uniform sampler2D uArt,uLighting; uniform int uTextured;uniform vec4 uMap;
+uniform sampler2D uArt,uLighting,uWindow; uniform vec4 uSun; uniform int uTextured;uniform vec4 uMap;
 varying lowp vec4 vColor; varying mediump vec2 vUV; varying mediump vec3 vRoom;
 void main(){
  vec4 color=vColor;
  if(uTextured>0)color*=texture2D(uArt,vUV);
  if(uTextured!=1&&uMap.z>0.){
-   vec4 light=texture2D(uLighting,(vRoom.xz-uMap.xy)*uMap.zw);
-   float floorWeight=1.-smoothstep(.04,.86,abs(vRoom.y));
+   vec2 uv=(vRoom.xz-uMap.xy)*uMap.zw;
+   vec4 light=texture2D(uLighting,uv);
    float bounce=1.-smoothstep(.1,2.8,abs(vRoom.y-1.9));
-   color.rgb*=.94-.35*light.a*floorWeight;
+   vec3 sun=vec3(0.);
+   float lamp=.105+.17*bounce;
+   if(uSun.x>=0.){
+     vec4 samples=texture2D(uWindow,uv);
+     float contact=.42*samples.r*(1.-smoothstep(.037,.846,abs(vRoom.y)));
+     float day=uSun.x;
+     lamp=.121+.023*(1.-day)+.144*bounce;
+     color.rgb*=.57+.356*day-contact+vec3(0.,.39,1.)*.071*(1.-day);
+     sun=vec3(1.,.745,.433)*.254*dot(samples.gba,uSun.yzw)*(1.-smoothstep(.09,.328,abs(vRoom.y)));
+   }else{
+     float floorWeight=1.-smoothstep(.04,.86,abs(vRoom.y));
+     color.rgb*=.94-.35*light.a*floorWeight;
+   }
    // Keep diffuse highlights below clipping. On ivory, a centre strip
    // and a pair of wall washers can all illuminate the same point.
    vec3 headroom=clamp((1.-color.rgb)*1.65,0.,1.);
-   color.rgb+=light.rgb*(.105+.17*bounce)*(.55+color.rgb)*headroom;
+   color.rgb+=(light.rgb*lamp*(.55+color.rgb)+sun)*headroom;
  }
  gl_FragColor=color;
 }
@@ -135,28 +147,32 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       }
     }
-    for(const {vertices,indices,count,bounds,motion} of fittingBuffers(scene.fittings||[])){
+    for(const {vertices,indices,count,bounds,motion,parts} of fittingBuffers(scene.fittings||[],scene.splitFittings)){
       const buffer=gl.createBuffer(),index=gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-      groups.set(buffer,{buffer,index,count,bounds,motion,fixed:true,world:worldBounds(room,bounds)});
+      groups.set(buffer,{buffer,index,count,bounds,motion,parts,runs:parts&&[],fixed:true,world:worldBounds(room,bounds)});
     }
-    const map=bakeRoomLighting(room.scene),lighting=map?gl.createTexture():null;
-    if(map){
-      gl.bindTexture(gl.TEXTURE_2D,lighting);
+    const map=bakeRoomLighting(room.scene);
+    function upload(map){
+      if(!map)return null;
+      const texture=gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D,texture);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,map.size,map.size,0,gl.RGBA,gl.UNSIGNED_BYTE,map.pixels);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      return texture;
     }
-    return {groups:[...groups.values()],stamp:room.lastAnimation,lighting,uv:map?.uv||[0,0,0,0]};
+    return {groups:[...groups.values()],stamp:room.lastAnimation,lighting:upload(map),
+      window:upload(windowMap(room.scene.daylight)),uv:map?.uv||[0,0,0,0]};
   }
-  function drop(mesh){if(mesh.lighting)gl.deleteTexture(mesh.lighting);for(const g of mesh.groups){gl.deleteBuffer(g.buffer);if(g.index)gl.deleteBuffer(g.index);if(g.texture)gl.deleteTexture(g.texture)}}
-  function draw(rooms,view,eye=[0,0,0],roomCover){
+  function drop(mesh){if(mesh.window)gl.deleteTexture(mesh.window);if(mesh.lighting)gl.deleteTexture(mesh.lighting);for(const g of mesh.groups){gl.deleteBuffer(g.buffer);if(g.index)gl.deleteBuffer(g.index);if(g.texture)gl.deleteTexture(g.texture)}}
+  function draw(rooms,view,eye=[0,0,0],roomCover,sun=[1,0,1,0]){
     for(const [room,mesh] of resident)if(!rooms.includes(room)){drop(mesh);resident.delete(room)}
     if(!rooms.length)return;
     const {a,u}=program;bindProgram(program);gl.uniformMatrix4fv(u.uView,false,view);
-    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.uArt,0);gl.uniform1i(u.uLighting,1);
+    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.uArt,0);gl.uniform1i(u.uLighting,1);gl.uniform1i(u.uWindow,2);
     for(const room of rooms){
       if(!resident.has(room))resident.set(room,build(room));
       const mesh=resident.get(room);
@@ -166,6 +182,18 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
           g.bounds=fittingBounds(g.motion);g.world=worldBounds(room,g.bounds);
         }
         g.visible=!g.bounds||inFrustum(g.bounds,planes)&&!(roomCover&&roomCover(...g.world));
+        if(g.visible&&g.parts){
+          // Reject whole pieces, keeping adjacent indices in one draw. Nothing
+          // moves in the static buffer and the surviving draw order is unchanged.
+          const runs=g.runs;
+          runs.length=0;
+          for(const p of g.parts)if(inFrustum(p.bounds,planes)){
+            // A short hidden strip costs less than a separate draw call.
+            if(runs.length&&p.start-runs[runs.length-1]<=1050)runs[runs.length-1]=p.end;
+            else runs.push(p.start,p.end);
+          }
+          g.visible=runs.length>0;
+        }
       }
       if(mesh.stamp===room.lastAnimation)continue;
       mesh.stamp=room.lastAnimation;
@@ -196,6 +224,8 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
       for(const room of rooms){
         gl.uniform3f(u.uOrigin,room.x-eye[0],room.y-eye[1],room.z-eye[2]);gl.uniform2f(u.uAxis,room.c,room.s);
         const mesh=resident.get(room);
+        gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,mesh.window||white);
+        if(mesh.window)gl.uniform4fv(u.uSun,sun);else gl.uniform4f(u.uSun,-1,0,0,0);
         gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mesh.lighting||white);
         gl.uniform4fv(u.uMap,mesh.uv);gl.activeTexture(gl.TEXTURE0);
         for(const g of mesh.groups){
@@ -215,7 +245,10 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
             gl.vertexAttribPointer(a.aUV,2,gl.UNSIGNED_SHORT,true,20,16);
             if(g.index){
               gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.index);
-              gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0);
+              if(g.runs){
+                const r=g.runs;
+                for(let i=0;i<r.length;i+=2)gl.drawElements(gl.TRIANGLES,r[i+1]-r[i],gl.UNSIGNED_SHORT,r[i]*2);
+              }else gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0);
             }else gl.drawArrays(gl.TRIANGLES,0,g.count);
             continue;
           }
@@ -266,9 +299,12 @@ function prepareBatches(room){
 
 // The CPU renderer submits interior triangles to the street's own depth buffer.
 // Clip texture coordinates together with geometry before perspective division.
-export function projectRoom(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue,glazing){
+export function projectRoom(room,cameraPoint,view,queue,glazing){
+  const {w,h,lens,near,cam,roomCover}=view;
+  const polish=room.scene.daylight?windowBrush(room,view):null;
+  if(polish&&view.defer)view.defer(polish);
   const camera=room.place.toLocal(cam),xlim=w/(2*lens),ylim=h/(2*lens);
-  if(room.scene.fittings)projectFittings(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue);
+  if(room.scene.fittings)projectFittings(room,cameraPoint,view,queue,polish);
   const batches=room.scene.batchStatic?prepareBatches(room):null;
   if(batches)for(const g of batches.groups.values()){
     const [x,y,z]=cameraPoint(g.center),r=g.radius;
@@ -310,7 +346,7 @@ export function projectRoom(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue
     const xy=[],iz=[],uv=[];let depth=0;
     for(const [x,y,z,u,v] of vs){xy.push(w/2+lens*x/z,h/2-lens*y/z);iz.push(1/z);uv.push(u/z,v/z);depth+=z}
     const color=roomColor(f.col),alpha=color.rgba[3];
-    (alpha<1?glazing:queue).push({xy,iz,uv,texture:f.tex?texturePixels(f.tex):null,color:color.packed,alpha,depth:depth/vs.length,coverage:1});
+    (alpha<1?glazing:queue).push({xy,iz,uv,polish,texture:f.tex?texturePixels(f.tex):null,color:color.packed,alpha,depth:depth/vs.length,coverage:1});
   }
 }
 export {textureTriangle} from './room-filter.js';

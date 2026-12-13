@@ -311,6 +311,34 @@ Bowling resumes at the last completed delivery.
 
 ## Markets and the Bayside kitchen
 
+[Bayside • Daybreak](../../art/Bayline-bayside.blend) is the furnished home.
+Open the Kitchen, Lounge, B side, Guest room, Veranda or The stamp camera.
+The 38 Blender models and six grocery props use the same positions in the
+game. The scene outside the balcony is a studio backdrop. The playable home
+looks onto the streets at its actual address.
+
+The fan and record use separate clocks. The platter makes one turn in 1.8
+seconds of playback. The sources for the three instrumental recordings are
+in `scripts/music/bayside.py`. Regenerating them needs Python, NumPy,
+SciPy and FFmpeg. Audio is requested on selection and the player's current
+selection owns playback even if an older download finishes later.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/bayside.py
+python scripts/music/bayside.py
+npm run release:assets
+node --test tests/bayside.mjs tests/room-openings.mjs
+```
+
+The Blender build writes the reusable parts to `studio-bayside.js`. The
+assembled room is traced in `bayside_sun.py` to produce `studio-daybreak.js`.
+Its four planes store ground contact and three sun angles. They cover the
+room bounds with a half-metre guard on each side. Rebuild both when moving
+furniture. The GPU draws contiguous ranges of visible items. The software
+renderer applies the lighting only after testing opaque surfaces for depth.
+The interior front wall must remain inside the street facade. Keeping the two
+inner planes apart prevents flicker behind the hifi on a moving camera.
+
 [Bayline Market](../../art/Bayline-market.blend) contains all 21 products, 12
 finished dishes, the produce crates, basket, till and kitchen equipment. Each
 plated dish has a separate serving mesh so the kitchen can place the cooked

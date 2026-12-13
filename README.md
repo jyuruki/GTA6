@@ -129,6 +129,8 @@ Use **Pause → Journal → Home & recreation** to find the closest game. Basket
 
 Track a recipe, pick up ingredients at Palm Grove Market or Harbor Fresh Grocery and check out. Back at Bayside, use the kitchen counter to prepare a meal.
 
+In the apartment, walk to the stereo on the entrance wall and choose **Play a record**. Interact again to switch from *Night Ferry* to *After Hours* and *Coastal FM*, then **Lift the needle** to stop. The records pause with the game. Leaving the room stops playback.
+
 ## Wilderness and hiking
 
 Open **Map → Places → Trailheads**, select a hike and follow the road waypoint. Auto-drive can take your car to the approach. Park and get out to switch to the walking route. The minimap follows the bends in the marked path. You can join a route partway, stop at the lookout or clear it from the map.

@@ -26,6 +26,7 @@ import {cameraRight} from './look-controls.js';
 import {ferryFilm} from './matinee-screen.js';
 import {wallVisibility} from './wall-visibility.js';
 import {hiddenResident} from './room-visibility.js';
+import {windowSun} from './room-lighting.js';
 import {projectRoom,textureTriangle} from './room-mesh.js';
 import {visitPoliceRound} from './police-fire.js';
 import {visitAirSupport} from './response-models.js';
@@ -769,7 +770,11 @@ export function createSoftwareRenderer(canvas,buildWorld){
   visitAirSupport(frame.airUnits,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat),visible);
   visitDashboard(frame,roadPose,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   visitInstruments(frame,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
-  for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue,glazing);
+  let roomLight=null;
+  for(const room of frame.rooms||[])projectRoom(room,cameraPoint,{
+    w,h,lens,near,cam,roomCover,forward,right,up,sun:room.scene.daylight&&windowSun(day,light,cloud),
+    defer:brush=>{roomLight??=brush}
+  },queue,glazing);
   const riders=[];
   // Keep at most one colour and depth layer for the rigid fittings.
   // When a reader lifts a card the camera moves continuously, so bypass
@@ -991,10 +996,15 @@ export function createSoftwareRenderer(canvas,buildWorld){
         colorBuffer[j]=(Math.round(out*255)<<24)|(Math.round((blue*alpha+(dst>>>16&255)*k)/out)<<16)|
           (Math.round((green*alpha+(dst>>>8&255)*k)/out)<<8)|Math.round((red*alpha+(dst&255)*k)/out);
       }
+    }else if(polish&&polish===roomLight){
+      // Opaque geometry has alpha 255. Reserve 254 until the depth pass
+      // finishes, then illuminate only the surviving pixels once.
+      const raw=colour&0xfeffffff;
+      for(let j=yy*w+xx0;j<stop;j++,dep+=step)if(dep>zBuffer[j]){zBuffer[j]=dep;colorBuffer[j]=raw}
     }else if(polish){
       for(let j=yy*w+xx0;j<stop;j++,dep+=step){
         if(dep<=zBuffer[j])continue;
-        zBuffer[j]=dep;colorBuffer[j]=polish(j-yy*w+.5,y,dep);
+        zBuffer[j]=dep;colorBuffer[j]=polish(j-yy*w+.5,y,dep,colour);
       }
     }else if(earth){
       const v=(h*.5-y)/lens,u=(xx0+.5-w*.5)/lens;
@@ -1030,11 +1040,19 @@ export function createSoftwareRenderer(canvas,buildWorld){
   // Fill the depth buffer with opaque panels and people before filtering
   // the visible pixels of artwork. Glass still blends over both passes.
   const artwork=[];
-  for(const layer of [queue,artwork,glazing])for(const poly of layer){
-   const {xy,iz,color:colour}=poly;
-   if(poly.texture&&layer===queue){artwork.push(poly);continue}
-   if(poly.texture){for(let i=1;i+1<iz.length;i++)textureTriangle(poly,i,w,h,zBuffer,colorBuffer);continue}
-   for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour,poly.earth,poly.alpha,poly.coverage,poly.polish);
+  for(const layer of [queue,artwork,glazing]){
+   if(roomLight&&layer===artwork){
+     for(let j=0;j<colorBuffer.length;j++){
+       const c=colorBuffer[j];
+       if((c>>>24)===254)colorBuffer[j]=roomLight(j%w+.5,Math.floor(j/w)+.5,zBuffer[j],c);
+     }
+   }
+   for(const poly of layer){
+    const {xy,iz,color:colour}=poly;
+    if(poly.texture&&layer===queue){artwork.push(poly);continue}
+    if(poly.texture){for(let i=1;i+1<iz.length;i++)textureTriangle(poly,i,w,h,zBuffer,colorBuffer);continue}
+    for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour,poly.earth,poly.alpha,poly.coverage,poly.polish);
+   }
   }
   objectCtx.putImageData(objectImage,0,0);ctx.drawImage(objects,0,0);
   if(light-rain*.42<.94){

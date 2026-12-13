@@ -25,6 +25,7 @@ import {visitExplosionParticles,explosionLights,explosionCamera} from './explosi
 import {visitSkyTraffic} from './sky-traffic-art.js';
 import {cameraRight} from './look-controls.js';
 import {ferryFilm} from './matinee-screen.js';
+import {windowSun} from './room-lighting.js';
 import {createRoomMeshes} from './room-mesh.js';
 import {visitPoliceRound} from './police-fire.js';
 import {isBloodEffect,visitBloodEffect,visitActorInjuries} from './blood-effects.js';
@@ -1903,7 +1904,7 @@ export function createRenderer(canvas,buildWorld){
       gl.uniform4f(u.uModel,0,0,0,0);gl.uniform3f(u.uFlight,0,0,0);
       drawMesh(street,{buffer:trailBuffer,count:offset/10});gl.depthMask(true);gl.disable(gl.BLEND);
     }
-    roomMeshes.draw(f.rooms||[],relative,eye,roomCover);
+    roomMeshes.draw(f.rooms||[],relative,eye,roomCover,f.rooms?.length?windowSun(day,light,cloud):undefined);
     steam.draw(f.cars,f.time||0,view,right,up,eye,heightAt);
     visitExplosionParticles(f.sky,eye,right,up,effect);
     if(!enclosed)visitWeather(f,forward,right,up,light,effect);
