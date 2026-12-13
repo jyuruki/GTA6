@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {indexBlocks,packMesh} from '../mesh-buffer.js';
+import {cityWriter,indexBlocks,packMesh,uploadBlocks,vertexCount} from '../mesh-buffer.js';
 import {districtBuffers} from '../district-buffer.js';
 
 function district(){
@@ -131,4 +131,33 @@ test('a small landscape uses short offsets even with full extension support',()=
   const surface=districtBuffers(gl,blocks,multi,()=>{});
   surface.draw(null,[0,6],[3,3],2);surface.dispose();
   assert.equal(uploaded,18);assert.equal(submissions,1);
+});
+
+test('revisiting a cell preserves every byte when the street builder rolls over to a new page',()=>{
+  const writer=cityWriter();
+  const cells=Array.from({length:6},()=>({v:writer.block(),source:[]}));
+  // A run longer than the upload buffer, many interrupted runs and an
+  // empty block. Use fractional values to catch float-rounding changes.
+  for(let i=0;i<32013;i++){
+    const {v,source}=cells[i<21000?0:(i%19)%5];
+    for(let j=0;j<3;j++){
+      const p=[-519.8+i/13,j/9,7341.81-j],n=[.71,-.5,.3],c=[.9,.7+j*.3,.125];
+      const light=i%2?.83:1,tag=i%3===0?-45:200+j;
+      writer.vertex(v,p,n,c,light,tag);
+      source.push(...p,...n,...c.map(x=>x*light),tag);
+    }
+  }
+  writer.finish();
+  const blocks=[cells[4],cells[1],cells[5],cells[2],cells[0],cells[3]];
+  const counts=blocks.map(({v})=>vertexCount(v));
+  const ref=Buffer.concat(blocks.map(({source})=>Buffer.from(packMesh(source))));
+  const result=Buffer.alloc(ref.length);
+  let end=0;
+  uploadBlocks(blocks,(offset,bytes)=>{
+    assert.equal(offset,end);end+=bytes.byteLength;result.set(bytes,offset);
+  });
+  assert.equal(end,ref.length);
+  assert.equal(Buffer.compare(result,ref),0);
+  assert.deepEqual(blocks.map(b=>b.count),counts);
+  assert.ok(blocks.every(b=>b.v===null));
 });

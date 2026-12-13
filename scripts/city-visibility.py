@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import shutil
+import subprocess
 import threading
 from playwright.sync_api import sync_playwright
 
@@ -126,11 +127,11 @@ RUN = """async ([shots,portrait,antialias,capture,districts])=>{
 
 # Compare the same logical ranges with indexing disabled. Use the same
 # partitions, merge rules, visibility tests, packed data and shader code.
-ARRAYS = """import {uploadBlocks} from './mesh-buffer.js';
+ARRAYS = """import {uploadBlocks,vertexCount} from './mesh-buffer.js';
 export function districtBuffers(gl,blocks,multi,bind){
   const buffer=gl.createBuffer(),mesh={buffer,packed:true};
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  gl.bufferData(gl.ARRAY_BUFFER,blocks.reduce((n,q)=>n+q.v.length*2,0),gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER,blocks.reduce((n,q)=>n+vertexCount(q.v)*20,0),gl.STATIC_DRAW);
   uploadBlocks(blocks,(at,data)=>gl.bufferSubData(gl.ARRAY_BUFFER,at,data));
   function draw(shader,starts,counts,n){
     if(!n)return;
@@ -149,7 +150,13 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 def measure(page, url, portrait, enabled, args):
     page.route("**/favicon.ico", lambda r: r.fulfill(status=204))
-    if args.districts and not enabled:
+    if args.reference and not enabled:
+        def previous(route):
+            filename = route.request.url.rsplit("/", 1)[-1]
+            route.fulfill(body=args.sources[filename], content_type="text/javascript")
+        for name in args.sources:
+            page.route("**/" + name, previous)
+    elif args.districts and not enabled:
         page.route("**/district-buffer.js", lambda r: r.fulfill(
             body=ARRAYS, content_type="text/javascript"))
     elif not enabled:
@@ -174,7 +181,10 @@ def compare(browser, url, portrait, args):
                 for page, label in zip(pages, ("before", "after")):
                     image = page.evaluate("name=>window.captures[name]", shot)
                     (folder / f"{shot}-{label}.png").write_bytes(base64.b64decode(image.split(",")[1]))
-        if args.districts:
+        if args.reference:
+            if after != before:
+                raise SystemExit("Draw counts, uploaded bytes or antialiasing changed")
+        elif args.districts:
             if after["triangles"] != before["triangles"]:
                 raise SystemExit("The submitted triangles changed")
             if after["initial"] >= before["initial"]:
@@ -195,11 +205,24 @@ def main():
     cli.add_argument("--single-sample", action="store_true", help="Disable multisample antialiasing")
     cli.add_argument("--districts", action="store_true",
                      help="Compare indexed city buffers with plain arrays, including short indices in portrait")
+    cli.add_argument("--reference", metavar="REV",
+                     help="Compare renderer output and draw counts with JavaScript from a Git revision")
     cli.add_argument("--capture", type=pathlib.Path, help="Save both PNGs for each changed view")
     args = cli.parse_args()
     if not args.desktop and not args.swiftshader:
         args.desktop = bool(os.getenv("DISPLAY"))
     root = pathlib.Path(__file__).resolve().parents[1]
+    if args.reference:
+        revision = subprocess.check_output(
+            ["git", "rev-parse", "--verify", "--end-of-options", args.reference + "^{commit}"],
+            cwd=root, text=True).strip()
+        paths = subprocess.check_output(
+            ["git", "diff", "--name-only", "--diff-filter=MD", revision, "--", "*.js"],
+            cwd=root, text=True).splitlines()
+        args.sources = {name: subprocess.check_output(["git", "show", revision + ":" + name], cwd=root)
+                        for name in paths if "/" not in name}
+        if not args.sources:
+            cli.error("No changed top-level JavaScript sources to compare")
     handler = functools.partial(QuietHandler, directory=str(root))
     options = ["--use-gl=angle", "--use-angle=gl", "--ignore-gpu-blocklist"] if args.desktop else ["--enable-unsafe-swiftshader"]
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:

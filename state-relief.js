@@ -185,9 +185,13 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains,orig
     return out;
   }
   function drape(points,color,base=heightAt,flat=null,visit=null){
-    const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]);
-    const il=Math.floor((Math.min(...xs)-x0)/spacing),ir=Math.floor((Math.max(...xs)-x0)/spacing);
-    const jl=Math.floor((Math.min(...zs)-z0)/spacing),jr=Math.floor((Math.max(...zs)-z0)/spacing);
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    for(const p of points){
+      left=Math.min(left,p[0]);right=Math.max(right,p[0]);
+      top=Math.min(top,p[2]);bottom=Math.max(bottom,p[2]);
+    }
+    const il=Math.floor((left-x0)/spacing),ir=Math.floor((right-x0)/spacing);
+    const jl=Math.floor((top-z0)/spacing),jr=Math.floor((bottom-z0)/spacing);
     let raised=false;
     for(let j=jl;j<=jr&&!raised;j++)for(let i=il;i<=ir&&!raised;i++){
       const k=j*cols+i;raised=!!(heights[k]||heights[k+1]||heights[k+cols]||heights[k+cols+1]);

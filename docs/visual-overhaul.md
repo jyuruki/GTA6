@@ -1145,3 +1145,49 @@ every run. The timings do not establish a consistent speed improvement.
 The timing runs preceded a fix that lets individual parts load independently.
 The 42 library files stayed identical through that fix. The total script byte
 counts above include the earlier reader.
+
+### City construction and road heights
+
+The static world now writes each corner into its final 20-byte record.
+A 480 KiB page holds 8,192 triangles. Revisiting a cell links a new range
+to its previous run, so a wide road does not force every block to reserve
+extra capacity. The final visibility order, indexing and GPU format stay
+the same. Once the upload is finished the pages can be released.
+
+The road height grid carries the slopes of elevated approaches and the
+cuttings along mountain roads. It omits streets that cannot change the
+survey height. A separate grid still includes those streets for driving.
+
+Run these commands on the optimization revision against its parent.
+
+```sh
+node scripts/compare-city.mjs 78436fa
+python scripts/city-visibility.py --desktop --districts --reference 78436fa
+```
+
+The first command checks the city buffers, draw ranges, bounds and the
+bit patterns of 1,367,552 double-precision height samples. It starts a
+fresh Node process for each build and index mode. The measurements below
+subtract the heap and backing arrays of the loaded modules. They capture
+what the process retained after collection, just before building indices.
+They exclude GPU memory.
+
+| Index path | Before | Direct writing | Saved |
+| --- | ---: | ---: | ---: |
+| 32-bit city, 16-bit shore and road covers | 241,828,310 B | 147,037,328 B | 90.4 MiB |
+| 16-bit pages throughout | 241,875,454 B | 147,390,334 B | 90.1 MiB |
+
+Both runs matched the previous revision across 8,392 blocks and 1,256,970
+submitted corners. The second command checks the actual WebGL output.
+All 60 landscape and 60 portrait cameras gave identical pixel hashes.
+The 800 × 450 pass submitted 3,403,395 triangles in 3,066 calls. The
+360 × 628 pass disabled instancing, multi-draw and 32-bit indices and
+submitted 1,973,993 triangles in 3,608 calls.
+
+Six pairs of Chromium launches used the same local gzip server and
+800 × 494 opening drive as the library test, with the bowling film
+revision as the control. The median time to the first draw call went
+from 7.10 to 6.80 seconds. The median time to the animation frame
+after that draw rounded to 8.29 seconds for both versions. Four of six
+pairs reached that frame sooner. Blender was rendering in the background.
+These runs establish a memory saving. Launch latency remains variable.

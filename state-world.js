@@ -109,7 +109,10 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   let oceanHotel=null,waterLine=null,quays=null,watch=null,lantern=null,venueSites=null,wilderness=null,storySites=null;
   const beachFurniture=[],blocks=[],solids=[],roads=[],roadCells=new Map(),buildingCells=new Map();
   const groundRaster=new Uint8Array(mapWidth*mapHeight);
-  const cell=100,bin=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
+  const cell=100;
+  // This state fits in ±160 cells. Keep off-map queries collision free.
+  const cellKey=(x,z)=>Math.abs(x)<1024&&Math.abs(z)<1024?z*2048+x:x+','+z;
+  const bin=(x,z)=>cellKey(Math.floor(x/cell),Math.floor(z/cell));
   function quad(a,b,c,d,color) {if(g.quad)g.quad(a,b,c,d,color);else{g.tri(a,b,c,color);g.tri(a,c,d,color);}}
   function sheet(x,y,z,w,d,color){
     quad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],color);
@@ -206,7 +209,7 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   function occupy(grid,v,minX,minZ,maxX,maxZ){
     for(let x=Math.floor(minX/cell);x<=Math.floor(maxX/cell);x++){
       for(let z=Math.floor(minZ/cell);z<=Math.floor(maxZ/cell);z++){
-        const k=x+','+z;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(v);
+        const k=cellKey(x,z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(v);
       }
     }
   }
@@ -217,9 +220,9 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   }
   function gradeAt(x,z,base){
     let top=base;
-    for(const r of roadCells.get(bin(x,z))||[]){
-      const grades=approaches.get(r);
-      if(!r.bed&&!grades)continue;
+    const graded=gradeCells.get(bin(x,z));
+    if(!graded)return top;
+    for(const {r,grades} of graded){
       const dist=project({x,z},r).dist;
       if(grades&&dist<=(r.w/2+1.2)**2){
         for(const other of grades)top=Math.max(top,base+shoulderLift(other,x,z));
@@ -284,7 +287,16 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   }
   const bridgeSections=buildBridgeProfiles(roads,terrain),piers=new Set();
   buildRoadbeds(roads,landHeightAt);
-  const approaches=bridgeApproaches(roads);
+  // A tyre or a foot needs the local grade, even on a busy interchange.
+  // Keep only the decks and cuttings that can lift the surveyed ground.
+  const approaches=bridgeApproaches(roads),gradeCells=new Map();
+  for(const r of roads){
+    const grades=approaches.get(r);
+    if(!grades&&!r.bed)continue;
+    const pad=Math.max(grades?r.w/2+1.2:0,r.bed?.reach||0)+1e-6;
+    occupy(gradeCells,{r,grades},Math.min(r.x1,r.x2)-pad,Math.min(r.z1,r.z2)-pad,
+      Math.max(r.x1,r.x2)+pad,Math.max(r.z1,r.z2)+pad);
+  }
   const exposed=g.roadInk?joinPavement(roads,joints):null;
   const patches=[...joints.values()].filter(j=>j.count>=2&&!j.miter);
   const hills=hillsidePainter(g,roads,relief,patches);

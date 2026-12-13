@@ -1,25 +1,62 @@
 // Keep metre coordinates at full precision. Normals and sRGB colours need
 // only three bytes each. Signed shorts preserve both joint and signal IDs.
+function views(buffer,offset=0){
+  return {xyz:new Float32Array(buffer,offset),normal:new Int8Array(buffer,offset),
+    rgb:new Uint8ClampedArray(buffer,offset),material:new Int16Array(buffer,offset)};
+}
+function record(page,b,x,y,z,nx,ny,nz,r,g,blue,tag){
+  const j=b/4;
+  page.xyz[j]=x;page.xyz[j+1]=y;page.xyz[j+2]=z;
+  page.normal[b+12]=Math.round(nx*127);
+  page.normal[b+13]=Math.round(ny*127);
+  page.normal[b+14]=Math.round(nz*127);
+  page.rgb[b+15]=r*255;page.rgb[b+16]=g*255;page.rgb[b+17]=blue*255;
+  page.material[b/2+9]=tag;
+}
 export function packMesh(source,buffer=new ArrayBuffer(source.length*2),offset=0){
-  const xyz=new Float32Array(buffer,offset),normal=new Int8Array(buffer,offset);
-  const rgb=new Uint8ClampedArray(buffer,offset),material=new Int16Array(buffer,offset);
+  const page=views(buffer,offset);
   for(let i=0;i<source.length;i+=10){
-    const j=i/2,b=i*2;
-    xyz[j]=source[i];xyz[j+1]=source[i+1];xyz[j+2]=source[i+2];
-    normal[b+12]=Math.round(source[i+3]*127);
-    normal[b+13]=Math.round(source[i+4]*127);
-    normal[b+14]=Math.round(source[i+5]*127);
-    rgb[b+15]=source[i+6]*255;rgb[b+16]=source[i+7]*255;rgb[b+17]=source[i+8]*255;
-    material[i+9]=source[i+9];
+    record(page,i*2,source[i],source[i+1],source[i+2],source[i+3],source[i+4],source[i+5],
+      source[i+6],source[i+7],source[i+8],source[i+9]);
   }
   return buffer;
+}
+
+// Streets are emitted in construction order, then sorted for visibility.
+// Store consecutive triangles together and link runs when the builder
+// revisits a cell. No nested arrays of ten doubles per corner survive.
+export function cityWriter(){
+  let page=null,end=0;
+  const size=60*8192;
+  function vertex(block,p,n,ink,k,tag){
+    if(!page||end===size){page=views(new ArrayBuffer(size));end=0}
+    let last=block.tail;
+    if(!last||last.page!==page||last.end!==end){
+      const run={page,start:end,end,next:null};
+      if(last)last.next=run;else block.head=run;
+      last=block.tail=run;
+    }
+    record(page,end,p[0],p[1],p[2],n[0],n[1],n[2],ink[0]*k,ink[1]*k,ink[2]*k,tag);
+    end+=20;last.end=end;block.count++;
+  }
+  return {vertex,block:()=>({head:null,tail:null,count:0}),finish(){page=null}};
+}
+
+export const vertexCount=v=>v.count??v.length/10;
+function copyBlock(v,buffer,offset){
+  if(v.count===undefined){packMesh(v,buffer,offset);return}
+  const dest=new Uint8Array(buffer);
+  for(let run=v.head;run;run=run.next){
+    dest.set(new Uint8Array(run.page.xyz.buffer,run.start,run.end-run.start),offset);
+    offset+=run.end-run.start;
+  }
 }
 
 // Copy the city in bounded batches. A single staging buffer avoids one
 // WebGL call per block and a second full-size copy in system memory.
 export function uploadBlocks(blocks,write){
   let capacity=0;
-  for(const part of blocks)capacity=Math.max(capacity,part.v.length*2);
+  for(const part of blocks)capacity=Math.max(capacity,vertexCount(part.v)*20);
   const buffer=new ArrayBuffer(Math.max(capacity,1024*1024));
   let start=0,used=0;
   function flush(){
@@ -28,9 +65,9 @@ export function uploadBlocks(blocks,write){
     start+=used;used=0;
   }
   for(const part of blocks){
-    const size=part.v.length*2;
+    const size=vertexCount(part.v)*20;
     if(used+size>buffer.byteLength)flush();
-    packMesh(part.v,buffer,used);
+    copyBlock(part.v,buffer,used);
     part.first=(start+used)/20;
     part.count=size/20;
     part.v=null;
@@ -117,7 +154,7 @@ export function streetOrder({min,max}){
 // list. Short indices start over at zero for each page.
 export function indexBlocks(blocks,wide){
   let count=0;
-  for(const block of blocks)count+=block.v.length/10;
+  for(const block of blocks)count+=vertexCount(block.v);
   const indices=wide?new Uint32Array(count):new Uint16Array(count);
   const capacity=Math.min(65535,count),slots=new Uint16Array(131072);
   const pages=[];

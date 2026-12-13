@@ -41,7 +41,7 @@ import {UPRIGHT,loadWheels,wheelUnit,wheelVertex,wheelDetail,wheelFragment,tread
 import {assembleMotor,steeringColumn,wheelFit} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {sceneryBuffers} from './scenery-buffer.js';
-import {indexMesh,packMesh,stabilizeShadow,streetOrder} from './mesh-buffer.js';
+import {cityWriter,indexMesh,packMesh,stabilizeShadow,streetOrder} from './mesh-buffer.js';
 import {cornerMesh} from './corner-art.js';
 import {visitRecreationProp} from './recreation-art.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
@@ -88,7 +88,7 @@ function rgb(value) {
   if (Array.isArray(value)) return value;
   if (typeof value === 'number') value = '#' + (value >>> 0).toString(16).padStart(6,'0').slice(-6);
   value = value || '#9b99a0';
-  if (colorCache.has(value)) return colorCache.get(value);
+  const stored=colorCache.get(value);if(stored)return stored;
   let h = value.replace('#','');
   if (h.length === 3) h = h.split('').map(n=>n+n).join('');
   const n = parseInt(h,16);
@@ -257,8 +257,16 @@ export function addStreetDetails(g,world){
     for(let k=0;k<6;k++)rect(drain-.46+k*.18,curb,.055,.40,.079,'#8b8985');
   }
 }
+// Build the face normal in one pass. Keep hypot and the order of the
+// component differences identical for shared edges and packed lighting.
+function faceNormal(a,b,c){
+  const u=b[0]-a[0],v=b[1]-a[1],w=b[2]-a[2];
+  const r=c[0]-a[0],s=c[1]-a[1],t=c[2]-a[2];
+  const x=v*t-w*s,y=w*r-u*t,z=u*s-v*r,n=Math.hypot(x,y,z)||1;
+  return [x/n,y/n,z/n];
+}
 function builder(tiled=false,scenery=false) {
-  const map=new Map(),buildings=[];
+  const map=new Map(),buildings=[],writer=tiled?cityWriter():null;
   let material=0,nearTile=110,oceanBatch=null;
   function triangle(a,b,c,col,tag=material,normal,cornerNormals,contact,bones,terrainInk) {
     const loX=Math.min(a[0],b[0],c[0]), hiX=Math.max(a[0],b[0],c[0]),loZ=Math.min(a[2],b[2],c[2]),hiZ=Math.max(a[2],b[2],c[2]);
@@ -266,29 +274,33 @@ function builder(tiled=false,scenery=false) {
     // Group fine street furniture separately from large terrain triangles.
     // A distant sign or drain should not pull an entire neighbourhood into
     // the shadow pass, nor should the map draw subpixel details for miles.
+    const loY=Math.min(a[1],b[1],c[1]),hiY=Math.max(a[1],b[1],c[1]);
     const striped=!!col?.encode,foundry=striped&&col.local;
     const paint=tiled&&!tag&&(col==='#e8e7d9'||col==='#e4b65b'||col==='#c5aa69'||col==='#eee9cf');
     const road=striped||col==='#545767'||col==='#565967'||col==='#a89e84';
-    const fine=paint||tiled&&!road&&tag!==36&&tag!==37&&span<3&&Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])<3&&tag<40;
+    const fine=paint||tiled&&!road&&tag!==36&&tag!==37&&span<3&&hiY-loY<3&&tag<40;
     const sand=tag===202;
     const cell=sand?24:paint?220:scenery?96:fine?80:span>1600?1600:span>180?480:road||tag===36?96:nearTile;
     const key=oceanBatch??(tiled||scenery?(sand?'bed:':foundry?'lid:':'')+cell+':'+Math.floor((loX+hiX)/(2*cell))+','+Math.floor((loZ+hiZ)/(2*cell)):'model');
     let part=map.get(key);
-    if(!part){part={v:[],fine,paint,sand,foundry,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ocean:oceanBatch!==null};map.set(key,part);}
-    const n=normal||unit(cross(sub(b,a),sub(c,a))), co=striped?null:rgb(col);
+    if(!part){part={v:writer?writer.block():[],fine,paint,sand,foundry,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ocean:oceanBatch!==null};map.set(key,part);}
+    const min=part.min,max=part.max;
+    min[0]=Math.min(min[0],loX);min[1]=Math.min(min[1],loY);min[2]=Math.min(min[2],loZ);
+    max[0]=Math.max(max[0],hiX);max[1]=Math.max(max[1],hiY);max[2]=Math.max(max[2],hiZ);
+    const n=normal||faceNormal(a,b,c),co=striped?null:rgb(col);
     if(tiled||scenery){
       tag=paint?27:surfaceMaterial(col,tag);
     }
-    let corner=0;
-    for(const p of [a,b,c]){
+    for(let corner=0;corner<3;corner++){
+      const p=corner===0?a:corner===1?b:c;
       const lightNormal=cornerNormals?cornerNormals[corner]:n,k=contact?contact[corner]:1;
       const ink=striped?col.encode(p):terrainInk?terrainInk[corner]:co;
-      part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],ink[0]*k,ink[1]*k,ink[2]*k,striped?ink[3]:bones?bones[corner]:tag<0&&p[4]<-32?weightedTag(p[4],tag):tag);
-      corner++;
-      for(let i=0;i<3;i++){part.min[i]=Math.min(part.min[i],p[i]);part.max[i]=Math.max(part.max[i],p[i]);}
+      const code=striped?ink[3]:bones?bones[corner]:tag<0&&p[4]<-32?weightedTag(p[4],tag):tag;
+      if(writer)writer.vertex(part.v,p,lightNormal,ink,k,code);
+      else part.v.push(p[0],p[1],p[2],lightNormal[0],lightNormal[1],lightNormal[2],ink[0]*k,ink[1]*k,ink[2]*k,code);
     }
   }
-  function quad(a,b,c,d,col,tag=material){const n=unit(cross(sub(b,a),sub(c,a)));triangle(a,b,c,col,tag,n);triangle(a,c,d,col,tag,n);}
+  function quad(a,b,c,d,col,tag=material){const n=faceNormal(a,b,c);triangle(a,b,c,col,tag,n);triangle(a,c,d,col,tag,n);}
   function box(x,y,z,w,h,d,col,a=0,tag=material){
     const cs=Math.cos(a),sn=Math.sin(a), p=(i,j,k)=>[x+i*w/2*cs-k*d/2*sn,y+j*h/2,z+i*w/2*sn+k*d/2*cs];
     const b0=p(-1,-1,-1),b1=p(1,-1,-1),b2=p(1,-1,1),b3=p(-1,-1,1),t0=p(-1,1,-1),t1=p(1,1,-1),t2=p(1,1,1),t3=p(-1,1,1);
@@ -301,7 +313,7 @@ function builder(tiled=false,scenery=false) {
       if(rt)triangle([x,y+h/2,z],s,r,col,tag);if(rb)triangle([x,y-h/2,z],q,p,col,tag);
     }
   }
-  return {map,buildings,roadInk:tiled||scenery?roadInk:null,architecture(s){buildings.push(s);},tri:triangle,terrainTri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
+  return {map,buildings,writer,roadInk:tiled||scenery?roadInk:null,architecture(s){buildings.push(s);},tri:triangle,terrainTri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
     // A state-sized world benefits from larger street chunks to keep GPU calls bounded.
     if(tiled&&Math.max(w,d)>8000)nearTile=320;
     // A single map-sized triangle crosses the near plane at a shallow angle.
@@ -1350,6 +1362,7 @@ export function createRenderer(canvas,buildWorld){
   try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});}catch{}
   if(!gl)throw new Error('3D graphics unavailable');
   const stage=builder(true),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
+  stage.writer.finish();
   const airport=world.venues?.find(v=>v.ramp);
   const allBuffers=[],programs=[],modelCache=new Map();
   const derivatives=gl.getExtension('OES_standard_derivatives');
