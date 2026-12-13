@@ -4,18 +4,21 @@
 const decoded=new WeakMap();
 export function studioMesh(source){
   if(decoded.has(source))return decoded.get(source);
+  const stream=source.stream?.(source.end);
+  let start=source.start;
   const parts=source.parts.map(([bone,variants,colors,payload,ambient,weights])=>{
-    const edges=payload[0]==='!';
-    const data=atob(edges?payload.slice(1):payload);
+    const edges=stream?payload&1:payload[0]==='!';
+    const data=stream?stream.subarray(start,payload>>>1):decodeBytes(edges?payload.slice(1):payload);
+    if(stream)start=payload>>>1;
     let offset=0;
     function uint(){
       // Most coordinate steps and face references occupy a single
       // byte. Handle those without a variable-length loop.
-      let value=data.charCodeAt(offset++);
+      let value=data[offset++];
       if(value<128)return value;
       let n=value&127;
       for(let step=128;step<=2**28&&offset<data.length;step*=128){
-        value=data.charCodeAt(offset++);
+        value=data[offset++];
         n+=(value&127)*step;
         if(value<128)return n;
       }
@@ -121,4 +124,78 @@ export function panelShading(part){
   });
   normals.set(part,faces);
   return faces;
+}
+
+// Long exact byte sequences recur across car bodies and the different
+// trim levels. Expand only up to the requested model. The next request
+// resumes at the last complete run, even if the models arrive out of order.
+const libraryLimit=1<<26;
+function invalidLibrary(){throw Error('Invalid mesh library')}
+
+function decodeBytes(text){
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text);
+  const data=atob(text),bytes=new Uint8Array(data.length);
+  for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i);
+  return bytes;
+}
+function readRanges(text,size){
+  let bytes=decodeBytes(text);
+  const out=new Uint8Array(size);
+  let pos=0,dst=0;
+  function uint(){
+    let value=0;
+    for(let shift=0;shift<=21;shift+=7){
+      if(pos>=bytes.length)invalidLibrary();
+      const b=bytes[pos++];
+      value|=(b&127)<<shift;
+      if(b<128)return value;
+    }
+    invalidLibrary();
+  }
+  return stop=>{
+    while(dst<stop){
+      const tag=uint(),count=(tag>>>1)+1;
+      if(dst+count>size)invalidLibrary();
+      if(tag&1){
+        const step=uint();
+        if(step<count||step>dst)invalidLibrary();
+        if(count>48)out.copyWithin(dst,dst-step,dst-step+count);
+        else for(let i=0;i<count;i++)out[dst+i]=out[dst-step+i];
+      }else{
+        if(pos+count>bytes.length)invalidLibrary();
+        if(count>48)out.set(bytes.subarray(pos,pos+count),dst);
+        else for(let i=0;i<count;i++)out[dst+i]=bytes[pos+i];
+        pos+=count;
+      }
+      dst+=count;
+    }
+    if(dst===size&&bytes){
+      if(pos!==bytes.length)invalidLibrary();
+      bytes=null;
+    }
+    return out;
+  };
+}
+
+export function meshLibrary(table,code){
+  let reader,end=0;
+  function stream(stop=end){
+    if(!Number.isInteger(stop)||stop<0||stop>end)invalidLibrary();
+    if(!reader){
+      reader=readRanges(code,end);
+      code=null;
+    }
+    return reader(stop);
+  }
+  for(const model of Object.values(table)){
+    model.start=end;
+    for(const part of model.parts){
+      const tag=part[3];
+      if(!Number.isInteger(tag)||tag<0||tag>libraryLimit*2+1||(tag>>>1)<=end)invalidLibrary();
+      end=tag>>>1;
+    }
+    model.end=end;
+    model.stream=stream;
+  }
+  return table;
 }

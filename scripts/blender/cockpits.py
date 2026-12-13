@@ -37,7 +37,7 @@ def footwell(p, model, w, belt, front, sport, tall):
     base = .233 if sport else .32 if tall else .282
     rear = .968
     top = belt - .129
-    edge = front + .321
+    edge = front + (.429 if tall else .321)
     # Form the carpet from a continuous tray with a raked toe board.
     sections = [(edge-.084, top), (edge-.053, base+.195),
                 (edge+.086, base), (rear, base)]

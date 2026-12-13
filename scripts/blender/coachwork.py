@@ -312,6 +312,23 @@ def fleet_instances(options):
                                            '#ebeadd' if cream else finish)
 
 
+def finish_panels(mesh):
+    # Preserve the folds between independent materials and strong
+    # geometric creases. Within a panel, use Blender's split normals
+    # to keep broad highlights continuous across the rolled shoulder.
+    mesh.polygons.foreach_set('use_smooth', [True] * len(mesh.polygons))
+    mesh.set_sharp_from_angle(angle=.97)
+    slots = {}
+    loops = mesh.loops
+    for face in mesh.polygons:
+        key = face.material_index
+        for i in face.loop_indices:
+            edge = loops[i].edge_index
+            if slots.setdefault(edge, key) != key:
+                mesh.edges[edge].use_edge_sharp = True
+    mesh.update()
+
+
 def studio_floor():
     from actors import studio
     camera,orient=studio()
@@ -328,15 +345,15 @@ def studio_floor():
         lamp.location*=6.4
         lamp.data.energy*=45
         lamp.data.size*=5.5
+    polished=set()
     for obj in scene.objects:
         if obj.type!='MESH':
             continue
         if obj.name=='Backdrop':
             obj.scale=(4,4,1)
-        elif obj.get('library'):
-            # Do not interpolate normals across a plate or a chamfer.
-            for face in obj.data.polygons:
-                face.use_smooth=False
+        elif obj.get('library') and obj.data not in polished:
+            finish_panels(obj.data)
+            polished.add(obj.data)
     for mat in bpy.data.materials:
         if ' / ' not in mat.name or not mat.use_nodes:
             continue

@@ -1048,3 +1048,59 @@ hashes. In Chromium, test **Pause → Car rental** at desktop size and in
 both phone orientations. Drag in each view, press Home, change model and
 paint, then take delivery. Repeat with the two WebP requests and the
 optional wheel module blocked.
+
+## Fender and cabin clearance
+
+The 20 close road bodies now share angular cuts between the returned
+panel edge, the rolled lip and the wheel liner. The earlier arches
+combined twelve body cuts with a separate sixteen-section trim piece.
+The new opening starts at the sill, rises over the tyre and meets the
+sill again on the other side. The leading corner of a front door
+follows a slightly broader curve on low cars. The door card, toe board
+and lower edge of the dashboard make room for the tyre as it turns.
+
+`node --test tests/fenders.mjs` checks all 80 openings. The 14,962
+edges it followed around the rolled returns each join two faces with
+opposite winding. A sphere of 1.045 tyre radii, restricted laterally to
+the widths swept by the actual wheel meshes, bounds the wheels at any
+spin phase and steering angles up to 0.5 radians. The test checks both
+doors in 43 poses, up to 1.17 radians. It uses the closest point on each
+candidate triangle, including its interior. These are model clearance
+checks. Crash deformation is outside the test.
+
+The motor library now shares repeated byte ranges before transport
+compression. The 448 parts unpacked to exactly the same 847,476
+geometry bytes as the direct export of the revised models. The
+decoded 112,592 vertices and 102,865 polygons also matched, including
+face order, palette slots, joint IDs and model metadata.
+
+| Motor library | ES module | Python gzip, level 9 |
+| --- | ---: | ---: |
+| Earlier cars | 1,094,772 B | 521,186 B |
+| Revised cars, separate parts | 1,196,248 B | 568,185 B |
+| Revised cars, shared ranges | 466,611 B | 275,423 B |
+
+In desktop Chromium 156 I alternated separate and shared exports of
+the revised cars in 20 measured pairs of fresh pages after two warm-ups.
+The modules and readers together took 570,097 and 278,119 transferred
+body bytes respectively. Median time for import and decoding the library
+was 218 and 206 ms on the local server. The first Novanta took 15.6
+and 21.0 ms to decode. The first request pays for opening the stream.
+These timings include neither city construction nor a rendered frame.
+
+On the road, a 20-frame replay from each of eight cameras, with
+the car moving and the clock advancing, produced the following counts.
+
+| Path | Old body | New body | Pixel comparisons |
+| --- | ---: | ---: | ---: |
+| WebGL | 25,280 | 25,208 | 5,850,432 |
+| Canvas | 24,330 | 24,174 | 7,319,412 |
+
+These are whole-frame brightness reversals. They include the scenery
+and real movement. The change is small. Both stationary controls
+remained identical. The largest static vertex buffer in WebGL stayed
+at 12,631,840 bytes. Reproduce with the following command.
+
+```sh
+python scripts/road-stability.py --desktop --reference 9dde2f9 --frames 20 --vehicles rolling
+```

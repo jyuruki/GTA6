@@ -41,6 +41,19 @@ the material. Both encodings have the same decoded faces, positions and
 index order, and share the visibility and skinning data. Check all sixteen
 layouts with `node --test tests/mesh-stream.mjs`.
 
+### Repeated byte ranges
+
+When a library has repeated parts, `share=True` in `studio.export` lets
+`mesh_library.py` store a literal run once and refer to it from later
+parts. This happens after quantization. A part records its end offset
+and keeps the shared-edge flag in bit zero. Each run begins with a
+variable-length integer giving twice the length minus two. Set bit zero
+for a copy and follow it with the backwards distance. The reader rejects
+out-of-range or overlapping copies. It expands into one shared buffer,
+stopping at the end of the run containing the requested model.
+The ordinary one-part format remains readable. Check both with
+`node --test tests/mesh-stream.mjs tests/mesh-library.mjs`.
+
 ### Rosa’s glazing truck
 
 [Bayline Glazier](../../art/Bayline-glazier.blend) contains the glazed Relay cab,
@@ -270,6 +283,18 @@ The hand solver, steering animation and dashboard camera share this position.
 The phone and desktop games use the same mph conversion for the dashboard
 and HUD. The two pointers and seven-segment display draw only in the cab.
 
+[Fenders](fenders.py) places the outer panels, folded edges and wheel
+liners on shared longitudinal cuts. The front cutout leaves room for the
+door to turn away from the tyre. The lower dashboard, toe boards and
+inner door trim follow that curve. Rebuild the showroom after changing
+the Novanta to update the example car. Reprinting the empty set is only
+necessary when the room, lighting or camera changes.
+
+The motor gallery smooths the paint and glazing across adjacent faces.
+A material boundary or a fold of 0.97 radians or more keeps the edge
+sharp. This affects Blender's display and renders. The game computes
+its own normals when loading the body.
+
 The visible wheels in the Blender file are instances of the same modules used
 by the game. Road vehicles use the game's original seat and tyre centres.
 
@@ -303,7 +328,7 @@ BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/m
 BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/driver.py
 blender -b art/Bayline-drivers.blend -t 4 --python-exit-code 1 -P scripts/blender/verify_motion.py
 npm run release:assets
-node --test tests/motor-catalog.mjs tests/dashboard.mjs tests/steering-grip.mjs tests/harbor.mjs tests/damage-render.mjs
+node --test tests/motor-catalog.mjs tests/fenders.mjs tests/dashboard.mjs tests/steering-grip.mjs tests/harbor.mjs tests/damage-render.mjs
 ```
 
 The car rental desk is on the pause menu. Use the arrows to browse each class,

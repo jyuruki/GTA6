@@ -3,9 +3,10 @@ from pathlib import Path
 import os
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from math import sin,cos,pi,sqrt,exp
+from math import sin,cos,pi,exp
 import bpy
 from mathutils import Vector
+from fenders import WheelOpenings
 from cockpits import cockpit_library, footwell, add_preview
 from coachwork import OPEN, instruments, coachwork, fleet_models, fleet_instances, studio_floor
 from studio import TAU,Model,section,blend,xyz,material,clear,export
@@ -57,9 +58,8 @@ def build_shell(model,spec):
     front=-1.38 if big else -1.13
     hinge=-1.31 if big else -1.06
     wheel=.43 if big else .375
-    cy=wheel+.022
     hubs=[-half*.59,half*.58]
-    arch_r=wheel*1.13
+    openings=WheelOpenings(hubs,wheel,w,big)
     end=.32
     panel=model.part('Sculpted body',1)
     skirt=model.part('Vents, undertray and rocker')
@@ -78,27 +78,18 @@ def build_shell(model,spec):
         width=w*(.982-pinch+.04*arch-(.146 if sport else .086)*d0**4-.075*d1**3)
         y=belt+(nose-belt)*d0**1.35+(rear-belt)*min(1,max(0,z/back))
         return width,y,bulge*arch
-    def arch(z):
-        h=min(abs(z-q) for q in hubs)
-        if h>arch_r+.04:
-            return .26 if big else .207
-        return cy+sqrt(max(0,arch_r*arch_r-h*h)) if h<=arch_r+.001 else cy-.06
     def edge(z):
         width,y,f=shape(z)
-        low=arch(z)
+        low=openings.height(z)
         high=max(y+f-.044,low+.021)
-        return [(width*.954,low,z),(width*.982,low*.6+high*.4,z),
-                (width*.996,low*.18+high*.82,z),(width,high,z),
+        return openings.flank(width,low,high,z)+[
                 (width*.958,high+.039,z),(width*.873,y+.026+f*.57,z)]
     def cross_section(z):
         width,y,f=shape(z)
         return [edge(z)[-1],(width*.731,y+.048+f*.8,z),(width*.63,y+.036+f*.5,z),
                 (width*.54,y+.024+f*.19,z),(width*.369,y+.036,z),(0,y+.047,z)]
     zs={-half,-half+.083,-half+.204,-half+.32,front,hinge,-.82,-.32,0,end,.54,.76,back,half-.30,half-.11,half}
-    for c in hubs:
-        zs.update(c+arch_r*cos(i*pi/12) for i in range(13))
-        zs.update([c-arch_r-.047,c+arch_r+.047])
-    zs=sorted(set(round(z,5) for z in zs))
+    zs=openings.stations(zs)
     def mirror(pt,s):
         return [pt[0]*s,pt[1],pt[2]]
     for side in [-1,1]:
@@ -109,7 +100,7 @@ def build_shell(model,spec):
             a,b=edge(z0),edge(z1)
             body=doors if hinge<middle<end else panel
             for k in range(len(a)-1):
-                color=['shade','paint','paint','paint','paint'][k]
+                color='shade' if k==0 and not openings.opening(middle) else 'paint'
                 body.face(list(map(pt,[a[k],a[k+1],b[k+1],b[k]])),color,(side,.25 if k>=3 else 0,0))
             if front<middle<back:
                 # Return the upper edge to the sill under the glazing.
@@ -124,22 +115,9 @@ def build_shell(model,spec):
                     if model.key=='Truck' and back<middle<half-.11 and k>=1:
                         continue
                     panel.face(poly,'paint',(0,1,0))
-            if arch(z0)>.30 or arch(z1)>.30:
-                u,v=pt(a[0]),pt(b[0])
-                skirt.face([u,v,[side*w*.715,v[1]-.025,z1],[side*w*.715,u[1]-.025,z0]],'inlet',(side,-1,0))
-            else:
+            if not openings.opening(middle):
                 skirt.face([pt(a[0]),pt(b[0]),[side*w*.78,.17,z1],[side*w*.78,.17,z0]],'carbon',(side,-1,0))
-        # Lip and recessed arch liner. A real hole in the wheel opening keeps
-        # the tyre below the fender when the front wheels steer.
-        for center in hubs:
-            def arch_point(i,r,x):
-                a=pi*i/16
-                return [side*x,cy+sin(a)*r,center+cos(a)*r]
-            for i in range(16):
-                a,b=arch_point(i,arch_r*.997,w+(.028 if big else .020)),arch_point(i+1,arch_r*.997,w+(.028 if big else .020))
-                c,d=arch_point(i+1,arch_r+.048,w*.995),arch_point(i,arch_r+.048,w*.995)
-                panel.face([a,b,c,d],'graphite' if big else 'paint',(side,.2,0))
-                skirt.face([a,b,arch_point(i+1,arch_r-.021,w*.91),arch_point(i,arch_r-.021,w*.91)],'black',(side,-.5,0))
+        openings.finish(panel,skirt,side,zs,edge)
         for z in (hinge,end):
             line=edge(z)
             for a,b in zip(line,line[1:]):
@@ -149,7 +127,7 @@ def build_shell(model,spec):
         door_y=belt-.112
         doors.box((side*(w*.976),door_y,.174),(.041,.037,.195),'graphite')
         doors.box((side*(w*.997),door_y+.004,.168),(.017,.014,.152),'metal')
-        doors.box((side*(w-.19),.605,(end+hinge)/2),(.052,.415,end-hinge),'interior')
+        openings.trim_card(doors,side,hinge,end,belt)
         doors.box((side*(w-.25),.685,.023),(.12,.068,.32),'seat')
         doors.pipe([(side*w*.849,belt+.045,front+.22),(side*w*1.003,belt+.112,front+.16)],.029,'carbon',7)
         x=side*w*1.065
@@ -160,7 +138,7 @@ def build_shell(model,spec):
                 p0=[side*(shape(.57)[0]+.002),.632+t*.053,.57]
                 p1=[side*(shape(.823)[0]+.004),.729+t*.043,.823]
                 stripe(skirt,p0,p1,.032,'carbon',(0,1,0),(side,0,0))
-    skirt.box((0,.213,.0),(w*1.44,.085,half*1.85),'black')
+    skirt.box((0,.213,.0),(2*(w-.54),.085,half*1.85),'black')
     for s in [-1,1]:
         z=s*half
         r=edge(z)
@@ -171,7 +149,7 @@ def build_shell(model,spec):
             p=cross_section(z)
             for a,b in zip(p,p[1:]):
                 panel.face([mirror(a,side),mirror(b,side),(0,r[-1][1],z)],'paint',(0,0,s))
-    cabin(model,panel,skirt,glass,door_pane,doors,front,rake,last,back,w,belt,top,roof,style,end)
+    cabin(model,panel,skirt,glass,door_pane,doors,front,rake,last,back,w,belt,top,roof,style,end,openings)
     fascia(model,panel,skirt,head,tail,half,w,nose,rear,family,style)
     fascia_trim(model,panel,skirt,head,tail,half,w,nose,rear,family,style)
     coachwork(model,spec,panel,skirt,head,tail)
@@ -181,7 +159,7 @@ def build_shell(model,spec):
             roll_bumper(obj,half,w,nose,rear,sport)
 
 
-def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof,style,end):
+def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof,style,end,openings):
     tall=style in ('suv','van')
     sport=style in ('sport','coupe')
     sill=w*.85
@@ -226,12 +204,12 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
             body.face([d,c,(s*w*.953,belt+.062,back+.10),(s*w*.969,belt+.088,back-.32)],
                       'paint',(s,.32,0))
         if model.key=='Truck':
-            dark.box((0 if s==1 else s*.775,.893,1.545),(1.58,.13,1.55) if s==1 else (.058,.345,1.47),'carbon')
+            dark.box((0 if s==1 else s*.763,.893,1.545),(1.52,.13,1.55) if s==1 else (.054,.345,1.47),'carbon')
     if convertible:
-        dark.box((0,belt-.079,back-.14),(1.74,.263,.31),'interior')
+        dark.box((0,belt-.079,back-.14),(1.572,.263,.31),'interior')
         dark.box((0,belt+.045,back-.119),(1.73,.034,.257),'seat')
     if model.key=='Truck':
-        dark.box((.775,.893,1.545),(.058,.345,1.47),'carbon')
+        dark.box((.763,.893,1.545),(.054,.345,1.47),'carbon')
         for i in range(-4,5):
             dark.box((i*.153,.975,1.548),(.046,.016,1.38),'graphite')
         dark.box((0,.804,.821),(1.58,.50,.083),'seal')
@@ -240,7 +218,7 @@ def cabin(model,body,dark,glass,moving,door,front,rake,last,back,w,belt,top,roof
     y=-.095 if sport else .25 if tall else .035
     x=.47 if tall else .425
 
-    dashboard.box((0,belt-.121,front+.150),(w*1.56,.237,.390),'interior')
+    openings.dash(dashboard,belt,front)
     dashboard.box((0,belt-.104,front+.367),(w*1.54,.033,.055),'metal')
     simple=model.part('Instruments seen from outside',0,'basic')
     dashboard.box((0,y+.497,.085),(.225,.205,1.35),'interior')
@@ -644,7 +622,7 @@ def build():
     models+=cockpit_library(PALETTE,library)
     models.append(instruments(PALETTE,library))
     models+=fleet_models(PALETTE,library)
-    export(models,'studio-motors.js')
+    export(models,'studio-motors.js',share=True)
     options={m.key:m for m in models}
     for i,(key,spec) in enumerate(SPECS.items()):
         wheel=['Turbine','Split','Petal','Five'][i%4]
