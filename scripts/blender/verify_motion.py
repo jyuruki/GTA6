@@ -11,6 +11,58 @@ from studio import xyz
 from fabric import INFLUENCE, next_joint
 
 
+def market_coverage(scene, rigs):
+    """Check shoe contact, camera composition and the six visible fruit."""
+    import numpy as np
+    parts = [(name, ob, ob['joint']) for name, rig in rigs.items() for ob in rig.children
+             if ob.type == 'MESH' and not ob.hide_render and ob.get('joint') in (32, 34, 35)]
+    fruit = [ob for ob in scene.objects if ob.name.startswith('Key lime •')]
+    assert len(fruit) == 6
+    min_edge = 1
+    clearance = 0
+    sights = 0
+    for frame in range(1, scene.frame_end+1):
+        scene.frame_set(frame)
+        deps = bpy.context.evaluated_depsgraph_get()
+        cam = scene.camera
+        shot = int(cam.name[:2])
+        projection = cam.calc_matrix_camera(deps, x=1280, y=720) @ cam.matrix_world.inverted()
+        soles = {}
+        for name, src, joint in parts:
+            if joint == 32:
+                if shot == 3 or name == 'Mara' and shot in (4, 6) or name == 'Ellis' and shot in (2, 5):
+                    continue
+            ob = src.evaluated_get(deps)
+            points = np.empty(3*len(ob.data.vertices), dtype='f')
+            ob.data.vertices.foreach_get('co', points)
+            pts = points.reshape((-1, 3)).T
+            if joint != 32:
+                vertical = np.array(ob.matrix_world)[2]
+                floor = (vertical[:3] @ pts).min()+vertical[3]
+                soles[name] = min(soles.get(name, 1), floor)
+                if shot != 1:
+                    continue
+            mat = np.array(projection @ ob.matrix_world)
+            screen = mat[:, :3] @ pts+mat[:, 3, None]
+            u, v = screen[:2]/screen[3]
+            edge = .5*(1-max(np.abs(u).max(), np.abs(v).max()))
+            assert edge > .031, (frame, name, joint, edge)
+            min_edge = min(min_edge, edge)
+        assert soles.keys() == rigs.keys()
+        for name, low in soles.items():
+            assert 0 <= low < .001, (frame, name, low)
+            clearance = max(clearance, low)
+        if shot == 3:
+            origin = cam.matrix_world.translation
+            for item in fruit:
+                target = item.matrix_world @ Vector((0, 0, .035))
+                hit = scene.ray_cast(deps, origin, (target-origin).normalized(), distance=1.4)
+                assert hit[4] == item, (frame, item.name)
+                sights += 1
+    assert sights == 28*6
+    print(f'Market | {min_edge:.1%} frame margin, sole gap {clearance*1000:.3f} mm, {sights} fruit rays')
+
+
 def verify():
     kind = Path(bpy.data.filepath).stem.split('-')[-1]
     module = Path(__file__).with_name('verify-motion.mjs')
@@ -18,6 +70,7 @@ def verify():
     turns = list(scene['wheel_turns']) if kind == 'drivers' else None
     frames = range(1, len(turns)+1) if turns else [1, *range(12, 45)]
     shoots = {
+        'basket': (24, 264, [1, 42, 64, 92, 134, 178, 221]),
         'lanes': (30, 270, [1, 31, 68, 98, 143, 182, 212, 246]),
         'hardcourt': (30, 270, [1, 57, 102, 140, 182, 211]),
         'keys': (24, 312, [1, 58, 142, 205]),
@@ -41,9 +94,13 @@ def verify():
         ['node', str(module), kind], input=json.dumps(turns) if turns else None, text=True))
     rigs = {o.name.split(' • ')[0]: o for o in scene.objects if o.type == 'ARMATURE'}
     assert rigs.keys() == actors.keys(), (rigs.keys(), actors.keys())
-    tests = []
+    tests, attachments = [], []
     for name, rig in rigs.items():
         reference = actors[name]
+        for key, samples in reference.get('props', {}).items():
+            grip = scene.objects[key+' • Grip']
+            assert grip.parent == rig and len(grip.children)
+            attachments.append((grip, samples))
         # The insides of both legs may touch exactly in the bind pose.
         # Use the bone pair to distinguish coincident points.
         trees = {v[3]: KDTree(len(reference['rest'])) for v in reference['rest']}
@@ -75,9 +132,18 @@ def verify():
             tests.append((ob, pairs, reference['motion']))
         assert len(found) == len(reference['rest']), (name, len(found), len(reference['rest']))
     peak = count = 0
+    basis = [Vector(xyz(v)) for v in ((0,0,0),(1,0,0),(0,1,0),(0,0,1))]
+    prop_peak = prop_count = 0
     for sample, frame in enumerate(frames):
         scene.frame_set(frame)
         deps = bpy.context.evaluated_depsgraph_get()
+        for grip, paths in attachments:
+            matrix = grip.evaluated_get(deps).matrix_world
+            for actual, expected in zip(basis, paths[sample]):
+                distance = (matrix @ actual - Vector(xyz(expected))).length
+                assert distance < .00001, (frame, grip.name, distance)
+                prop_peak = max(prop_peak, distance)
+                prop_count += 1
         for ob, pairs, motion in tests:
             vertices = ob.evaluated_get(deps).data.vertices
             positions = motion[sample]
@@ -86,6 +152,10 @@ def verify():
                 assert delta < .00015, (frame, ob.name, vertex, index, delta)
                 peak = max(peak, delta)
                 count += 1
+    if kind == 'basket':
+        market_coverage(scene, rigs)
+        assert prop_count == 2*4*len(frames)
+        print(f'{kind} | {prop_count:,} prop samples, peak distance {prop_peak*1000:.5f} mm')
     assert count > 0
     print(f'{kind} | {len(rigs)} rigs, {count:,} samples, peak distance {peak*1000:.5f} mm')
 

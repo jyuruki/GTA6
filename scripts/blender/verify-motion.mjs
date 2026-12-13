@@ -3,6 +3,7 @@
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
+import {errand} from './basket.mjs';
 import {league} from './league.mjs';
 import {possession} from './pickup.mjs';
 import {performance} from './spare_keys.mjs';
@@ -12,7 +13,7 @@ import {actorGeometry,articulatePoint} from '../../actor-model.js';
 
 const kind=process.argv[2];
 const source={cast:'motion',residents:'lineup',company:'company',tailor:'outfit-poses'}[kind];
-const samples=kind==='lanes'?(await league()).cast:kind==='hardcourt'?possession().cast:kind==='keys'?performance().cast.map(({name,lead,frames})=>({
+const samples=kind==='basket'?(await errand()).cast:kind==='lanes'?(await league()).cast:kind==='hardcourt'?possession().cast:kind==='keys'?performance().cast.map(({name,lead,frames})=>({
   person:{lead},look:{face:name},frames
 })):kind==='drivers'?steeringSamples(JSON.parse(readFileSync(0,'utf8'))):JSON.parse(execFileSync(process.execPath,[fileURLToPath(new URL('./'+source+'.mjs',import.meta.url))],
   {maxBuffer:8*1024*1024}));
@@ -21,11 +22,21 @@ const actors=kind==='cast'?[
   {person:{lead:'Jason'},look:{face:'Ellis'},frames:samples.Ellis}
 ]:kind==='drivers'?samples.map(v=>({...v,look:{face:v.name}})):samples;
 const checks={};
-for(const {person,look,frames} of actors){
+for(const {person,look,frames,props,positions} of actors){
   const mesh=actorGeometry(person,true);
   const points=mesh.vertices.filter(v=>v[4]<-32||v[3]===37||v[3]===38||v[3]>=47);
   const rest=points.map(v=>[...v.slice(0,3),v[4]<-32?skinChild(v[4]):v[3]]);
   const motion=frames.map(matrices=>points.map(v=>articulatePoint(v,{matrices})));
   checks[look.face]={rest,motion};
+  if(props){
+    const world={};
+    for(const [name,paths] of Object.entries(props)){
+      world[name]=paths.map((marks,i)=>{
+        const [x,y,z,a]=positions[i],c=Math.cos(a),s=Math.sin(a);
+        return marks.map(([u,v,w])=>[x+u*c-w*s,y+v,z+u*s+w*c]);
+      });
+    }
+    checks[look.face].props=world;
+  }
 }
 process.stdout.write(JSON.stringify(checks));

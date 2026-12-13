@@ -309,6 +309,37 @@ Bowling resumes at the last completed delivery.
   shoots, jumps or bowls. The left and right face buttons map to Q and E.
   The left bumper sprints and the upper face button centers the bowling shot.
 
+## Half a Dozen
+
+Open [the market scene](../../art/Bayline-basket.blend) and play frames
+1–264 at 24 fps. Mara catches up with Ellis at the fruit stand. Select
+`Trug • Grip` or `Handset • Grip` in Ellis’s hierarchy to inspect either
+hand attachment. All six limes are individual objects. Seven lenses follow
+the conversation. The audio strip contains the [original score and
+voices](../music/half_dozen.py). Set the render engine to Cycles for
+[the portrait and fabric materials](textiles.py).
+
+Build the store first if [the source set](../../art/Bayline-mercado.blend)
+has changed. The animation sampler reads the store's walking motion,
+the active wardrobe, the grocery plan and four recorded takes. It measures
+the phone and handle in hand space. The Blender script samples those
+transforms relative to the moving body. The film renderer has the same
+dependencies as *Spare Keys*.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --python-exit-code 1 -P scripts/blender/half_dozen.py
+blender -b art/Bayline-basket.blend -t 2 --python-exit-code 1 -P scripts/blender/verify_motion.py
+python scripts/blender/picture/opening.py /tmp/bayline-dozen --film half-a-dozen --threads 3
+python scripts/blender/picture/opening.py /tmp/bayline-dozen --film half-a-dozen --encode
+```
+
+Reopening the saved scene and checking all 264 frames gave a peak error
+of 0.08134 mm in 856,416 deformed positions. The 2,112 world-space points
+on the two grips came within 0.00058 mm. The test also checks the frame
+edges around both heads, the opening shot of the shoes and a ray to each
+lime throughout the 28-frame insert. The lower sole of each character
+stayed within 0.71 mm of the floor.
+
 ## Markets and the Bayside kitchen
 
 [Bayside • Daybreak](../../art/Bayline-bayside.blend) is the furnished home.
