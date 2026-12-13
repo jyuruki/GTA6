@@ -3,6 +3,7 @@ import {rockFile} from './studio-escarpment.js';
 import {pavementPoint,joinPavement} from './road-joints.js';
 import {installTownLots} from './town-lots.js';
 import {walkwayIndex} from './walk-surfaces.js';
+import {drawStrand,shoreCover,shoreHeight,strandLayer,strand} from './strand.js';
 import {visibleSurfaces} from './terrain-surfaces.js';
 import {layRunway} from './runway-art.js';
 import {installAirports} from './flight-art.js';
@@ -128,13 +129,16 @@ export function buildStateWorld(geometry,{survey=false}={}) {
       }
     });
   }
+  groundLayers.push(strandLayer(groundRaster,mapWidth,mapHeight,bounds.minX,bounds.minZ,scaleX,scaleZ));
   function terrain(x,z){
+    const beach=shoreCover(x,z);
+    if(beach)return beach;
     if(lantern?.near(x,z))return lantern.groundCover(x,z);
     const u=Math.floor((x-bounds.minX)/(scaleX*pixelStep)),v=Math.floor((z-bounds.minZ)/(scaleZ*pixelStep));
     return u>=0&&u<mapWidth&&v>=0&&v<mapHeight?mapColor[groundRaster[u+v*mapWidth]]:'water';
   }
   const relief=createStateRelief(chartBounds,scaleX,scaleZ,terrain,g,roadChains,survey);
-  const landHeightAt=relief.heightAt;
+  const landHeightAt=(x,z)=>shoreHeight(x,z)??relief.heightAt(x,z);
   const flatLayers=new Map();
   function plot(color,l,t,r,b){
     if(!flatLayers.has(color)){
@@ -171,13 +175,15 @@ export function buildStateWorld(geometry,{survey=false}={}) {
       }
     }
   }
-  visibleSurfaces(groundLayers,({color},a,b,l0,l1,r0,r1)=>{
+  visibleSurfaces(groundLayers,({color,strand},a,b,l0,l1,r0,r1)=>{
+    if(strand)return;
     const lo=[wx(l0),-.038,wz(a)],li=[wx(l1),-.038,wz(b)];
     const hi=[wx(r1),-.038,wz(b)],ho=[wx(r0),-.038,wz(a)];
     if(r0-l0<1e-8)g.tri(lo,li,hi,color);
     else if(r1-l1<1e-8)g.tri(lo,hi,ho,color);
     else quad(lo,li,hi,ho,color);
   });
+  drawStrand(g);
   function occupy(grid,v,minX,minZ,maxX,maxZ){
     for(let x=Math.floor(minX/cell);x<=Math.floor(maxX/cell);x++){
       for(let z=Math.floor(minZ/cell);z<=Math.floor(maxZ/cell);z++){
@@ -397,16 +403,6 @@ export function buildStateWorld(geometry,{survey=false}={}) {
       if(height>0)paths.add(...q);
     }
   }
-  function shoreWidth(z){
-    const p=beachPoint(z);if(!p)return 0;
-    let east=52;
-    while(east<320){
-      const q=beachPoint(z,east+3);
-      if(terrain(q.x,q.z)==='water')break;
-      east+=3;
-    }
-    return east;
-  }
   const hotelFrontages=[];
   const frontageColors=[
     ['#f1c5ad','#77b9af','#416d81'],['#eaa3aa','#f9ddbb','#537980'],
@@ -453,8 +449,6 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     }
     if(openFrontage(mid,21))strip(z,end,out(1,5.5),30,-.010,'#8ba480');
     if(openFrontage(mid,32.5))strip(z,end,30,35,.007,'#cfba9d');
-    const a=beachPoint(z,35),b=beachPoint(end,35),c=beachPoint(end,shoreWidth(end)),d=beachPoint(z,shoreWidth(z));
-    quad([a.x,-.013,a.z],[b.x,-.013,b.z],[c.x,-.013,c.z],[d.x,-.013,d.z],'#efcda1');
   }
   // The existing PALM hotel faces Ocean Beach Boulevard. Its motor court and the
   // ferry terminal share southbound access, while beach access reaches real water.
@@ -613,11 +607,16 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   }
   const coastMask={data:groundRaster,width:mapWidth,height:mapHeight};
   if(waterLine)lantern=buildKey(waterLine.ports[1],{...g,plant},quays,blocks,solids,coastMask,bounds);
-  const stateWorld=installRoadside(g,{kind:'state',cedarTexture:new URL('./art/'+cedarFile,import.meta.url).href,
+  function supportAt(x,z){
+    const base=heightAt(x,z),pier=quays?.support(x,z);
+    if(base<0)return pier>0?pier:base;
+    return Math.max(base,wilderness.support(x,z),harbors.support(x,z),pier||0);
+  }
+  const stateWorld=installRoadside(g,{kind:'state',strand,cedarTexture:new URL('./art/'+cedarFile,import.meta.url).href,
     ridgeTexture:new URL('./art/'+rockFile,import.meta.url).href,hiddenFrom:relief.hiddenFrom,coastMask,lantern,beachFurniture,storyDoors:storySites.doors,transferBay:storySites.transferBay,
     tackleBay:venueSites.venues.find(site=>site.id==='tackle').serviceBay,venues:venueSites.venues,fieldSites:fieldPlaces.sites,recreationSites:recreation.sites,
     venueReserved:(x,z,r)=>storySites.reserved(x,z,r)||venueSites.reserved(x,z,r)||fieldPlaces.reserved(x,z,r)||recreation.reserved(x,z,r),
-    venuePeopleAt:(t,p)=>venueSites.peopleAt(t,p).concat(fieldPlaces.peopleAt(t,p)),hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:(x,z)=>Math.max(heightAt(x,z),wilderness.support(x,z),harbors.support(x,z),quays?.support(x,z)||0),landHeightAt:(x,z)=>lantern?.near(x,z)?Math.max(0,lantern.ground(x,z)):landHeightAt(x,z),
+    venuePeopleAt:(t,p)=>venueSites.peopleAt(t,p).concat(fieldPlaces.peopleAt(t,p)),hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:supportAt,landHeightAt:(x,z)=>lantern?.near(x,z)?Math.max(0,lantern.ground(x,z)):landHeightAt(x,z),
     trails:wilderness.trails,trailAt:wilderness.at,trailProgress:wilderness.progress,peaks,
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
     bridgeSections,runways,landmarks,docks:harbors.docks,onPierPath:harbors.onPierPath,keyLento:harbors.keyLento,oceanHotel,islandLine:waterLine,quays,siteLights:[...(quays?.lights||[]),...storySites.lights,...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});

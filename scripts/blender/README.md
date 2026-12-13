@@ -916,3 +916,22 @@ Change the cut direction, dip, shape and fracturing in `BEDS`. The builder colla
 One model unit is the reserved radius. The cap is 0.67 units above grade. The lower skirt extends into the terrain according to the local slope. A streamed site stores the same heading, size and slope in both renderers. Near a detail boundary the camera must move past a small margin before the renderer can change levels again. The colour and shadow passes share that choice.
 
 The last two commands move past individual boulders at Kalaga, Sawtooth, Cedar Crown and Red Bluff. Keep the rock coordinates in `scripts/terrain-stability.py` up to date if the forest seed changes. Each test checks the actual streamed locations before rendering.
+
+### Ocean Beach
+
+[Bayline Strand](../../art/Bayline-strand.blend) opens on the foredunes. Switch to Material Preview to see the packed grain tile. In edit mode, use **West seam**, **Sea level**, **Walk-through** and **Dune stabilisation** to inspect the boundaries.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 3 --factory-startup --python-exit-code 1 -P scripts/blender/strand.py
+npm run release:assets
+node --test tests/strand.mjs tests/coastal-terrain.mjs
+python scripts/terrain-stability.py --beach
+python scripts/terrain-stability.py --beach --webgl
+python scripts/terrain-stability.py --beach --webgl --desktop
+```
+
+The chart offset is 5,600 m east. There are 228 sections at 4 m intervals. Edit `COAST`, `PASSAGES` and `form` in the generator to change the shore, then rebuild. Each row exports 45 points in millimetres. The last pair share an east coordinate so the bank closes at each end. The gameplay height query follows the same diagonal as the triangles. Keep the centreline in `strand.js` in sync if you change the lateral drift of a passage.
+
+The image channels carry grain, two slopes and the bubble pattern. The filename uses a hash of the uncompressed channels. WebGL reads this texture in one separate sand pass. Canvas shades the original world triangle after projection. The sea is drawn first, so the last few centimetres of swash can blend to the water already there.
+
+The moving tests cross two areas of dry sand, the damp strandline and a breaking wave with the simulation clock held still. WebGL compares against the same material with motion filtering switched off. Canvas compares against point sampling. The counts measure single-frame brightness reversals during camera movement. They can vary with the graphics driver.

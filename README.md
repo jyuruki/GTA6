@@ -20,7 +20,7 @@ The new overhaul adds steadier two-handed weapon animations, larger zoo and Ocea
 
 ## Where to start
 
-Choose **Start campaign** to join Mara and Ellis at Ocean Beach. All 22 story episodes take place on the same 124.93 km² map. In *Spare Keys*, drive to Jack of Hearts, walk inside to meet Sol, then pick up your apartment keys at Bayside. *Night Freight* starts with Rafe’s call. After its payout, you can keep driving, return to the apartment, take a side job or meet the next story contact. All campaign chapters and the time spent exploring between episodes use your campaign save.
+Choose **Start campaign** to join Mara and Ellis at Ocean Beach. All 22 story episodes take place on the same 124.95 km² map. In *Spare Keys*, drive to Jack of Hearts, walk inside to meet Sol, then pick up your apartment keys at Bayside. *Night Freight* starts with Rafe’s call. After its payout, you can keep driving, return to the apartment, take a side job or meet the next story contact. All campaign chapters and the time spent exploring between episodes use your campaign save.
 
 Choose **Free play** on the title or pause menu to start directly at Ocean Beach with side jobs, both characters and eight weapons. Free play saves its own position, wallet, vehicles and inventory. **Pause → Return to campaign** restores your campaign checkpoint. [Open Free play](https://jyuruki.github.io/GTA6/?mode=free)
 
@@ -136,6 +136,12 @@ Face another shopper and select **Ask** with **T**, **Y / Triangle** or the butt
 Your basket shows the actual groceries you pick up. Pay at **Checkout 01** to put them in the pantry. Back at Bayside, use the kitchen counter to prepare a meal. Each recipe has three timed actions. Tap the named step or press **Space** when the marker enters the green band. **Assist this step** works at any point. **View** cycles between the cook, the work surface and the opposite side of the counter. Use **Save for later** to pause mid-recipe, then return to the counter to resume. Eat your meal or save it in the fridge. In *One Pot* the crew supplies the ingredients and Cleo can help.
 
 In the apartment, walk to the stereo on the entrance wall and choose **Play a record**. Interact again to switch from *Night Ferry* to *After Hours* and *Coastal FM*. Helping Pearl on Lantern Key adds *Two Short, One Long* as a fourth choice. Use **Lift the needle** to stop. The records pause with the game. Leaving the room stops playback.
+
+## Ocean Beach
+
+Follow any of eight passages between the dunes. The paved one leads to Palm Court Landing and the Island Line ferry. At the water, the [beach](art/Bayline-strand.blend) slopes into a wet, reflective strip. Foam runs up the sand and breaks into bubbles as the water retreats.
+
+![Ocean Beach from the coast, the waterline and the air before and after the rebuild](docs/shore.webp)
 
 ## Wilderness and hiking
 
@@ -352,7 +358,7 @@ Tap the map or minimap to open the atlas. Tap a point to drop a waypoint on the 
 
 ## Highways and city streets
 
-Leonida has **124.93 km² of dry land** and **340.27 km of road centerlines**, up from 84.25 km² and 274.53 km. The largest contiguous landmass covers 108.58 km². Counting bridged islands, roads reachable from Ocean Beach serve landmasses totaling 120.43 km². The terrain survey counts dry cells at the game's native resolution. Open sea, inland water and bridge decks over water are excluded from the land totals. [Compare the two maps at the same scale](docs/state-map-expansion.webp) · [Run the survey](scripts/survey-state.mjs)
+Leonida has **124.95 km² of dry land** and **340.27 km of road centerlines**, up from 84.25 km² and 274.53 km. The largest contiguous landmass covers 108.58 km². Counting bridged islands, roads reachable from Ocean Beach serve landmasses totaling 120.43 km². The terrain survey counts dry cells at the game's native resolution. Open sea, inland water and bridge decks over water are excluded from the land totals. [Compare the two maps at the same scale](docs/state-map-expansion.webp) · [Run the survey](scripts/survey-state.mjs)
 
 The northbound approaches from Bonanza, Grayson and the Millport side join the same network. **Bayfront Row** adds numbered streets between downtown Vice City and the inlet. **Redland Exchange** has longer packing-house blocks beside the farm road. At **Cypress Square**, Palmetto Pike and Hammock Highway divide street addresses into four quadrants. Regional roads follow canal banks, serve farms and approach the lakeshore. Green intersection signs, street names on the minimap and named GPS turns help you find your way. **Map → Places → North County** shows the northern towns and roadside stops.
 

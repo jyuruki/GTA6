@@ -15,9 +15,10 @@ function upload(gl,blocks,wide){
 }
 
 export function districtBuffers(gl,blocks,multi,bind){
-  // Use global addresses for multi-draw so an open skyline still takes one
-  // submission. With individual draw calls, halve the address storage.
-  const wide=!!multi&&!!gl.getExtension('OES_element_index_uint');
+  // A local surface that fits in a single page can use 16-bit addresses
+  // even on multi-draw devices. Reserve global addresses for large districts.
+  const large=blocks.reduce((n,b)=>n+b.v.length/10,0)>65535;
+  const wide=large&&!!multi&&!!gl.getExtension('OES_element_index_uint');
   const mesh=upload(gl,blocks,wide);
   const offsets=new Int32Array(blocks.length),sizes=new Int32Array(blocks.length);
   const type=wide?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,width=wide?4:2;

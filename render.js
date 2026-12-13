@@ -1,5 +1,6 @@
 import {cedarShader,cedarVertex} from './cedar-light.js';
 import {districtBuffers} from './district-buffer.js';
+import {strandLight} from './strand-light.js';
 import {stoneAtlas,stoneLight,stoneShader} from './strata-light.js';
 import {roadInk,inkVertex,inkFragment} from './road-ink.js';
 import {lampPower,lampGlows,streetLighting,lampShader,lampProgram} from './lamp-grid.js';
@@ -144,7 +145,7 @@ export function createSurfaceTexture() {
   return {size,data};
 }
 export function surfaceMaterial(col,tag=0){
-  if(tag===36||tag===37)return tag;
+  if(tag===36||tag===37||tag===202)return tag;
   if(col==='#a89e84')return 5;
   if(tag===2||glazing.has(col))return 14;
   if(col==='#599989'||col==='#749990'||col==='#439da1')return 3;
@@ -259,10 +260,11 @@ function builder(tiled=false,scenery=false) {
     const paint=tiled&&!tag&&(col==='#e8e7d9'||col==='#e4b65b'||col==='#c5aa69'||col==='#eee9cf');
     const road=striped||col==='#545767'||col==='#565967'||col==='#a89e84';
     const fine=paint||tiled&&!road&&tag!==36&&tag!==37&&span<3&&Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])<3&&tag<40;
-    const cell=paint?220:scenery?96:fine?80:span>1600?1600:span>180?480:road||tag===36?96:nearTile;
-    const key=oceanBatch??(tiled||scenery?cell+':'+Math.floor((loX+hiX)/(2*cell))+','+Math.floor((loZ+hiZ)/(2*cell)):'model');
+    const sand=tag===202;
+    const cell=sand?24:paint?220:scenery?96:fine?80:span>1600?1600:span>180?480:road||tag===36?96:nearTile;
+    const key=oceanBatch??(tiled||scenery?(sand?'bed:':'')+cell+':'+Math.floor((loX+hiX)/(2*cell))+','+Math.floor((loZ+hiZ)/(2*cell)):'model');
     let part=map.get(key);
-    if(!part){part={v:[],fine,paint,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ocean:oceanBatch!==null};map.set(key,part);}
+    if(!part){part={v:[],fine,paint,sand,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ocean:oceanBatch!==null};map.set(key,part);}
     const n=normal||unit(cross(sub(b,a),sub(c,a))), co=striped?null:rgb(col);
     if(tiled||scenery){
       tag=paint?27:surfaceMaterial(col,tag);
@@ -492,9 +494,15 @@ void main(){
  ${talusLight}
  if(abs(vMat-199.)<.1)vColor=timberLight(n,dist);
  if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,vMat-192.);
- if(vMat>2.5&&vMat<3.5){
+ bool water=vMat>2.5&&vMat<3.5;
+ bool onBeach=abs(vMat-202.)<.1;
+ bool swimmingEdge=onBeach&&vPos.y<-.197;
+ vec3 wash=vec3(0.);
+ if(water||swimmingEdge){
    ${waterShader}
- }else{
+   wash=c;
+ }
+ if(!water){
    float vis=dist<95.?mix(shadow(geometric,vMat<-.5&&vMat> -31.5),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
    vec3 sunColor=mix(vec3(1.0,.976,.905),vec3(1.,.785,.63),uDusk);
    vec3 ambience=mix(vec3(.66,.765,.90),vec3(.77,.68,.81),uDusk);
@@ -511,6 +519,7 @@ void main(){
      skyFill+=vec3(.045,.029,.016)+rim*(.09+.21*uLight)*sunColor;
    }
    c=vColor*(skyFill+sunColor*diff*vis*(.12+.66*uLight))+vec3(.014,.021,.033)*(1.-uLight);
+   ${strandLight}
    ${portraitLightShader}
    if(vMat< -31.5){
      // Water-column illumination. Soft refracted bands live in tank space,
@@ -1286,15 +1295,20 @@ export function createRenderer(canvas,buildWorld){
   const streetLamps=streetLighting(gl,world.roadside),spots=new Float32Array(8);
   // Store adjacent blocks together, with the occluding foreground first.
   // This also lets WebGL 1 merge consecutive visible ranges without extensions.
-  const city=[...stage.map.values()];
+  const city=[],strand=[];
+  for(const part of stage.map.values())(part.sand?strand:city).push(part);
   for(const part of city)part.order=streetOrder(part);
   city.sort((a,b)=>
     Number(a.ocean)-Number(b.ocean)||Number(b.paint)-Number(a.paint)||Number(b.fine)-Number(a.fine)||
     a.order-b.order);
   const multi=gl.getExtension('WEBGL_multi_draw');
   const districts=districtBuffers(gl,city,multi,bindMesh);
+  // Small sand cells keep the opposite dune and breaking wave out of
+  // each other's draw lists. Group neighbours for single-draw browsers.
+  if(!multi)strand.sort((a,b)=>streetOrder(a)-streetOrder(b));
+  const shore=strand.length?districtBuffers(gl,strand,multi,bindMesh):null;
   stage.map.clear();
-  const starts=new Int32Array(city.length),counts=new Int32Array(city.length);
+  const starts=new Int32Array(Math.max(city.length,strand.length)),counts=new Int32Array(starts.length);
   const wallView=wallVisibility(stage.buildings);
   const blocks=createBuildings(gl,stage.buildings,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode,depthFrag});
   const grove=world.drawSceneryTile?createGrove(gl,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode}):null;
@@ -1339,7 +1353,8 @@ export function createRenderer(canvas,buildWorld){
   const portraits=portraitAtlas(gl,anisotropy);
   const strata=stoneAtlas(gl,anisotropy,world.ridgeTexture);
   const cedar=stoneAtlas(gl,anisotropy,world.cedarTexture);
-  const landscapeReady=Promise.all([strata.ready,cedar.ready]).then(([rocks])=>rocks);
+  const drift=stoneAtlas(gl,anisotropy,world.strand?.texture);
+  const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready]).then(([rocks])=>rocks);
   let previousEye,previousForward;
   // The city is permanent. Allow temporary outfits and traffic colours to
   // expire on long trips, retaining the last two seconds even at 60 Hz.
@@ -1613,6 +1628,19 @@ export function createRenderer(canvas,buildWorld){
       contiguous=true;
     }
     districts.draw(shader,starts,counts,visible);
+    if(cityView&&shore){
+      let runs=0;
+      for(const chunk of strand){
+        if(!boxVisible(planes,chunk)||obscured(chunk))continue;
+        const gap=runs?chunk.first-starts[runs-1]-counts[runs-1]:Infinity;
+        if(gap<=(multi?0:288))counts[runs-1]+=gap+chunk.count;
+        else{starts[runs]=chunk.first;counts[runs++]=chunk.count}
+      }
+      if(runs){
+        if(markers)drift.bind(u);
+        shore.draw(shader,starts,counts,runs);
+      }
+    }
     if(cityView&&markers)cedar.bind(u);
     if(cityView)pavement.draw(shader,foliage,chunk=>boxVisible(planes,chunk)&&!obscured(chunk));
     if(!pass.enclosed&&blocks.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
@@ -2131,7 +2159,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    districts.dispose();cedar.dispose();strata.dispose();portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    districts.dispose();shore?.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();
@@ -2140,7 +2168,7 @@ export function createRenderer(canvas,buildWorld){
     streetLamps.dispose();rubble.dispose();avenue.dispose();quays.dispose();waterLight.destroy();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
-  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,landscapeReady,get cedarPainted(){return cedar.loaded},get ridgePainted(){return strata.loaded},get portraitPainted(){return portraits.loaded}};
+  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,landscapeReady,get driftPainted(){return drift.loaded},get cedarPainted(){return cedar.loaded},get ridgePainted(){return strata.loaded},get portraitPainted(){return portraits.loaded}};
 }
 
 // Reuse the authored vehicle mesh on browsers without a GPU canvas.

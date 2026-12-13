@@ -1,4 +1,4 @@
-"""Check the hillside, talus and boardwalk renderers in Chromium.
+"""Check the hillside, talus, beach and boardwalk renderers in Chromium.
 
 Render the same view twice with the simulation clock held still. For a motion
 control, substitute the original point sampling with a valid texture binding.
@@ -13,7 +13,7 @@ import shutil
 import threading
 from playwright.sync_api import sync_playwright
 
-VIEW = """async ([count,gpu,wood,talus])=>{
+VIEW = """async ([count,gpu,wood,talus,beach])=>{
   let stamp=0;performance.now=()=>stamp;
   const {createSoftwareRenderer}=await import('/software.js');
   const {buildStateWorld}=await import('/state-world.js');
@@ -24,7 +24,9 @@ VIEW = """async ([count,gpu,wood,talus])=>{
   const engine=create(c,buildStateWorld),w=engine.world;
   if(!await engine.landscapeReady)throw Error('Missing stone texture');
   const context=gpu?null:c.getContext('2d'),results=[];
-  const views=talus?[['kalaga-summit',.87,-671.323,-5886.706],
+  const views=beach?[['windrows',0,110,132],['walk-through',0,52,403],
+                     ['strandline',0,-7.84,276],['breaking wave',0,-2.55,601]]:
+              talus?[['kalaga-summit',.87,-671.323,-5886.706],
                     ['sawtooth-ridge',.51,1297.606,-6589.261],
                     ['cedar-falls',.73,-214.292,-7185.631],
                     ['red-bluff',.72,2431.762,-5300.061]]:
@@ -33,7 +35,7 @@ VIEW = """async ([count,gpu,wood,talus])=>{
                               [['kalaga-summit',.867,0,1],['sawtooth-ridge',.51,1,0],
                                ['cedar-falls',.73,-1,0],['red-bluff',.72,0,-1]];
   for(const [id,s,dx,dz] of views){
-    const trail=w.trails.find(q=>q.id===(wood?'grassriver-walk':id)),i=Math.floor(s*trail.points.length);
+    const trail=beach?w.trails[0]:w.trails.find(q=>q.id===(wood?'grassriver-walk':id)),i=Math.floor(s*trail.points.length);
     const origin=trail.points[i],next=trail.points[i+1]||origin;
     const k=1/Math.max(.01,next.s-origin.s);
     const ux=(next.x-origin.x)*k,uz=(next.z-origin.z)*k;
@@ -59,6 +61,11 @@ VIEW = """async ([count,gpu,wood,talus])=>{
         cam.x=p.x+delta;cam.y=p.y+.595*r;cam.z=p.z+r*1.327;
         cam.tx=p.x+delta;cam.ty=p.y+.307*r;cam.tz=p.z;cam.fov=41;
       }
+      if(beach){
+        const x=(dx<0?w.strand.waterline(dz):w.strand.promenade(dz))+dx;
+        cam.x=x;cam.z=dz+(step-.5*count)*.037;cam.y=w.heightAt(x,dz)+1.56;
+        cam.tx=x+2.17;cam.ty=cam.y-1.81;cam.tz=cam.z;cam.fov=48;
+      }
       window.point=point;
       stamp+=33;
       engine.draw({cam,time:7,simTime:point?35:7,day:.467,cars:[],people:[],reducedMotion:true,forceRender:true});
@@ -72,6 +79,7 @@ VIEW = """async ([count,gpu,wood,talus])=>{
     }
     for(let n=0;n<24;n++)draw(0,false);
     if(wood&&!engine.cedarPainted)throw Error('Missing boardwalk texture');
+    if(beach&&!engine.driftPainted)throw Error('Missing sand texture');
     const fixed=pixels();
     draw(0,false);
     const stable=pixels().every((v,i)=>v===fixed[i]);
@@ -109,7 +117,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def check(browser,root,port,gpu,wood,talus):
+def check(browser,root,port,gpu,wood,talus,beach):
     page=browser.new_page()
     # A broken variable in the historical renderer threw before it could
     # draw slopes. Supply a working nearest-neighbour read as the control.
@@ -122,10 +130,17 @@ def check(browser,root,port,gpu,wood,talus):
     1+(point(x*7,z*7,0)-128)*.0011*Math.max(0,1-d/100)+(point(x*.9,z*.9,1)-128)*.0008:
     reliefTone(x,z,d,span)};"""
     if gpu:
-        file='cedar-light.js' if wood else 'talus-light.js' if talus else 'strata-light.js'
+        file='strand-light.js' if beach else 'cedar-light.js' if wood else 'talus-light.js' if talus else 'strata-light.js'
         source=(root/file).read_text()
         probe='vec3 move=uTread.xyz+dist*uSweep;'
         control=probe+'if(uSignalTime>18.)move=vec3(0.);'
+    elif beach:
+        file='canvas-strand.js'
+        source=(root/file).read_text()
+        probe='return (x,z,channel,span)=>filtered'
+        control="""return (x,z,channel,span)=>window.point?
+    pixels[4*((Math.floor(z*size)&(size-1))*size+(Math.floor(x*size)&(size-1)))+channel]/255:
+    filtered"""
     elif wood:
         file='canvas-cedar.js'
         source=(root/file).read_text()
@@ -142,7 +157,7 @@ def check(browser,root,port,gpu,wood,talus):
     page.route('**/'+file,lambda route:route.fulfill(
         content_type='application/javascript',body=source.replace(probe,control)))
     page.goto(f'http://127.0.0.1:{port}/README.md')
-    results=page.evaluate(VIEW,[18,gpu,wood,talus])
+    results=page.evaluate(VIEW,[18,gpu,wood,talus,beach])
     for row in results:
         n=row['matched']
         print(f"{row['id']:18} fixed {row['stable']}   "
@@ -162,6 +177,7 @@ def main():
     parser.add_argument('--webgl',action='store_true')
     parser.add_argument('--desktop',action='store_true')
     route=parser.add_mutually_exclusive_group()
+    route.add_argument('--beach',action='store_true',help='Cross dry and wet sand at Ocean Beach')
     route.add_argument('--talus',action='store_true',help='Pass four individual boulders up close')
     route.add_argument('--boardwalk',action='store_true',help='Track forward over four cedar spans')
     args=parser.parse_args()
@@ -173,7 +189,7 @@ def main():
             with sync_playwright() as pw:
                 flags=['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl'] if args.desktop else ['--enable-unsafe-swiftshader']
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=not args.desktop,args=flags)
-                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus)
+                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus,args.beach)
                 browser.close()
         finally:
             server.shutdown()

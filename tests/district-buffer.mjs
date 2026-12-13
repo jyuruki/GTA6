@@ -113,3 +113,22 @@ for(const [multi,uint] of [[true,true],[true,false],[false,true],[false,false]])
     city.dispose();assert.equal(live.size,0);
   });
 }
+
+test('a small landscape uses short offsets even with full extension support',()=>{
+  const blocks=Array.from({length:3},()=>({v:new Float32Array(30)}));
+  let uploaded=0,submissions=0;
+  const gl={
+    ARRAY_BUFFER:1,ELEMENT_ARRAY_BUFFER:2,TRIANGLES:4,UNSIGNED_SHORT:5123,UNSIGNED_INT:5125,
+    createBuffer(){return {}},bindBuffer(){},bufferSubData(){},deleteBuffer(){},
+    getExtension(){return {}},
+    bufferData(id,data){if(id===2)uploaded=data.byteLength}
+  };
+  const multi={multiDrawElementsWEBGL(mode,counts,i,type,offsets,j,n){
+    assert.equal(type,gl.UNSIGNED_SHORT);
+    assert.equal(n,2);assert.equal(offsets[j],0);assert.equal(offsets[j+1],12);
+    submissions++;
+  }};
+  const surface=districtBuffers(gl,blocks,multi,()=>{});
+  surface.draw(null,[0,6],[3,3],2);surface.dispose();
+  assert.equal(uploaded,18);assert.equal(submissions,1);
+});

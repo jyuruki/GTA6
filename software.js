@@ -1,4 +1,5 @@
 import {cedarSampler,timberAxes,timberFrame} from './canvas-cedar.js';
+import {sandFace,sandSampler,beachBrush} from './canvas-strand.js';
 import {canvasStrata,reliefAxes} from './canvas-strata.js';
 import {reliefBatches,visibleRelief} from './canvas-terrain.js';
 import {roadInk} from './road-ink.js';
@@ -103,7 +104,7 @@ function makeBuilder(){
   let r2=0;
   for(const p of points)r2=Math.max(r2,(p[0]-cx)**2+(p[1]-cy)**2+(p[2]-cz)**2);
   const rad=Math.sqrt(r2),area=Math.hypot(...cross(minus(points[1],points[0]),minus(points[2],points[0])))*(points.length===3?.5:1);
-  if(area<(mat===35||ink||mat===36||mat===37||mat===8?1e-7:.005) || cy<-.3)return;
+  if(area<(mat===35||ink||mat===36||mat===37||mat===8?1e-7:.005) || cy<-.3&&mat!==202&&mat!==203)return;
   const grid=landscape?relief:tiles,step=landscape?480:CELL;
   const id=Math.floor(cx/step)+","+Math.floor(cz/step);
   if(!grid.has(id))grid.set(id,{x:(Math.floor(cx/step)+.5)*step,z:(Math.floor(cz/step)+.5)*step,faces:[]});
@@ -154,7 +155,16 @@ function makeBuilder(){
   if(!site.open&&y<.12)shadows.push({x,z,w:14*sx*Math.abs(c)+12*sz*Math.abs(s),
    d:12*sz*Math.abs(c)+14*sx*Math.abs(s),h:site.top-y-3});
  }
- return {roadInk,ground,tiles,relief,shadows,architecture,box,cyl,quad,terrainTri:(a,b,c,col,mat=0,n,field,contact,bones,tones)=>add([a,b,c],col,mat,false,true,n,!!tones),tri:(a,b,c,col,mat=0,n,field,contact,bones,tones)=>add([a,b,c],col,mat,false,false,null,false,mat===199?tones:null),water(){},material(){}};
+ function tri(a,b,c,col,mat=0,n,field,contact,bones,tones){
+  if(mat===202){
+   if(Math.max(a[1],b[1],c[1])<=-.62)return;
+   const points=[a,b,c];
+   add(points,col,mat,false,true,n,sandFace(points,field,tones,colorIndex));
+  }else add([a,b,c],col,mat,false,false,null,false,mat===199?tones:null);
+ }
+ return {roadInk,ground,tiles,relief,shadows,architecture,box,cyl,quad,
+   terrainTri:(a,b,c,col,mat=0,n,field,contact,bones,tones)=>add([a,b,c],col,mat,false,true,n,!!tones),
+   tri,water(){},material(){}};
 }
 function groundTexture(builder,world,filterEdges=false){
  const b=world.bounds,spanX=b.maxX-b.minX,spanZ=b.maxZ-b.minZ;
@@ -225,7 +235,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
  const hills=reliefBatches(stage.relief),strata=canvasStrata(world.ridgeTexture);
  const cedar=canvasStrata(world.cedarTexture,undefined,cedarSampler);
- const landscapeReady=Promise.all([strata.ready,cedar.ready]).then(([rocks])=>rocks);
+ const drift=canvasStrata(world.strand?.texture,undefined,sandSampler);
+ const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready]).then(([rocks])=>rocks);
  const airport=world.venues?.find(v=>v.ramp);
  const grove=canvasGrove();
  // Only fit the Blender templates in sight. Keep recently used levels
@@ -544,7 +555,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const near=cam.spyglass?3.24:.24,far=cam.spyglass?1024:performanceScale<.79?140:200,cut=performanceScale<.79?2.0:.65;
   const shadeCache=new Map(),{horizon,sun,light,dusk}=lighting;
   const shade=(id,shadeBin,fog,mat)=>{
-   const index=((id*24+shadeBin)*13+fog)*192+mat;
+   const index=((id*24+shadeBin)*13+fog)*256+mat;
    let c=shadeCache.get(index);if(c)return c;
    const source=materials[id],scatter=shadeBin/15,exposure=(.67+.39*scatter)*(.66+.36*light);
    let base=source.map((v,i)=>(v*exposure+(1-light)*[3,5,8][i])*(1+[.08,.010,-.035][i]*dusk)*(1-cloud*[.36,.32,.27][i])+flash*39);
@@ -610,7 +621,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const xy=new Array(points3.length*2),iz=new Array(points3.length);let depth=0;
    for(let i=0;i<points3.length;i++){const v=points3[i],inv=lens/v[2];xy[i*2]=w*.5+v[0]*inv;xy[i*2+1]=h*.5-v[1]*inv;iz[i]=1/v[2];depth+=v[2]}
    let area2=0;for(let i=0,j=xy.length-2;i<xy.length;j=i,i+=2)area2+=xy[j]*xy[i+1]-xy[i]*xy[j+1];
-   if(Math.abs(area2)<(ink||mat===8||mat===36||mat===37?.001:mat>=40||mat===35?.065:cut) || solid&&area2>0)return;
+   if(Math.abs(area2)<(ink||mat===8||mat===36||mat===37||mat===202?.001:mat>=40||mat===35?.065:cut) || solid&&area2>0)return;
    const incidence=dot(n,coach===cabinOrigin?planeSun:sun);
    const facing=solid?incidence:rock?Math.max(0,incidence):Math.abs(incidence);
    const nd=.83*facing+.17*Math.max(0,coach===cabinOrigin?dot(n,planeUp):n[1]);
@@ -656,7 +667,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    // at depth d the projected cosine is plane distance / d. Check the
    // closest vertex so a large triangle never swaps detail at its centre.
    let earth=0;
-   if((mat===36||mat===37||planks&&cedar.sample)&&points3.some(p=>p[2]<140)){
+   if((mat===36||mat===37||mat===202||planks&&cedar.sample)&&points3.some(p=>p[2]<140)){
      const a=points[0];
      const plane=Math.abs((a[0]-cam.x)*n[0]+(a[1]-cam.y)*n[1]+(a[2]-cam.z)*n[2]);
      const axis=planks?timberAxes(roadCamera,planks,cedar.sample):rock&&mat===36&&materialAxes.shelf?
@@ -665,6 +676,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
      earth={axis,scale:1/(lens*Math.max(.01,plane))};
    }
    let polish=mat>=192&&mat<196?brush:null;
+   if(earth&&rock?.sand)polish=beachBrush(roadCamera,rock,earth,drift.sample,c=>{
+     const light=.83*Math.max(0,dot(c.n,sun))+.17*Math.max(0,c.n[1]);
+     return shade(c.id,Math.round((.42+.55*light)*15),fog,202);
+   },waterTime/128,light,horizon);
    if(earth&&rock?.corners)polish=talusBrush(rock,roadCamera,earth,c=>{
      const light=.83*Math.max(0,dot(c.n,sun))+.17*Math.max(0,c.n[1]);
      return shade(c.id??=colorIndex(c.color),Math.round((.42+.55*light)*15),fog,36);
@@ -1210,5 +1225,5 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;
   if(++frames%35===0){if(average>33)performanceScale=Math.max(.65,performanceScale-.10);else if(average<18)performanceScale=Math.min(1,performanceScale+.045)}
  }
- return {world,draw,landscapeReady,get cedarPainted(){return !!cedar.sample},get ridgePainted(){return !!strata.sample},dispose(){cedar.dispose();strata.dispose();cabinCache=null;foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
+ return {world,draw,landscapeReady,get driftPainted(){return !!drift.sample},get cedarPainted(){return !!cedar.sample},get ridgePainted(){return !!strata.sample},dispose(){drift.dispose();cedar.dispose();strata.dispose();cabinCache=null;foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
 }
