@@ -37,6 +37,7 @@ import {signFaces} from './transit-signs.js';
 import {coachLightShader,coachRig,coachOf,coachSurface,coachVector,upright} from './coach-light.js';
 import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
 import {glassVersion,mountedGlass,windowDetail,RIGID_LOAD} from './glazing.js';
+import {UPRIGHT,loadWheels,wheelUnit,wheelVertex,wheelDetail,wheelFragment,treadLight,wheelExposure,axleView} from './wheel-detail.js';
 import {assembleMotor,steeringColumn,wheelFit} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {sceneryBuffers} from './scenery-buffer.js';
@@ -324,11 +325,11 @@ const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;attribute vec4 aObjectPose;
 uniform mat4 uView,uSunMat;uniform mat3 uCoachTilt;uniform vec4 uModel,uAnchor;uniform float uAnimal;
-uniform vec2 uBreeze,uSwim;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[${actorJoints.length}];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;uniform vec4 uColumn;
+uniform vec2 uBreeze,uSwim;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[${actorJoints.length}];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel,uMount;uniform vec4 uDoor;uniform vec4 uColumn;
 varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
 ${portraitMap}
 void main(){
- vec3 p=aPos,n=aNorm;float material=aMat;
+ vec3 p=aPos,n=aNorm;float material=aMat;vBind=vec4(0.);
  bool seatedView=uAnchor.w< -2.5;
  vec3 local=vec3(0.);
  if(uStatic&&abs(aMat-28.)<.1){
@@ -337,19 +338,7 @@ void main(){
   p.y+=.042*sin(air*1.62+p.y)*uBreeze.y;
  }
  if(!uStatic){
-  if(aMat>22.5&&aMat<24.5){
-   bool frontWheel=p.z<0.;
-   float axle=uWheel.z*(frontWheel?-.59:.58);
-   mat2 wheel=mat2(cos(uWheel.x),sin(uWheel.x),-sin(uWheel.x),cos(uWheel.x));
-   vec2 center=vec2(uWheel.w,axle);
-   p.yz=wheel*(p.yz-center)+center;
-   n.yz=wheel*n.yz;
-   if(frontWheel){
-    mat2 turn=mat2(cos(uWheel.y),sin(uWheel.y),-sin(uWheel.y),cos(uWheel.y));
-    vec2 hub=vec2(sign(p.x)*.98,axle);
-    p.xz=turn*(p.xz-hub)+hub;n.xz=turn*n.xz;
-   }
-  }
+  ${wheelVertex}
   if(abs(aMat-21.)<.1){
    // Rotate spokes and hands in the same tilted steering plane.
    vec2 up=uAnchor.w>0.?normalize(vec2(.142,-.225)):vec2(.934583,-.355745);
@@ -395,7 +384,6 @@ void main(){
  // uAnchor.w is zero for map vertices, negative for moving objects
  // and the car length on transit. Keep offsets small through projection
  // and interpolation. Reconstruct world space for sunlight and fog.
- vBind=vec4(0.);
  if(aMat<-.5&&uDoor.x>0.)vBind=portraitUV(aPos,material,aMat,uDoor);
  vScene=p;vNorm=n;vCoat=aColor;vMat=uAnimal!=0.?uAnimal:material;
  ${inkVertex}
@@ -510,7 +498,7 @@ uniform bool uStreetShade;uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sa
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
-`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+stoneShader+inkFragment+cedarShader+finishShader+`
+`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+stoneShader+inkFragment+cedarShader+finishShader+wheelFragment+`
 void main(){
  vColor=vCoat;
  if(vCoat.b<-.5)vColor=texture2D(uArtwork,vCoat.xy).rgb;
@@ -602,6 +590,7 @@ void main(){
     c=mix(c,reflected,clearcoat)+(.12*band+.115*strip)*horizon();
    }
    if(carFinish>0.)c=mix(c,enamel(vColor,baseCoat,ray,n,vis,dist,sunColor,abs(vMat-24.)<.1),carFinish);
+   if(vBind.z<-.5)c=wheelFinish(c,n,ray,dist,vis,sunColor);
    // Follow the exact city, lawn and shell-sand runs on the two
    // end rows. Both sides of the join then use the same lighting.
    float coverMat=vMat,blendLand=0.,fieldBias=0.;
@@ -1092,7 +1081,7 @@ function damageVehicleMesh(mesh,style,crush){
 
   for(let i=0;i<raw.length;i+=30){
     let mat=raw[i+9];
-    if(mat===23||mat===24||mat===RIGID_LOAD)continue;
+    if(mat===23||mat===24||mat===UPRIGHT||mat===RIGID_LOAD)continue;
     const x=(raw[i]+raw[i+10]+raw[i+20])/3,z=(raw[i+2]+raw[i+12]+raw[i+22])/3;
     const y=(raw[i+1]+raw[i+11]+raw[i+21])/3;
     const nx=Math.abs(raw[i+3]),nz=Math.abs(raw[i+5]);
@@ -1501,7 +1490,7 @@ export function createRenderer(canvas,buildWorld){
   const contacts=sandContacts(gl,world.watch);
   const bounce=streetShade(gl,world);
   const drift=stoneAtlas(gl,anisotropy,world.strand?.texture);
-  const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove?.ready,iron.ready]).then(([rocks])=>rocks);
+  const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove?.ready,iron.ready,loadWheels()]).then(([rocks])=>rocks);
   let previousEye,previousForward;
   // The city is permanent. Allow temporary outfits and traffic colours to
   // expire on long trips, retaining the last two seconds even at 60 Hz.
@@ -1577,17 +1566,46 @@ export function createRenderer(canvas,buildWorld){
   // Pristine paint/style meshes are shared. A damaged car owns one buffer,
   // reused until the car leaves the fleet or is repaired.
   const damagedModels=new Map();
+  // Keep the traffic wheels in a contiguous range after the body. One
+  // indexed buffer can draw the complete shadow at every distance, or
+  // just the shell when close wheels replace that range in the colour pass.
   function glazingLast(raw){
-    let solid=0;
-    for(let i=9;i<raw.length;i+=30)if(!glassMaterial(raw[i]))solid+=30;
-    const vertices=new Float32Array(raw.length);
-    let front=0,back=solid;
-    for(let i=0;i<raw.length;i+=30){
-      const glass=glassMaterial(raw[i+9]),start=glass?back:front;
-      for(let j=0;j<30;j++)vertices[start+j]=raw[i+j];
-      if(glass)back+=30;else front+=30;
+    let solid=0,body=0;
+    for(let i=9;i<raw.length;i+=30){
+      const m=raw[i];
+      if(glassMaterial(m))continue;
+      solid+=30;
+      if(m!==23&&m!==24)body+=30;
     }
-    return {vertices,solidCount:solid/10,count:raw.length/10};
+    const vertices=new Float32Array(raw.length);
+    let front=0,back=solid,wheel=body;
+    for(let i=0;i<raw.length;i+=30){
+      const m=raw[i],isGlass=glassMaterial(m),isWheel=m===23||m===24;
+      const start=isGlass?back:isWheel?wheel:front;
+      for(let j=0;j<30;j++)vertices[start+j]=raw[i+j];
+      if(isGlass)back+=30;
+      else if(isWheel)wheel+=30;
+      else front+=30;
+    }
+    return {vertices,bodyCount:body/10,solidCount:solid/10,count:raw.length/10};
+  }
+  const rimLevel=wheelDetail(),tread=treadLight(gl);
+  function drawWheels(shader,car,fit,level,eye,y,pose,steer,active,planes,pixelAngle){
+    const {w,half,r}=fit,rim=roadSpec(car).rim;
+    const view=axleView(eye,car,y,pose,steer,fit);
+    const exposure=active?wheelExposure(rim,car.speed||0,r):-1;
+    for(const side of [-1,1])for(const z of [-half*.59,half*.58]){
+      const [x,h,t,cx,cy,cz]=view(side,z);
+      if(!sphereVisible(planes,cx,cy,cz,1.1*r))continue;
+      // A wheel turned away from the camera shows only its tread and
+      // barrel. Keep the complete silhouette at a fraction of the cost.
+      const detail=level===2&&x>-.75&&Math.hypot(x,h,t)*pixelAngle<.019?2:1;
+      const mesh=cached('wheel:'+rim+detail,()=>wheelUnit(builder(),rim,detail));
+      gl.uniform4f(shader.u.uAxle,x,h,t,exposure);
+      gl.uniform4f(shader.u.uMount,w-.076,side,z,r);
+      drawMesh(shader,mesh);
+    }
+    gl.uniform4f(shader.u.uMount,w-.076,0,0,0);
   }
   const farVehicles=new WeakSet();
   function vehicleModel(v,range,driver){
@@ -1620,7 +1638,7 @@ export function createRenderer(canvas,buildWorld){
     if(entry.key!==key||(damage&&d.some((n,i)=>n!==entry.crush[i]))){
       const data=glazingLast(getSoftwareVehicleGeometry(v.style,v.color||'#9c6f69',damage?d:null,v.livery,v.model,driver));
       storeMesh(entry,data.vertices,!damage,damage);
-      entry.packed=true;entry.count=data.count;entry.solidCount=data.solidCount;entry.key=key;entry.crush=damage?d.slice():null;
+      entry.packed=true;entry.count=data.count;entry.bodyCount=data.bodyCount;entry.solidCount=data.solidCount;entry.key=key;entry.crush=damage?d.slice():null;
     }
     return entry;
   }
@@ -1714,6 +1732,7 @@ export function createRenderer(canvas,buildWorld){
     if(!craft){
       const wheel=wheelPose(v,f.time||0);
       gl.uniform4fv(u.uWheel,wheel);
+      gl.uniform4f(u.uMount,wheelFit(v.style).w-.076,0,0,0);
       gl.uniform4fv(u.uColumn,steeringColumn(roadSpec(v),wheel[1]));
     }
     gl.uniform1f(u.uBodyPivot,craft?.pivot??.47);
@@ -1985,7 +2004,7 @@ export function createRenderer(canvas,buildWorld){
       });
     }
     illuminate(null);
-    let finishReady=false;
+    let finishReady=false,wheelLight;
     for(const v of f.cars||[]){
       if(v===pass.follow)continue;
       const plane=v.style==='plane'||v.style==='seaplane', boat=v.style==='boat';
@@ -2026,11 +2045,19 @@ export function createRenderer(canvas,buildWorld){
       }
       if(u.uHazards)gl.uniform1f(u.uHazards,v.hazards&&Math.floor((f.simTime??f.time??0)*2.6)%2===0?1:0);
       if(u.uBrake)gl.uniform1f(u.uBrake,v.braking||v.brake?1:0);
-      modelPose(v.x,y,v.z,v.a||0);drawMesh(shader,m,0,m.solidCount);
+      modelPose(v.x,y,v.z,v.a||0);
+      const fit=markers&&!craft&&!m.distant&&!(f.cam.driverView&&v.occupied)&&wheelFit(v.style);
+      const level=fit&&rimLevel(v,fit.r/(pass.pixelAngle*Math.max(.1,Math.hypot(range,y+fit.r-eye[1])-1.2)));
+      drawMesh(shader,m,0,level?m.bodyCount:m.solidCount);
+      if(level){
+        wheelLight??=tread.bind(u);
+        drawWheels(shader,v,fit,level,eye,y,pose,wheelPose(v,f.time||0)[1],wheelLight,planes,pass.pixelAngle);
+      }
     }
     gl.uniform2f(u.uSlope,0,0);gl.uniform3f(u.uFlight,0,0,0);
     gl.uniform4f(u.uDoor,0,0,0,0);
     if(finishReady)coachwork.release(u);
+    if(wheelLight){portraits.bind(u);gl.activeTexture(gl.TEXTURE0)}
     let actorAtlas=portraits;
     for(const p of [...(f.people||[]),...riders]){
       if(!markers&&(p.flight||p.swim?.afloat>.8)||f.cam.helm&&p.carrier?.pilot)continue;
@@ -2412,7 +2439,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    coachwork.dispose();districts.dispose();shore?.dispose();roads?.dispose();iron.dispose();bounce.dispose();contacts.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();ensemble?.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    coachwork.dispose();tread.dispose();districts.dispose();shore?.dispose();roads?.dispose();iron.dispose();bounce.dispose();contacts.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();ensemble?.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();

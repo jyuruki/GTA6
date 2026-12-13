@@ -418,6 +418,8 @@ Pedestrians, venue visitors and vehicle occupants share an articulated human mod
 
 **Pause → Car rental** offers 48 models in five classes, including the open Fiore and Duval, the Fronda sports cars, the Calusa wagon, the Mesa 4×4 and the Cabana camper. Drag the preview to rotate it, choose the paint and take delivery beside a road. Free Play waives the fee.
 
+Walk around a parked car to see the Five, Petal, Turbine and Split wheel patterns. The calipers follow the steering while the rims and vented discs spin. See the [animated Blender inspection stand](art/Bayline-wheelshop.blend).
+
 Drive along Ocean Beach Boulevard at dusk. The nearest car picks up storefronts, palms, clouds and changing window lights across the body and windscreen. Watch its shadow move under the doors on the way past Palm Court.
 
 Press **C** in a car to cycle through chase, hood, high chase and driver’s seat. Touch players can choose **Pause → Settings → Camera**. The wheel turns with the driver’s hands. The left dial shows speed, the right dial shows the fuel level, and the centre display gives your speed in mph.
@@ -488,7 +490,7 @@ Run `node --test tests/visual-quality.mjs` for the shared rig, packed meshes, sh
 
 Run `python3 scripts/city-visibility.py --districts` to check GPU memory use against the same geometry stored as unindexed triangles. The 60 cameras visit streets, shop entrances, interiors and rooftops. The test compares each full frame by SHA-256 and checks that the same number of triangles reaches the GPU at a lower initial buffer cost. The portrait pass disables instancing, multi-draw and 32-bit indices. Use `node --test tests/district-buffer.mjs` to check vertex and material bytes at page boundaries without a browser.
 
-Run `python3 scripts/road-stability.py --vehicles rolling --frames 28` to test eight car views, including traffic, boarding, rain and a parked control. Switch to `--vehicles frozen` to lock the wheels and the time of day while moving the car. Both versions report separate counts over the paint and windscreen. See the [car measurements](docs/visual-overhaul.md#vehicle-reflections-and-moving-shadows).
+Run `python3 scripts/road-stability.py --vehicles rolling --frames 28` to test eight car views, including traffic, boarding, rain and a parked control. Switch to `--vehicles frozen` to lock the wheels and the time of day while moving the car. Both versions report separate counts over the paint and windscreen. Use `--vehicles wheels --frames 24` to isolate the rotation of the wheel at five speeds and three camera angles. See the [car measurements](docs/visual-overhaul.md#vehicle-reflections-and-moving-shadows).
 
 The optional street benchmark needs Python 3, the Python Playwright package and Chromium. It starts a temporary local server for the checkout being measured. It does not load a player save.
 

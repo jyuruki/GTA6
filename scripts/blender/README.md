@@ -1197,3 +1197,29 @@ frames only when the source scene has the same digest.
 python scripts/blender/picture/opening.py /tmp/bayline-swim --film breakwater --threads 3
 python scripts/blender/picture/opening.py /tmp/bayline-swim --film breakwater --encode
 ```
+
+## Wheel Works
+
+Open [Bayline-wheelshop.blend](../../art/Bayline-wheelshop.blend) and
+play frames 1–144 at 24 fps. Each stand has its own steering carrier,
+axle and close-up camera. The four-piston caliper turns with the
+carrier while the tire, vented rotor, hub and spokes turn on the axle.
+The gallery instances share their data with the hidden source collection.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b --factory-startup --python-exit-code 1 -P scripts/blender/wheelshop.py
+node --test tests/wheelshop.mjs
+npm run release:assets
+```
+
+The exporter works in tire radii. The axle points along +X on the right.
+The game reflects the assembly for the left wheels. Groups 23 and 24
+rotate and group 212 stays fixed to the upright. There are two profiles
+for each rim and two shared sets of hardware. The simpler meshes in
+`Bayline-motors.blend` still supply shadows and distant traffic.
+
+The builder ray-casts through the raised lettering to produce a two-bit
+coverage mask. It measures the metal visible over a turn at 192 radii
+and records both edges of each blade in a repeating angular section.
+To add another split pattern, check the measured coverage against the
+recorded intervals. The shader accepts up to two branches per section.

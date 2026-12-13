@@ -120,14 +120,17 @@ def run(browser,root,port,canvas,count,ref,town=False,vehicles=None):
                 page.route('**/'+name,intercept)
     page.goto(f'http://127.0.0.1:{port}/README.md')
     view=(root/'scripts/vehicle-stability.mjs').read_text() if vehicles else VIEW
-    report=page.evaluate(view,[canvas,count,vehicles=='rolling' if vehicles else town])
+    report=page.evaluate(view,[canvas,count,vehicles or town])
     page.close()
     print(f"{'Canvas' if canvas else 'WebGL'} {ref or 'working tree'}   "
           f"largest static buffer {report['bytes']:,} bytes, start {report['build']:.0f} ms",flush=True)
     for r in report['results']:
         print(f"{r['id']:8}  stable {r['stable']}   reversals {r['reversals']:,} / {r['matched']:,}   "
               f"mean change {r['total']/r['matched']:.3f}   draw + readback {r['ms']:.2f} ms")
-        if vehicles:
+        if vehicles=='wheels':
+            print(f"          {'instant' if r['control'] else 'game'}   changes over 60 levels {r['changes']:,}"
+                  + (f"   {r['draws']:.1f} draws   {r['triangles']:,.0f} triangles" if not canvas else ''))
+        elif vehicles:
             reversals,samples=r['flips'],r['samples']
             print(f"          paint {reversals[1]:,} / {samples[1]:,}   "
                   f"through glass {reversals[2]:,} / {samples[2]:,}   panorama uploads {r['updates']}")
@@ -137,6 +140,12 @@ def run(browser,root,port,canvas,count,ref,town=False,vehicles=None):
             raise SystemExit('Unexpected parked reflection update or flicker')
         if not r['stable'] or r['max']-r['min']<24 or not r['white']:
             raise SystemExit('Blank or unstable view at '+r['id'])
+    if vehicles=='wheels':
+        for control in ([True,False] if not canvas else [False]):
+            samples=[r for r in report['results'] if r['control']==control]
+            print(f"{'Instant' if control else 'Game'}   {sum(r['reversals'] for r in samples):,} reversals   "
+                  f"{sum(r['changes'] for r in samples):,} large changes / {sum(r['matched'] for r in samples):,}")
+        report['results']=[r for r in report['results'] if not r['control']]
     totals={k:sum(r[k] for r in report['results']) for k in ['matched','reversals','total','ms']}
     print(f"Combined {totals['reversals']:,} / {totals['matched']:,}   "
           f"mean change {totals['total']/totals['matched']:.3f}",flush=True)
@@ -149,8 +158,8 @@ def main():
     parser.add_argument('--frames',type=int,default=20)
     parser.add_argument('--path',choices=['canvas','webgl','both'],default='both')
     parser.add_argument('--town',action='store_true',help='Wait for texture loads and exercise four local road cameras too')
-    parser.add_argument('--vehicles',choices=['frozen','rolling'],
-                        help='Follow the same car with animation paused or with moving wheels and sunlight')
+    parser.add_argument('--vehicles',choices=['frozen','rolling','wheels'],
+                        help='Follow a coupe with fixed or advancing time, or isolate wheel rotation on a stand')
     parser.add_argument('--desktop',action='store_true')
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]

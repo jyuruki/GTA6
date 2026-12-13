@@ -38,6 +38,8 @@ import {coachRig,coachOf,coachFill,coachSurface} from './coach-light.js';
 import {projectTransit,serviceDetail} from './transit-art.js';
 import {glassVersion,projectWindow,windowDetail,RIGID_LOAD} from './glazing.js';
 import {canvasShade,axleShade,axleMask} from './street-shade.js';
+import {wheelDetail,loadWheels,UPRIGHT} from './wheel-detail.js';
+import {fitWheels,canvasSweep} from './canvas-wheels.js';
 import {assembleMotor,steeringColumn,turnSteeringWheel,wheelFit} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
@@ -234,7 +236,7 @@ function distantVehicle(car,crush){
  const faces=[];
  const mesh={tri:(a,b,c,col,mat)=>{
   let pts=[a,b,c];
-  if(crush&&mat!==23&&mat!==24&&mat!==RIGID_LOAD){
+  if(crush&&mat!==23&&mat!==24&&mat!==UPRIGHT&&mat!==RIGID_LOAD){
    if((mat===4||mat===19||mat===31)&&Math.abs(a[2])>1.8&&lampBroken(crush,a[0],a[2])){
     mat=0;col='#34363c';
    }
@@ -256,7 +258,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const cedar=canvasStrata(world.cedarTexture,undefined,cedarSampler);
  const drift=canvasStrata(world.strand?.texture,undefined,sandSampler);
  const grove=canvasGrove();
- const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove.ready,iron.ready]).then(([rocks])=>rocks);
+ const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove.ready,iron.ready,loadWheels()]).then(([rocks])=>rocks);
  const airport=world.venues?.find(v=>v.ramp);
  // Only fit the Blender templates in sight. Keep recently used levels
  // bounded even when a driver travels the whole regional map.
@@ -327,6 +329,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  }
  const nearWatercraft=new WeakSet();
  const cabinOrigin=ternRig({x:0,y:0,z:0,a:0,bank:0,pitch:0});
+ const wheelLevel=wheelDetail();
  const queue=[],glazing=[],timeNow=()=>performance.now(),vehicles=new Map(),damagedVehicles=new WeakMap();
  function detailedVehicle(style,color,crush,livery,model,driver){
   const raw=getSoftwareVehicleGeometry(style,color||'#ab7972',crush,livery,model,driver),vertices=[],faces=[],ids=new Map();
@@ -665,7 +668,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const hillside=meadowBrush(roadCamera,meadow);
   const materialAxes=reliefAxes(roadCamera,reliefTone,strata.sample);
   const lines=[colorIndex('#e8e7d9'),colorIndex('#e4b65b'),colorIndex('#746f68'),colorIndex('#c5aa69')];
-  let bodyFinish=null;
+  let bodyFinish=null,rimFinish=null;
   function emit(points,id,n,mat,cz,area,solid=false,depthBias=0,opacity=1,projected=null,panel=null,ink=null,rock=false,planks=null){
    if(clip){points=exteriorHalfSpace(points,clip);if(points.length<3)return}
    let points3=projected||points.map(cameraPoint);
@@ -730,7 +733,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
        materialAxes.flat;
      earth={axis,scale:1/(lens*Math.max(.01,plane))};
    }
-   let polish=slope?hillside:mat>=192&&mat<196?brush:null;
+   let polish=slope?hillside:mat>=192&&mat<196?brush:rimFinish;
    if(bodyFinish&&!clipped&&points.length===3)polish=coachwork.paint(bodyFinish,points,xy,iz);
    if(earth&&mat===203)polish=bankBrush(roadCamera,earth,filtered,n,light,waterTime/128,id===colorIndex('#968e82'),horizon,cam.spyglass?86-rain*29:17-rain*7);
    if(earth&&rock?.sand)polish=beachBrush(roadCamera,rock,earth,drift.sample,c=>{
@@ -989,7 +992,11 @@ export function createSoftwareRenderer(canvas,buildWorld){
     const door=cabinDimensions(v.style),angle=v.boarding?.doorAngle||v.officerOnFoot?.doorAngle||v.passengerOnFoot?.doorAngle||0;
     const rightAngle=v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||v.passengerOnFoot?.rightDoorAngle||0;
     const column=craft?null:steeringColumn(roadSpec(v),wheel[1]);
+    const fit=!craft&&wheelFit(v.style);
+    const replace=fit&&!(cam.driverView&&v.occupied)&&
+      wheelLevel(v,fit.r*lens/Math.max(.1,Math.hypot(distance,yy+fit.r-cam.y)-1.2));
     const pts=model.vertices.map(([u,h,z,prop])=>{
+     if(replace&&prop===2)return null;
      if(prop===4)[u,h,z]=turnSteeringWheel(u,h,z,column);
      if(prop===3){
        const rightAngle=v.boarding?.rightDoorAngle||v.officerOnFoot?.rightDoorAngle||v.passengerOnFoot?.rightDoorAngle||0;
@@ -1000,7 +1007,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
       const front=z<0,axle=wheel[2]*(front?-.59:.58),height=h-wheel[3],depth=z-axle;
       h=height*cw-depth*sw+wheel[3];z=height*sw+depth*cw+axle;
       if(front){
-       const hub=Math.sign(u)*.98,side=u-hub,offset=z-axle;
+       const hub=Math.sign(u)*(fit.w-.076),side=u-hub,offset=z-axle;
        u=side*ct-offset*st+hub;z=side*st+offset*ct+axle;
       }
      }
@@ -1016,6 +1023,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
       weight:clamp((20-distance)/7,0,1),inside:cam.driverView&&v.occupied
     }:null;
     for(const f of model.faces){
+     if(replace&&(f.mat===23||f.mat===24))continue;
      const p=f.idx.map(i=>pts[i]),nn=f.n;
      const n=craft?unit(cross(minus(p[1],p[0]),minus(p[2],p[0]))):
        [nn[0]*co-nn[2]*si,nn[1],nn[0]*si+nn[2]*co];
@@ -1032,6 +1040,20 @@ export function createSoftwareRenderer(canvas,buildWorld){
      }
      emit(p,f.id,n,mat,pc[2],1,false);
      bodyFinish=null;
+    }
+    if(replace){
+     const axes=panelFrame(a,0,0,pose.bank,pose.pitch);
+     const rim=roadSpec(v).rim;
+     const filter=canvasSweep(roadCamera,rim,v.speed||0,wheel[0],light*(1-cloud*.285));
+     fitWheels(fit,rim,wheel,(p,q,t,color,mat,n)=>{
+       emit([p,q,t],colorIndex(color),n,mat,pc[2],1,true);
+     },axes,[v.x,yy,v.z],(x,y,z,r,lateral,up,long)=>{
+       const [u,h,d]=cameraPoint([x,y,z]);
+       if(d+r*1.1<=near||Math.abs(u)>=(d+r*1.1)*xlim+r*1.1||Math.abs(h)>=(d+r*1.1)*ylim+r*1.1)return false;
+       rimFinish=filter&&filter(x,y,z,r,lateral,up,long);
+       return true;
+     });
+     rimFinish=null;
     }
    }else{
     const a=v.a||0,co=Math.cos(a),si=Math.sin(a),y=baseY;

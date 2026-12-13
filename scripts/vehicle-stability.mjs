@@ -1,7 +1,9 @@
 // Passed to a browser by road-stability.py. The camera follows a red coupe
 // past the Palm Court Hotel. The centre of the windshield stays put in
 // screen space, while the street and its reflection are free to move.
-async ([canvas,count,rolling])=>{
+async ([canvas,count,mode])=>{
+  const rolling=mode==='rolling',wheels=mode==='wheels';
+  let control=false,measurements=0,draws=0,triangles=0;
   const {buildStateWorld}=await import('/state-world.js');
   const c=document.createElement('canvas');
   c.style.cssText='width:610px;height:343px';
@@ -13,6 +15,31 @@ async ([canvas,count,rolling])=>{
   let tick=0,bytes=0,updates=0;
   performance.now=()=>tick;
   if(gl){
+    if(wheels){
+      // The control changes exactly one value. Keep the row selecting
+      // the rim pattern and suppress only its sub-frame exposure.
+      const slots=new WeakSet(),lookup=gl.getUniformLocation.bind(gl),set=gl.uniform4f.bind(gl);
+      gl.getUniformLocation=(p,k)=>{
+        const location=lookup(p,k);
+        if(k==='uAxle'&&location)slots.add(location);
+        return location;
+      };
+      gl.uniform4f=(slot,x,y,z,w)=>{
+        if(slots.has(slot)){
+          measurements++;
+          if(control&&w>=0)w=Math.floor(w);
+        }
+        return set(slot,x,y,z,w);
+      };
+      for(const key of ['drawArrays','drawElements']){
+        const draw=gl[key].bind(gl);
+        gl[key]=(...p)=>{
+          draws++;
+          if(p[0]===gl.TRIANGLES)triangles+=p[key==='drawArrays'?2:1]/3;
+          return draw(...p);
+        };
+      }
+    }
     const upload=gl.bufferData.bind(gl),update=gl.texSubImage2D.bind(gl);
     gl.bufferData=(t,s,u)=>{
       if(t===gl.ARRAY_BUFFER&&u===gl.STATIC_DRAW)bytes=Math.max(bytes,s.byteLength??s);
@@ -35,7 +62,7 @@ async ([canvas,count,rolling])=>{
     if(gl.getError())throw Error('Vehicle readback failed');
     return data;
   }
-  const car={...world.spawn,speed:0,style:'sport',model:'Paloma GT',color:'#bd3b36',occupied:true};
+  let car={...world.spawn,speed:0,style:'sport',model:'Paloma GT',color:'#bd3b36',occupied:true};
   const {getSoftwareVehicleGeometry}=await import('/render.js');
   const mesh=getSoftwareVehicleGeometry(car.style,car.color,null,null,car.model);
   // The test follows a straight, level street with closed doors. Project
@@ -80,7 +107,13 @@ async ([canvas,count,rolling])=>{
   const point=(s,t)=>({x:car.x+co*s-si*t,z:car.z+si*s+co*t});
   const orbit=[4.63,1.143,-5.47,-.05,.71,.23,35];
   const chase=[.2,3.846,8.245,0,.826,-4.17,64];
-  for(const [id,lens,step,day] of [
+  const rim=[2.23,.414,-1.362,.984,.414,-1.362,40];
+  const bench=[
+    ...[0,2,8,14,24,37].map(speed=>[speed?'rim'+speed:'parked',rim,0,.556,speed]),
+    ['angle',[-1.817,.419,-2.513,-.944,.428,-1.342,39],0,.556,22],
+    ['rear',[-3.52,.62,3.84,-.78,.45,1.,41],0,.556,30]
+  ];
+  const street=[
     ['hood',[1.243,2.78,-4.77,0,.923,-1.05,31],.179,.556],
     ['profile',orbit,.179,.556],
     ['door',[4.8,1.59,.07,0,.941,-.12,29],.179,.556],
@@ -89,7 +122,12 @@ async ([canvas,count,rolling])=>{
     ['parked',orbit,0,.556],
     ['rain',orbit,.126,.643],
     ['dusk',orbit,.126,.753]
-  ]){
+  ];
+  const runs=wheels&&!canvas?[true,false]:[false];
+  for(const raw of runs)for(const [id,lens,step,day,speed] of wheels?bench:street){
+    control=raw;
+    // Start every exposure from exactly the same spindle phase.
+    if(wheels)car={...car,speed};
     const follow=lens===chase,traffic=[car];
     if(id==='traffic')for(let i=0;i<8;i++){
       const color=['#67528A','#cf974b','#184B4c','#d6d7cb'][i%4];
@@ -97,10 +135,10 @@ async ([canvas,count,rolling])=>{
     }
     function draw(i){
       const seconds=rolling&&step?i*.033:0;
-      const time=11+seconds;
+      const time=11+seconds+(wheels&&speed?i/30:0);
       car.x=world.spawn.x+si*i*step;
       car.z=world.spawn.z-co*i*step;
-      car.speed=rolling?step/.033:0;
+      if(!wheels)car.speed=rolling?step/.033:0;
       for(let k=1;k<traffic.length;k++)
         Object.assign(traffic[k],point(k%2?3.7:-3.3,-.7-5.4*(k-1)-k*.063*i));
       const [a,b,d,e,f,g,fov]=lens;
@@ -118,10 +156,11 @@ async ([canvas,count,rolling])=>{
     const stable=parked.every((v,k)=>v===repeat[k]);
     let first,second,reversals=0,total=0,white=0,matched=0,min=255,max=0,ms=0;
     const w=c.width,h=c.height;
-    const mask=panels(lens,w,h),flips=[0,0,0],samples=[0,0,0];
-    const left=Math.floor(w*(follow?.36:.23)),right=w-left;
-    const low=Math.floor(h*(follow?(canvas?.52:.14):.29)),high=low+Math.floor(h*(follow?.34:.42));
-    updates=0;
+    const mask=wheels?null:panels(lens,w,h),flips=[0,0,0],samples=[0,0,0];
+    const left=Math.floor(w*(wheels?.25:follow?.36:.23)),right=w-left;
+    const low=Math.floor(h*(wheels?.17:follow?(canvas?.52:.14):.29)),high=wheels?h-low:low+Math.floor(h*(follow?.34:.42));
+    draws=triangles=updates=measurements=0;
+    let changes=0;
     for(let i=0;i<count;i++){
       const t=real();
       draw(i);
@@ -129,9 +168,11 @@ async ([canvas,count,rolling])=>{
       ms+=real()-t;
       if(c.width!==w||c.height!==h)throw Error('Viewport changed');
       if(i>1)for(let y=low;y<high;y++)for(let k=(y*w+left)*4+1;k<(y*w+right)*4;k+=4){
+        if(lens===rim&&(((k>>2)%w-w*.5)**2+(y-h*.5)**2)>(h*.31)**2)continue;
         const a=first[k],b=second[k],c=pixels[k];
+        if(Math.abs(c-b)>60)changes++;
         total+=Math.abs(a+c-2*b);
-        const slot=mask[k>>2];
+        const slot=mask?mask[k>>2]:0;
         samples[slot]++;
         if(Math.abs(a-c)<=3&&Math.abs(a-b)>10){reversals++;flips[slot]++}
         min=Math.min(min,c);
@@ -142,7 +183,9 @@ async ([canvas,count,rolling])=>{
       first=second;
       second=pixels;
     }
-    results.push({id,matched,reversals,stable,min,max,total,white,ms:ms/count,updates,flips,samples});
+    if(wheels&&gl&&!measurements)throw Error('Missing wheel draw in '+id);
+    results.push({id,matched,reversals,stable,min,max,total,white,ms:ms/count,updates,flips,samples,
+      control,changes,draws:draws/count,triangles:triangles/count});
   }
   renderer.dispose();
   return {results,bytes,build};

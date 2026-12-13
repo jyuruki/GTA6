@@ -1,6 +1,8 @@
 import {motorCatalog,availableColors} from './motor-catalog.js';
 import {drawPreview} from './wardrobe.js';
-import {assembleMotor} from './studio-motor.js';
+import {loadWheels,wheelKit} from './wheel-detail.js';
+import {fitWheels} from './canvas-wheels.js';
+import {assembleMotor,wheelFit} from './studio-motor.js';
 
 const families=[['sport','Sport'],['coupe','Coupe'],['sedan','Sedan'],['suv','SUV'],['van','Van']];
 const element=(parent,tag,name)=>{
@@ -13,10 +15,25 @@ function displayCar(spec,paint){
     if(indices.has(pt))return indices.get(pt);
     const index=vertices.length;vertices.push(pt);indices.set(pt,index);return index;
   };
-  assembleMotor({tri(a,b,c,color,material){
+  const palette=new Map();
+  function panel(a,b,c,color,material,n,normals){
     if(material===38||material===39)color='#547489';
-    faces.push({ids:[id(a),id(b),id(c)],color});
+    if(!palette.has(color)){
+      const v=parseInt(color.slice(1),16);
+      palette.set(color,[v>>16,v>>8&255,v&255]);
+    }
+    const slot=material===24?4:material===1||material===34?3:0;
+    const ambient=material===23&&palette.get(color)[0]>70?.62:1;
+    faces.push({ids:[id(a),id(b),id(c)],color,slot,base:palette.get(color),normals,
+      ambient:[ambient,ambient,ambient]});
+  }
+  assembleMotor({tri(...args){
+    if(!wheelKit||args[4]!==23&&args[4]!==24)panel(...args);
   }},spec,paint,true);
+  if(wheelKit)fitWheels(wheelFit(spec.style),spec.rim,[0,0],(a,b,c,color,mat,n,corners,turn,sign)=>{
+    const order=sign<0?[0,2,1]:[0,1,2];
+    panel(a,b,c,color,mat,n,order.map(i=>turn(corners[i])));
+  });
   return {vertices,faces};
 }
 
@@ -83,4 +100,7 @@ export function showMotorPool(row,game,button,back,accept){
     take.textContent=fee?'Rent for $'+fee:'Take delivery';
   }
   refresh();
+  if(!wheelKit)loadWheels().then(loaded=>{
+    if(loaded&&canvas.isConnected){mesh=null;request()}
+  });
 }

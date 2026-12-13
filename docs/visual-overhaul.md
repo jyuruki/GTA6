@@ -948,3 +948,55 @@ node --test tests/motor-reflection.mjs
 python3 scripts/road-stability.py --desktop --reference a6963c4 --frames 28 --vehicles frozen
 python3 scripts/road-stability.py --desktop --reference a6963c4 --frames 28 --vehicles rolling
 ```
+
+## Wheel motion and detail
+
+[Wheel Works](../art/Bayline-wheelshop.blend) supplies four original rims
+to all 48 rentals and seven service variants. Steering follows the fitted
+hub of each cabin class. On WebGL the same indexed unit is drawn at each
+visible spindle, with its radius and handedness supplied at draw time.
+Shadows retain the simpler silhouette. The close-up assembly has
+8,302–8,694 triangles, the road assembly 972–1,080. The web library
+including the motion data is 94,192 bytes before compression. A failed
+request leaves the basic wheels in place.
+
+The road assembly enters at a projected radius of 17 pixels and stays
+until 13. The close view enters at 82 and stays until 66. WebGL skips
+wheels outside the camera frustum and reduces detail on the far side.
+The detailed tire has two circumferential grooves and 96 shoulder cuts.
+Its lettering uses a filtered mask baked from the actual embossed type.
+A 1024 × 64 texture shares a texture unit with portraits. On smaller
+devices the wheel can still turn without this texture.
+
+The shutter approximates a 1/60 second exposure. As speed increases,
+a larger fraction of the light comes from the exposed area of each
+blade over that interval. The projection places the caliper behind
+the spokes and keeps the hub legible. Canvas uses the road assembly,
+a ray projected onto the wheel face, and the same blade intervals.
+It omits raised lettering, rotor slots and the finest cut metal edges.
+
+### Wheel check
+
+```sh
+python3 scripts/road-stability.py --desktop --frames 24 --vehicles wheels
+```
+
+Eight desktop Chromium shots hold the street, camera and sun fixed.
+The side-on camera covers a stationary wheel and 2, 8, 14, 24 and
+37 m/s. The two angled cameras use 22 and 30 m/s. The WebGL control
+holds exposure at zero on the same mesh. Canvas was measured separately
+before and after enabling its software filter. Large changes count
+successive green-channel differences over 60 in the same sample region.
+
+| Path | Comparisons | Reversals before → after | Large changes before → after |
+| --- | ---: | ---: | ---: |
+| WebGL | 7,743,912 | 356,357 → 157,001 | 886,051 → 183,312 |
+| Canvas | 9,709,216 | 550,839 → 190,929 | 771,173 → 86,761 |
+
+Both parked controls were pixel-identical. Visible spokes still cross
+the view at low speeds. On Canvas the 8 m/s count fell by only 133,
+from 57,651 to 57,518. The 24 m/s count fell from 90,249 to 2,792.
+These tests include intended motion. In an earlier isolated WebGL
+close-up, culling and detail selection reduced the instrumented
+triangle count from 59,676 to 35,150. The profiler counts ordinary
+draw calls, excluding extensions such as multi-draw.
