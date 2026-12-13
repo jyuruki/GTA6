@@ -706,7 +706,7 @@ export function createGame(world, callbacks={}) {
     available:(from,to)=>!airline.active&&!building&&(!missionOn||storyPass(from,to))&&!side&&!recreation.active&&!sports.active&&!fieldJobs.active&&!courier.active&&!marina.active&&!valet.active&&!heatMeter&&!boardingCar&&!s.surrendering&&!footPerson?.duel?.rig&&callbacks.storyAvailable?.()!==false,
     board(){streetCombat.reset();stopAutoDrive();currentAction='';signal('enter')},
     arrive(stop){
-      const a=Math.atan2(stop.road.x-stop.x,stop.z-stop.road.z);
+      const a=stop.ferry?stop.a+Math.PI/2:Math.atan2(stop.road.x-stop.x,stop.z-stop.road.z);
       let exit=stop;
       for(const n of [0,.8,-.8,1.6,-1.6]){
         const p={x:stop.x+n*stop.dx,z:stop.z+n*stop.dz};
@@ -1762,7 +1762,10 @@ export function createGame(world, callbacks={}) {
     const attack=streetCombat.playerPose(),aiming=attack?.pose==='fire'||attack?.pose==='aim';
     const magnitude=Math.hypot(mx,my),view=Number.isFinite(input.viewAngle)?input.viewAngle:player.a;
     if(magnitude>.05&&attack?.pose!=='tackle'){
-      const a=view+Math.atan2(mx,my),speed=(isWater(player)?2.3:input.sprint?8:input.stroll?1.52:encounters.pace)*Math.min(1,magnitude),q=forward(player,a,speed*dt);
+      const stairs=world.lantern?.near(player.x,player.z)&&world.lantern.onStairs(player);
+      const pace=stairs?(input.sprint?2.28:input.stroll?1.08:1.52):
+        isWater(player)?2.3:input.sprint?8:input.stroll?1.52:encounters.pace;
+      const a=view+Math.atan2(mx,my),speed=pace*Math.min(1,magnitude),q=forward(player,a,speed*dt);
       const walkable=k=>safe(k,.36)&&!insideVehicle(k,.31);
       const alreadyInside=insideVehicle(player,.31);
       const sx={x:q.x,z:player.z};if(walkable(sx)||alreadyInside&&safe(sx,.36))player.x=sx.x;
@@ -2072,7 +2075,7 @@ export function createGame(world, callbacks={}) {
       const offer=storyOffer();
       if(offer&&distance(player,offer)<15)storyContactActor(offer,player,s.time);
       mapTimer=1;nearestRoad=graph.nearestEdge(player);routeTo(target);
-      let closest=null,d=Infinity;for(const p of world.places){const nd=distance(player,p);if(nd<d){d=nd;closest=p;}}district=closest?.name||'Vice City';
+      let closest=null,d=Infinity;for(const p of world.places){const nd=distance(player,p);if(nd<d){d=nd;closest=p;}}district=world.lantern?.near(player.x,player.z)?world.lantern.name:closest?.name||'Vice City';
     }
     if(world.transitSites){
       coaches=transit.nearby(player,145,true);
@@ -2256,6 +2259,7 @@ export function createGame(world, callbacks={}) {
     return !encounters.live&&!sports.active&&!airline.active&&!transit.active&&!fieldJobs.active&&!!standby&&['play','pause'].includes(s.status)&&!footPerson?.duel?.rig&&!boardingCar&&!s.surrendering&&!fishing()&&!marina.busy&&valet.phase<=0;
   }
   function placeAt(p){
+    if(world.lantern?.near(p.x,p.z))return world.lantern.name;
     return world.places.reduce((best,place)=>!best||distance(place,p)<distance(best,p)?place:best,null)?.name||'Leonida';
   }
   function switchDestination(){

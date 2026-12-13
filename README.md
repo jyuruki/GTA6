@@ -185,11 +185,11 @@ The original fictional layouts draw on real visitor planning conventions. Mall o
 
 Road cars use fuel while moving. The dashboard shows the tank percentage. A full tank stops further charges, and an empty tank unlocks **Call roadside assistance** under **Journal → Player** for a 12% reserve. **Journal → Bag & visits** lets you use provisions, check purchases and review your visit totals.
 
-## Bayline rail and buses
+## Bayline rail, buses and ferries
 
 ![Ocean Beach platform, cab, open steps and passenger cabin](docs/bayline.webp)
 
-Choose **Pause → Transit → All stops** to see the 12 stops, next departures and transfers. Select **Route here** for directions. On foot at a marked street entrance, choose **Transit** and pick a destination. The fare covers each leg shown and comes out of your wallet once. Free play covers the fare. A **+1** beside a time means the following day.
+Choose **Pause → Transit → All stops** to see 12 rail and bus stops, three ferry landings, next departures and transfers. Select **Route here** for directions. On foot at a marked street entrance, choose **Transit** and pick a destination. The fare covers each leg shown and comes out of your wallet once. Free play covers the fare. A **+1** beside a time means the following day.
 
 | Line | Stops in travel order | Interval in game minutes | Campaign fare |
 | --- | --- | ---: | ---: |
@@ -199,9 +199,25 @@ Choose **Pause → Transit → All stops** to see the 12 stops, next departures 
 | 3 · Island Local | Vice Beach · North Point | 30 | $2 |
 | 4 · Market Express | Downtown · Rockridge · Flea Market · International Airport | 60 | $2 |
 
-Every line runs in both directions. The timetable advances through the wait, then shows boarding and the ride. Blue-green lettering on the stop board marks a vehicle at the platform. Spoken and captioned announcements tell you when to change and where to get off.
+Rail and bus lines run in both directions. The timetable advances through the wait, then shows boarding and the ride. Blue-green lettering on the stop board marks a vehicle at the platform. Spoken and captioned announcements tell you when to change and where to get off.
 
 Use **V** or the upper controller button to cycle through chase, cab, aisle and window views. The view button on screen names the next camera. **Space**, the lower controller button or **Skip ride** completes the whole trip. Resume a saved trip to continue from the same vehicle position.
+
+### Island Line
+
+![Daybreak at the mainland pier, the island beacon under the stars, and the approach from the water](docs/island-line.webp)
+
+Under **Transit → All stops**, choose **Pelican Pier** or **Palm Court Landing** and **Route here**. Park by the boulevard, follow the timber walk to the striped gate, then pick **Lantern Key**. Daybreak runs a three-stop loop every six game hours. The wait advances to boarding. A through ticket lets you stay on the sun deck at the first stop.
+
+| Stop | Departures in local game time | Next stop |
+| --- | --- | --- |
+| Pelican Pier | 00:00 · 06:00 · 12:00 · 18:00 | Lantern Key |
+| Lantern Key | 02:15 · 08:15 · 14:15 · 20:15 | Palm Court Landing |
+| Palm Court Landing | 04:30 · 10:30 · 16:30 · 22:30 | Pelican Pier |
+
+The $5 fare includes the trip home from Lantern Key to either mainland pier. Free roam covers every trip. Cycle the camera for views from the stern, bow, sun deck and waterline. **Skip ride** takes you straight to the booked stop. Saving on board keeps the ticket and the ship’s position even after midnight.
+
+On the island, the lit path winds past the cottage and up 72 steps to a lookout 14.54 metres above the map datum. Return down the same staircase to catch the next sailing.
 
 ## Vice City International Airport
 

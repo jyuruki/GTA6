@@ -345,7 +345,9 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   // knees. A linear drop would push the shoes through the cabin floor.
   const settling=ride&&p.sitProgress!=null;
   // Longer legs require less extension below the knee at the same seat height.
-  const legFold=settling?1.366+height*.786-(p.lead?.055:0):1.49;
+  // The open launch has thicker cushions than the city bus. Open the
+  // knee angle for the measured rise while keeping both soles planted.
+  const legFold=settling?1.366+height*.786-(p.lead?.055:0)-(p.cushionRise||0)*2.28:1.49;
   const descent=settling?(1-Math.cos(seated*legFold))/(1-Math.cos(legFold)):seated;
   const lean=settling?.226*seated:pose==='sit'?.157:ride||exit&&p.passenger?.081*seated:0;
   const typing=pose==='counter',working=typing?1-clamp(p.actionT||0):0;

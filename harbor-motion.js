@@ -16,7 +16,22 @@ function propAngle(v,time,slow){
   state.angle=(state.angle+state.speed*dt)%(2*Math.PI);
   return state.angle;
 }
+// Daybreak repeats every six game hours. Use whole cycles of that clock
+// so the bridge pilot, passengers, cameras and replay all see the same swell.
+export function ferryPose(v,frame={}){
+  const t=v.retired?(frame.time||0)/252:((v.clock||0)%360)/360,a=t*2*Math.PI;
+  const strength=frame.reducedMotion?0:v.retired?.42:Math.min(1,(v.speed||0)*.29);
+  const bank=.019*strength*Math.sin(a*46),pitch=.011*strength*Math.sin(a*27+.43);
+  const lift=strength*(.029*Math.sin(a*55)+.012*Math.sin(a*31+.5));
+  return {bank,pitch,lift,y:lift,pivot:.55,spin:frame.reducedMotion||v.retired?0:a*88,
+    cr:Math.cos(bank),sr:Math.sin(bank),cp:Math.cos(pitch),sp:Math.sin(pitch)};
+}
+export function ferryPoint(v,q,x,y,z){
+  const c=Math.cos(v.a),s=Math.sin(v.a),[u,h,w]=craftPoint(q,x,y,z);
+  return [v.x+u*c-w*s,q.y+h,v.z+u*s+w*c];
+}
 export function craftPose(v,frame){
+  if(v.kind==='ferry')return ferryPose(v,frame);
   const time=frame.time||0,plane=v.style!=='boat',still=frame.reducedMotion;
   const wave=still?0:time*1.65+v.x*.1+v.z*.17;
   const lift=still?0:.036*Math.sin(time*1.65+v.x)*Math.max(0,1-(v.y||0));

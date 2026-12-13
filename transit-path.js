@@ -52,6 +52,7 @@ export function travelPath(input,turn=22){
   return {nodes,length,pose};
 }
 
+export const minutesPerSecond=1440/1060;
 export const railHeight=13.6;
 export const trackOffset=1.72;
 export function railPaths(knots){

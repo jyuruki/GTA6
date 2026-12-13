@@ -1,9 +1,11 @@
 import {boarding,busBoarding,cabinPeople,railQueueSize} from './transit-cabin.js';
 import {laneCenter} from './road-network.js';
-import {railHeight,trackOffset,travelPath} from './transit-path.js';
+import {minutesPerSecond,railHeight,trackOffset,travelPath} from './transit-path.js';
+import {ferryPeople} from './island-cabin.js';
+import {ferryPosition} from './island-line.js';
 
 const dayLength=1440;
-export const minutesPerSecond=dayLength/1060;
+export {minutesPerSecond};
 const dwell=6,transfer=3;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -99,7 +101,11 @@ function makeLeg(path,rail,reverse,world){
 
 export function buildTimetable(world,graph){
   const stops=world.transitSites||[],services=[],byStop=new Map(stops.map(p=>[p.id,[]]));
-  const lookup=new Map(stops.map(p=>[p.id,p]));
+  const lineAtSea=world.islandLine;
+  // Ferries have their own quays, separate from the road and rail
+  // interchange graph. Include both networks in the public stop finder.
+  const ports=lineAtSea?.ports||[],stations=stops.concat(ports);
+  const lookup=new Map(stations.map(p=>[p.id,p]));
   for(const [line,name,kind,interval,east,west,ids] of lines){
     if(!ids.every(id=>lookup.has(id)))continue;
     for(const reverse of [false,true]){
@@ -122,6 +128,7 @@ export function buildTimetable(world,graph){
     }
   }
   function departures(id,now){
+    if(lookup.get(id)?.ferry)return [lineAtSea.departure(id,now)];
     return (byStop.get(id)||[]).map(({service:s,i})=>{
       const first=s.offset+s.calls[i].leave;
       const leave=first+Math.ceil((now-first+1e-7)/s.interval)*s.interval;
@@ -132,6 +139,7 @@ export function buildTimetable(world,graph){
   // stops. Transfers require time to change platforms, and cost a new fare.
   function routes(from,now){
     if(!lookup.has(from))return [];
+    if(lookup.get(from).ferry)return lineAtSea.routes(from,now);
     const pending=new Map([[from,{stop:lookup.get(from),arrival:now,rides:[],price:0}]]);
     const finished=new Map();
     while(pending.size){
@@ -153,12 +161,13 @@ export function buildTimetable(world,graph){
     finished.delete(from);
     return [...finished.values()];
   }
-  return {stops,services,lookup,departures,routes};
+  return {stops,stations,ports,services,lookup,departures,routes};
 }
 
 export function servicePosition(service,start,now,eye,range){
   const t=now-start;
   if(t<0||t>service.length)return null;
+  if(service.kind==='ferry')return ferryPosition(service,start,now);
   const {calls,legs}=service;
   let i=0;
   while(i+1<calls.length&&t>=calls[i+1].arrive)i++;
@@ -179,16 +188,17 @@ export function createTransit(world,graph,state,ctx){
   let journey=null,trips=0,last=null;
   const now=()=>journey?.clock??state.day*dayLength;
   const nearest=()=>{
-    if(!table.stops.length)return null;
-    return table.stops.reduce((p,q)=>gap(state.player,q)<gap(state.player,p)?q:p);
+    if(!table.stations.length)return null;
+    return table.stations.reduce((p,q)=>gap(state.player,q)<gap(state.player,p)?q:p);
   };
   function here(){
-    return table.stops.find(p=>gap(state.player,p)<=3.25)||null;
+    return table.stations.find(p=>gap(state.player,p)<=(p.ferry?2.62:3.25))||null;
   }
   function issue(from,to){
     if(journey||!['play','pause'].includes(state.status)||!ctx.available(from,to))return 'Finish your current activity first.';
     if(state.vehicle)return 'Park and walk to the stop.';
-    if(here()?.id!==from)return 'Walk to the marked stop to board.';
+    if(here()?.id!==from)return table.lookup.get(from)?.ferry?
+      'Walk to the striped boarding gate on the pier.':'Walk to the marked stop to board.';
     return '';
   }
   // Keep an unwrapped clock during the ride so transferring after midnight
@@ -207,7 +217,7 @@ export function createTransit(world,graph,state,ctx){
     const ride=j.route.rides.find(r=>r.arrival>j.clock);
     // Wait offscreen for a connection. The player sees the final boarding
     // interval, including real door opening, before the new vehicle departs.
-    const boarding=ride.leave-dwell;
+    const boarding=ride.start+ride.service.calls[ride.i].arrive;
     if(j.clock<boarding){j.clock=boarding;state.day=mod(j.clock,dayLength)/dayLength}
     const unit=servicePosition(ride.service,ride.start,j.clock);
     j.ride=ride;j.unit=unit;
@@ -296,6 +306,7 @@ export function createTransit(world,graph,state,ctx){
       }
     }
     cabinPeople(list,units,eye,clock,table,journey,hero,world.walkHeightAt);
+    ferryPeople(list,world.islandLine,eye,clock,journey,hero);
     return list;
   }
   return {table,nearest,here,issue,buy,tick,skip,snapshot,restore,nearby,riders,

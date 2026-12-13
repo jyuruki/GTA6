@@ -7,7 +7,7 @@ export function createCameraClip(world) {
     const c = Math.cos(a), s = Math.sin(a);
     const hx = w/2, hz = d/2;
     const rx = r || Math.abs(hx*c)+Math.abs(hz*s), rz = r || Math.abs(hx*s)+Math.abs(hz*c);
-    const shape = {x,z,r,hx,hz,c,s,prop:block.prop,top:(block.baseY||0)+(block.h ?? block.height ?? Infinity)};
+    const shape = {x,z,r,hx,hz,c,s,prop:block.prop,bottom:block.cameraBase,top:(block.baseY||0)+(block.h ?? block.height ?? Infinity)};
     for (let i = Math.floor((x-rx-margin)/tile); i <= Math.floor((x+rx+margin)/tile); i++) {
       for (let j = Math.floor((z-rz-margin)/tile); j <= Math.floor((z+rz+margin)/tile); j++) {
         const id = key(i,j);
@@ -34,6 +34,13 @@ export function createCameraClip(world) {
           const t0=(-range-o)/v,t1=(range-o)/v;
           near=Math.max(near,Math.min(t0,t1));far=Math.min(far,Math.max(t0,t1));
         }
+      }
+      // A high open stair can block movement at ground level while
+      // leaving a clear line of sight below the stringer.
+      if(b.bottom!=null){
+        if(dy>0)near=Math.max(near,(b.bottom-margin-height)/dy);
+        else if(dy<0)far=Math.min(far,(b.bottom-margin-height)/dy);
+        else if(height<b.bottom-margin)return;
       }
       if(dy>0)far=Math.min(far,(b.top+margin-height)/dy);
       else if(dy<0)near=Math.max(near,(b.top+margin-height)/dy);

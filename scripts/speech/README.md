@@ -124,3 +124,18 @@ python scripts/speech/audit.py scripts/speech/market.mjs market-takes.js
 npm run release:assets
 node --test tests/market-visit.mjs
 ```
+
+## Island Line
+
+The pilot uses the local synthetic voice `m1`. The stop, departure and
+passage cues share the unwrapped ferry clock with the live captions.
+A through ticket triggers a short stop message, and the evening sailing
+calls attention to the city lights. The 16 takes share one audio file.
+
+```bash
+python scripts/speech/render.py scripts/speech/island.mjs island-takes.js \
+  --models /tmp/ld-weights --cache /tmp/ld-lines --threads 2
+python scripts/speech/audit.py scripts/speech/island.mjs island-takes.js
+npm run release:assets
+node --test tests/island-line.mjs
+```

@@ -718,6 +718,28 @@ mast turns once every 72 frames. Scrub frames 12–48 for the boarding
 stroke, then 91–127 for the return. The distant collection replaces
 9,380 triangles with 1,124. It is hidden in the Blender review scene.
 
+Daybreak uses the orange livery and Ward’s vessel stays at the captain’s berth. The boarding sequence reads the seat cushions, stair centres, deck heights, gate and antenna pivots directly from the mesh export. Each lead and visitor receives separate support and swing targets at the boarding plate and on the eleven risers.
+
+[Bayline Quays](../../art/Bayline-quays.blend) contains the ticket hall, signed platforms, timber ramp sections, lighting, seating and moving plate. [Lantern Key](../../art/Bayline-lantern.blend) contains the island, cottage, telescope, rotating lens and two tower resolutions. The runtime walkable surface comes from the island triangles. The stair dimensions and the lens axis are exported as metadata. The same island and pier parts feed the daylight, shadow, reflection and software passes.
+
+Run the following from the repository root with Blender 4.3.
+
+```bash
+for part in ferry quays lantern
+do
+  BLENDER_OUT="$PWD/art" blender -b -t 2 --python-exit-code 1 -P "scripts/blender/$part.py" || exit 1
+done
+npm run release:assets
+node --test tests/island-line.mjs tests/ocean-hotel.mjs
+```
+
+Use Chromium and Python Playwright for the optional water check. It reads five 26-frame sequences from the WebGL buffer, once with a fixed lens and four times with a moving camera. The animated pass advances the wave clock. To compare software Vulkan with desktop OpenGL, run both commands in a desktop session.
+
+```bash
+python scripts/water-stability.py
+python scripts/water-stability.py --swiftshader
+```
+
 ## Harbor craft
 
 [Bayline Harbor](../../art/Bayline-harbor.blend) contains the Gull 18 launch, Skipper floatplane, Pipit helicopter, landing disc and analog gauge. Each craft has a hidden low-detail collection ending in `Lo`. Play frames 1–120 in Blender to check the spindles. At runtime, the boat and aircraft share their bank, pitch, waterline and window transform with the crew. The pilot camera and animated instruments can be seen by cycling the camera from the marina launch or floatplane at Key Lento.

@@ -181,23 +181,30 @@ def gate(p,side):
         p.pipe([(x,y,4.262),(x,y,5.494)],.035,'rail' if y<1.5 else 'stripe',6)
 
 
+step_count=10
+step_run=.213
+bottom_step=5.946
+step_up=(2.995-.668)/(step_count+1)
+
 def stairs(p):
-    # Open staircase across the stern. A landing remains clear to either side.
+    # Eleven risers and a clear lower landing. Leave a full 65 cm
+    # between the newel and aft rail for the turn out of the companionway.
     for s in (-1,1):
         x=s*.519
-        p.pipe([(x,.725,6.433),(x,2.946,3.944)],.071,'frame',5)
-        p.pipe([(x,.666,6.418),(x,1.667,6.418),(x,3.932,3.879),(x,3.93,3.621)],
+        p.pipe([(x,.725,6.017),(x,2.946,3.79)],.066,'frame',5)
+        p.pipe([(x,.668,5.968),(x,1.667,5.968),(x,3.932,3.747),(x,3.93,3.621)],
                .037,'rail',6)
-        p.pipe([(x,1.053,6.413),(x,3.314,3.896)],.021,'metal',5)
+        p.pipe([(x,1.053,5.963),(x,3.314,3.751)],.021,'metal',5)
         for i in (3,6,9):
-            y=.764+i*.2114
-            z=6.385-.232*i
+            y=.744+i*step_up
+            z=5.963-step_run*i
             p.pipe([(x,y,z),(x,y+.947,z)],.026,'rail',5)
-    for i in range(1,11):
-        y=.66+2.327*i/11
-        z=6.377-.234*(i-1)
-        p.box((0,y-.044,z),(1.086,.088,.248),'gel')
-        p.box((0,y-.005,z+.075),(.911,.02,.068),'pad')
+    for i in range(step_count):
+        y=.668+step_up*(i+1)
+        z=bottom_step-step_run*i
+        p.box((0,y-.044,z),(1.086,.088,step_run+.009),'gel')
+        p.box((0,y-.005,z+.065),(.911,.02,.056),'pad')
+
 
 def railing(p):
     for s in (-1,1):
@@ -284,7 +291,8 @@ def packet(low):
             sweep.box((side*.663,5.575,-4.964),(.062,.163,.149),'frame')
         # Give the contrasting end caps their own proud surfaces.
         sweep.build()
-    model.meta=dict(length=13.99,beam=4.67,sea=-.62,deck=.66,sundeck=2.995,
+    model.meta=dict(length=13.99,beam=4.67,sea=-.62,deck=.668,sundeck=2.995,
+                    stairs=[[.668+step_up*(i+1),bottom_step-step_run*i] for i in range(step_count)],
                     seats=[[s*1.317+k*.293,3.456,z] for z in (-.289,1.09,2.51)
                            for s in (-1,1) for k in (-1,1)],
                     gate=4.878,travel=-1.312,mast=[0,5.575,-4.964])

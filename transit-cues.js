@@ -1,3 +1,5 @@
+import {ferryCall} from './island-cues.js';
+
 // Display and announce the same information, including transfers after
 // midnight. Windows are measured in the service's unwrapped minutes.
 export const routeNames={R:'Bayline',1:'Ocean Drive',2:'Cross Bay',3:'Island Local',4:'Market Express'};
@@ -8,6 +10,7 @@ export const finalStop=place=>place+'. This is your stop.';
 
 export function announcement(j){
   if(!j)return null;
+  if(j.unit.kind==='ferry')return ferryCall(j);
   const {unit:v,ride:r,route,clock}=j,call=r.service.calls[v.stopIndex];
   const leaving=v.start+call.leave;
   if(v.waiting&&v.stopIndex===r.i&&clock<leaving-.42){

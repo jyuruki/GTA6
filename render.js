@@ -3,6 +3,7 @@ import {assembleHarbor,visitInstruments,visitAirSupport} from './harbor-models.j
 import {craftPose,deckMotion,isWatercraft} from './harbor-motion.js';
 import {actorFloor} from './walk-surfaces.js';
 import {createCastDetail} from './cast-detail.js';
+import {createWaterLight,waterUniforms,waterShader} from './coastal-light.js';
 import {coastField} from './coast-field.js';
 import {cabinPlan,cabinKey,interiorMesh} from './tern-interior.js';
 import {ternRig,ternShader} from './tern-light.js';
@@ -13,6 +14,8 @@ import {drawSportGuides,equipment} from './sport-art.js';
 import {alleyLighting,installAlley} from './lane-light.js';
 import {resinShader} from './lane-finish.js';
 import {visitLanes,laneKey,laneMesh,laneLight,hallEnclosed} from './bowling-alley.js';
+import {visitQuays,quayMesh,waterfrontLights} from './quay-art.js';
+import {packetMesh,fleetDetail,ferryMechanisms,packetWake,waterSamples} from './island-fleet.js';
 import {signFaces} from './transit-signs.js';
 import {coachLightShader,coachRig,coachOf} from './coach-light.js';
 import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
@@ -144,9 +147,10 @@ export function surfaceMaterial(col,tag=0){
 // Keep short sections of both tracks so a handbrake turn follows the rear axle,
 // and a boat's wake keeps spreading behind the hull after it has moved on.
 export function createVehicleTrails(heightAt){
-  let last=null,segments=[],time=0;
+  let last=null,segments=[],time=0,packet=null;
   function update(frame){
     time=frame.time||0;
+    packet=frame.ferries?.find(p=>!p.retired&&(!frame.cam||(p.x-frame.cam.x)**2+(p.z-frame.cam.z)**2<325**2));
     const v=(frame.cars||[]).find(c=>c.occupied);
     const wet=v&&(v.style==='boat'||v.style==='seaplane'&&(v.y||0)<.7);
     const strength=v&&(wet?clamp((Math.abs(v.speed||0)-2)/9,0,1):v.skid||0);
@@ -165,6 +169,7 @@ export function createVehicleTrails(heightAt){
     if(segments.length>132)segments.splice(0,segments.length-132);
   }
   function visit(fn){
+    packetWake(packet,fn);
     for(const s of segments){
       const age=time-s.to.time,opacity=(1-age/s.life)*s.strength*(s.wet?.66:.45);
       for(const side of [-1,1]){
@@ -439,6 +444,7 @@ float shadow(vec3 n){return shadow(n,false);}
 const mainFrag=`
 precision highp float;
 varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
+${waterUniforms}
 uniform vec4 uDials[2];
 uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vColor;
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
@@ -458,44 +464,7 @@ void main(){
  bool poured=vMat>191.5&&vMat<195.5;
  if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,vMat-192.);
  if(vMat>2.5&&vMat<3.5){
-   vec2 w=vPos.xz;
-   vec2 drift=vec2(.016,-.009)*uTime;
-   float swell=texture2D(uSurface,w*.036+drift*.28).b-.5;
-   float cap=texture2D(uSurface,w*.096-drift).b-.5;
-   // Crosswind chop has a shorter period and smaller amplitude than
-   // the long swell. The last band fades before it can shimmer at sea.
-   vec2 wind=vec2(.87*w.x-.49*w.y,.49*w.x+.87*w.y);
-   float nearSea=1.-smoothstep(22.,92.,dist);
-   vec2 chop=texture2D(uSurface,wind*vec2(.20,.49)+vec2(.12*cap,.07*swell)+vec2(drift.x,-drift.y*2.1),.35).gb-.5;
-   chop*=nearSea*(1.+uWeather.y*.38);
-   float waveWeight=1.-smoothstep(50.,310.,dist);
-   cap*=waveWeight;
-   swell*=mix(.18,1.,waveWeight);
-   vec3 wn=normalize(vec3(.20*swell+.12*cap+.21*chop.x,1.,.10*swell-.19*cap+.23*chop.y));
-   float fres=pow(1.-clamp(dot(-ray,wn),0.,1.),3.);
-   vec3 base=mix(vColor*.57,vec3(.014,.389,.466),.55)*(.46+.56*uLight);
-   if(uChart.x>0.){
-     // Use the same shoreline as the float and walking tests. The gradual
-     // offshore colour shift survives distant views where wavelets fade.
-     float sea=texture2D(uCoast,w*uChart.xy+uChart.zw).r;
-     vec2 tide=texture2D(uSurface,w*.00138+drift*.002,.62).rg-.5;
-     float deep=smoothstep(.509,.97,sea+tide.y*.15);
-     float bar=1.-smoothstep(.508,.602,sea+.033*tide.x+.012*cap);
-     vec3 lagoon=mix(vec3(.055,.61,.63),vec3(.028,.273,.411),deep);
-     lagoon=mix(lagoon,vec3(.40,.763,.678),bar*.88);
-     base=mix(base,lagoon*(.35+.67*uLight),.92);
-     base*=1.+tide.x*.30+tide.y*.14;
-   }
-   vec3 refl=reflect(ray,wn);
-   vec3 sky=mix(horizon(),zenith(),clamp(refl.y*1.8,0.,1.));
-   c=mix(base,sky,.11+fres*.76);
-   c*=1.+.19*chop.y+.085*cap;
-   float glint=clamp(dot(refl,uSun),0.,1.);
-   float sparkle=pow(glint,mix(210.,50.,fres));
-   sparkle*=1.-smoothstep(105.,450.,dist)*.87;
-   c+=(sparkle+.33*pow(glint,450.))*mix(vec3(1.,.95,.79),vec3(1.,.61,.31),uDusk)*uLight*(1.-uWeather.x*.92);
-   float crest=smoothstep(.34,.56,.41*cap+.29*swell+.81*chop.y);
-   c+=vec3(.16,.19,.17)*crest*nearSea*uLight;
+   ${waterShader}
  }else{
    float vis=dist<95.?mix(shadow(n,vMat<-.5&&vMat> -31.5),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
    vec3 sunColor=mix(vec3(1.0,.976,.905),vec3(1.,.785,.63),uDusk);
@@ -758,7 +727,18 @@ void main(){
  c+=uWeather.w*vec3(.17,.195,.22)*(.42+.58*max(0.,n.y));
  c=mix(c,fogCol(ray),fog);
  float alpha=1.;
- if(vMat>24.5&&vMat<26.8){c=vMat<25.9?vec3(.105,.116,.134):mix(vec3(.58,.77,.78),horizon(),.38);alpha=fract(vMat);}
+ if(vMat>24.5&&vMat<25.9){c=vec3(.105,.116,.134);alpha=fract(vMat);}
+ if(vMat>25.9&&vMat<26.8){
+   // Fade both sides of a wake and advect foam across the strip. Keep
+   // opacity separate from the material number on mediump hardware.
+   vec2 wind=vec2(.094,-.071)*uTime*uWater.z;
+   float foam=texture2D(uWaves,vPos.xz*.187+wind,.38).b-.5;
+   float bubbles=texture2D(uWaves,vPos.zx*.546-wind.yx,.58).r-.5;
+   float edge=abs(2.*vColor.r-1.);
+   alpha=vColor.g*(1.-smoothstep(.17,.98,edge+.53*foam+.41*bubbles));
+   alpha*=.38+.62*smoothstep(-.28,.136,foam+bubbles);
+   c=mix(vec3(.24,.442,.516),vec3(.788,.96,.935),uLight)*(.98+.22*foam);
+ }
  if(vMat>37.5&&vMat<39.5){float edge=1.-abs(dot(n,ray));vec3 env=reflect(ray,n);
    c=mix(vColor*.55,mix(horizon(),zenith(),max(0.,env.y)),.28+.53*smoothstep(-.14,.16,env.y));
    alpha=.31+.43*edge*edge;}
@@ -828,7 +808,11 @@ void main(){
  float edge=max(0.,1.-dot(vUv,vUv));
  float alpha=vKind>1.5?edge*edge:vKind>.5?edge:sqrt(edge)*(.72-.25*vUv.y);
  vec3 color=vTint.rgb;
- if(vKind<-.5){
+ if(vKind< -1.5){
+   float u=.5+.5*vUv.x;
+   float r=vUv.y/(.106+.894*u);
+   alpha=exp(-3.91*r*r)*(1.-u)*(1.-u)*smoothstep(.0,.018,u);
+ }else if(vKind<-.5){
    // A narrow, broken crest surrounds a swimmer at the waterline.
    float radius=length(vUv)+.026*sin(vUv.x*19.+vUv.y*13.);
    alpha=(1.-smoothstep(.01,.08,abs(radius-.82)))*(.64+.36*sin(vUv.x*31.-vUv.y*19.));
@@ -1254,7 +1238,7 @@ export function createRenderer(canvas,buildWorld){
     return {chunks:upload(tile,true),trees,buildings:tile.buildings};
   },({chunks})=>{for(const m of chunks)releaseModel(m)},4);
   const roadPose=createRoadPose(world),heightAt=world.heightAt||(()=>0);
-  const wheelPose=createWheelAnimation(),trails=createVehicleTrails(world.heightAt),trailBuffer=gl.createBuffer(),trailVertices=new Float32Array(132*2*6*10);
+  const wheelPose=createWheelAnimation(),trails=createVehicleTrails(world.heightAt),trailBuffer=gl.createBuffer(),trailVertices=new Float32Array((132*2+waterSamples*4)*6*10);
   allBuffers.push(trailBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,trailBuffer);
   gl.bufferData(gl.ARRAY_BUFFER,trailVertices.byteLength,gl.DYNAMIC_DRAW);
   const coast=gl.createTexture(),chart=world.coastMask?
@@ -1315,6 +1299,7 @@ export function createRenderer(canvas,buildWorld){
     for(const i of prevA)gl.disableVertexAttribArray(i);
     prevA=Object.values(program.a);gl.useProgram(program.p);for(const i of prevA)gl.enableVertexAttribArray(i);
   }
+  const waterLight=createWaterLight(gl,{createProgram,bindProgram,drawMesh});
   const roomMeshes=createRoomMeshes(gl,createProgram,bindProgram),roomWalls=wallVisibility([]);
   function matrix(u,v){if(u)gl.uniformMatrix4fv(u,false,v);}
   function bindMesh(shader,m){
@@ -1410,6 +1395,7 @@ export function createRenderer(canvas,buildWorld){
     if(!enclosed)world.roadProps?.drawNear(eye[0],eye[2],260,triangle);
     const visible=(x,y,z,r)=>sphereVisible(planes,x,y,z,r);
     visitAirSupport(frame.airUnits,eye,triangle,visible);
+    ferryMechanisms(frame,eye,triangle);
     visitInstruments(frame,eye,triangle);
     dials.fill(0);
     if(frame.cam.driverView)visitDashboard(frame,roadPose,triangle,(cluster,digital)=>{
@@ -1612,8 +1598,15 @@ export function createRenderer(canvas,buildWorld){
         effect(v.x,.084,v.z,10.41*c,0,10.41*s,-1.82*s,0,1.82*c,shade,opacity,2);
       }
     }
+    if(cityView&&world.quays){
+      illuminate(null);
+      visitQuays(world,f,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),(name,level,x,y,z,a)=>{
+        modelPose(x,y,z,a);
+        drawMesh(shader,cached('quay:'+name+level,()=>quayMesh(builder(),name,level)));
+      },markers?'colour':'sun');
+    }
     if(markers)for(const p of f.departures||[]){
-      if(!sphereVisible(planes,p.x,p.y,p.z,1.23))continue;
+      if(!sphereVisible(planes,p.x,p.y,p.z,p.radius||1.23))continue;
       const m=cached('departure:'+p.key,()=>{
         const g=builder();
         signFaces(p,g.quad);
@@ -1622,6 +1615,18 @@ export function createRenderer(canvas,buildWorld){
       illuminate(coachOf(p));
       modelPose(p.x,p.y,p.z,p.a);
       drawMesh(shader,m);
+    }
+    if(f.ferries?.length){
+      illuminate(null);
+      for(const v of f.ferries){
+        if(!sphereVisible(planes,v.x,2.5,v.z,9.3))continue;
+        const near=fleetDetail(v,eye),q=craftPose(v,f);
+        const mesh=cached('packet:'+v.id+near,()=>packetMesh(builder(),v,near));
+        modelPose(v.x,q.y,v.z,v.a);
+        gl.uniform1f(u.uBodyPivot,q.pivot);gl.uniform3f(u.uFlight,q.bank,q.pitch,0);
+        drawMesh(shader,mesh);
+      }
+      gl.uniform1f(u.uBodyPivot,0);gl.uniform3f(u.uFlight,0,0,0);
     }
     for(const v of f.transit||[]){
       if(!sphereVisible(planes,v.x,v.y+1.5,v.z,6.7))continue;
@@ -1864,6 +1869,7 @@ export function createRenderer(canvas,buildWorld){
     const fov=clamp(cam.fov||61,cam.optics?20:32,100),aspect=width/height;
     const lens=perspective(fov,aspect,.24,world.kind==='state'?6500:2700);
     const view=multiply(lens,lookAt(eye,target,up)),planes=clipPlanes(view);
+    const relative=multiply(lens,lookAt([0,0,0],forward,up));
     const alley=laneLight(world.recreationSites,eye),half=Math.tan(fov*Math.PI/360);
     const enclosed=hallEnclosed(alley,eye,forward,right,up,half*aspect,half);
     effectSize=0;effectEye=eye;poses.clear();prepareMovingGeometry(f,eye,planes,enclosed);
@@ -1884,6 +1890,26 @@ export function createRenderer(canvas,buildWorld){
       gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
       bindProgram(depth);matrix(depth.u.uView,sunMatrix);drawObjects(depth,clipPlanes(sunMatrix),f,eye,false,null,{depth:true,view:sunMatrix});lastShadow=now;
     }
+    waterLight.project(eye,relative,sun,light,cloud,reflect=>{
+      if(enclosed)return;
+      visitQuays(world,f,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r+2),(name,level,x,y,z,a,d2)=>{
+        reflect(cached('quay:'+name+level,()=>quayMesh(builder(),name,level)),x,y,z,a,null,1-ease(105,161,Math.sqrt(d2)));
+      },'mirror');
+      for(const v of f.ferries||[]){
+        const d=Math.hypot(v.x-eye[0],v.z-eye[2]);
+        if(d>165||!sphereVisible(planes,v.x,-3.64,v.z,11))continue;
+        const q=craftPose(v,f),near=fleetDetail(v,eye);
+        reflect(cached('packet:'+v.id+near,()=>packetMesh(builder(),v,near)),
+          v.x,q.y,v.z,v.a,q,1-ease(104,165,d));
+      }
+      for(const v of f.cars||[]){
+        if(!isWatercraft(v.style)||(v.y||0)>2)continue;
+        const d=Math.hypot(v.x-eye[0],v.z-eye[2]);
+        if(d>116||!sphereVisible(planes,v.x,-1.7,v.z,8.4))continue;
+        const q=craftPose(v,f);
+        reflect(vehicleModel(v,d,false),v.x,q.y,v.z,v.a,q,1-ease(63,116,d));
+      }
+    });
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,width,height);gl.clearColor(.13,.17,.24,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     // Render sky only where opaque geometry left the depth buffer clear.
     function background(){
@@ -1899,7 +1925,7 @@ export function createRenderer(canvas,buildWorld){
     if(clip){const nx=Math.sin(clip.a),nz=-Math.cos(clip.a);gl.uniform3f(u.uExteriorPlane,nx,nz,-nx*clip.x-nz*clip.z+.09);}
     // Subtract the eye before projection to avoid losing depth precision
     // several kilometres away from the map origin.
-    const relative=multiply(lens,lookAt([0,0,0],forward,up));
+
     matrix(u.uView,relative);gl.uniform3fv(u.uOrigin,eye);matrix(u.uSunMat,sunMatrix);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uSun,sun);gl.uniform1f(u.uDusk,dusk);gl.uniform1f(u.uLight,light);gl.uniform1f(u.uTime,time);
     gl.uniform4f(u.uWeather,cloud,rain,wet,flash);gl.uniform1f(u.uSignalTime,(f.simTime??time)%44);
     streetPositions.fill(0);
@@ -1933,6 +1959,7 @@ export function createRenderer(canvas,buildWorld){
       head[2]=angle;head[3]=brightness;
     }
     gl.uniform4fv(u.uHead,head);
+    waterLight.bind(u,width,height,f.reducedMotion);
     portraits.bind(u);
     gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,coast);gl.uniform1i(u.uCoast,2);gl.uniform4fv(u.uChart,chartUV);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
@@ -1956,10 +1983,11 @@ export function createRenderer(canvas,buildWorld){
     }
     trails.update(f);let offset=0;
     trails.visit((a,b,c,d,opacity,wet)=>{
-      const tag=(wet?26:25)+opacity;
+      const tag=wet?26:25+opacity;
       for(const p of [a,b,c,a,c,d]){
         trailVertices[offset]=p[0];trailVertices[offset+1]=p[1];trailVertices[offset+2]=p[2];
-        trailVertices[offset+4]=1;trailVertices[offset+9]=tag;offset+=10;
+        trailVertices[offset+4]=1;trailVertices[offset+6]=p===a||p===d?0:1;trailVertices[offset+7]=opacity;
+        trailVertices[offset+9]=tag;offset+=10;
       }
     });
     if(offset){
@@ -1971,7 +1999,10 @@ export function createRenderer(canvas,buildWorld){
     roomMeshes.draw(f.rooms||[],relative,eye,roomCover,f.rooms?.length?windowSun(day,light,cloud):undefined);
     steam.draw(f.cars,f.time||0,view,right,up,eye,heightAt);
     visitExplosionParticles(f.sky,eye,right,up,effect);
-    if(!enclosed)visitWeather(f,forward,right,up,light,effect);
+    if(!enclosed){
+      waterfrontLights(world,f,right,up,light,effect);
+      visitWeather(f,forward,right,up,light,effect);
+    }
     if(effectSize){
       bindProgram(rainfall);matrix(rainfall.u.uView,relative);
       gl.bindBuffer(gl.ARRAY_BUFFER,effectBuffer);
@@ -1990,6 +2021,7 @@ export function createRenderer(canvas,buildWorld){
     damagedModels.clear();
     for(const model of modelCache.values())releaseModel(model);
     modelCache.clear();
+    waterLight.destroy();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
   return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,get portraitPainted(){return portraits.loaded}};

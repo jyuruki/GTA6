@@ -1,9 +1,11 @@
+import {ferryPose,ferryPoint} from './harbor-motion.js';
+import {entryTime} from './island-line.js';
 import {transitClock} from './transit.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const walk=n=>n>999?(n/1000).toFixed(1)+' km':Math.ceil(n)+' m';
 const time=(m,now)=>transitClock(m)+(Math.floor(m/1440)>Math.floor(now/1440)?' +1':'');
-const fare=(amount,free)=>free?'Included':'$'+amount;
+const fare=(amount,free)=>free||!amount?'Included':'$'+amount;
 function element(row,tag,text,cls){
   const el=document.createElement(tag);
   if(cls)el.className=cls;
@@ -32,11 +34,19 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
   }
   function selectStop(){
     const row=open('All stops','Choose a stop for directions and timetables.',again);
-    for(const p of [...table.stops].sort((a,b)=>distance(a,game.player)-distance(b,game.player))){
-      link(row,p.name,walk(distance(p,game.player))+'  ·  '+(p.rail?'Rail':'Bus'),
+    for(const p of [...table.stations].sort((a,b)=>distance(a,game.player)-distance(b,game.player))){
+      link(row,p.name,walk(distance(p,game.player))+'  ·  '+(p.ferry?'Ferry':p.rail?'Rail':'Bus'),
         ()=>transitBoard(game,{page,button,refresh,menu,free,route,start},p.id));
     }
     button(row,'Back',again,'menuBack');refresh();
+  }
+  function directions(row,title,css){
+    if(!stop.offshore||distance(game.player,stop)<180){
+      button(row,title,()=>route(stop),css);return;
+    }
+    const ports=table.ports.filter(p=>p.road).sort((a,b)=>distance(a,game.player)-distance(b,game.player));
+    button(row,'Ferry via '+ports[0].name,()=>transitBoard(game,
+      {page,button,refresh,menu,free,route,start},ports[0].id),css);
   }
   function details(trip){
     const {stop:to,rides,arrival,price}=trip;
@@ -51,15 +61,17 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
       for(let j=r.i;j<=r.j;j++){
         const call=r.service.calls[j],end=j===r.j;
         const line=element(card,'div','','clockRow'+(j===r.i||end?'':' via'));
-        element(line,'time',time(r.start+(end?call.arrive:call.leave),t.now));
+        element(line,'time',time(end?r.arrival:r.start+call.leave,t.now));
         element(line,'span',call.stop.name);
         element(line,'small',end?'Arrive':j===r.i?'Depart':'Via');
       }
     }
     const reason=t.issue(stop.id);
-    element(row,'div',reason||'Wait until boarding or take the next available connection. Your vehicle stays behind.','boardHint');
-    if(reason)button(row,'Route to '+stop.name,()=>route(stop),'strong');
-    else button(row,free?'Board & ride':'Board for $'+price,()=>{
+    element(row,'div',reason||(stop.ferry?
+      'Daybreak sails every six hours. Waiting is skipped. The fare includes your return from Lantern Key.':
+      'Wait until boarding or take the next available connection. Your vehicle stays behind.'),'boardHint');
+    if(reason)directions(row,'Route to '+stop.name,'strong');
+    else button(row,free||!price?'Board & ride':'Board for $'+price,()=>{
       const result=t.buy(stop.id,to.id);
       if(result.error){row.querySelector('.boardHint').textContent=result.error;return}
       start();
@@ -78,7 +90,9 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
     element(line,'time',time(leave,t.now));
   }
   button(row,'All stops',selectStop);
-  button(row,'Route here',()=>route(stop),t.issue(stop.id)?'strong':'');
+  directions(row,'Route here',t.issue(stop.id)?'strong':'');
+  if(stop.ferry)element(row,'div',stop.offshore?'Return to either mainland pier at no charge.':
+    'Island Line  ·  Sails every six hours. Includes your return from Lantern Key.','boardHint');
   element(row,'div','Choose a destination','boardDivider');
   for(const trip of t.routes(stop.id)){
     const title=link(row,trip.stop.name,'Arrive '+time(trip.arrival,t.now)+'  ·  '+fare(trip.price,free),()=>details(trip));
@@ -90,9 +104,34 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
 }
 
 export const rideViews=['Chase view','Cab view','Aisle view','Window seat'];
-export function rideCamera(j,mode=0){
+export const ferryViews=['Stern view','Bow view','Sun deck','Waterline'];
+export function rideCamera(j,mode=0,reducedMotion=false,aspect=16/9){
   const p=j.unit,rail=p.kind==='rail',dx=Math.sin(p.a),dz=-Math.cos(p.a);
   const view=Number(mode);
+  if(p.kind==='ferry'){
+    const pose=ferryPose(p,{reducedMotion});
+    const portrait=Math.max(0,Math.min(1,(1.08-aspect)*1.875));
+    const lens=(u,h,w,tx,ty,tz,fov,float=true)=>{
+      const [x,y,z]=ferryPoint(p,float?pose:ferryPose(p,{reducedMotion:true}),u,h,w);
+      const [a,b,c]=ferryPoint(p,float?pose:ferryPose(p,{reducedMotion:true}),tx,ty,tz);
+      return {x,y,z,tx:a,ty:b,tz:c,fov:fov+Math.min(24,93-fov)*portrait};
+    };
+    if(view===1)return lens(0,4.64,-5.56,0,2.05,-19,75);
+    if(view===2)return {...lens(-.18,4.698,3.622,.61,3.924,-.85,78),sunDeck:true};
+    if(view===3)return lens(-14.1,2.48,-12.1,0,1.96,.38,51,false);
+    const loading=j.ride&&p.here===j.ride.from&&j.clock-j.ride.start<entryTime+13.6;
+    const unloading=j.ride&&j.ride.arrival-j.clock<14.56;
+    if(loading||unloading){
+      const t=loading?j.clock-j.ride.start-entryTime:j.ride.arrival-j.clock;
+      const fade=Math.max(0,Math.min(1,(t-5)/8.6)),f=fade*fade*(3-2*fade);
+      // The deck spans both edges of a portrait screen. Follow the
+      // player across the plate before easing out to the stern view.
+      const cross=Math.max(0,Math.min(1,(t+.43)/5.85));
+      const look=2.655+portrait*(2.149-4.374*cross*cross*(3-2*cross));
+      return lens(1.64-11.19*f,4.796+4.044*f,10.51+5.28*f,look*(1-f),1.345+.405*f,4.681-6.211*f,52,false);
+    }
+    return lens(-9.55,8.84,15.79,0,1.75,-1.53,52,false);
+  }
   if(view===0)return {
     x:p.x-dx*(rail?12.5:10.2)+dz*(rail?1.16:1.47),
     z:p.z-dz*(rail?12.5:10.2)-dx*(rail?1.16:1.47),

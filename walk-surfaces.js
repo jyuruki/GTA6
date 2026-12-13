@@ -31,7 +31,7 @@ export function walkwayIndex(){
     }
     return top;
   }
-  return {height,add};
+  return {height,add,triangle};
 }
 
 export function actorFloor(p,heightAt,walkHeightAt){

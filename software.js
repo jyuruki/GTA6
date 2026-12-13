@@ -4,6 +4,7 @@ import {craftPose,craftPoint,deckMotion,isWatercraft} from './harbor-motion.js';
 import {actorFloor} from './walk-surfaces.js';
 import {actorColor} from './human-appearance.js';
 import {createCastDetail} from './cast-detail.js';
+import {waveTile} from './coastal-light.js';
 import {coastField,sampleCoast} from './coast-field.js';
 import {projectInterior} from './tern-interior.js';
 import {ternRig,ternFill} from './tern-light.js';
@@ -14,6 +15,8 @@ import {alleyFill,laneContacts} from './lane-light.js';
 import {visitLanes,projectLane,laneLight,hallEnclosed} from './bowling-alley.js';
 import {finishes,parkLight,parkExposure,visitCourts,projectCourt} from './court-models.js';
 import {drawSportScene} from './sport-art.js';
+import {projectQuays,waterfrontLights} from './quay-art.js';
+import {projectPacket} from './island-fleet.js';
 import {projectSign} from './transit-signs.js';
 import {coachRig,coachOf,coachFill} from './coach-light.js';
 import {projectTransit,serviceDetail} from './transit-art.js';
@@ -235,7 +238,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const visitWeather=createWeatherEffects(world,lampBroken,vehicleDamageProfile,nearbyRoofs);
  const particleColors=new Map(),softStamps=new Map();
  let stormPanorama;
- const materialTile=createSurfaceTexture(),trails=createVehicleTrails(world.heightAt),wheelPose=createWheelAnimation();
+ const ocean=waveTile().data,materialTile=createSurfaceTexture(),trails=createVehicleTrails(world.heightAt),wheelPose=createWheelAnimation();
  const broad=atlas.s<1;
  const localSources=broad?stage.ground.map(f=>{
   const x=f.points.map(p=>p[0]),z=f.points.map(p=>p[2]);
@@ -420,9 +423,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const gw=Math.max(4,Math.round((cabin?vw:w)*.83)),gh=Math.max(4,Math.round((cabin?vh:h)*.83));
   if(!lowRes||lowRes.width!==gw||lowRes.height!==gh){shot.width=gw;shot.height=gh;lowRes=groundCtx.createImageData(gw,gh);packed=new Uint32Array(lowRes.data.buffer)}
   const minRow=clamp(Math.floor(horizonY*gh/h),0,gh),scalePer=2*xlim/gw,sharp=materials.length;
-  const tile=materialTile.data,waterTime=(frame.time||0)*5;
+  const waterTime=frame.reducedMotion?0:(frame.time||0)*128;
   // Sample the repeating tile continuously on both sides of its seam.
-  function sampleTile(x,z,channel){
+  function sampleTile(x,z,channel,tile=materialTile.data){
     const u=Math.floor(x),v=Math.floor(z),fx=x-u,fz=z-v;
     const left=(u&127)*4+channel,right=((u+1)&127)*4+channel;
     const top=(v&127)*512,bottom=((v+1)&127)*512;
@@ -480,10 +483,13 @@ export function createSoftwareRenderer(canvas,buildWorld){
      const tx=xx*texScale+current.x*8,tz=zz*texScale+current.z*8;
      let offset=0;
      if(mat===3){
-      const a=sampleTile(tx+waterTime,tz+waterTime,2)-128;
-      const b=sampleTile(tx*.5-waterTime,tz*.5,2)-128;
-      const ripple=nearTexture>0?(sampleTile(tx*1.42+waterTime,tz*3.8-waterTime,2)-128)*nearTexture:0;
-      offset=(a*.12+b*.10+ripple*.095+Math.max(0,ripple+a*.4+b*.26-97)*.38)*(1-seaDepth);
+      // Same swell spectrum as WebGL. Fade the shortest waves first
+      // as a row projects across more metres of the surface.
+      const a=sampleTile(.2192*tx+.007*waterTime,.2192*tz-.011*waterTime,2,ocean)-127.5;
+      const b=sampleTile(.525*tx-.34*tz-.013*waterTime,.34*tx+.525*tz-.026*waterTime,2,ocean)-127.5;
+      const ripple=nearTexture>0?(sampleTile(.867*tx+1.78*tz+.041*waterTime,
+        -1.78*tx+.867*tz+.017*waterTime,2,ocean)-127.5)*nearTexture:0;
+      offset=(a*.123+b*.171*nearTexture+ripple*.092+Math.max(0,ripple+a*.34+b*.45-73)*.49)*(1-seaDepth);
      }else if(mat===8)offset=(sampleTile(tx,tz,0)-128)*.16*nearTexture;
      else if(mat===9||mat===16)offset=(sampleTile(tx,tz,1)-128)*.16*nearTexture;
      else if(mat===17)offset=((sampleTile(tx,tz,0)-128)*.048-(12*Math.max(0,1-Math.min(Math.abs(tx-22*Math.round(tx/22)),Math.abs(tz-22*Math.round(tz/22))))))*nearTexture;
@@ -794,7 +800,16 @@ export function createSoftwareRenderer(canvas,buildWorld){
     }:undefined;
     projectFlight(frame.flight,dynamic,cabin&&cam,local?p=>p:undefined,fit);coach=null;
   }
+  if(!enclosed&&world.quays)projectQuays(world,frame,camPos,(x,y,z,r)=>{
+    const [u,v,d]=cameraPoint([x,y,z]);
+    return d>=-r&&d<far+r&&Math.abs(u)<Math.max(0,d)*xlim+r*1.72&&Math.abs(v)<Math.max(0,d)*ylim+r*1.41;
+  },dynamic);
   for(const sign of frame.departures||[])projectSign(sign,dynamic);
+  for(const v of frame.ferries||[]){
+   const pc=cameraPoint([v.x,2.5,v.z]);
+   if(pc[2]<-10||pc[2]>far+10||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+12)continue;
+   projectPacket(v,frame,camPos,dynamic);
+  }
   for(const v of frame.transit||[]){
    const pc=cameraPoint([v.x,v.y,v.z]);
    if(pc[2]<-7||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+7)continue;
@@ -1138,7 +1153,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
     }
   };
   visitExplosionParticles(frame.sky,camPos,right,up,paintEffect);
-  if(!enclosed)visitWeather(frame,forward,right,up,light,paintEffect);
+  if(!enclosed){
+    waterfrontLights(world,frame,right,up,light,paintEffect,true);
+    visitWeather(frame,forward,right,up,light,paintEffect);
+  }
   ctx.restore();
   if(margin&&!cabin)ctx.restore();
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;

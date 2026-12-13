@@ -389,6 +389,7 @@
 .clockRow.via{opacity:.78;font-size:13px}
 .routeBadge{display:inline-flex;align-items:center;justify-content:center;background:#d77056;width:24px;height:24px;color:#161922;border-radius:6px;font-weight:900;font-size:14px;flex-shrink:0}
 .routeBadge.rail{background:#80d7cc;border-radius:50%}
+.routeBadge.ferry{background:#98d8fc;border-radius:9px 9px 50% 50%}
 #menu .menuitems .tripChoice{display:block;text-align:left;background:#ffffff0b;color:#fff7e7;min-height:64px;padding:10px 13px;text-transform:none;line-height:1.3;letter-spacing:0}
 #menu .menuitems .tripChoice:hover{background:#ffffff18}
 .tripTitle{justify-content:space-between;font-size:16px}

@@ -1,3 +1,6 @@
+import {portPoint} from './island-line.js';
+import {archStation} from './island-sites.js';
+import {transitClock} from './transit.js';
 import {lettering} from './guide-lettering.js';
 import {placeInCoach} from './coach-light.js';
 import {coachPoint} from './transit-cabin.js';
@@ -36,7 +39,31 @@ export function transitDisplays(transit,eye,units){
     const u=eye.x-x,v=eye.z-z;
     if(v*Math.cos(a)-u*Math.sin(a)<=.025||u*u+v*v+(eye.y-y)**2>range*range)return;
     const sign={x,y,z,a,key,rects:glyphs(key,generate)};
+    if(key.startsWith('quay/'))sign.radius=2.29;
     signs.push(unit?placeInCoach(sign,unit):sign);
+  }
+  for(const p of transit.table.ports||[]){
+    if(Math.abs(eye.z-p.z)>48||Math.abs(eye.x-p.x)>305)continue;
+    const [{service,leave,boarding}]=transit.table.departures(p.id,time);
+    const dest=title(service.calls[1].stop);
+    const when=boarding?'BOARDING':'SAILS '+transitClock(leave);
+    const place=title(p);
+    for(const s of [-1,1]){
+      const sign=portPoint(p,archStation+s*.273,0);
+      const to=s>0?dest:place,line=s>0?when:'ISLAND LINE';
+      add(sign.x,3.83,sign.z,p.a-s*Math.PI/2,'quay/'+to+'/'+line,rects=>{
+        layout(rects,to,Math.min(.041,.651/to.length),.5,0,.162,white);
+        layout(rects,line,.036,.5,0,-.164,boarding&&s>0?mint:amber);
+      },42);
+    }
+    if(p.shelter){
+      const {x,z}=p.shelter;
+      add(x+p.dz*1.108,1.73,z-p.dx*1.108,p.a,'quay/shelter/'+place+'/'+when,rects=>{
+        layout(rects,place,Math.min(.041,.627/place.length),.5,0,.295,mint);
+        layout(rects,'ISLAND LINE',.043,.5,0,-.05,white);
+        layout(rects,when,.031,.5,0,-.389,amber);
+      },43);
+    }
   }
   for(const p of transit.table.stops){
     if(Math.abs(eye.x-p.x)>22||Math.abs(eye.z-p.z)>22)continue;

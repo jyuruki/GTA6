@@ -15,7 +15,7 @@ import {foodPages} from './market-ui.js';
 import {playMenu,bindSportControls} from './sport-interface.js';
 import {announcement} from './transit-cues.js';
 import {transitDisplays} from './transit-signs.js';
-import {transitBoard,rideCamera,rideViews,updateRide} from './transit-board.js';
+import {transitBoard,rideCamera,rideViews,ferryViews,updateRide} from './transit-board.js';
 import {showMotorPool} from './motor-pool.js';
 import {showWardrobe} from './wardrobe.js';
 import {createWantedDisplay} from './wanted.js';
@@ -208,8 +208,16 @@ function flights(notice='',back=closeAll){
  });
 }
 function pinTransit(stop){
+ if(stop.offshore&&dist(game.player,stop)>180){
+   const quay=game.transit.table.ports.filter(p=>p.road).sort((p,q)=>dist(p,game.player)-dist(q,game.player))[0];
+   if(!quay)return;
+   info('Take the Island Line from '+quay.name+' to '+stop.name);
+   stop=quay;
+ }
  const place={...stop,id:'transit-'+stop.id,name:stop.name+' · Transit',kind:'transit',walkUp:true};
- choosePin(stop.road,place);
+ if(stop.offshore){
+   clearWaypoint();pin={x:stop.x,z:stop.z,name:place.name,place,snapDistance:0,color:'#7aefd9'};mapPaint();
+ }else choosePin(stop.road,place);
 }
 function transitMenu(id){
  transitBoard(game,{page,button,refresh,menu,free:freePlaySlot,
@@ -396,7 +404,7 @@ function directRoute(){return ['boat','seaplane'].includes(game.vehicle?.style)|
 function travelPath(target){
  if(game.autoDriving)return game.autoDriveRoute;
  if(!target)return [];
- if(target===pin&&pin.place?.walkUp&&!game.vehicle&&dist(game.player,pin.place)<90)return game.walkRouteTo(pin.place);
+ if(target===pin&&pin.place?.walkUp&&!game.vehicle&&dist(game.player,pin.place)<(pin.place.ferry?355:90))return game.walkRouteTo(pin.place);
  if(target===game.courier.target){return game.vehicle?game.waypointRoute(target.road):dist(game.player,target)<80?game.walkRouteTo(target):game.roadRoute(game.player,target)}
  if(!pin&&game.fieldJobs.active){
    if(game.canAutoDrive)return game.waypointRoute(game.fieldJobs.road);
@@ -1333,7 +1341,8 @@ function refresh(){
    setText('rideAnnouncement',game.transit.active?announcement(journey)?.text||'':indoorHUD?.call?.cue.caption||game.airline.announcement?.cue.caption||'');
    if(game.airline.active){updateFlight(journey,flightView,setText,$('rideBar'));return}
    setText('rideSkip','Skip ride');
-   setText('rideView',rideViews[(rideView+1)%rideViews.length]);
+   const views=journey.unit.kind==='ferry'?ferryViews:rideViews;
+   setText('rideView',views[(rideView+1)%views.length]);
    updateRide(journey,setText,$('rideBar'));return;
  }
  const radio=active&&!overlay&&game.status==='play'&&game.storyRadio;
@@ -1454,7 +1463,7 @@ function refresh(){
 }
 function camera(dt,scene){
  if(game.airline.active)return flightCamera(game.airline.journey,flightView,innerWidth/innerHeight);
- if(game.transit.active)return rideCamera(game.transit.journey,rideView);
+ if(game.transit.active)return rideCamera(game.transit.journey,rideView,motionPreference.matches,innerWidth/innerHeight);
  const p=game.player,v=Math.abs(p.speed),isCar=!!game.vehicle;
  const plane=game.vehicle?.style==='seaplane',land=world.heightAt&&!plane&&game.vehicle?.style!=='boat';
  const floor=(x,z)=>land?world.heightAt(x,z):plane?Math.max(0,game.vehicle.y||0):0;
@@ -1509,9 +1518,14 @@ function camera(dt,scene){
  }
  let bx=p.x-forward.x*back+side.x*shoulder,bz=p.z-forward.z*back+side.z*shoulder,cy=height;
  const fov=scene?53:(innerHeight>innerWidth?77:66)+Math.min(7,v*.16)-meleeFraming*5;
- const wanted={x:bx,y:cy+floor(bx,bz),z:bz,tx,ty:ty+floor(tx,tz),tz,fov};
+ // A long camera boom can reach the shore while the player is
+ // several storeys up. Keep the camera tied to the active stair plane.
+ const key=world.lantern;
+ const cameraFloor=land&&!isCar&&key&&Math.abs(p.x-key.x)<14&&Math.abs(p.z-key.z)<14?
+   (x,z)=>key.cameraFloor(p,alt,x,z):floor;
+ const wanted={x:bx,y:cy+cameraFloor(bx,bz),z:bz,tx,ty:ty+cameraFloor(tx,tz),tz,fov};
  if(!cam||dist({x:cam.x,z:cam.z},p)>36)cam=wanted;else{const k=camMode===1&&!scene?1:1-Math.exp(-dt*(scene?4:12));for(const key of Object.keys(wanted))cam[key]+=(wanted[key]-cam[key])*k}
- if(land)cam.y=Math.max(cam.y,world.heightAt(cam.x,cam.z)+.35);
+ if(land)cam.y=Math.max(cam.y,cameraFloor(cam.x,cam.z)+.35);
  if(back>0&&clipCamera){clipCamera(p,ty+alt,cam);world.clipRoomCamera?.(p,ty+(p.worldY??alt),cam)}
  return aimWithPitch(cam,scene?0:orbitPitch)
 }
@@ -1618,6 +1632,7 @@ function drawFrame(now){
    const goal=meetingGoal()||venueDoorGoal()||pin||hikeGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
    frame.airUnits=game.policeAir;frame.sky=game.sky;
    frame.transit=game.transit.nearby(frame.cam);
+   frame.ferries=world.islandLine?.nearby(frame.cam,game.transit.now);
    if(game.sports.active){
      const sport=game.sports.current.view(innerWidth/innerHeight);
      frame.cam=sport.cam;frame.sport=sport;
@@ -1631,7 +1646,7 @@ function drawFrame(now){
    }else if(pin?.place?.walkUp&&!game.vehicle)frame.target=pin.place;
    else if(!frame.target&&!game.vehicle&&!game.interior){
      const stop=game.transit.nearest();
-     if(stop&&dist(stop,game.player)<28)frame.target={...stop,color:'#8be9d2'};
+     if(stop&&dist(stop,game.player)<28&&!(stop.ferry&&game.transit.here()===stop))frame.target={...stop,color:'#8be9d2'};
    }
    if(!game.airline.active&&!game.sports.active){
      const passenger=game.transit.active?{lead:game.protagonist,outfit:game.outfit(game.protagonist)}:null;
