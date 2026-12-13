@@ -16,7 +16,7 @@ function frame(){return {people:[{lead:'Lucia'}],cars:[car],player,items:[{id:'o
 const position=(shot,name)=>shot.people.find(p=>p.cinemaName===name);
 
 test('an establishing shot cuts to a two-shot and reverses to the reply, without moving the saved cast or car',()=>{
-  const film=createCampaignCinema(world),first=scene('Welcome to Vice City',['Lucia','Jason']);
+  const film=createCampaignCinema(world),first=scene('Spare Keys',['Lucia','Jason']);
   const wide=frame(),pair=frame(),reverse=frame();
   film.stage(wide,first,game,.5);
   film.stage(pair,first,game,2);
@@ -32,12 +32,12 @@ test('an establishing shot cuts to a two-shot and reverses to the reply, without
   assert.deepEqual(reverse.items,[]);
 });
 
-test('phone coverage cuts to Raul at the actual beach and back to the crew at the player',()=>{
+test('phone coverage cuts to Rafe at the actual beach and back to the crew at the player',()=>{
   const film=createCampaignCinema(world),beach=world.places[0],a=frame(),b=frame();
-  film.stage(a,scene('Getaway Driver',['Raul','Jason']),game,2);
-  assert.deepEqual(a.people.map(p=>p.cinemaName),['Raul']);
+  film.stage(a,scene('Night Freight',['Rafe','Jason']),game,2);
+  assert.deepEqual(a.people.map(p=>p.cinemaName),['Rafe']);
   assert.ok(Math.hypot(a.cam.tx-beach.x,a.cam.tz-beach.z)<2);
-  film.stage(b,scene('Getaway Driver',['Raul','Jason'],2),game,2);
+  film.stage(b,scene('Night Freight',['Rafe','Jason'],2),game,2);
   assert.ok(Math.hypot(b.cam.tx-player.x,b.cam.tz-player.z)<5);
   assert.equal(position(b,'Jason').pose,'phone');
 });

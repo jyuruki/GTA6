@@ -1,12 +1,12 @@
 // Menus use the same controls and handlers as touch and keyboard. The atlas
 // canvas is also a focus target so the controller can select any point on it.
 const screens = {
-  home: '#home', scene: '#scene', atlas: '#atlas', radio: '#fieldRadio',
+  home: '#home', cutting:'#cuttingRoom', scene: '#scene', atlas: '#atlas', radio: '#fieldRadio',
   photo: '#viewfinder', journal: '#watchJournal', directory: '#cityDirectory',
   floorplan: '.publicVenue:not([hidden]) .floorSheet', arcade: '.mall-arcade'
 };
 const defaults = {
-  home: '#story', scene: '#next', atlas: '#bigmap', radio: '#radioSend',
+  home: '#story', cutting:'[data-default]', scene: '#next', atlas: '#bigmap', radio: '#radioSend',
   photo: '#shutter', journal: '#watchContent button', directory: 'select',
   floorplan: '.wingSelect', arcade: '.cabtap'
 };
@@ -35,6 +35,10 @@ export function createGamepadUI({back,pickMap,panMap,lookPhoto}) {
   function targets() {
     const scope = places && screen === 'atlas' ? root.querySelector('#mapPlaces') : root;
     const controls = Array.from(scope.querySelectorAll(controlSelector)).filter(enabled);
+    if (screen === 'scene') {
+      const replies=controls.filter(el=>el.dataset?.reply);
+      if(replies.length)return replies;
+    }
     if (screen !== 'atlas' || places) return controls;
     // The first D-pad step from the map reaches Places, followed by the toolbar.
     const canvas = root.querySelector('#bigmap');
@@ -49,9 +53,9 @@ export function createGamepadUI({back,pickMap,panMap,lookPhoto}) {
     if (!root || !root.isConnected) root = document.querySelector(screens[next] || '#menu');
     if (!root || root.hidden) return false;
     const drawer = screen === 'atlas' && !root.querySelector('#mapPlaces').hidden;
-    const title = root.querySelector('#menuTitle,#watchTitle')?.textContent || '';
+    const title = root.querySelector('#menuTitle,#watchTitle,.cutHead h2')?.textContent || '';
     if (!changed && drawer === places && focused?.isConnected && enabled(focused) && root.contains(focused)) return true;
-    const previousIndex = title === pageTitle && !changed && drawer === places ? lastIndex : -1;
+    const previousIndex = screen!=='scene' && title === pageTitle && !changed && drawer === places ? lastIndex : -1;
     places = drawer; pageTitle = title;
     const controls = targets();
     const preferred = drawer ? '#venueMapFilter' : defaults[screen] || '#menuItems button';
@@ -143,7 +147,10 @@ export function createGamepadUI({back,pickMap,panMap,lookPhoto}) {
     }
     if (screen === 'scene') {
       if (frame.pressed('north')) back();
-      else if (frame.pressed('south')) press('#next');
+      else if (focused?.dataset?.reply){
+        if(frame.nav)navigate(frame.nav);
+        else if(frame.pressed('south'))confirm();
+      }else if (frame.pressed('south')) press('#next');
       return true;
     }
     if (screen === 'photo') {
@@ -161,7 +168,7 @@ export function createGamepadUI({back,pickMap,panMap,lookPhoto}) {
     if (frame.nav) navigate(frame.nav);
     else if (frame.pressed('south')) confirm();
     if (frame.lookY) {
-      const scroll = root.querySelector('.sheet, .floorList, .directoryList, .watchSheet');
+      const scroll = screen==='cutting'?root:root.querySelector('.sheet, .floorList, .directoryList, .watchSheet');
       if (scroll) scroll.scrollTop += frame.lookY * dt * 560;
     }
     return true;

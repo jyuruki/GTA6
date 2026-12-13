@@ -1,3 +1,6 @@
+import props from './studio-supper.js';
+import {studioMesh} from './studio-mesh.js';
+
 // Portable scenery stands at the side of the marked crew member. Survey both
 // ends of the stand and its feet so the board never floats across a waterfront.
 export function surveyStage(world,spatial,contact){
@@ -17,59 +20,57 @@ export function surveyStage(world,spatial,contact){
   return null;
 }
 const models=new Map();
-export const isExposureSet=item=>item?.type==='gala-screen'||item?.type==='palace-windows';
+const types={'gala-screen':'screen','palace-windows':'palace','film-projector':'projector','mae-chair':'chair'};
+export const isExposureSet=item=>!!item&&Object.hasOwn(types,item.type);
 export function exposureMesh(type,frame=0){
-  const key=type+'/'+frame;if(models.has(key))return models.get(key);
-  const faces=[];
-  const face=(color,...points)=>faces.push({points,color});
-  function box(x,y,z,w,h,d,color){
-    const base=[[x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2]],top=base.map(([px,py,pz])=>[px,py+h,pz]);
-    for(let i=0;i<4;i++){const j=(i+1)%4;face(color,base[i],top[i],top[j],base[j])}face(color,...top.slice().reverse());
-  }
-  function print(color,z,...xy){
-    const [a,b,c]=xy;
-    if((b[0]-a[0])*(c[1]-a[1])<(b[1]-a[1])*(c[0]-a[0]))xy.reverse();
-    face(color,...xy.map(([x,y])=>[x,y,z]));
-  }
-  function disc(x,y,z,r,color){
-    for(let i=0;i<12;i++){
-      const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
-      print(color,z,[x,y],[x+r*Math.cos(a),y+r*Math.sin(a)],[x+r*Math.cos(b),y+r*Math.sin(b)]);
+  const key=type+'/'+frame;
+  if(models.has(key))return models.get(key);
+  const faces=[],name=types[type],source=props[name];
+  for(const {bone,vertices,faces:parts} of studioMesh(source)){
+    if(bone&&((name==='palace'&&bone>frame)||(name==='screen'&&!frame)))continue;
+    let points=vertices;
+    if(name==='screen'&&bone===2){
+      points=vertices.map(([x,y,z])=>[x-.22+(frame-1)*.048,y,z]);
     }
-  }
-  for(const x of [-1.48,1.48]){
-    box(x,.07,0,.13,2.23,.11,'#415051');box(x,.06,0,.29,.075,.77,'#555d58');
-    for(const z of [-.28,.28])box(x,0,z,.15,.08,.13,'#292e31');
-  }
-  if(type==='gala-screen'){
-    box(0,.55,0,3.26,1.9,.11,'#363b3f');box(0,.67,.062,3.03,1.66,.018,frame?'#cbbd9c':'#dad4bc');
-    for(const x of [-1.61,1.61])box(x,.51,.012,.066,1.99,.13,'#906842');
-    if(frame){
-      const motion=(frame-1)*.048;
-      disc(.95+motion,1.98,.078,.16,'#e7ddc2');
-      print('#948a73',.081,[-1.50,1.27],[-.73,1.64],[.12,1.27]);print('#aaa28b',.083,[-.32,1.27],[.53,1.73],[1.50,1.27]);
-      box(0,.68,.085,2.98,.59,.008,'#788889');
-      for(let i=0;i<7;i++)box(-1.26+i*.38+motion*.4,.8+(i%3)*.12,.096,.21,.022,.005,'#bfbc9f');
-      const x=-.22+motion;
-      print('#534b46',.11,[x-1.03,1.33],[x+1.05,1.33],[x+.73,1.04],[x-.71,1.04]);
-      box(x,1.33,.106,1.46,.40,.013,'#e2ceb0');box(x,1.72,.11,1.64,.058,.024,'#514a43');
-      for(let i=0;i<4;i++)box(x-.53+i*.35,1.41,.121,.21,.22,.008,'#626568');
-      // The crew stands on the deck below the fourth painted window.
-      for(let i=0;i<3;i++){
-        const px=x-.65+i*.5;disc(px,1.39+motion*.1,.135,.044,'#453f3e');box(px,1.22,.136,.073,.14,.012,'#514646');
-      }
+    if(name==='projector'&&bone){
+      // Six identical spokes. An eight-frame turn reuses just one sixth of a revolution.
+      const a=frame*Math.PI/24,c=Math.cos(a),s=Math.sin(a),cx=bone===1?-.23:.23;
+      points=vertices.map(([x,y,z])=>[cx+(x-cx)*c-(y-1.322)*s,1.322+(y-1.322)*c+(x-cx)*s,z]);
     }
-  }else{
-    box(0,.42,0,3.23,1.51,.16,'#59453b');box(0,1.87,.03,3.36,.17,.24,'#996f48');box(0,2.03,.01,3.09,.14,.20,'#476f6b');
-    box(0,2.16,.01,2.68,.073,.18,'#d2ac6e');
-    const colors=['#baa552','#aa737d','#6d9ca1','#96a67a'];
-    for(let i=0;i<4;i++){
-      const px=-1.14+i*.76,lit=i<frame;
-      box(px,.54,.096,.685,1.25,.075,'#a5855e');box(px,.61,.139,.555,1.09,.035,lit?colors[i]:'#535a5b');
-      if(lit){disc(px+.085,1.52,.164,.088,'#f1da83');print('#477371',.166,[px-.27,.71],[px+.09,1.24],[px+.26,.71]);}
-      box(px,1.06,.18,.56,.048,.034,'#bd9a70');box(px,.63,.18,.034,1.01,.032,'#bd9a70');
-    }
-    box(0,.40,.045,3.34,.12,.24,'#c29862');
+    for(const {ids,slot} of parts)faces.push({points:ids.map(i=>points[i]),color:source.palette[slot]});
   }
   models.set(key,faces);return faces;
+}
+
+// Keep the hardware off the carriageway, clear of the meeting spot and above
+// the paving. On narrow parcels the fabric screen takes priority over props.
+export function projectionSite(world,spatial,contact){
+  const board=surveyStage(world,spatial,contact);
+  if(!board)return [];
+  const c=Math.cos(board.a),s=Math.sin(board.a),items=[];
+  // Story contacts stand 2.1 m behind the curb. A rendered road can have
+  // land as the underlying terrain, so test the actual curb line as well.
+  const curb=2.1+(board.x-contact.x)*s-(board.z-contact.z)*c;
+  const floor=(x,z)=>world.heightAt?.(x,z)||0;
+  const height=(x,z)=>(world.walkHeightAt?.(x,z)??floor(x,z))-floor(x,z);
+  items.push({...board,type:'gala-screen',y:height(board.x,board.z)});
+  function place(type,width,depths,shifts){
+    for(const along of depths)for(const across of shifts){
+      if(along+width+.08>curb)continue;
+      const x=board.x+across*c-along*s,z=board.z+across*s+along*c;
+      const g=world.ground(x,z);
+      if(g==='water'||g==='road'||spatial.hit({x,z},width))continue;
+      if(Math.hypot(contact.x-x,contact.z-z)<1.16)continue;
+      if(items.some(p=>Math.hypot(p.x-x,p.z-z)<1.13))continue;
+      if([0,1,2,3].some(i=>{
+        const px=x+width*Math.cos(i*Math.PI/2),pz=z+width*Math.sin(i*Math.PI/2);
+        return Math.abs(floor(px,pz)+height(px,pz)-floor(x,z)-height(x,z))>.13;
+      }))continue;
+      const a=Math.atan2(board.z-z,board.x-x)+(type==='mae-chair'?Math.PI/2:0);
+      items.push({x,z,a,type,y:height(x,z)});return;
+    }
+  }
+  place('film-projector',.55,[2.81,2.23,1.62,1.29],[0,-.71,.71,-1.3,1.3]);
+  place('mae-chair',.34,[1.53,1.15,2.03,2.76],[-.77,.77,-1.4,1.4,0]);
+  return items;
 }

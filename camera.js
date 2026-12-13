@@ -7,7 +7,7 @@ export function createCameraClip(world) {
     const c = Math.cos(a), s = Math.sin(a);
     const hx = w/2, hz = d/2;
     const rx = r || Math.abs(hx*c)+Math.abs(hz*s), rz = r || Math.abs(hx*s)+Math.abs(hz*c);
-    const shape = {x,z,r,hx,hz,c,s,prop:block.prop,top:(block.baseY||0)+(block.h ?? block.height ?? Infinity)};
+    const shape = {x,z,r,hx,hz,c,s,prop:block.prop,bottom:block.cameraBase,top:(block.baseY||0)+(block.h ?? block.height ?? Infinity)};
     for (let i = Math.floor((x-rx-margin)/tile); i <= Math.floor((x+rx+margin)/tile); i++) {
       for (let j = Math.floor((z-rz-margin)/tile); j <= Math.floor((z+rz+margin)/tile); j++) {
         const id = key(i,j);
@@ -35,6 +35,13 @@ export function createCameraClip(world) {
           near=Math.max(near,Math.min(t0,t1));far=Math.min(far,Math.max(t0,t1));
         }
       }
+      // A high open stair can block movement at ground level while
+      // leaving a clear line of sight below the stringer.
+      if(b.bottom!=null){
+        if(dy>0)near=Math.max(near,(b.bottom-margin-height)/dy);
+        else if(dy<0)far=Math.min(far,(b.bottom-margin-height)/dy);
+        else if(height<b.bottom-margin)return;
+      }
       if(dy>0)far=Math.min(far,(b.top+margin-height)/dy);
       else if(dy<0)near=Math.max(near,(b.top+margin-height)/dy);
       else if(height>b.top+margin)return;
@@ -54,4 +61,15 @@ export function createCameraClip(world) {
     eye.x=p.x+dx*keep;eye.z=p.z+dz*keep;eye.y=height+dy*keep;
     return eye;
   }
+}
+
+export function walkView(p,alt,cam,a,first){
+  const d=Math.hypot(cam.x-p.x,cam.z-p.z);
+  if(d>(first?1.718:1.071))return cam;
+  // A handrail, doorway or corner can push the camera into the
+  // walker's back. Keep the view aligned with the stick. A wider
+  // release threshold avoids oscillation when brushing a handrail.
+  const y=alt+1.608;
+  return {x:p.x,y,z:p.z,tx:p.x+Math.sin(a)*3,ty:y-.449,tz:p.z-Math.cos(a)*3,
+    fov:Math.max(cam.fov,73),walkEye:true};
 }

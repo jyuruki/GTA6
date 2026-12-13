@@ -36,7 +36,7 @@ export function createEntrancePreview(world,worldCanvas,isApartmentLocked=()=>fa
       const {loadCampus}=await import('./venue-campus.js'),campus=await loadCampus(site.venue);
       if(selected!==site||locked!==wasLocked)return;
       const hall=campus.sections.find(s=>s.id==='entry');
-      scene=hall.build(geometry(false),atlas,site.venue);scene.venueScene=true;scene.viewDistance??=50;
+      scene=hall.build(geometry(false,false,true),atlas,site.venue);scene.venueScene=true;scene.viewDistance??=50;
     }else scene=buildLegacyScene(site.kind,{day});
     paint=renderer(canvas,scene,{preview:true});drawAt=-Infinity;
   }

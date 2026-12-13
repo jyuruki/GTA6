@@ -6,7 +6,7 @@ const clean=n=>Number.isFinite(n)?Math.max(0,Math.floor(n)):0;
 export function createRecreation(sites=[],io){
   let run=null,flight=null,clock=0,record={baskets:0,bestRound:0,fish:0,biggest:0,workouts:0};
   const available=()=>io.available()&&io.onFoot();
-  const nearby=()=>available()?sites.find(s=>distance(io.player(),s.point)<(s.kind==='basketball'?7:2.6)):null;
+  const nearby=()=>available()?sites.find(s=>s.kind!=='bowling'&&distance(io.player(),s.point)<(s.kind==='basketball'?7:2.6)):null;
   const allowed=()=>run&&available()&&distance(io.player(),run.site.point)<(run.site.kind==='basketball'?10:3.8);
   function say(text,time=4){io.notify(text,time)}
   function cancel(quiet=false){if(run&&!quiet)say('Activity ended. Come back whenever you like.');run=null;flight=null}
@@ -80,11 +80,16 @@ export function createRecreation(sites=[],io){
     }else if(run?.phase==='reel')run.tension=Math.max(.04,run.tension-dt*.23);
   }
   function items(){
-    if(flight){const t=clamp(flight.age/1.2,0,1),{from:a,to:b}=flight;return [{type:'recreation-ball',x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,y:a.y+(b.y-a.y)*t+Math.sin(t*Math.PI)*2.3,r:.12,color:'#d97732'}]}
+    if(flight){const t=clamp(flight.age/1.2,0,1),{from:a,to:b}=flight;return [{type:'recreation-ball',spin:flight.age*8,x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,y:a.y+(b.y-a.y)*t+Math.sin(t*Math.PI)*2.3,r:.12,color:'#d97732'}]}
     if(run?.site.kind==='fishing')return [{type:'fishing-float',...run.site.water,y:-.48+(run.phase==='bite'?Math.sin(clock*22)*.07:Math.sin(clock*2)*.025),r:.055,color:'#e95c4a'}];
     return [];
   }
-  return {sites,interact,update,items,cancel,get active(){return !!run},get label(){return label()},get record(){return {...record}},
+  function finishPractice(made){
+    const n=Math.min(clean(made),5);
+    record.baskets+=n;
+    record.bestRound=Math.max(n,record.bestRound);
+  }
+  return {sites,interact,update,items,cancel,finishPractice,get active(){return !!run},get label(){return label()},get record(){return {...record}},
     get performance(){
       if(!run)return null;
       const p=io.player(),target=run.site.kind==='fishing'?run.site.water:run.site.kind==='basketball'?run.site.hoop:null;

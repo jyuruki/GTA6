@@ -3,6 +3,8 @@
 export const storyRoomMarks={
   club:{x:-1.09,z:-6.89}, apartment:{x:2.55,z:-1.61}
 };
+// Supper can be prepared at the stove or at the prep island beside it.
+export const kitchenStation={x:4.88,z:.80};
 export const roomReach=2.04;
 const localEntrances={
   hotel:{x:-.91,z:5.72,a:0,width:2.85,height:2.75},

@@ -1,3 +1,5 @@
+import {stridePhase} from './locomotion.js';
+import {displayName} from './crew-names.js';
 // One ticket stays with one car, including when the player goes inside, leaves it
 // parked, or reloads a save several hundred metres away at the ferry.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -122,7 +124,9 @@ export function createValetJob(site,game){
     const start=site.guest,end=guestDoor(start);
     guest.x=start.x+(end.x-start.x)*boarding;guest.z=start.z+(end.z-start.z)*boarding;
     guest.a=Math.atan2(end.x-start.x,start.z-end.z);
-    guest.walk=boarding*distance(start,end)*4;guest.pose=boarding===1?'watch':'walk';
+    guest.speed=boarding===1?0:1.36;
+    guest.walk=boarding===1?0:stridePhase(.03,boarding*distance(start,end),guest.speed);
+    guest.pose=boarding===1?'watch':'walk';
   }
   function exitGuest(){
     const curb=site.dropGuest||site.dropoff,end=site.ferryDoor||offset(curb,0,8);
@@ -177,7 +181,7 @@ export function createValetJob(site,game){
     get objective(){
       if(phase===0)return 'Park at the Palm Court Hotel on Ocean Beach. Walk into the lobby and speak to Inez.';
       if(phase===1)return 'Meet the guest by the luggage cart and tag both cases.';
-      if(phase===2)return 'Retrieve the pearl coupe from the north motor court. '+porter+' is waiting with the bags.';
+      if(phase===2)return 'Retrieve the pearl coupe from the north motor court. '+displayName(porter)+' is waiting with the bags.';
       if(phase===3&&!isGuestCar()||phase===5&&!isGuestCar())return 'Get back in the guest’s pearl coupe to continue the trip.';
       if(phase===3)return 'Bring the coupe into the marked Palm Court loading bay. Stop alongside the curb.';
       if(phase===4)return stowing>=0?'Settle the case in the trunk.':carrying?'Walk to the back of the pearl coupe and stow the suitcase.':'Take the '+(loaded?'second':'first')+' tagged suitcase from the cart.';
@@ -263,9 +267,13 @@ export function createValetJob(site,game){
         if(path.length){
           const end=path[0],range=distance(person,end),step=dt*1.25,k=Math.min(1,step/(range||1));
           person.a=Math.atan2(end.x-person.x,person.z-end.z);
-          person.x+=(end.x-person.x)*k;person.z+=(end.z-person.z)*k;person.walk+=dt*5.8;
+          person.x+=(end.x-person.x)*k;person.z+=(end.z-person.z)*k;person.speed=1.25;
+          person.walk=stridePhase(person.walk,range*k,person.speed);
           if(range<=step)path.shift();
-        }else if((departed.wait+=dt)>2){departed=null;game.refreshCast()}
+        }else{
+          person.walk=person.speed=0;
+          if((departed.wait+=dt)>2){departed=null;game.refreshCast()}
+        }
       }
       if(phase===4&&coupe&&boarding<1){
         const door=guestDoor(site.guest);

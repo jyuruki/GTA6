@@ -1,6 +1,8 @@
+import {recordShelf} from './record-player.js';
+import {furnishHome} from './bayside.js';
 import {doorCorners,doorDepth,frontDoorWall} from './room-street.js';
-import {legacyPlacement,roomReach,storyRoomMarks} from './legacy-sites.js';
-import {routeToNode,openFloor} from './venue-routes.js';
+import {legacyPlacement,roomReach,storyRoomMarks,kitchenStation} from './legacy-sites.js';
+import {routeToNode,openFloor,restoreWalkPosition} from './venue-routes.js';
 import {roomActor} from './room-actor.js';
 import {buildHotelLobby} from './hotel-lobby.js';
 import {buildMarinaOffice,drawChannelChart,keysWindow} from './marina-office.js';
@@ -22,22 +24,16 @@ function atlas(w,h,paint){
   catch(error){if(!reportedArtFailure){console.warn('Could not paint a room texture',error);reportedArtFailure=true}}
   return c;
 }
-function art(type){
+function clubArt(){
   return atlas(768,320,(c,w,h)=>{
-    const gr=c.createLinearGradient(0,0,w,h);gr.addColorStop(0,type==='club'?'#251530':'#244450');gr.addColorStop(1,type==='club'?'#451b41':'#6c9394');c.fillStyle=gr;c.fillRect(0,0,w,h);
-    c.lineWidth=3;c.strokeStyle=type==='club'?'#ca739d':'#e4c29f';c.strokeRect(15,15,w-30,h-30);
+    const gr=c.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#251530');gr.addColorStop(1,'#451b41');c.fillStyle=gr;c.fillRect(0,0,w,h);
+    c.lineWidth=3;c.strokeStyle='#ca739d';c.strokeRect(15,15,w-30,h-30);
     function heart(x,y,r){c.beginPath();c.moveTo(x,y+r*.90);c.bezierCurveTo(x-r*1.23,y+.11*r,x-r*.86,y-r*.85,x,y-r*.3);c.bezierCurveTo(x+r*.86,y-r*.85,x+r*1.23,y+.11*r,x,y+r*.90);c.stroke();}
     c.textAlign='center';
-    if(type==='club'){
-      c.strokeStyle='#ff95bd';c.shadowColor='#ff418b';c.shadowBlur=14;c.lineWidth=5;heart(w/2,79,49);
-      c.font='italic bold 82px Georgia,serif';c.fillStyle='#ffe5c1';c.fillText('Jack of Hearts',w/2,208);
-      c.shadowBlur=0;c.font='bold 23px system-ui';c.fillStyle='#d6a6cc';c.fillText('V I C E    C I T Y',w/2,268);
-      c.strokeStyle='#c879af';c.lineWidth=2;for(const s of [-1,1])for(let j=0;j<3;j++){c.beginPath();c.moveTo(w/2+s*95,83+j*9);c.lineTo(w/2+s*(230-j*20),83+j*9);c.stroke();}
-    }else{
-      c.fillStyle='#edbe90';c.beginPath();c.arc(531,100,44,0,TAU);c.fill();
-      for(let i=0;i<13;i++){c.fillStyle=i%2?'#497581':'#406a79';c.fillRect(70+i*40,160-(i*37%94),26,(i*37%94)+40);}
-      c.fillStyle='#dcb59c';c.fillRect(35,188,w-70,3);c.font='italic bold 52px Georgia,serif';c.fillStyle='#ffdcad';c.fillText('Bayside',w/2,261);
-    }
+    c.strokeStyle='#ff95bd';c.shadowColor='#ff418b';c.shadowBlur=14;c.lineWidth=5;heart(w/2,79,49);
+    c.font='italic bold 82px Georgia,serif';c.fillStyle='#ffe5c1';c.fillText('Jack of Hearts',w/2,208);
+    c.shadowBlur=0;c.font='bold 23px system-ui';c.fillStyle='#d6a6cc';c.fillText('V I C E    C I T Y',w/2,268);
+    c.strokeStyle='#c879af';c.lineWidth=2;for(const s of [-1,1])for(let j=0;j<3;j++){c.beginPath();c.moveTo(w/2+s*95,83+j*9);c.lineTo(w/2+s*(230-j*20),83+j*9);c.stroke();}
   });
 }
 function recordCover(seed){
@@ -61,18 +57,22 @@ function scenery(){
   });
 }
 
-function geometry(club,live=false){
-  const faces=[],walls=[],obstacles=[],nodes=[];
+function geometry(club,live=false,preview=false){
+  const faces=[],walls=[],obstacles=[],nodes=[],panels=[];
   function face(pts,col,opt={}){
     const ctr=pts[0].map((n,i)=>pts.reduce((s,p)=>s+p[i],0)/pts.length);
     const n=norm(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0])));
     let paint=col;
     if(col[0]==='#'&&!opt.emit){
-      const basic=club?.71:.89,light=basic+(n[1]*.13)+(n[0]*.065)-n[2]*.072;
+      // Bake the ceiling fill and floor bounce once per face. Both renderers
+      // use this palette while lit signs and artwork keep their own colours.
+      const bounce=Math.max(0,-n[1]),sky=Math.max(0,n[1]);
+      const foot=Math.max(0,1-Math.abs(ctr[1])/.65)*(1-Math.abs(n[1]));
+      const light=(club?.68:.86)+sky*.16+n[0]*.071-n[2]*.085-foot*.15;
       const glow=club?Math.max(0,1-Math.hypot(ctr[0]+3,ctr[2]+6)/12):0;
-      paint=css(color(col).map((v,i)=>v*light+[19,0,19][i]*glow));
+      paint=css(color(col).map((v,i)=>v*(light+[.013,.002,-.02][i]*sky-[.045,.086,.12][i]*bounce)+[29,2,25][i]*glow));
     }
-    (opt.shell?walls:faces).push({pts,col:paint,ctr,n,order:opt.order||0,tex:opt.tex||null,uv:opt.uv||null,back:opt.back||false});
+    (opt.shell?walls:faces).push({pts,col:paint,ctr,n,emit:!!opt.emit,order:opt.order||0,tex:opt.tex||null,uv:opt.uv||null,back:opt.back||false});
   }
   function box(x,y,z,w,h,d,col,opt={}){
     const xs=[x-w/2,x+w/2],ys=[y-h/2,y+h/2],zs=[z-d/2,z+d/2],p=(a,b,e)=>[xs[a],ys[b],zs[e]];
@@ -81,7 +81,12 @@ function geometry(club,live=false){
     if(y-h/2>.02)face([b0,b1,b2,b3],col,o);
   }
   function block(x,z,w,d){obstacles.push({l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2});}
-  function wall(x,y,z,w,h,d,col){box(x,y,z,w,h,d,col,{shell:true});}
+  function wall(x,y,z,w,h,d,col){
+    box(x,y,z,w,h,d,col,{shell:true});
+    // Only explicit, opaque wall runs. A doorway consists of two jambs
+    // and a lintel, so the open centre never enters this list.
+    if(col[0]==='#'&&Math.max(w,d)>2.3&&h>.7)panels.push({x,z,w,d,low:y-h/2,high:y+h/2});
+  }
   function floor(x,z,w,d,y,col,opt={}){face([[x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2]],col,opt);}
   function tube(x,y,z,r,h,col,sides=9,emit=false){
     const p=(a,yy)=>[x+Math.cos(a)*r,yy,z+Math.sin(a)*r],top=[];
@@ -102,7 +107,7 @@ function geometry(club,live=false){
     }
   }
   function node(x,z,y,kind,label){nodes.push({x,z,y,kind,label});}
-  return {liveActors:live?[]:null,faces,walls,obstacles,nodes,box,block,wall,floor,tube,face,plaque,plant,node};
+  return {preview,liveActors:live?[]:null,faces,walls,panels,obstacles,nodes,box,block,wall,floor,tube,face,plaque,plant,node};
 }
 
 function clubScene(live=false){
@@ -135,7 +140,7 @@ function clubScene(live=false){
   B(0,.21,-6.66,3.51,.35,.49,'#745470');B(0,.08,-6.33,3.58,.15,.31,'#715474');
   C(.13,-8.93,10.39,3.87);
   for(let i=0;i<14;i++){const x=-7.4+i*1.13;B(x,2.75,-10.78,.29,5.4,.25,i%2?'#8d4e71':'#814565');}
-  P(0,3.68,-10.51,6.2,2.6,art('club'));
+  P(0,3.68,-10.51,6.2,2.6,clubArt());
   const deckX=1.92;B(deckX,1.01,-8.49,3.26,1.23,.92,'#44384f');B(deckX,1.66,-8.49,3.41,.11,1.04,'#755c75');B(deckX,1.15,-8.01,3.10,.10,.04,'#88e7dc',neon);
   for(const sx of [-.93,.93]){T(deckX+sx,1.73,-8.49,.38,.037,'#292d42',14);T(deckX+sx,1.78,-8.49,.11,.02,'#cd8a99');}
   for(let i=0;i<4;i++)for(let j=0;j<2;j++)B(deckX-.34+i*.19,1.735,-8.29-j*.21,.12,.035,.12,['#e6a2bc','#86c5c6','#c1a4c5'][(i+j)%3],neon);
@@ -144,11 +149,11 @@ function clubScene(live=false){
     for(const yy of [.89,1.69]){B(s*4.16,yy,-7.816,.79,.65,.045,'#6b5c71');B(s*4.16,yy,-7.781,.54,.48,.034,'#332e41');B(s*4.16,yy,-7.754,.22,.20,.025,'#766b7c');}
     B(s*4.14,4.78,-8.0,.52,.38,.44,'#534455');B(s*4.14,4.57,-7.91,.32,.055,.28,s<0?'#f9b4c9':'#84e8df',neon);
   }
-  node(storyRoomMarks.club.x,storyRoomMarks.club.z,2.32,'goal','Meet Dre’Quan');node(-4.93,2.44,1.62,'music','Cue a record');
+  node(storyRoomMarks.club.x,storyRoomMarks.club.z,2.32,'goal','Meet Sol');node(-4.93,2.44,1.62,'music','Cue a record');
   for(const s of [-1,1])plant(s*5.67,8.6,1.62);
   P(-7.9,2.85,6.0,1.66,1.66,recordCover(0),{side:'left'});
   P(-7.9,2.85,8.28,1.66,1.66,recordCover(2),{side:'left'});
-  // The central aisle stays open from the threshold to Dre’Quan.
+  // The central aisle stays open from the threshold to Sol.
   const crowd=[
     ['bartender',-6.57,.87,0,Math.PI/2,'#6aa69e','talk'],
     ['dj',1.89,-9.41,.36,Math.PI,'#be9f6d','talk'],
@@ -161,7 +166,7 @@ function clubScene(live=false){
     ['guest',6.80,.32,.08,-Math.PI/2,'#e2ad77','sit'],
     ['guest',6.78,4.70,.08,-Math.PI/2,'#8b9aab','sit']
   ].map(args=>roomActor(g,...args,false));
-  crowd.push(roomActor(g,'performer',-1.09,-7.76,.36,Math.PI,'#67547b','talk'));
+  crowd.push(roomActor(g,'performer',-1.09,-7.76,.36,Math.PI,'#67547b','talk',true,null,1,'Sol'));
   for(const [x,z] of [[-3.4,6.18],[3.5,6.25]]){
     T(x,.02,z,.37,.09,'#725667');T(x,.10,z,.065,.91,'#a08896');T(x,1.01,z,.53,.10,'#c78e94');
     T(x+.11,1.11,z,.067,.18,'#ceb890');T(x-.14,1.11,z+.11,.06,.15,'#83bfb6');C(x,z,1.06,1.06);
@@ -169,65 +174,31 @@ function clubScene(live=false){
   return {...g,club:true,animate(t){for(const update of crowd)update(t)},spawn:{x:0,z:8.9,a:0},bounds:[-7.67,7.67,-10.64,10.64]};
 }
 
-function apartmentScene(){
-  const g=geometry(false),{box:B,block:C,wall:W,floor:F,tube:T,plaque:P,plant,node}=g,neon={emit:true},shell={shell:true};
-  F(0,.05,13.6,10.8,0,'#bf937a',shell);F(0,.05,13.6,10.8,3.28,'#ffe4bf',shell);
-  W(-6.83,1.64,.05,.11,3.28,10.8,'#d7c9ab');W(6.83,1.64,.05,.11,3.28,10.8,'#d9b59f');frontDoorWall(W,5.49,13.66,3.28,.12,.09,1.68,2.46,'#e3c4a5');
-  for(let j=0;j<19;j++)F(0,-5.14+j*.57,13.47,.015,.009,'#aa8674');
+function apartmentScene(live){
+  const g=geometry(false,live,!live),{block:C,wall:W,floor:F,node}=g,shell={shell:true};
+  // From the street threshold the facade begins at .31-.08 m. The old
+  // inner wall also began at that exact depth, strobing across the stereo.
+  // Keep both sides of the plaster inboard of it and below the slab above.
+  F(0,.05,13.6,10.8,0,'#bf937a',shell);F(0,.05,13.6,10.8,3.192,'#ecdbbf',shell);
+  W(-6.83,1.64,-.016,.11,3.28,10.668,'#d7c9ab');W(6.83,1.64,-.016,.11,3.28,10.668,'#d9b59f');
+  frontDoorWall(W,5.312,13.66,3.28,.12,.09,1.68,2.46,'#e3c4a5');
   // A continuous sliding doorway opens onto the real, walkable bay-facing balcony.
   F(0,-6.64,13.6,2.66,-.012,'#d1b094',shell);W(-6.78,.54,-6.62,.16,1.09,2.67,'#d5bca3');W(6.78,.54,-6.62,.16,1.09,2.67,'#d5bca3');
   W(0,3.08,-5.34,13.61,.42,.25,'#e6cbb0');W(-5.38,1.49,-5.34,2.85,2.98,.22,'#e4c7a7');W(5.88,1.49,-5.34,1.88,2.98,.22,'#e5c4a8');
   C(-5.38,-5.34,2.9,.25);C(5.88,-5.34,1.93,.25);
-  for(const x of [-3.94,-.88,4.90]){B(x,1.46,-5.37,.069,2.92,.095,'#6e807d');if(x===-.88)C(x,-5.37,.08,.13);}
-  for(let i=0;i<15;i++)B(-6.52+i*.93,.51,-7.92,.053,.99,.063,'#687d81');B(0,1.02,-7.92,13.52,.07,.09,'#67787a');B(0,.40,-7.92,13.52,.036,.04,'#8c9592');
-  for(const s of [-1,1]){B(s*4.79,1.54,-5.18,.98,3.07,.11,'#e4c3a8');for(let i=0;i<5;i++)B(s*4.79+(i-2)*.18,1.52,-5.10,.06,2.99,.09,'#d7aa93');}
-  // Art, sofa, rug, record cabinet and a small turntable listening area.
-  F(-2.99,-.12,5.10,3.71,.02,'#598781');F(-2.99,-.12,4.89,3.49,.026,'#a9b7a2');F(-2.99,-.12,4.76,3.36,.032,'#72988d');
-  for(let i=0;i<8;i++)F(-5.16+i*.64,-.12,.055,3.31,.039,'#a4b8a2');
-  B(-5.48,.40,-.06,1.49,.53,3.04,'#56908b');B(-6.12,.79,-.06,.29,.9,3.18,'#4f8887');
-  for(const z of [-1.50,-.07,1.38])B(-5.41,.657,z,.99,.14,.83,'#70a69a');
-  for(const z of [-1.6,1.46])B(-5.46,.70,z,1.39,.43,.20,'#659c91');
-  B(-5.88,.92,-.77,.24,.46,.52,'#e7b383');B(-5.88,.91,.63,.25,.45,.49,'#c78375');C(-5.47,-.04,1.59,3.2);
-  B(-3.32,.48,-.10,1.23,.12,2.10,'#926b58');for(const x of [-3.73,-2.9])for(const z of [-.86,.66])B(x,.23,z,.08,.47,.08,'#805f53');C(-3.32,-.1,1.3,2.16);
-  B(-3.27,.58,.30,.52,.072,.35,'#d6a383');B(-3.25,.632,.34,.43,.052,.28,'#6d9694');T(-3.34,.55,-.60,.145,.17,'#dfc9a6');
-  B(-.98,.42,3.92,2.82,.77,.67,'#b08065');B(-.98,.835,3.92,2.93,.088,.75,'#b9896e');C(-.98,3.92,3,.8);
-  for(let i=0;i<9;i++)B(-1.96+i*.14,.49,3.564,.096,.48,.041,['#6a8f89','#cf9e80','#9d7f88'][i%3]);
-  B(-1.32,.94,3.88,.71,.13,.50,'#657775');T(-1.32,1.01,3.88,.198,.025,'#3f4951',12);T(-1.32,1.04,3.88,.06,.014,'#d8a581');
-  B(-.10,1.06,3.91,.29,.38,.32,'#685a59');P(-6.72,2.09,-.23,2.59,1.26,art('home'),{side:'left'});
-  // Kitchen on the right, with stools and car keys on a ceramic tray.
-  for(let i=0;i<4;i++){const z=-2.63+i*1.34;B(6.08,.50,z,1.26,.99,1.30,'#9d877a');B(5.427,.57,z,.047,.73,1.12,'#92a396');B(5.398,.79,z,.035,.035,.26,'#d7c6b1');}
-  B(6.07,1.044,-.63,1.43,.12,5.48,'#eacfb0');C(6.07,-.63,1.45,5.5);
-  for(let i=0;i<3;i++){B(6.47,2.32,-2.33+i*1.36,.61,.81,1.28,'#c9b69f');B(6.139,2.04,-2.33+i*1.36,.032,.035,.39,'#d6c0a8');}
-  B(6.04,1.113,-1.81,.89,.03,.72,'#647777');B(6.04,1.131,-1.81,.71,.014,.53,'#a1ad9c');B(6.36,1.26,-1.81,.054,.31,.06,'#9daba0');B(6.27,1.42,-1.81,.25,.03,.054,'#aeb5a5');
-  B(2.91,.55,-1.95,2.5,1.11,1.01,'#bd9376');B(2.91,1.15,-1.95,2.78,.12,1.28,'#f0d9b7');C(2.91,-1.95,2.8,1.29);
-  for(const x of [2.17,3.61]){T(x,.02,-.56,.21,.061,'#a58a77');T(x,.08,-.56,.052,.59,'#aa8470');T(x,.67,-.56,.275,.11,'#699790');C(x,-.56,.54,.54);}
-  T(2.55,1.22,-1.62,.248,.045,'#608581');B(2.50,1.28,-1.60,.131,.036,.069,'#e3bc74',neon);B(2.61,1.282,-1.60,.12,.033,.033,'#f3d78e',neon);
-  B(2.94,2.79,-1.93,.034,.78,.034,'#9e8871');T(2.94,2.30,-1.93,.286,.19,'#9d7d62');T(2.94,2.285,-1.93,.24,.037,'#ffe4ad',12,true);
-  plant(-6.05,-4.41,1.79);plant(5.84,-6.76,1.67);
-  B(-4.78,.52,-6.77,.76,.13,.92,'#cb9e74');B(-4.78,.84,-7.15,.78,.61,.12,'#b88f72');C(-4.78,-6.77,.8,.96);
-  // A small breakfast setting occupies the balcony beside its existing chair.
-  T(-3.73,.03,-6.92,.27,.055,'#697c70');T(-3.73,.09,-6.92,.05,.57,'#748575');T(-3.73,.66,-6.92,.47,.07,'#c39e76');
-  C(-3.73,-6.92,.94,.94);T(-3.64,.73,-6.96,.081,.12,'#f1dcc0');B(-3.86,.75,-6.83,.25,.035,.18,'#839285');
-  // The fan's hub and tip positions share the same fixed ceiling mounting.
-  T(-2.5,2.92,-.40,.07,.30,'#857366');T(-2.5,2.85,-.40,.18,.13,'#9c866d');
-  const blades=[];
-  for(let j=0;j<3;j++){
-    const verts=[[.12,-.10],[.94,-.13],[1.02,.06],[.26,.13]].map(([r,v])=>({r,v,p:[0,2.91,0]}));
-    const turn=t=>{const a=j*TAU/3+t*1.85,co=Math.cos(a),si=Math.sin(a);for(const {r,v,p} of verts){p[0]=-2.5+co*r-si*v;p[2]=-.40+si*r+co*v}};
-    turn(0);const points=verts.map(v=>v.p);g.face(points,'#8a715d');
-    const face=g.faces[g.faces.length-1];
-    blades.push(t=>{turn(t);for(const k of [0,2])face.ctr[k]=points.reduce((n,p)=>n+p[k],0)/4});
-  }
-  // A proper sleeping corner and a day-out board make the apartment a usable home.
-  B(4.05,.25,3.54,2.28,.40,2.90,'#95745f');B(4.05,.53,3.54,2.20,.21,2.82,'#eee1c6');
-  B(4.05,.68,3.90,2.22,.14,2.08,'#708e8c');B(4.05,.80,4.95,2.34,1.20,.14,'#a3836c');
-  for(const x of [3.53,4.57])B(x,.72,4.54,.86,.20,.52,'#ecd7b9');C(4.05,3.54,2.30,2.93);
-  B(1.83,1.65,5.37,1.22,.80,.06,'#806b55');B(1.83,1.65,5.32,1.08,.66,.025,'#d5bd90');
-  for(let j=0;j<3;j++)B(1.52+j*.31,1.65,5.29,.23,.44,.016,['#9cbcb0','#d8a275','#bcaac2'][j]);
-  node(storyRoomMarks.apartment.x,storyRoomMarks.apartment.z,1.65,'goal','Pick up keys');node(-1.33,3.73,1.25,'music','Play a record');
-  node(2.55,3.22,1.20,'sleep','Sleep six hours');node(4.88,.80,1.30,'meal','Cook a meal · $8');
+  const home=furnishHome(g);
+  // Walkable boundaries, in the same local metres as the scene's origins.
+  C(-.88,-5.37,.08,.13);
+  C(-5.47,-.04,1.59,3.2);C(-3.32,-.1,1.3,2.16);C(-2.211,4.49,2.86,.754);
+  C(6.07,-.63,1.45,5.5);C(2.91,-1.95,2.8,1.29);
+  for(const x of [2.17,3.61])C(x,-.56,.54,.54);
+  C(-4.78,-6.77,.8,.96);C(-3.73,-6.92,.94,.94);
+  C(4.05,3.54,2.30,2.93);
+  for(const x of [2.558,5.533])C(x,4.574,.536,.546);
+  node(storyRoomMarks.apartment.x,storyRoomMarks.apartment.z,1.65,'goal','Pick up keys');node(-2.212,4.25,1.25,'music','Play a record');
+  node(2.55,3.22,1.20,'sleep','Sleep six hours');node(kitchenStation.x,kitchenStation.z,1.30,'meal','Use kitchen');
   node(1.83,4.55,1.65,'outing','Plan a day out');
-  return {...g,club:false,spawn:{x:.09,z:4.7,a:.18},bounds:[-6.57,6.57,-7.72,5.20],panorama:scenery(),animate(t){for(const spin of blades)spin(t)}};
+  return {...g,club:false,spawn:{x:.09,z:4.7,a:.18},bounds:[-6.57,6.57,-7.72,5.20],panorama:scenery(),animate:home.update,spinRecord:home.spinRecord};
 }
 
 function stateFor(scene){return {...scene.spawn,pitch:-.045,step:0,walking:false};}
@@ -381,7 +352,7 @@ export function buildLegacyScene(kind,options={}){
     return scene;
   }
   if(kind==='club')return clubScene(options.live);
-  const scene=apartmentScene();
+  const scene=apartmentScene(options.live);
   scene.streetWindows=[{x:0,z:-7.98,y:1.06,width:13.35,height:4.5,a:Math.PI}];return scene;
 }
 export function enterInterior(kind,onClose,options={}){
@@ -389,23 +360,32 @@ export function enterInterior(kind,onClose,options={}){
   const club=kind==='club',hotel=kind==='hotel',marina=kind==='marina',returning=options.phase===5;
   const p=stateFor(scene),goal=scene.nodes[0],entry=site.entryLocal,saved=options.resume;
   const local=site.toLocal(options.entryWorld||site.threshold);
-  const valid=saved?.id===kind&&Number.isFinite(saved.a)&&openFloor(scene,saved.x,saved.z);
-  Object.assign(p,valid?{x:saved.x,z:saved.z,a:saved.a,pitch:saved.pitch||0,step:saved.step||0}:
+  const valid=saved?.id===kind&&Number.isFinite(saved.a)&&restoreWalkPosition(scene,saved,entry);
+  Object.assign(p,valid?{x:valid.x,z:valid.z,a:saved.a,pitch:saved.pitch||0,step:saved.step||0}:
     {x:clamp(local.x,entry.x-entry.width/2+.17,entry.x+entry.width/2-.17),z:openFloor(scene,local.x,local.z)?local.z:entry.z,a:local.a,pitch:options.entryWorld?.pitch||0});
   const base=site.toWorld({x:0,z:0,a:0}).a;
   p.facing=valid&&Number.isFinite(saved.facing)?saved.facing-base:p.a;
-  let closed=false,departing=null,chatting=false,reply='',song=0,tone=null,mute=false,saveIn=8;
-  try{mute=localStorage.getItem('ld-muted')==='1'}catch{}
+  let closed=false,departing=null,chatting=false,reply='',song=0,saveIn=8;
+  const records=options.audio?.records,sides=recordShelf(options.keeperRecord);
   const storyRoom=club||kind==='apartment',meeting=()=>storyRoom&&options.storyMeeting();
-  const objective=()=>hotel?'Meet Inez at the front desk':marina?'Find Mara at the counter':club?'Meet Dre’Quan':'Collect the keys';
+  const objective=()=>hotel?'Meet Inez at the front desk':marina?'Find Nora at the counter':club?'Meet Sol':options.roomTask?.()||'Collect the keys';
   const headingOut=()=>storyRoom&&!meeting()&&options.onMission();
+  const stove=kind==='apartment'&&scene.nodes.find(n=>n.kind==='meal');
+  const cooking=()=>stove&&meeting()&&options.cookingAtHome?.();
+  const isTask=n=>!!n&&(n===goal&&meeting()||n===stove&&cooking());
+  const marker=()=>headingOut()?entry:cooking()?stove:goal;
   function action(){
     if(departing)return '';
     if(reply)return reply;
     const node=nearest(scene,p);
+    if(isTask(node)&&options.roomTask?.())return options.roomTask();
     if(node?.kind==='goal'&&storyRoom&&!meeting()){
       if(headingOut())return 'Walk to the front door';
-      return club?'Talk to Dre’Quan':options.canRest()?'Rest at home':'Check the key tray';
+      return club?'Talk to Sol':options.canRest()?'Rest at home':'Check the key tray';
+    }
+    if(node?.kind==='music'&&records?.side){
+      if(records.failed)return 'Record unavailable · Next';
+      return song<sides.length?'Cue '+sides[song].name:'Lift the needle';
     }
     return node?.label||'';
   }
@@ -426,17 +406,19 @@ export function enterInterior(kind,onClose,options={}){
   }
   function finishClose(done,detaching=false){
     if(closed)return;closed=true;window.removeEventListener('pagehide',save);
-    if(tone)tone.close().catch(()=>{});
+    if(storyRoom){scene.spinRecord?.(null);records?.stop()}
     if(!detaching){bridge.leave(site.toWorld(p));onClose?.(done)}
   }
   function cue(){
-    song=song%3+1;announce((club?'On the decks':'Now spinning')+' · '+['Night Ferry','After Hours','Coastal FM'][song-1]);
-    if(mute)return;
-    try{
-      const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;
-      tone=tone||new Context();tone.resume().catch(()=>{});const t=tone.currentTime,root=[146.83,164.81,130.81][song-1];
-      for(let i=0;i<12;i++){const osc=tone.createOscillator(),vol=tone.createGain(),at=t+i*.205;osc.type=i%3?'sine':'triangle';osc.frequency.value=root*[1,1.5,1.25,1.875,1.5,2][i%6];vol.gain.setValueAtTime(.0001,at);vol.gain.exponentialRampToValueAtTime(.032,at+.013);vol.gain.exponentialRampToValueAtTime(.0001,at+.20);osc.connect(vol);vol.connect(tone.destination);osc.start(at);osc.stop(at+.22);}
-    }catch{}
+    if(song===sides.length&&records?.side){
+      scene.spinRecord?.(null);records.stop();song=0;announce('Record stopped');return;
+    }
+    options.audio?.unlock();
+    song%=sides.length;
+    const side=sides[song];
+    records?.select(song,!options.audio.muted);song++;
+    if(records)scene.spinRecord?.(records);
+    announce((club?'On the decks':'Now spinning')+' · '+side.name+' · '+side.artist);
   }
   function interact(){
     if(departing)return;
@@ -451,29 +433,29 @@ export function enterInterior(kind,onClose,options={}){
         options.phase>0?'Your claim tags are on the curbside ticket. The guest is going to Pelican Pier.':'Come back after your current job. We can always use another pair of hands on the curb.';
       announce('Inez · '+message,12);
       reply=available?'Take the valet job':'Back to the hotel entrance';
-      if(available)options.speak?.('hotel-inez');
+      if(available)options.speak?.('Inez',message);
       return;
     }
     if(marina&&n?.kind==='chart'){announce('Follow the marked channel from the pier to the sample buoy.');return}
     if(marina&&n?.kind==='goal'){
-      if(options.available===false){announce('Mara · Come back when you’ve finished your current job.');return}
+      if(options.available===false){announce('Nora · Come back when you’ve finished your current job.');return}
       if(chatting){close(true);return}
       chatting=true;
       const onJob=options.phase>0&&!returning;
       const words=returning?'That will do it. I can get this over to the lab before they close. Your pay is on the counter.':onJob?'The launch is yours. Bring the channel sample back here when you’re finished.':'Good, there are two of you. I need a sample from the channel buoy. One of you keep the launch steady. The other can take the line.';
-      announce('Mara · '+words,12);
+      announce('Nora · '+words,12);
       reply=returning?'Collect $260':onJob?'Back to the dock':'Take the job';
-      if(!onJob)options.speak?.(returning?'office-return':'office-outbound');
+      if(!onJob)options.speak?.('Nora',words);
       return;
     }
+    if(isTask(n)){sync();options.completeMeeting();return}
     if(kind==='apartment'&&['sleep','meal','outing'].includes(n?.kind)){
       if(!options.canRest()){announce('Finish your current job before settling in at home.');return}
       if(n.kind==='outing')options.activities?.();else options.homeAction?.(n.kind);return;
     }
     if(n?.kind==='goal'){
-      if(meeting()){sync();options.completeMeeting();return}
       if(headingOut()){close(false);return}
-      if(club)announce('Dre’Quan · Enjoy the music.');
+      if(club)announce('Sol · Enjoy the music.');
       else if(options.canRest())options.rest();
       else announce('Your spare keys are on the kitchen counter.');
     }else if(n?.kind==='music')cue();else announce(headingOut()?'The front door leads back to the street.':objective()+' · follow the gold diamond');}
@@ -495,7 +477,7 @@ export function enterInterior(kind,onClose,options={}){
       }
       if(Math.hypot(dest.x-p.x,dest.z-p.z)<.05&&++departing.i>=departing.path.length){finishClose(departing.done);return}
     }else if(!chatting){
-      const v=dt*(input.sprint?8:5.7)/m,cs=Math.cos(p.a),sn=Math.sin(p.a);
+      const v=dt*(input.sprint?8:input.stroll?1.52:5.7)/m,cs=Math.cos(p.a),sn=Math.sin(p.a);
       dz=(-cs*f+sn*s)*v;move(scene,p,(sn*f+cs*s)*v,dz);
       if(dz>0&&p.z>=entry.z-.009&&Math.abs(p.x-entry.x)<site.portalWidth*.5-.16){finishClose(false);return}
     }
@@ -507,7 +489,13 @@ export function enterInterior(kind,onClose,options={}){
   save();window.addEventListener('pagehide',save);
   return {update,interact,interrupt,walkOutside:()=>close(false),detach(persist=true){if(persist)save();finishClose(false,true)},
     get action(){return action()},
-    get marker(){return headingOut()?entry:goal},
+    get marker(){return marker()},
+    get guide(){
+      if(storyRoom&&!meeting()&&!headingOut())return '';
+      if(isTask(nearest(scene,p)))return '';
+      const m=marker(),meters=Math.round(Math.hypot(m.x-p.x,m.z-p.z));
+      return meters>1?(m===entry?'Front door':m===stove?'Stove':'At the marker')+' · '+meters+' m':'';
+    },
     get description(){return departing?'Walking to the street entrance':headingOut()?'Return to the street when you’re ready.':storyRoom&&!meeting()?(club?'Jack of Hearts · Dance floor':'Bayside Apartment'):objective()},
     get alternate(){return marina&&options.canFish&&!departing&&!chatting&&nearest(scene,p)?.kind==='goal'?'Meet Cal · Gone Fishing':''},
     useAlternate(){close('goneFishing')}};

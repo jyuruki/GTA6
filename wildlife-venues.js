@@ -145,21 +145,21 @@ function assemble(g,atlas,sea,venue){
     const count=sea?(i?7:2):(i?6:2);
     for(let j=0;j<count;j++){
       const school=sea&&i===1;
-      const x=side*(school?8.0+j%3*.46:6.5+j%3*1.45);
-      const zz=z+(school?((j%2?1:-1)*(.38+j*.13)):j?((j%2?1:-1)*(1.32+j*.46)):-.1);
+      const x=side*(school?8.55+j%3*.46:sea?8.81+j*1.908:i?6.65+j%3*1.45:7.89+j*1.15);
+      const zz=z+(school?((j%2?1:-1)*(.38+j*.13)):j?((j%2?1:-1)*(1.71+j*.46)):-.1);
       const site={x,z:zz,y:sea?1.65+(j%3)*.54:.093,scale:sea?(i?.99:1.26):(i?1:1.07),yaw:side*.85+j*.65,
         speed:sea?.29:.16,phase:j*1.82+.29,rx:school?1.12:i&&!sea?0:.55,rz:school?2.05:i&&!sea?0:1.26,bob:sea?.12:0,
-        schoolPhase:school?.65-j*.10:undefined,cueYaw:-side*halfPi};
+        schoolPhase:school?.65-j*.10:undefined,cueYaw:-side*halfPi+(j%2?-1:1)*.69,watchKeeper:!sea};
       const move=placeAnimal(g,species,site);
       anim.push((t,p)=>{
         const cue=keeperApproach(t-show.start,j,15);
-        site.x=x-side*cue.amount*1.18;site.cueVX=-side*cue.velocity*1.18;site.attention=cue.amount;move(t,p);
+        site.x=x-side*cue.amount*1.18;site.cueVX=-side*cue.velocity*1.18;site.attention=cue.amount;site.attentionRate=cue.velocity;move(t,p);
       });
     }
     anim.push(guest(g,side*2.85,z+3.8,i?'#729590':'#b27d64',i+1,{side}));
     anim.push(guest(g,side*3.12,z-3.5,i?'#b4a16d':'#759d8a',i+3,{side,child:!!i,keeper:!i}));
   }
-  const scene={...g,club:false,sky:sea?'aquarium':'zoo',viewDistance:36,bounds:[-15,15,-12,12],
+  const scene={...g,fixedGeometry:!!g.liveActors,club:false,sky:sea?'aquarium':'zoo',viewDistance:36,bounds:[-15,15,-12,12],
     spawn:{x:0,z:11.65,a:0},panorama:backdrop(atlas,sea),
     animate(t,p){for(const update of anim)update(t,p)},
     present(node,t){const show=presentations.get(node);if(show&&Number.isFinite(t))show.start=t;return node.message;}};

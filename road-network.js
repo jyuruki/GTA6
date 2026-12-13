@@ -1,3 +1,11 @@
+// At a slip road, the legal movement continues in the direction of travel.
+// Only the ramp mouth is directional; ordinary cross streets can turn either way.
+export function permittedTurn(from,node,to,incoming,outgoing){
+  if(!node.rampGate||!incoming||!outgoing)return true;
+  if(incoming.roadClass!=='ramp'&&outgoing.roadClass!=='ramp')return true;
+  return (node.x-from.x)*(to.x-node.x)+(node.z-from.z)*(to.z-node.z)>=-.01;
+}
+
 // Right-hand traffic. Offsets are measured from the road centre in the
 // direction a vehicle travels. Index zero is the lane nearest the median.
 export function laneCenter(road,index=0){

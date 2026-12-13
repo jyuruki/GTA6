@@ -1,0 +1,204 @@
+#keepersBook {
+  --cream: #fff1d3;
+  --brass: #ffc378;
+  --aqua: #8af6d2;
+  --sheet: #092227f4;
+  --gut: clamp(14px,3.8vmin,42px);
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  color: var(--cream);
+  text-shadow: none;
+  isolation: isolate;
+  touch-action: none;
+}
+#keepersBook button {
+  font: 660 14px/1.2 system-ui,sans-serif;
+  background: #fcf6dd13;
+  color: var(--cream);
+  padding: 10px 18px;
+  min-height: 44px;
+  border: 1px solid #ede6bf3b;
+  border-radius: 8px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+#keepersBook button:disabled { opacity:.54; cursor:default }
+#keepersBook button:focus-visible { outline: 2px solid #fffff5; outline-offset: 3px }
+@media (hover:hover) { #keepersBook button:enabled:hover { filter: brightness(1.16); border-color: var(--brass) } }
+#keepersBook .keeperLeave {
+  position: absolute;
+  right: max(var(--gut),env(safe-area-inset-right));
+  top: max(var(--gut),env(safe-area-inset-top));
+  width: 44px;
+  padding: 0;
+  font-size: 26px;
+  font-weight: 360;
+  background: #0c2529e6;
+  border-radius: 50%;
+}
+#keepersBook small {
+  font: 650 12px/1.3 ui-monospace,monospace;
+  letter-spacing: .072em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+.keeperTalk {
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  background: linear-gradient(transparent 45%,#05131533 66%,#0513159e);
+}
+.keeperBubble {
+  background: var(--sheet);
+  width: min(740px,100% - 2 * var(--gut));
+  padding: 18px 22px 17px;
+  margin: 0 auto max(var(--gut),env(safe-area-inset-bottom));
+  box-shadow: 0 12px 60px #0004;
+  border: 1px solid #fff1b630;
+  border-radius: 15px;
+}
+.keeperHeading { display:flex; align-items:baseline; gap:10px; justify-content:space-between }
+.keeperHeading span { font-size: 18px; color: var(--aqua); font-weight: 740 }
+.keeperHeading small { text-align:right }
+.keeperBubble p {
+  font: 500 clamp(17px,2.8vmin,23px)/1.28 Georgia,serif;
+  margin: 10px 0 15px;
+  color: #fff6e0;
+}
+.keeperReplies { display:flex; gap:8px; justify-content:end; flex-wrap:wrap }
+#keepersBook button.replyCurrent,#keepersBook .glassMark:enabled {
+  background: var(--cream);
+  color: #172c31;
+}
+.glassView {
+  --circle: min(96vmin,79vh);
+  background: radial-gradient(circle at 50% 50%,transparent 20vmin,#121e2138 calc(var(--circle)*.49),#0d2124de calc(var(--circle)*.495),#041316ed 56vmin);
+}
+.scopeHeader {
+  position:absolute;
+  inset:0 0 auto;
+  display:flex;
+  align-items:center;
+  padding:max(var(--gut),env(safe-area-inset-top)) max(var(--gut),env(safe-area-inset-left));
+  pointer-events:none;
+}
+.scopeHeader button {pointer-events:auto}
+.scopeHead {display:grid;gap:2px}
+.scopeHead span {font:500 clamp(20px,3vmin,31px)/1.12 Georgia,serif}
+.scopeWindow {
+  position:absolute;inset:0;touch-action:none;cursor:grab;
+}
+.scopeWindow:active {cursor:grabbing}
+.brassGlass {
+  display:block;position:absolute;width:var(--circle);height:var(--circle);
+  top:50%;left:50%;transform:translate(-50%,-50%);color:var(--cream);
+  filter:drop-shadow(0 1px 2px #0b1727cc);pointer-events:none;
+}
+.inFocus .brassGlass {color:var(--aqua)}
+.glassGuide {
+  position:absolute;width:19px;height:19px;
+  left:calc(50% - 9.5px);top:calc(50% - 9.5px);
+  color:var(--brass);filter:drop-shadow(0 1px 2px #0a1c25d1);
+}
+.glassGuide::before {
+  content:"";display:block;border-right:4px solid;border-top:4px solid;
+  width:11px;height:11px;transform:translate(1px,2px) rotate(45deg);
+}
+.glassScale {
+  position:absolute;left:50%;transform:translateX(-50%);
+  top:calc(50% - .395 * var(--circle));
+  font: 620 13px/1.5 ui-monospace,monospace;
+  background:#0b2125bc;color:var(--cream);border-radius:4px;
+  padding:2px 9px;
+}
+.glassScale strong {font: inherit}
+.glassMarks,.glassZoom {
+  position:absolute;top:50%;transform:translateY(-50%);display:grid;gap:8px;
+}
+.glassMarks {left:max(var(--gut),env(safe-area-inset-left))}
+#keepersBook .glassMarks button {
+  border-color:transparent;background:#0e272bb3;display:flex;align-items:center;gap:12px;
+  font-weight:560;text-align:left;padding:11px 15px;
+}
+#keepersBook .glassMarks button[aria-pressed=true] {background:#1e3d41ed;border-color:#ffc37896}
+#keepersBook .glassMarks button.entered small,.inFocus .glassCopy small {color:var(--aqua)}
+.glassZoom {
+  text-align:center;right:max(var(--gut),env(safe-area-inset-right));gap:3px;
+  border:1px solid #fff6d43b;background:#092227f5;border-radius:10px;padding:4px;
+}
+#keepersBook .glassZoom button {padding:0;width:44px;border:0;font-size:24px;background:#ffffff0a}
+.glassZoom output {font:600 16px/2 ui-monospace,monospace;color:var(--brass)}
+.glassCard {
+  display:flex;align-items:center;gap:20px;
+  width:min(735px,100% - var(--gut)*2);
+  position:absolute;left:50%;transform:translateX(-50%);
+  bottom:max(var(--gut),env(safe-area-inset-bottom));
+  padding:15px 20px;background:var(--sheet);border-radius:12px;
+  border:1px solid #fff1b636;
+}
+.glassCopy {display:grid;flex:1;gap:2px}
+.glassCopy strong {font:500 clamp(18px,2.9vmin,25px)/1.2 Georgia,serif}
+.glassCopy p {margin:3px 0 0;font-size:14px;line-height:1.36;color:#d8e7e2;text-wrap:pretty}
+.glassButtons {display:flex;gap:8px}
+#keepersBook .glassMark {min-width:125px}
+.glassPan {
+  position:absolute;left:50%;top:max(var(--gut),env(safe-area-inset-top));
+  transform:translateX(-50%);pointer-events:none;font-size:12px;
+  color:#dfede7;
+}
+@media (pointer:coarse),(max-width:924px) { .glassPan span {display:none} }
+@media (max-aspect-ratio: 5/4) {
+  .glassView { --circle: min(98vw,62vh) }
+  .glassCard { display:grid;gap:12px;padding:14px 15px }
+  .glassButtons {display:grid;grid-template-columns:2fr 3fr}
+  .glassMarks {
+    transform:none;top:max(calc(var(--gut) + 61px),calc(env(safe-area-inset-top) + 61px));right:var(--gut);
+    grid-template-columns:repeat(3,1fr);gap:6px;
+  }
+  #keepersBook .glassMarks button {padding:7px;gap:5px;justify-content:center;font-size:12px;border-color:#f2e5c922}
+  #keepersBook .glassMarks small {font-size:10px}
+  .glassPan {display:none}
+  #keepersBook .glassZoom {right:8px}
+  #keepersBook .glassZoom button {width:38px}
+  .glassCopy p {font-size:13px}
+  .keeperBubble {padding:16px}
+  .keeperReplies {display:grid;gap:6px;grid-template-columns:1fr}
+}
+@media(max-width:390px) {
+  #keepersBook .glassMarks button {padding:6px 3px;font-size:11px}
+  .keeperHeading small {max-width:52%;font-size:10px}
+  #keepersBook button {font-size:13px}
+}
+@media(max-height:560px) and (orientation:landscape) {
+  .glassView {--circle:74vh}
+  #keepersBook {--gut:10px}
+  .glassCard {bottom:max(6px,env(safe-area-inset-bottom));padding:8px 12px;gap:8px}
+  .glassCopy {gap:0}
+  .glassCopy p {font-size:12px;line-height:1.16;margin:2px 0 0}
+  #keepersBook small {font-size:10px}
+  .scopeHead span {font-size:18px}
+  .glassScale {font-size:11px;padding:0 6px}
+  #keepersBook .glassMarks button {padding:6px 10px;gap:6px;font-size:12px;min-height:37px}
+  #keepersBook button {font-size:12px;padding:6px 10px;min-height:37px}
+  #keepersBook .glassMark {min-width:94px}
+  #keepersBook .keeperLeave {min-height:40px;width:40px}
+  .glassPan {display:none}
+  .keeperBubble {padding:10px 14px}
+  .keeperBubble p {font-size:15px;margin:4px 0 7px}
+  .keeperHeading span {font-size:15px}
+  .keeperReplies {gap:5px}
+}
+
+#keepersBook.beachTalk .keeperHeading small {white-space:nowrap;letter-spacing:.034em}
+.beachTalk .keeperReplies {display:flex;flex-wrap:wrap}
+#keepersBook.beachTalk .keeperReplies button {padding-inline:12px;flex:1 0 auto}
+@media (max-width:520px) {
+  .beachTalk .keeperReplies {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #keepersBook.beachTalk .keeperReplies button {padding-inline:5px}
+  .beachTalk .keeperReplies button:nth-child(4) {grid-column:span 2}
+  .beachTalk .keeperReplies button:only-child {grid-column:1 / -1}
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #keepersBook.beachTalk .keeperReplies button {padding-inline:7px}
+}

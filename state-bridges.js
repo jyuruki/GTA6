@@ -1,8 +1,9 @@
+import {shoulderGrade} from './bridge-surface.js';
 // Overwater deck heights propagate through shared road nodes. Intersections and
 // adjacent road chains then agree at a landfall or the middle of a bridge.
 // Clip rail intervals against the road rectangles that join this deck at the
 // same mapped node. Nearby bridges which cross at different nodes stay solid.
-function railOpening(road,sign,other,node){
+function railOpening(road,sign,other,node,bend=false){
   const dx=(road.x2-road.x1)/road.lengthMetres,dz=(road.z2-road.z1)/road.lengthMetres;
   const offset=sign*(road.w/2+.58);
   const x=road.x1-dz*offset-node.x,z=road.z1+dx*offset-node.z;
@@ -19,7 +20,7 @@ function railOpening(road,sign,other,node){
   }
   // Include the rail post width and a little turning clearance at the corner.
   const half=other.w/2+.85;
-  if(!clip(x*ux+z*uz,dx*ux+dz*uz,-.8,length))return null;
+  if(!clip(x*ux+z*uz,dx*ux+dz*uz,bend?0:-.8,length))return null;
   if(!clip(-x*uz+z*ux,-dx*uz+dz*ux,-half,half))return null;
   return [lo,hi];
 }
@@ -59,14 +60,14 @@ export function buildBridgeProfiles(roads,terrain) {
     else if(r.deck.some(q=>q.overWater))crossings++;
   }
   for(const [node,branches] of junctions){
-    if(branches.length<3||node.h<1.8)continue;
+    if(branches.length<2||node.h<1.8)continue;
     for(const r of branches){
       if(!r.deck)continue;
       const gaps=r.railOpenings??=new Map([[-1,[]],[1,[]]]);
       for(const [side,list] of gaps){
         for(const other of branches){
           if(r===other)continue;
-          const interval=railOpening(r,side,other,node);
+          const interval=railOpening(r,side,other,node,branches.length===2);
           if(interval)list.push(interval);
         }
         list.sort((a,b)=>a[0]-b[0]);
@@ -95,6 +96,63 @@ export function buildBridgeProfiles(roads,terrain) {
   }
   return crossings;
 }
+// Only let decks whose footprints touch supply height to each other.
+// In particular, exclude the street running beside a flyover.
+function projection(p,x,z){
+  const dx=(p.x2-p.x1)/p.lengthMetres,dz=(p.z2-p.z1)/p.lengthMetres;
+  const u=x-p.x1,v=z-p.z1;
+  const t=Math.max(0,Math.min(p.lengthMetres,u*dx+v*dz));
+  return (u-dx*t)**2+(v-dz*t)**2;
+}
+function touch(a,b){
+  const r=(a.w/2+b.w/2+2.4)**2;
+  return projection(a,b.x1,b.z1)<r||projection(a,b.x2,b.z2)<r||
+    projection(b,a.x1,a.z1)<r||projection(b,a.x2,a.z2)<r;
+}
+export function bridgeApproaches(roads){
+  const groups=new Map();
+  for(const source of roads){
+    if(!source.deck)continue;
+    const x0=Math.min(source.x1,source.x2)-source.w/2-2.4,x1=Math.max(source.x1,source.x2)+source.w/2+2.4;
+    const z0=Math.min(source.z1,source.z2)-source.w/2-2.4,z1=Math.max(source.z1,source.z2)+source.w/2+2.4;
+    for(const other of roads){
+      if(other.bed)continue;
+      if(source.rampJunction&&source.rampJunction===other.rampJunction){
+        if(!groups.has(other))groups.set(other,[]);
+        groups.get(other).push(source);
+        continue;
+      }
+      const w=other.w/2;
+      if(Math.max(other.x1,other.x2)+w<x0||Math.min(other.x1,other.x2)-w>x1||
+         Math.max(other.z1,other.z2)+w<z0||Math.min(other.z1,other.z2)-w>z1)continue;
+      if(!touch(source,other))continue;
+      if(!groups.has(other))groups.set(other,[]);
+      groups.get(other).push(source);
+    }
+  }
+  // A short joining span can carry another deck through the edge of a
+  // crossing even when their centrelines do not meet. Include one hop
+  // through the common span so the paint and road probes see that lift.
+  const joined=new Map();
+  for(const [r,sources] of groups){
+    const shared=new Set(sources);
+    for(const side of sources)for(const other of groups.get(side)||[])shared.add(other);
+    joined.set(r,[...shared]);
+  }
+  return joined;
+}
+// Let one arm of a merge support the other across the overlap. The
+// longitudinal and transverse ramps join continuously at the road edge.
+// This is only queried on pavement. Unrelated ground below stays put.
+export function shoulderLift(r,x,z){
+  const dx=(r.x2-r.x1)/r.lengthMetres,dz=(r.z2-r.z1)/r.lengthMetres;
+  const u=x-r.x1,v=z-r.z1,s=u*dx+v*dz;
+  const end=Math.max(0,-s,s-r.lengthMetres);
+  const cross=Math.max(0,Math.abs(v*dx-u*dz)-r.w/2-.91);
+  const d=end+cross;
+  if(d*shoulderGrade>=7.2)return 0;
+  return deckLift(r,x,z)-d*shoulderGrade;
+}
 export function deckLift(r,x,z){
   const p=r.deck;if(!p)return 0;
   const dx=r.x2-r.x1,dz=r.z2-r.z1;
@@ -102,7 +160,7 @@ export function deckLift(r,x,z){
   const j=t*(p.length-1),i=Math.min(p.length-2,Math.floor(j));
   return p[i].h+(p[i+1].h-p[i].h)*(j-i);
 }
-export function paintBridge(g,r,solids,landHeightAt,piers){
+export function paintBridge(g,r,solids,landHeightAt,piers,heightAt){
   const p=r.deck;if(!p)return;
   const dx=(r.x2-r.x1)/r.lengthMetres,dz=(r.z2-r.z1)/r.lengthMetres;
   const heading=Math.atan2(-dx,dz),edge=r.w/2+.58;
@@ -113,7 +171,8 @@ export function paintBridge(g,r,solids,landHeightAt,piers){
     const segment=r.lengthMetres/(p.length-1),start=(i-1)*segment,end=i*segment;
     const point=(s,h,o)=>{
       const t=Math.max(0,Math.min(1,(s-start)/segment));
-      return [a.x+(b.x-a.x)*t-dz*o,za+(zb-za)*t+h,a.z+(b.z-a.z)*t+dx*o];
+      const x=a.x+(b.x-a.x)*t-dz*o,z=a.z+(b.z-a.z)*t+dx*o;
+      return [x,(heightAt?heightAt(x,z):za+(zb-za)*t)+h,z];
     };
     for(const side of [-1,1]){
       const inner=edge*side,outer=(edge+.23)*side;

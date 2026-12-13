@@ -239,11 +239,11 @@ export function curvedTank(g,atlas,index,side,z,dz){
 export function galleryHabitat(g,f,side,biome){
   const at=(u,v)=>f.at(side*u,v);
   if(['reef','kelp','deep','rescue'].includes(biome)){
-    const p=at(10.6,0);tankGarden(g,p.x,p.z,({reef:1,kelp:4,deep:5,rescue:2})[biome],.64);
+    const p=at(15.7,0);tankGarden(g,p.x,p.z,({reef:1,kelp:4,deep:5,rescue:2})[biome],.64);
   }
   if(biome==='estuary'){
     for(const v of [-2.6,1.7]){
-      const p=at(11.5,v);
+      const p=at(14.7,v);
       for(let j=0;j<5;j++){
         const a=j*1.62,dx=Math.cos(a),dz=Math.sin(a);
         beam(g,[p.x,4.15,p.z],[p.x+.51*dx,1.75,p.z+.62*dz],.18,'#807258');
@@ -252,7 +252,7 @@ export function galleryHabitat(g,f,side,biome){
     }
   }else if(biome==='polar'){
     for(let j=0;j<4;j++){
-      const p=at(10.9+j%2*1.30,-3.4+j*2.09);
+      const p=at(13.8+j%2*1.30,-3.4+j*2.09);
       rockSpire(g,p.x,p.z,.12,1.25+j*.16,1.75+j%3*.76,1.19,j,['#c3e3e4','#add5dc','#92bfcc']);
     }
   }else if(biome==='jelly'){

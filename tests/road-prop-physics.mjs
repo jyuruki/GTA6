@@ -56,8 +56,15 @@ test('actual statewide lamp tiles drop the upright mesh and cached light pool wi
   const tx=Math.floor(pole.x/world.sceneryTileSize),tz=Math.floor(pole.z/world.sceneryTileSize);
   const lights=world.roadside.lightsNear(pole.x,pole.z),lamp=lights.find(l=>Math.abs(l.y-(pole.y+pole.h+.04))<.01&&Math.hypot(l.x-pole.x,l.z-pole.z)<4);
   assert.ok(lamp,'real roadside lamp projects a light pool');
+  const shining=()=>world.roadside.lighting(pole.x,pole.z).at(lamp.x,lamp.z).includes(lamp);
+  assert.equal(shining(),true);
   function draw(x,z,lod){
-    let upright=0;world.drawSceneryTile({...mesh,cyl(cx,cy,cz){if(cx===pole.x&&cz===pole.z)upright++}},x,z,lod);
+    let upright=0;
+    world.drawSceneryTile({...mesh,street(p){
+      if(p.item!==pole)return;
+      assert.equal(p.x,pole.x);assert.equal(p.z,pole.z);
+      assert.ok(['Broadway','Local'].includes(p.model.key));upright++;
+    }},x,z,lod);
     return upright;
   }
   let removed=0;
@@ -66,5 +73,6 @@ test('actual statewide lamp tiles drop the upright mesh and cached light pool wi
   assert.ok(props.strike({prop:pole},{style:'sport',speed:12},1,0,{nx:-1,nz:0}));
   stream.update(pole.x,pole.z);let after;stream.forEach(n=>after=n);assert.equal(after,0);assert.equal(removed,1);
   assert.equal(draw(tx,tz,1),0);assert.ok(!world.roadside.lightsNear(pole.x,pole.z).includes(lamp));
-  props.restore();stream.update(pole.x,pole.z);stream.forEach(n=>assert.equal(n,before));stream.dispose();
+  assert.equal(shining(),false);
+  props.restore();assert.equal(shining(),true);stream.update(pole.x,pole.z);stream.forEach(n=>assert.equal(n,before));stream.dispose();
 });

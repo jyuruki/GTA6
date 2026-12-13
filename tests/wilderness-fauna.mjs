@@ -26,7 +26,7 @@ test('all wild species use finite, articulated, two-detail original surfaces in 
   }
 });
 
-test('all 48 species live outside venues and all five real trailheads have an introduction within 25 metres',()=>{
+test('all 48 species live outside venues and all six real trailheads have an introduction within 25 metres',()=>{
   const fauna=createWildernessFauna(world),outside=new Set(),trails=new Map();
   function sample(p){
     const list=fauna.update(.04,p,3,.82);
@@ -48,7 +48,7 @@ test('all 48 species live outside venues and all five real trailheads have an in
     trails.set(t.id,group[0].species);
     for(let i=0;i<t.points.length;i+=3)sample(t.points[i]);
   }
-  assert.equal(trails.size,5);
+  assert.equal(trails.size,6);
   // Sample forest, coast, fresh water, open sea, cities and protected venue
   // footprints, including hundreds of locations away from the tourist trails.
   const b=world.bounds;

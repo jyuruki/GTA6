@@ -16,7 +16,11 @@ function siteFrame(g,site,blocks,solids,lights){
   const post=(u,v,r,h)=>solids.push({...at(u,v),r,h});
   const quad=(A,B,C,D,col,m=0)=>g.quad(pt(...A),pt(...B),pt(...C),pt(...D),col,m);
   const tri=(A,B,C,col,m=0)=>g.tri(pt(...A),pt(...B),pt(...C),col,m);
-  const floor=(u,v,w,d,col,y=.085)=>quad([u-w/2,y,v-d/2],[u-w/2,y,v+d/2],[u+w/2,y,v+d/2],[u+w/2,y,v-d/2],col);
+  function floor(u,v,w,d,col,y=.085){
+    const corners=[[u-w/2,y,v-d/2],[u-w/2,y,v+d/2],[u+w/2,y,v+d/2],[u+w/2,y,v-d/2]];
+    quad(...corners,col);
+    if(w>=1.1&&d>=1.1)g.pave?.(...corners.map(p=>pt(...p)));
+  }
   function sign(u,y,v,text,w,h,bg,fg,size,side='east',glow=false){
     const left=-textWidth(text,size)/2;
     const p=(t,H)=>side==='east'?[u+.25,H,v-t]:side==='north'?[u-t,H,v-.25]:[u+t,H,v+.25];
@@ -31,7 +35,10 @@ function siteFrame(g,site,blocks,solids,lights){
   }
   function palm(u,v,h){
     pipe(u,.28,v,1.2,1.09,.58,'#c4a58b',10);pipe(u,.58,v,1.01,.98,.07,'#716b50',10);
-    pipe(u,h*.49,v,.27,.16,h,'#9b8768',7);post(u,v,1.10,.66);
+    post(u,v,1.10,.66);
+    const point=at(u,v);
+    if(g.plant?.({kind:'palm',...point,h:h*1.16,baseY:.55,phase:a+v*.6}))return;
+    pipe(u,h*.49,v,.27,.16,h,'#9b8768',7);
     for(let i=0;i<11;i++){
       const a=i*tau/11+.46,dx=Math.cos(a),dz=Math.sin(a);
       const p=(t,w,up)=>[u+dx*t-dz*w,h+up,v+dz*t+dx*w],len=h*(.46+(i%3)*.037);
@@ -152,55 +159,27 @@ function hotelBuilding(f){
 }
 
 function terminal(f,shore){
-  const {box,pipe,solid,post,quad,sign,floor,lamp,light}=f;
+  const {box,pipe,solid,post,sign,floor,light}=f;
   floor(-21.8,0,26.8,46.0,'#b8afa0',.092);floor(-14.2,0,10.9,44.0,'#888789',.11);
   for(const v of [-6,6])floor(-14.6,v,6.2,.16,'#eaddbb',.14);
   floor(-17.7,0,.13,12.1,'#eaddbb',.14);
-  // Ticket pavilion, steel fins and a front row of blue enamel platform seats.
-  box(-27.3,2.45,0,11.0,4.9,16.8,'#e4c8a3');solid(-27.3,0,11.0,16.8,5.25);
-  box(-21.68,2.42,0,.22,3.12,14.5,'#536e75',2);
-  for(const v of [-6.8,-4.2,-1.5,1.5,4.2,6.8])box(-21.50,2.46,v,.13,3.2,.11,'#f2ddaf');
-  box(-23.17,5.18,0,16.4,.33,18.6,'#507674');box(-23.17,5.42,0,16.5,.14,18.73,ivory);
+  // The ticket office, counters, benches and boarding area are the
+  // same Blender components as the other two Island Line ports.
+  solid(-27.3,0,11.0,16.8,5.25);
   sign(-21.45,4.25,0,'PELICAN PIER',12.4,1.29,'#2c5764','#fff0c6',.146,'east');
-  sign(-15.1,4.75,0,'FERRY',5.73,1.23,'#2e6070','#ffe0aa',.164,'north',true);
-  pipe(-17.8,2.24,0,.13,.096,4.55,'#526765');post(-17.8,0,.13,4.55);
-  for(const v of [-7.4,7.4]){box(-19.40,.54,v,.81,.16,1.88,'#6b9696');box(-19.70,.88,v,.16,.64,1.88,'#76a29b');solid(-19.45,v,.81,1.88,1.07);}
-  for(const v of [-11.5,11.5])lamp(-18.8,v,4.3);
+  sign(-15.1,4.75,-9.623,'FERRY',5.73,1.23,'#2e6070','#ffe0aa',.164,'north',true);
+  pipe(-17.8,2.24,-9.623,.13,.096,4.55,'#526765');post(-17.8,-9.623,.13,4.55);
   // A marked crossing connects the ticket hall directly to the ocean pier.
   for(let u=-8;u<8.4;u+=1.12)floor(u,16,.53,2.9,'#ded8bf',.112);
   for(const u of [-10.8,11.0]){
     pipe(u,1.44,18.5,.075,.075,2.84,'#738585');post(u,18.5,.095,2.9);
     box(u,2.55,18.5,.61,.65,.12,'#d6aa64');box(u,2.55,18.42,.27,.10,.065,'#4a5658');
   }
-  floor((15+shore)/2,16,shore-15,4.9,'#c6af8e',.085);
-  for(let u=17;u<shore-1;u+=3)floor(u,16,.075,4.86,'#aa967b',.10);
-  for(let u=28;u<shore-1;u+=27){
-    lamp(u,18.65,3.20);box(u,.48,13.36,2.35,.14,.7,'#a78568');solid(u,13.36,2.35,.72,.55);
-  }
-  // The floating pontoon takes over exactly at the shoreline and supports walkers.
   const begin=shore-4,end=shore+21;
-  for(let u=begin;u<end;u+=1.0){
-    const q=Math.min(end,u+1.0),e=x=>.09+.57*Math.min(1,(x-begin)/7);
-    quad([u,e(u),13.5],[u,e(u),18.5],[q,e(q),18.5],[q,e(q),13.5],Math.floor(u)%2?'#af9470':'#b49d7f');
-  }
-  for(const u of [shore+2,shore+10,shore+18])for(const v of [13.45,18.55]){
-    pipe(u,.095,v,.19,.18,2.53,'#716e61');post(u,v,.18,1.38);
-  }
   const u=shore+12,v=22.16;
-  // Moored passenger catamaran, with twin hull chine lines, open upper deck and wheelhouse.
-  for(const side of [-1,1]){
-    const z=v+side*1.32;
-    const ring=[[u-6.8,z-.65],[u+4.65,z-.65],[u+7.2,z-.03],[u+4.65,z+.65],[u-6.8,z+.65]];
-    for(let i=0;i<5;i++){const a=ring[i],b=ring[(i+1)%5];quad([a[0],-.55,a[1]],[b[0],-.55,b[1]],[b[0],.56,b[1]],[a[0],.56,a[1]],'#365d69');}
-  }
-  box(u,.65,v,12.4,.28,4.36,'#e1d6b4');
-  box(u-.4,1.69,v,10.35,1.84,4.1,'#e6dcc4');box(u-.4,1.92,v,10.4,.85,4.14,'#527a84',2);
-  for(let k=0;k<7;k++)for(const side of [-1,1])box(u-4.76+k*1.48,1.94,v+side*2.085,.13,.87,.08,'#efe5cb');
-  box(u-.46,2.69,v,11.7,.22,4.8,'#659a95');
-  box(u+3.25,3.32,v,3.8,1.22,3.3,'#e5dcc6');box(u+3.30,3.43,v,3.82,.58,3.34,'#547789',2);
-  pipe(u+3.85,4.53,v,.045,.026,1.48,ink,6);
+  // Ward's packet is moored here. Both boats use the same moving
+  // meshes as the Island Line, while the berth stays solid on shore.
   solid(u-.1,v,13.4,4.4,4.00);
-  for(const side of [-1,1])for(let i=0;i<5;i++)pipe(u-5.3+i*1.55,3.13,v+side*2.22,.031,.031,.83,'#c7c6ae',5);
   light(u+2.7,3.5,v-1.48);
   const center=f.at((begin+end)/2,16);
   return (x,z)=>{

@@ -2,6 +2,7 @@ import {geometry,atlas,buildLegacyScene} from './interior.js';
 import {legacyPlacement} from './legacy-sites.js';
 import {loadCampus} from './venue-campus.js';
 import {openFloor} from './venue-routes.js';
+import {attendVisitor} from './desk-work.js';
 import {roomSightLimit} from './room-sight.js';
 
 const legacyKinds=['hotel','marina','apartment','club'];
@@ -33,10 +34,12 @@ export function createWalkableWorld(world){
         for(const actor of scene.liveActors){
           const at=actor.route?.(time)||actor,pose=place.toWorld({x:at.x,z:at.z,a:at.a??actor.a,y:actor.y});
           if(Math.hypot(player.x-pose.x,player.z-pose.z)>65)continue;
-          result.push({id:venue+'/'+section+'/'+actor.id,role:actor.role,color:actor.color,
-            pose:actor.pose,officer:actor.officer,indoorSite:venue,roomSection:section,scale:actor.scale,
+          result.push({id:venue+'/'+section+'/'+actor.id,company:actor.company,role:actor.role,color:actor.color,
+            pose:at.pose||actor.pose,actionT:at.actionT,officer:actor.officer,indoorSite:venue,
+            groundY:pose.y+lift-(actor.y||0),roomSection:section,scale:actor.scale,
             x:pose.x,z:pose.z,y:pose.y+lift-(world.heightAt?.(pose.x,pose.z)||0),a:pose.a,
-            walk:at.walk||0,speed:at.walk?1.25:0});
+            walk:at.walk||0,speed:at.speed??(at.walk?1.25:0),...at.activity});
+          if(actor.pose==='counter'||actor.role==='cashier'||actor.role==='deli')attendVisitor(result.at(-1),player);
         }
       }
     }
@@ -128,7 +131,7 @@ export function createWalkableWorld(world){
           try{
             const section=site.loaded.section(place.id||'entry');
             if(time-section.lastAnimation>=1/(d>15?8:20)){
-              section.scene.animate?.(time,place.toLocal(p));section.lastAnimation=time;
+              section.scene.animate?.(time,place.toLocal(p),game);section.lastAnimation=time;
             }
             result.push(section);
           }catch(error){

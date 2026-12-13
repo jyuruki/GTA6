@@ -199,3 +199,576 @@
 #skipScene{z-index:3;top:max(0px,calc((var(--matte) - 44px)/2),env(safe-area-inset-top))}
 #scene.campaign-film #next:active,#skipScene:active{background:#ffffff24}
 @media (orientation:portrait){#scene.campaign-film #line{max-width:90vw}#scene.campaign-film{--matte:clamp(48px,9vh,80px)}}
+
+/* The game status remains legible over white sand, dark shopfronts and sky. */
+#heat {
+  --star:clamp(21px,2.5vw,28px);
+  display:grid;gap:4px;max-width:calc(5 * var(--star) + 31px);
+  margin:3px 0;padding:7px 9px;color:#fff5e3;
+  background:linear-gradient(116deg,#141727ed,#141420d6);
+  border:1px solid #fff3;border-radius:9px;
+  box-shadow:0 3px 12px #0004;font:bold 11px/1.1 ui-monospace,monospace;
+  letter-spacing:.04em;
+}
+.wantedStars,.wantedMeta {display:flex;align-items:center;justify-content:space-between;gap:3px}
+.wantedStars i {
+  width:var(--star);height:var(--star);background:#626173;
+  clip-path:polygon(50% 1%,64% 33%,99% 36%,72% 60%,80% 96%,50% 77%,20% 96%,28% 60%,1% 36%,36% 33%);
+}
+.wantedStars .lit {background:linear-gradient(#fffcd5 4%,#ffd66d 52%,#ffaf42)}
+.wantedSupport {font-size:9px;color:#ffb3a6;letter-spacing:0}
+.wantedRide {font:600 11px/1.2 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffdd9b;letter-spacing:0}
+.wantedMeter {height:4px;border-radius:3px;overflow:hidden;background:#ffffff36}
+.wantedMeter i {display:block;height:100%;background:currentColor;transform-origin:left}
+#heat[data-phase=SEARCH] {color:#94f4dc}
+#heat[data-phase=BOOKING] {color:#ffab9c}
+@media(max-height:510px) {
+  #heat {--star:19px;position:absolute;top:100%;right:0;gap:3px;padding:5px 7px;font-size:10px}
+  .wantedSupport {font-size:8px}
+  .wantedRide {font-size:10px}
+}
+@media(max-width:520px) and (orientation:portrait) {
+  #heat {--star:20px;gap:3px;font-size:10px;padding:6px}
+}
+
+#menu[data-page=wardrobe] .sheet{
+  position:relative;width:min(802px,100%);height:min(658px,100%);padding:20px 23px;
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;
+}
+#menu[data-page=wardrobe] .sheetTop{position:absolute;right:18px;top:15px}
+#menu[data-page=wardrobe] .kicker{display:none}
+#menu[data-page=wardrobe] h2{margin:0;font-size:35px;line-height:1.08}
+#menu[data-page=wardrobe] .menuStatus{color:var(--aqua);margin:6px 0 15px}
+#menu[data-page=wardrobe] .menuitems{
+  flex:1;min-height:0;grid-template-columns:39% minmax(0,1fr);grid-template-rows:auto 1fr auto;
+  gap:12px 18px;grid-template-areas:'model tabs' 'model pieces' 'model wear';
+}
+.fitting {
+  grid-area:model;position:relative;min-width:0;padding:5px 0 54px;min-height:0;
+  display:flex;flex-direction:column;justify-content:center;
+  background:radial-gradient(ellipse at 50% 38%,#73727b,#333946 82%);
+  border:1px solid #ffffff26;border-radius:13px;overflow:hidden;
+}
+.fitting:before {content:'';position:absolute;bottom:9%;left:13%;width:74%;height:10%;background:radial-gradient(ellipse,#0b0b19a8,transparent 70%)}
+.fitting.detail:before{display:none}
+.fitting canvas {position:relative;min-height:0;min-width:0;width:100%;height:100%;object-fit:contain;cursor:grab;touch-action:none}
+.fitting canvas:active {cursor:grabbing}
+.fitting.waiting canvas {opacity:.3}
+.lookSpin {position:absolute;bottom:9px;left:0;right:0;display:flex;justify-content:space-evenly;gap:3px;align-items:center}
+.menuitems .lookSpin button{padding:0;min-height:36px;text-align:center;border-radius:99px;background:#161723d6}
+.menuitems .lookSpin .spin{width:36px;font-size:23px;line-height:.9}
+.menuitems .lookSpin .lookZoom{padding:0 13px;font-size:13px}
+.lookTabs{grid-area:tabs;display:flex;gap:2px;background:#0f111c85;padding:4px;border-radius:10px}
+.menuitems .lookTabs button{
+  flex:1;min-height:36px;min-width:0;font-size:13px;padding:4px;border:0;text-align:center;
+  background:transparent;color:#e1d5ce;
+}
+.menuitems .lookTabs [aria-pressed=true]{background:var(--aqua);color:#132526}
+.lookList{
+  grid-area:pieces;position:relative;min-height:0;display:grid;align-content:start;
+  grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(44px,1fr);
+  gap:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#eee3cf42 transparent;
+}
+.menuitems .lookList button{position:relative;display:flex;align-items:center;gap:10px;font-size:14px;padding:5px 10px;line-height:1.12;min-height:0}
+.lookList i{display:inline-block;flex:none;width:23px;height:23px;border-radius:50%;border:1px solid #fff5;box-shadow:0 2px 4px #0004}
+.menuitems .lookList [aria-pressed=true]{border-color:var(--aqua);color:var(--aqua);background:#203941}
+.menuitems .lookList button:hover:not(:disabled){border-color:#f2e5cfad}
+.lookList.optician canvas{
+  width:33px;max-width:100%;flex:none;border-radius:5px;
+  background:radial-gradient(ellipse,#ecd9b9,#c1a386);
+}
+.lookList.optician [data-item=none] canvas{background:transparent}
+@media(min-width:568px){
+  .lookList.optician{grid-auto-rows:minmax(66px,1fr)}
+  .menuitems .lookList.optician button{flex-direction:column;justify-content:center;gap:5px}
+  .lookList.optician canvas{width:78%;height:54%;min-height:0;object-fit:contain}
+}
+@media(max-width:354px){
+  .lookList.optician canvas{width:24px}
+  .menuitems .lookSpin .lookZoom{font-size:10px}
+  .menuitems .lookList.optician button{font-size:12px}
+}
+.lookActions{grid-area:wear;display:flex;gap:8px}
+.menuitems .lookActions button{flex:1;text-align:center}
+.menuitems .lookActions .strong{flex:2}
+.menuitems .lookActions .lookBack{background:transparent}
+@media(max-width:729px){
+  #menu[data-page=wardrobe] .sheet{padding:15px}
+  #menu[data-page=wardrobe] .menuitems{grid-template-columns:33% minmax(0,1fr);gap:9px}
+  .menuitems .lookList button{font-size:13px;gap:6px;padding:5px 7px}
+  .lookList i{width:17px;height:17px}
+  .menuitems .lookTabs button{font-size:12px;min-height:34px}
+}
+@media(max-width:567px){
+  #menu[data-page=wardrobe] .sheet{padding:12px;height:min(716px,100%)}
+  #menu[data-page=wardrobe] .sheetTop{top:9px;right:11px}
+  #menu[data-page=wardrobe] .menuitems{
+    grid-template-columns:48% minmax(0,1fr);grid-template-areas:'tabs tabs' 'model pieces' 'wear wear';gap:9px;
+  }
+  #menu[data-page=wardrobe] h2{font-size:28px}
+  #menu[data-page=wardrobe] .menuStatus{margin:4px 0 11px;font-size:12px}
+  .lookList{grid-template-columns:minmax(0,1fr);grid-auto-rows:46px}
+  .menuitems .lookTabs button{min-height:36px;padding:2px;font-size:clamp(11px,3.2vw,13px)}
+  .menuitems .lookSpin .lookZoom{padding:0 4px;font-size:11px;white-space:nowrap}
+  .menuitems .lookSpin .spin{width:32px}
+  .menuitems .lookSpin button{min-height:32px}
+  .fitting:before{bottom:calc(50% - 36vw)}
+}
+@media(max-height:530px){
+  #menu[data-page=wardrobe] .sheet{width:min(768px,100%);padding:9px 12px}
+  #menu[data-page=wardrobe] .sheetTop{top:4px;right:10px}
+  #menu[data-page=wardrobe] h2{font-size:23px;margin:1px 0 11px}
+  #menu[data-page=wardrobe] .menuStatus{position:absolute;top:12px;left:132px;font-size:11px;margin:0}
+  #menu[data-page=wardrobe] .menuitems{grid-template-columns:30% minmax(0,1fr);gap:6px 10px}
+  .menuitems .lookTabs button{min-height:29px}
+  .lookList{grid-auto-rows:38px;gap:5px}
+  .fitting{padding:0 0 40px}
+  .fitting:before{bottom:15%}
+  .lookSpin{bottom:4px}
+  .menuitems .lookSpin button{min-height:31px}
+  .menuitems .lookSpin .spin{width:31px;font-size:20px}
+  .menuitems .lookSpin .lookZoom{padding:0 4px;font-size:11px;white-space:nowrap}
+  .menuitems .lookActions button{padding:5px;min-height:34px}
+}
+@media(max-height:530px) and (max-width:567px){
+  #menu[data-page=wardrobe] .menuitems{grid-template-columns:44% minmax(0,1fr)}
+}
+
+#menu[data-page=rental] .sheet{width:min(810px,100%);position:relative}
+#menu[data-page=rental] .menuitems{grid-template-columns:54% 1fr;gap:18px}
+.vehicleStage,.leaseDetails{display:grid;gap:10px;min-width:0}
+.vehicleStage{grid-template-rows:1fr auto}
+.turntable{display:grid;place-items:center;position:relative;border-radius:12px;overflow:hidden;background:linear-gradient(#687987,#d4c7b6 63%,#bba994 63%,#857972)}
+.turntable:before{content:'';position:absolute;top:58%;width:80%;height:32%;background:radial-gradient(ellipse,#2c2530a1,transparent 68%)}
+.turntable canvas{position:relative;display:block;aspect-ratio:72 / 43;width:100%;touch-action:none;cursor:grab}
+.turntable canvas:active{cursor:grabbing}
+.turntable canvas:focus-visible{outline:3px solid var(--aqua);outline-offset:-3px;border-radius:12px}
+.menuitems .turntable .axle,.menuitems .turntable .spin.browseAxles{position:absolute;left:8px;bottom:8px;top:auto;width:auto;right:auto;min-height:34px;padding:6px 11px;border-radius:20px;border:1px solid #ffffff4d;font-size:12px;text-align:center;background:#0f1826df;color:white}
+.menuitems .turntable .spin.browseAxles{left:auto;right:8px}
+.menuitems .turntable .spin{position:absolute;right:8px;top:8px;border-radius:50%;padding:0;font-size:22px;min-height:36px;width:36px;text-align:center;background:#111625ab}
+.familyTabs,.paintChips,.modelLine{display:flex;gap:4px;align-items:center;justify-content:space-between}
+.menuitems .familyTabs button{flex:1;min-width:0;font-size:13px;text-align:center;padding:6px 3px;min-height:39px}
+.familyTabs [aria-pressed=true]{color:var(--aqua);border-color:var(--aqua);background:#2c4245}
+.leaseDetails .modelName{font-size:clamp(16px,2.5vw,23px);letter-spacing:-.025em;text-align:center}
+.menuitems .leaseDetails button{text-align:center}
+.menuitems .modelLine button{flex-shrink:0;width:36px;min-height:38px;font-size:26px;line-height:1;padding:0}
+.modelStats,.carCaption{color:var(--gold);text-align:center;font:12px/1.45 ui-monospace,monospace}
+.carCaption{color:#e7dfd5;align-self:center}
+.menuitems .paintChips button{flex:1;padding:0;border-radius:50%;aspect-ratio:1;min-width:0;min-height:0;max-width:35px;background:var(--paint);border:2px solid #ffffff26}
+.menuitems .paintChips button[aria-pressed=true]{border-color:#fef9eb;box-shadow:inset 0 0 0 2px #13182b}
+.leaseDetails .lookBack{background:transparent;border:none}
+@media(max-width:609px) and (min-height:521px){
+  #menu[data-page=rental] .menuitems{grid-template-columns:1fr;gap:10px}
+  .turntable{width:min(100%,43.535vh);place-self:center}
+  .leaseDetails{gap:7px}
+}
+@media(max-height:520px){
+  #menu[data-page=rental] .sheet{padding:12px}
+  #menu[data-page=rental] .sheetTop{position:absolute;right:12px;top:3px}
+  #menu[data-page=rental] .kicker{display:none}
+  #menu[data-page=rental] h2{display:inline-block;font-size:25px;margin:0 0 9px}
+  #menu[data-page=rental] .menuStatus{display:inline;margin-left:12px}
+  #menu[data-page=rental] .menuitems{grid-template-columns:50% 1fr;gap:12px}
+  .leaseDetails,.vehicleStage{gap:6px}
+  .turntable{width:min(100%,84vh);place-self:center}
+  .menuitems .turntable .axle,.menuitems .turntable .spin.browseAxles{bottom:5px;min-height:30px;padding:4px 9px;font-size:11px}
+  .menuitems .familyTabs button{font-size:11px;min-height:32px}
+  .menuitems .leaseDetails .lookBack{min-height:28px;padding:2px}
+}
+
+/* Bayline pocket timetable */
+.breezeSearch,.breezeStops,.breezeButton{grid-column:1/-1}
+.breezeSearch{border:1px solid #9be6d555;background:#0e1421;border-radius:8px;color:#fff8e6;padding:14px;font-size:16px;width:100%;user-select:text;-webkit-user-select:text}
+.breezeSearch::placeholder{color:#b7ccc9}
+.breezeSearch:focus-visible{outline:2px solid #7be0cf;outline-offset:1px}
+.breezeStops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#menu .menuitems .breezeButton{background:#8adaca;color:#0d3336;text-align:center;font-weight:780}
+.routeBadge.breeze{background:#8adaca}
+.lastLeg{margin:8px 0 0;color:#91dfd5;font-size:14px}
+@media(max-width:460px){
+ .breezeStops{grid-template-columns:1fr}
+ #menu[data-page=transit] .sheet{padding:14px 13px}
+ #menu[data-page=transit] .tripTitle{font-size:14px;overflow-wrap:anywhere}
+ #menu[data-page=transit] .clockRow{gap:6px}
+}
+
+#menu[data-page=transit] .sheet{width:min(590px,100%)}
+#menu[data-page=transit] .menuitems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#menu[data-page=transit] h2{font-size:clamp(25px,4.6vw,36px)}
+#menu[data-page=transit] .menuStatus{font-weight:700;color:#9ce9db;letter-spacing:.04em}
+.railPlan,.departurePanel,.boardDivider,.boardHint{grid-column:1/-1}
+.railPlan,.departurePanel{background:#121b26;border-radius:10px;padding:12px 16px}
+.departurePanel p,.boardDivider,.transferNote{margin:0 0 7px;text-transform:uppercase;color:#f7bd87;letter-spacing:.145em;font-size:11px;font-weight:750}
+.boardDivider,.transferNote{margin:10px 0 5px}
+.clockRow,.itinerary,.journeyTitle,.journeyDetails,.journeyKeys,.tripBadges,.tripTitle{display:flex;align-items:center;gap:8px}
+.clockRow,.itinerary{padding:6px 0;line-height:1.3;font-size:15px}
+.itinerary strong,.clockRow strong,.clockRow span:not(.routeBadge){flex:1}
+.clockRow+.clockRow{border-top:1px solid #ffffff12}
+.itinerary span:last-child,.clockRow small,.tripChoice small{color:#b6cbc9;font-size:13px;letter-spacing:0}
+.clockRow time,#rideClock{font-variant-numeric:tabular-nums;color:#9cf1da;font-weight:750}
+.clockRow.via{opacity:.78;font-size:13px}
+.routeBadge{display:inline-flex;align-items:center;justify-content:center;background:#d77056;width:24px;height:24px;color:#161922;border-radius:6px;font-weight:900;font-size:14px;flex-shrink:0}
+.routeBadge.rail{background:#80d7cc;border-radius:50%}
+.routeBadge.ferry{background:#98d8fc;border-radius:9px 9px 50% 50%}
+#menu .menuitems .tripChoice{display:block;text-align:left;background:#ffffff0b;color:#fff7e7;min-height:64px;padding:10px 13px;text-transform:none;line-height:1.3;letter-spacing:0}
+#menu .menuitems .tripChoice:hover{background:#ffffff18}
+.tripTitle{justify-content:space-between;font-size:16px}
+.tripBadges{gap:3px}
+.tripBadges .routeBadge{height:18px;width:18px;font-size:11px}
+.tripChoice small{display:block;margin-top:3px;font-weight:500}
+.boardHint{font-size:14px;line-height:1.5;color:#d7d3cd;padding:8px}
+#rideHud{position:fixed;z-index:8;bottom:max(18px,env(safe-area-inset-bottom));left:50%;width:min(520px,94vw);transform:translateX(-50%);border-radius:16px;background:#121b26ee;border:1px solid #bacadb4f;color:#fff4de;padding:16px 19px;box-shadow:0 9px 40px #0006}
+.journeyTitle,.journeyDetails,.journeyKeys{justify-content:space-between}
+.journeyTitle{text-transform:uppercase;font-weight:760;letter-spacing:.11em;font-size:13px;color:#9cf1da}
+.journeyDetails{font-size:16px;margin-top:5px}
+.journeyDetails span{text-align:right;font-size:14px;color:#e4d7c0}
+#rideAnnouncement{margin-top:6px;color:#b0f3e4;font-size:14px;line-height:1.32}
+#rideAnnouncement:empty,#airCaption:empty{display:none}
+#airCaption{max-width:39ch;font-size:14px;font-weight:500;line-height:1.36;letter-spacing:0;
+ margin-top:6px;border-top:1px solid #a2c9cc66;padding-top:6px;color:#c2fff0;text-shadow:0 1px 3px #0f172a}
+@media(max-height:530px),(max-width:480px){#airCaption{font-size:12px;line-height:1.3;margin-top:4px;padding-top:4px}}
+.journeyTrack{background:#fff2;height:3px;margin:12px 0}
+#rideBar{height:100%;width:100%;background:#8ce2d1;transform-origin:0 0}
+.journeyKeys button{border:0;background:#ffffff13;border-radius:7px;font-size:14px;font-weight:700;color:#f1e7dd;min-height:38px;flex:1}
+#rideSkip{background:#f3dec0;color:#132435}
+@media(max-width:510px){
+ #menu[data-page=transit] .sheet{padding:14px}
+ #menu[data-page=transit] .menuitems{grid-template-columns:minmax(0,1fr)}
+ .departurePanel,.railPlan{padding:8px}
+ .clockRow,.itinerary{font-size:14px;gap:6px}
+ #rideHud{padding:12px 14px}
+ .journeyDetails{font-size:14px}
+}
+@media(max-height:460px) and (orientation:landscape){
+ #rideHud{bottom:8px;width:min(610px,95vw);padding:9px 14px;display:grid;grid-template-columns:1fr auto;column-gap:12px}
+ .journeyTitle,.journeyDetails,.journeyTrack{grid-column:1;font-size:12px}
+ .journeyTrack{margin:7px 0 0}
+ #rideAnnouncement{grid-column:1;font-size:12px;margin-top:3px}
+ .journeyKeys{grid-column:2;grid-row:1/5}
+ .journeyKeys button{flex:auto;font-size:12px;padding:0 10px}
+}
+
+/* On-court and lane controls */
+.playInstructions,.playRecord{grid-column:1/-1;margin:0 0 8px;color:#e5ded6;font-size:15px;line-height:1.52}
+.playRecord{color:#9ae2d0;font-size:13px;margin:8px 0 0}
+#sportHud{position:fixed;inset:0;z-index:7;touch-action:none;--slab:#142431ed;--sea:#89ebd3;--edge:max(16px,env(safe-area-inset-left));font-variant-numeric:tabular-nums;color:#fff4dd;user-select:none}
+#sportHud button{touch-action:none}
+.coverChoice::before{content:"";display:inline-block;width:1.14em;height:1.14em;background:var(--shell);border-radius:50%;box-shadow:0 0 0 1px #fff5;vertical-align:-.2em;margin-right:.62em}
+#sportPause,.sportPanel,#sportNotice,.matchFinal,#lanePins{position:absolute;background:var(--slab);border:1px solid #cddbf247;border-radius:14px;box-shadow:0 8px 30px #10182838}
+#sportPause i{display:block;margin:auto;width:13px;height:16px;border-inline:4px solid currentColor}
+#sportPause{top:max(16px,env(safe-area-inset-top));left:var(--edge);width:46px;height:46px;color:#fff5de;font-size:19px;font-weight:900}
+.sportPanel{width:min(326px,72vw);padding:10px 15px 12px;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%)}
+.sportHead,#courtPoints,#courtPoints span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sportHead strong{color:var(--sea);font-size:14px}
+.sportHead small{font-weight:650;font-size:12px}
+#courtPoints{margin-top:5px}
+#courtPoints span{font-size:12px;font-weight:800;letter-spacing:.1em}
+#courtPoints b{font-size:31px;color:#fff4e5;line-height:1}
+#courtPoints small{font-size:11px;letter-spacing:.08em}
+#homeLabel{color:var(--sea)}
+#awayLabel{color:#ffaf93}
+#sportHud[data-away=true] #homeLabel{color:#ffaf93}
+#sportHud[data-away=true] #awayLabel{color:var(--sea)}
+@media(orientation:landscape){
+ #sportHud[data-game=basketball] .sportPanel{left:auto;right:max(16px,env(safe-area-inset-right));width:clamp(255px,28vw,306px);transform:none}
+}
+#shotClock{padding:4px 8px;border-radius:6px;background:#f5d0a3;color:#372331;font-size:20px}
+#shotClock.short{background:#e46047;color:#fff0d7}
+.energyLine{background:#fff2;height:4px;margin-top:7px;border-radius:4px;overflow:hidden}
+#sportEnergy{display:block;background:var(--sea);width:100%;height:100%;transform-origin:left}
+#sportFrames,#lanePins,.matchFinal,#sportHud[data-game=bowling] #courtPoints,#sportHud[data-game=bowling] .energyLine,#sportHud[data-game=bowling] .sportHelp span:first-child,#sportHud[data-game=basketball] .sportHelp span:last-child{display:none}
+#sportHud[data-game=bowling] .sportPanel{width:min(608px,75vw)}
+#sportHud[data-game=bowling] #sportFrames,#sportHud[data-game=bowling] #lanePins{display:block}
+.cardPlayer{display:grid;grid-template-columns:1.24fr repeat(9,1fr) 1.4fr 1.29fr;gap:1px;margin-top:5px;font-size:13px;line-height:1.2;text-align:center}
+.cardPlayer>*{background:#ffffff0c;padding:1px;min-width:0;overflow:hidden}
+.cardPlayer strong{display:grid;align-items:center;color:var(--sea);font-size:14px}
+.cardPlayer .playing{border-radius:3px;background:#32565b;color:#ffe2ac}
+.cardPlayer span>*{display:block;min-height:14px;white-space:nowrap}
+.cardPlayer small{font-size:11px;opacity:.88}
+#lanePins{top:max(16px,env(safe-area-inset-top));right:var(--edge);width:81px;height:80px;padding:5px}
+#lanePins i{position:absolute;width:10px;height:10px;border-radius:50%;background:#ffeecc;display:block;transform:translate(-50%,-50%);left:50%;top:78%}
+#lanePins i:nth-child(n+2){top:59%;left:40%}
+#lanePins i:nth-child(3),#lanePins i:nth-child(9){left:60%}
+#lanePins i:nth-child(n+4){top:40%;left:30%}
+#lanePins i:nth-child(5){left:50%}
+#lanePins i:nth-child(6){left:70%}
+#lanePins i:nth-child(n+7){top:21%;left:20%}
+#lanePins i:nth-child(8){left:40%}
+#lanePins i:nth-child(9){left:60%}
+#lanePins i:nth-child(10){left:80%}
+#lanePins i.down{background:#465766}
+#sportNotice{bottom:max(56px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 16px;width:min(370px,44vw);text-align:center}
+#sportHint{margin:0;color:#fff1d4;font-size:15px;line-height:1.3;font-weight:650}
+#sportGauge{display:none;height:12px;background:#a56048;border-radius:5px;position:relative;margin:10px 4px 6px}
+#releaseZone,#releaseMark{background:#6de89a;display:block;position:absolute;inset:0 auto}
+#releaseMark{background:white;top:-5px;bottom:-5px;width:4px;border-radius:2px;box-shadow:0 0 3px #152030}
+#sportHud.powerOn #sportGauge{display:block}
+.sportButtons,#sportStick{position:absolute;bottom:max(32px,env(safe-area-inset-bottom))}
+.sportButtons{right:var(--edge);display:grid;grid-template-columns:repeat(2,88px);gap:8px}
+.sportButtons button{background:#1c2a39eb;min-height:48px;border:1px solid #fbf8ef61;border-radius:13px;padding:3px;font-weight:700;font-size:14px;color:#fff2d8;line-height:1.1}
+.sportButtons [data-sport=primary]{color:#112431;background:var(--sea)}
+.sportButtons .down{transform:scale(.96);border-color:#fff;box-shadow:0 0 0 2px #fffb}
+.sportButtons button:disabled{opacity:.53}
+#sportStick{left:var(--edge);width:128px;height:128px;display:grid;place-items:center;border-radius:50%;background:#1123369e;border:1px solid #ffffff8a;touch-action:none}
+#sportStick i{background:#ffedd3b3;width:43%;height:43%;border-radius:50%;pointer-events:none}
+.sportHelp{position:absolute;bottom:12px;width:100%;text-align:center;font-size:13px;color:#fff8df;font-weight:650;text-shadow:0 1px 4px #000,0 1px 3px #000}
+#sportHud.following #sportStick,#sportHud.following .sportButtons,#sportHud.following #sportFrames,
+#sportHud.following .sportHelp{display:none}
+#sportHud[data-game=bowling].following .sportPanel{width:min(326px,calc(100vw - 155px));padding:9px 13px}
+#sportHud.following #sportNotice{width:max-content;max-width:77vw;left:50%;bottom:max(14px,env(safe-area-inset-bottom))}
+@media(max-width:510px) and (orientation:portrait){
+ #sportHud[data-game=bowling].following .sportPanel{width:calc(100vw - 71px)}
+}
+#sportHud.finished .sportPanel,#sportHud.finished #sportStick,#sportHud.finished #sportNotice,#sportHud.finished #lanePins,#sportHud.finished .sportHelp{display:none}
+#sportHud.finished .matchFinal{display:block;left:50%;top:44%;transform:translate(-50%,-50%);padding:24px;width:min(410px,90vw);text-align:center}
+.matchFinal strong{color:var(--sea);font-size:21px}
+.matchFinal b{display:block;font-size:44px;margin:9px 0}
+.matchFinal p{margin:0;font-size:14px}
+#sportHud.finished .sportButtons{left:50%;right:auto;transform:translateX(-50%);grid-template-columns:repeat(2,116px)}
+@media(pointer:coarse),(max-width:850px){.sportHelp{display:none}}
+@media(orientation:portrait),(max-width:560px){
+ #sportHud{--edge:9px}
+ #sportHud[data-game=bowling] .sportPanel{left:auto;right:9px;transform:none;width:calc(100vw - 67px);padding:8px}
+ #sportHud[data-game=bowling] .sportHead{flex-wrap:wrap;gap:2px}
+ .sportHead small{font-size:10px}
+ .cardPlayer{grid-template-columns:1.42fr repeat(9,1fr) 1.3fr 1.4fr;font-size:11px}
+ .cardPlayer strong{font-size:10px}
+ .cardPlayer small{font-size:9px}
+ #lanePins{top:148px;transform:scale(.84);transform-origin:100% 0}
+ #sportNotice{bottom:max(155px,calc(142px + env(safe-area-inset-bottom)));width:min(92vw,372px)}
+ #sportStick{width:112px;height:112px}
+ .sportButtons{grid-template-columns:repeat(2,min(22vw,87px))}
+ #sportHud[data-game=basketball] .sportPanel{left:56%;width:min(78vw,315px)}
+ .sportButtons button{font-size:13px}
+}
+@media(orientation:landscape) and (max-height:510px){
+ #sportHud{--edge:10px}
+ #sportHud .sportPanel{top:6px;padding:6px 10px}
+ #sportPause{top:7px;width:40px;height:40px}
+ #sportHud[data-game=bowling] .sportPanel{width:min(68vw,540px)}
+ #sportHud[data-game=basketball] .sportPanel{width:clamp(204px,35vw,236px);right:max(9px,env(safe-area-inset-right));left:auto;padding:5px 8px}
+ #sportHud[data-game=basketball] #courtPoints,#sportHud[data-game=basketball] #courtPoints span{gap:4px}
+ #sportHud[data-game=basketball] .sportHead{gap:5px}
+ #sportHud[data-game=basketball] .sportHead small{font-size:10px}
+ #sportHud[data-game=basketball] #courtPoints small{font-size:9px}
+ #sportHud[data-game=basketball] #shotClock{font-size:16px;padding:3px 6px}
+ #sportHud[data-game=basketball] .energyLine{height:3px;margin-top:5px}
+ .sportHead strong,.sportHead small{font-size:11px}
+ #courtPoints{margin-top:1px}
+ #courtPoints b{font-size:24px}
+ .cardPlayer{margin-top:3px;font-size:10px}
+ .cardPlayer span>*{min-height:10px}
+ .cardPlayer small{font-size:9px}
+ .cardPlayer strong{font-size:12px}
+ #lanePins{top:7px;transform:scale(.79);transform-origin:right top}
+ #sportNotice{bottom:12px;left:45%;padding:6px 8px;width:min(43vw,332px)}
+ #sportHint{font-size:12px}
+ .sportButtons{gap:5px;grid-template-columns:repeat(2,71px)}
+ .sportButtons,#sportStick{bottom:12px}
+ .sportButtons button{min-height:41px;font-size:12px}
+ #sportStick{width:94px;height:94px}
+ #sportHud.finished .matchFinal{padding:14px}
+}
+
+/* Grocery counter, pantry and the kitchen all use the standard menu controls. */
+#menu[data-page=food] .sheet{width:min(590px,100%);background:linear-gradient(137deg,#222f37fa,#151c2afb);color:#ffefd1}
+#menu[data-page=food] .menuitems{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#menu[data-page=food] .menuStatus{color:#a0e6d6;font:600 14px/1.4 system-ui}
+#menu[data-page=food] h2{font-size:clamp(25px,4.8vw,34px);letter-spacing:-.037em}
+#menu[data-page=food] .menuitems button{border-radius:10px;font-size:14px;background-color:#2e414c}
+#menu[data-page=food] .menuitems .strong{background-color:#9ae6d2;color:#172c37}
+#menu[data-page=food] .menuitems .menuBack{background:transparent}
+#menu[data-page=food] .menuitems button:not(:disabled):hover{border-color:#93ecd9}
+.basketBill,.foodProducts,.foodCaption,.foodChecklist,.foodHero,.recipeCards,.cookDial{grid-column:1/-1}
+.foodImage{display:block;object-fit:contain;filter:drop-shadow(0 5px 5px #181f2b64);width:60px;height:48px;flex-shrink:0}
+.basketBill,.foodProduct,.foodCount,.foodHero,.foodMeal,.recipeCards button{display:flex;align-items:center;gap:11px}
+.basketBill{padding:10px 13px;justify-content:space-between;background:#101a23;border-radius:10px}
+.basketBill strong{white-space:nowrap;font-size:16px}
+.basketBill span{text-align:right;font-size:13px;color:#ffc87e}
+.foodProduct{padding:8px 0;border-bottom:1px solid #fff2}
+.foodProduct:last-child{border:0}
+.foodProduct b,.foodMeal b,.recipeCards b{display:block;font-size:15px;line-height:1.15}
+.foodProduct small,.foodMeal small,.recipeCards small{font-size:12px;line-height:1.26;display:block;color:#e5cfb8;margin-top:4px}
+.foodProduct small.listed,.recipeCards small.ready,.foodChecklist .checked{color:#91ead2}
+.foodCount{margin-left:auto;gap:5px}
+.foodCount strong{font-size:16px;text-align:center;width:25px}
+#menu[data-page=food] .foodCount button{padding:0;min-height:40px;width:40px;font-size:23px;text-align:center}
+.recipeCards,.foodChecklist{display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#menu[data-page=food] .recipeCards button,#menu[data-page=food] .foodMeal{gap:9px;padding:8px 10px;background:#243641}
+.foodChecklist span{padding:9px 12px;border-radius:8px;background:#0c141e61;font-size:14px}
+.foodCaption{font-size:14px;color:#d3dfdf;line-height:1.4;margin:4px auto 4px 0}
+.foodHero{border-radius:14px;background:radial-gradient(ellipse at 12% 26%,#3a5459,#13242e);padding:16px;gap:18px}
+.foodHero .foodImage{width:36%;height:auto}
+.foodHero b{font-size:18px}
+.foodHero p{margin:7px 0 0;font-size:14px;line-height:1.4;color:#ffe6bf}
+.cookDial{position:relative;margin:12px 14px;height:25px;background:#925b44;border-radius:8px}
+.cookDial div{position:absolute;inset:0 auto;background-color:#61cc92}
+.cookDial i{position:absolute;top:-7px;bottom:-7px;border-radius:4px;width:6px;background-color:#fff8e9;box-shadow:0 0 4px #000a;transform:translateX(-50%)}
+.cookSteps{display:flex;gap:6px;margin-top:12px}
+.cookSteps i{flex:1;height:6px;border-radius:4px;background:#ffffff21}
+.cookSteps .current{background:#ede8d4}
+.cookSteps [data-hit="0"]{background:#eb8c80}
+.cookSteps [data-hit="1"]{background:#fdc76b}
+.cookSteps [data-hit="2"]{background:#8ce4c4}
+@media(max-width:510px){
+ #menu[data-page=food] .sheet{padding:13px}
+ #menu[data-page=food] .menuitems{gap:6px}
+ #menu[data-page=food] .menuitems button{padding:9px;font-size:13px}
+ .basketBill strong{font-size:14px}
+ .basketBill span{font-size:11px}
+ .foodProduct{gap:5px}
+ .foodCount{gap:2px}
+ .foodCount strong{width:16px}
+ .foodProduct b{font-size:13px}
+ .foodImage{width:41px;height:35px}
+ .recipeCards,.foodChecklist{grid-template-columns:1fr}
+ .foodHero{padding:10px;gap:12px}
+ .foodHero b{font-size:16px}
+ .foodHero p{font-size:13px}
+ #menu[data-page=food] .foodMeal{grid-column:1/-1}
+}
+@media(max-height:500px){
+ #menu[data-page=food] .sheet{padding:10px 16px;position:relative}
+ #menu[data-page=food] .sheetTop{position:absolute;right:15px;top:7px}
+ #menu[data-page=food] .sheetTop .kicker{display:none}
+ #menu[data-page=food] .menuStatus{margin:0 30px 5px 0;font-size:12px}
+ #menu[data-page=food] h2{font-size:22px;margin:1px 35px 4px 0}
+ #menu[data-page=food] .menuitems{gap:5px}
+ #menu[data-page=food] .menuitems button{padding:6px 8px;min-height:38px}
+ .foodHero{padding:8px}
+ .foodHero .foodImage{height:72px;width:28%}
+ .foodHero b{font-size:15px}
+ .foodHero p{font-size:12px;margin:3px auto}
+ .foodProduct{padding:4px 0}
+ .cookDial{margin:9px 6px;height:17px}
+ .cookSteps{margin-top:5px}
+}
+
+/* Coast Air boarding card */
+#menu[data-page=airline] .sheet{width:min(506px,100%);background:linear-gradient(153deg,#203d4a,#131b27)}
+#menu[data-page=airline] .menuitems{gap:8px}
+#menu[data-page=airline] .menuStatus{color:#afe9e1;letter-spacing:.04em;font-size:14px}
+#menu[data-page=airline] h2{font-size:32px;margin-bottom:3px}
+#menu[data-page=airline] button{border-radius:8px;min-height:42px;font-size:14px}
+#menu[data-page=airline] .strong{background:#9ce8d9;color:#122d37}
+#menu[data-page=airline] .menuBack{background:transparent}
+.airPass,.airSeats,.airRoute{grid-column:1/-1}
+.airPass{background:#fff1d8;color:#162b38;overflow:hidden;border-radius:10px;line-height:1.35;font-size:14px}
+.airStrip,.airPlaces,.airNext,.airSeats{display:flex;justify-content:space-between;align-items:center}
+.airStrip,.airNext{padding:9px 15px;font-size:13px;font-weight:650}
+.airNext{border-top:1px dashed #a7a79f;color:#35515e}
+.airStrip{color:#f6f1da;background:#146b72;letter-spacing:.12em;text-transform:uppercase}
+.airPlaces{padding:11px 15px;position:relative}
+.airPlaces:before{content:'→';position:absolute;font-size:26px;font-weight:500;color:#cc6839;left:53%}
+.airPlaces div:last-child{text-align:right}
+.airPlaces strong{display:block;font-size:clamp(20px,4vw,28px);line-height:1.2;letter-spacing:-.026em;font-variant-numeric:tabular-nums}
+.airSeats{gap:12px;font-size:14px;background:#11202d;padding:12px;border-radius:10px}
+.airGrid{display:grid;grid-template-columns:repeat(6,minmax(37px,1fr));gap:5px}
+#menu .airGrid button{padding:4px;color:#fff0d5;background:#304756;border:1px solid #d0dcb426}
+#menu .airGrid button[aria-pressed=true]{color:#1c3240;background:#ffc682}
+@media(max-width:485px){
+ #menu[data-page=airline] .sheet{padding:14px}
+ .airGrid{grid-template-columns:repeat(3,1fr);flex:1}
+ .airSeats strong{max-width:78px}
+ .airPlaces{font-size:13px}.airPlaces:before{left:51%}
+ .airNext,.airStrip{font-size:12px;padding:7px 12px}
+}
+@media(max-height:500px){
+ #menu[data-page=airline] .sheet{padding:14px}
+ .airPlaces,.airNext,.airStrip,.airSeats{padding:6px 10px}
+ .airPlaces strong{font-size:19px}
+ #menu[data-page=airline] .boardHint{padding:2px}
+}
+
+/* The parks passport uses the trailhead paint chip and actual route profile. */
+#menu[data-page=trails] .sheet{width:min(620px,100%);background:linear-gradient(145deg,#273e37fa,#122627fa);border:1px solid #8bb4a56b}
+#menu[data-page=trails] .menuStatus{color:#bad5bc}
+#menu[data-page=trails] .menuitems{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#menu .trailCard,#menu .trailBanner{display:flex;gap:12px;align-items:center;text-align:left;line-height:1.25}
+#menu .trailCard{background:#3c554a78;border:1px solid #9db7a942;color:#fff5dd;padding:14px 9px;font-size:16px}
+#menu .trailCard:hover,#menu .trailCard:focus-visible{background:#536d5c}
+#menu .trailCard small,#menu .trailBanner small{display:block;color:#d4dfcc;font-variant-numeric:tabular-nums;margin-top:5px;font-size:13px}
+.trailSeal{flex-shrink:0}
+.trailWidth,.trailProfile,.trailBanner,.trailNotes,.trailHelp{grid-column:1/-1}
+.trailProfile{width:100%;border-block:1px solid #bbdeb330;background:#15282394}
+.trailHelp{font-size:14px;line-height:1.4;color:#d0e4d5}
+.trailNotes{color:#ecdab8;padding-top:5px}
+.trailEntry{display:grid;grid-template-columns:70px 1fr;gap:10px;font-size:14px;line-height:1.44;color:#dce6d8;border-top:1px solid #d8d3b825;padding:7px 0;margin-top:4px}
+.trailEntry span:first-child{color:#c0be9b;font-variant-numeric:tabular-nums}
+@media(max-width:520px){
+ #menu[data-page=trails] .menuitems{gap:7px}
+ #menu .trailCard{grid-column:1/-1;padding:6px 10px}
+ #menu .trailCard .trailSeal,#menu .trailBanner .trailSeal{width:42px;height:42px}
+ #menu[data-page=trails] .sheet{padding:12px}
+ #menu[data-page=trails] .menuitems button{font-size:14px}
+ #menu[data-page=trails] h2{font-size:25px}
+}
+.watchGroup{margin:14px 0 8px;color:#c3d7ce;font-weight:500;font-size:16px}
+
+/* The camera keeps a fixed aspect ratio while the dial, controls and
+   progress stay in the document at text size. */
+#menu[data-page=stove] .sheet{
+  width:min(100%,900px,max(421px,calc((100dvh - 319px)*1.85 + 46px)));padding:16px 19px;
+  position:relative;background:linear-gradient(140deg,#21363a,#12212a);border-color:#faeac23d
+}
+#menu[data-page=stove] .sheetTop{position:absolute;right:16px;top:12px}
+#menu[data-page=stove] .kicker{display:none}
+#menu[data-page=stove] .menuStatus{color:#a5ddc9;font:600 14px/1.2 system-ui;margin:5px 44px 13px 0}
+#menu[data-page=stove] h2{font-size:clamp(22px,3.3vw,31px);letter-spacing:-.042em;margin:1px 42px 0 1px}
+#menu[data-page=stove] .menuitems{
+  position:relative;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:center
+}
+.cookFocus{position:relative;overflow:hidden;border-radius:10px;background:radial-gradient(ellipse at center,#50645c,#112827)}
+#menu .cookFocus{grid-column:1/-1;aspect-ratio:1.85;width:100%}
+.cookFocus .foodImage{position:absolute;inset:0;max-width:95%;height:86%;width:auto;margin:auto;object-fit:contain}
+.cookFocus.live .foodImage{display:none!important}
+.stoveImage{position:absolute;inset:0;display:block;width:100%;height:100%}
+.cookInfo{grid-column:1/3;padding:1px 4px}
+.cookInfo b{font-size:clamp(17px,2.5vw,21px);letter-spacing:-.022em}
+.cookInfo p{font-size:14px;color:#fce3bc;margin:5px 0;line-height:1.3}
+.cookInfo .cookSteps{max-width:310px;margin:9px 0 0}
+#menu[data-page=stove] .cookDial{margin:8px 5px 10px;height:21px;border-radius:5px;background:#a0593c}
+#menu[data-page=stove] .cookDial div{background:#3db58b}
+#menu[data-page=stove] .menuitems button{
+  text-align:center;font-size:14px;padding:10px 6px;color:#fff4db;background:#2b444e;
+  min-height:46px;line-height:1.22;grid-column:auto;border-radius:8px;align-self:stretch
+}
+#menu[data-page=stove] .menuitems button.strong{background:#a1e5ce;color:#123234;border-color:#aceed1}
+#menu[data-page=stove] .menuitems button.menuBack{color:#f2dabb;background:#162b30}
+#menu[data-page=stove] .menuitems button.cookView{
+  grid-column:3;grid-row:2;min-height:40px;align-self:center;justify-self:end;
+  border-radius:30px;color:#b8f2db;background:#0e2b2c;padding:7px 15px
+}
+#menu[data-page=stove] .menuitems button:not(:disabled):hover{border-color:#a5f9da;filter:brightness(1.12)}
+@media(orientation:portrait) and (max-width:620px){
+  #menu[data-page=stove] .sheet{padding:14px 11px}
+  #menu[data-page=stove] .sheetTop{right:7px;top:9px}
+  #menu[data-page=stove] .menuitems{gap:8px;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr)}
+  #menu .cookFocus{aspect-ratio:1.478}
+  #menu[data-page=stove] .menuitems button.cookView{grid-column:2;grid-row:2;font-size:12px;padding:9px}
+  .cookInfo{grid-column:1;min-width:0}
+  .cookInfo p{font-size:13px}
+  #menu[data-page=stove] .menuitems button.menuBack{grid-column:1/-1;min-height:38px}
+  #menu[data-page=stove] .menuitems button{font-size:13px}
+}
+@media(orientation:landscape) and (max-height:580px){
+  #menu[data-page=stove]{padding-block:5px}
+  #menu[data-page=stove] .sheet{width:min(100%,980px);padding:10px 13px}
+  #menu[data-page=stove] .menuitems{
+    grid-template-columns:minmax(0,1.85fr) minmax(156px,1fr);
+    grid-auto-rows:auto;gap:6px 12px
+  }
+  #menu[data-page=stove] h2{font-size:22px}
+  #menu[data-page=stove] .menuStatus{font-size:12px;margin:1px 0 7px}
+  #menu[data-page=stove] .sheetTop{right:10px;top:5px}
+  #menu .cookFocus{grid-column:1;grid-row:1/6;align-self:stretch;aspect-ratio:auto;min-height:min(34vw,100dvh - 93px)}
+  .cookInfo{grid-column:2;padding:0}
+  .cookInfo p{font-size:12px;margin:3px 0}
+  .cookInfo .cookSteps{margin-top:5px}
+  #menu[data-page=stove] .cookDial{grid-column:2;height:16px;margin:7px 4px}
+  #menu[data-page=stove] .menuitems button{grid-column:2;padding:6px;min-height:34px;font-size:13px}
+  #menu[data-page=stove] .menuitems button.cookView{
+    position:absolute;bottom:6px;left:6px;grid-area:1/1/6/2;justify-self:start;align-self:end;
+    min-height:32px;padding:5px 10px;background:#17242adc
+  }
+}

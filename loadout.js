@@ -80,7 +80,7 @@ export function createLoadout(game,world,notice){
  function resolveEncounter(){
   if(stage!=='encounter')return;
   const state=enemies.map(e=>e.hp).join('/');
-  if(!nearest()){finish('Donnie called. The crew has cleared out.');return}
+  if(!nearest()){finish('Denny called. The crew has cleared out.');return}
   if(progress!==state){progress=state;save()}
  }
  function fire(view){
@@ -110,7 +110,7 @@ export function createLoadout(game,world,notice){
   if(stage!=='encounter')return;
   resolveEncounter();if(!stage)return;
   const p=game.player;
-  if(game.status==='failed'){finish('Donnie called the crew off.');return}
+  if(game.status==='failed'){finish('Denny called the crew off.');return}
   hitTimer-=dt;for(const e of enemies){if(e.down)continue;const gap=d(e,p);if(gap>48)continue;
    if(e.hitUntil>game.time){e.pose='hitBody';e.actionT=1-(e.hitUntil-game.time)/.32;continue}
    e.pose=gap<2.8?'punch':undefined;e.actionT=Math.max(0,Math.min(1,1-hitTimer/1.1));e.a=Math.atan2(p.x-e.x,e.z-p.z);if(gap>1.72){const t=Math.min(gap-1.72,dt*1.85),nx=e.x+Math.sin(e.a)*t,nz=e.z-Math.cos(e.a)*t;

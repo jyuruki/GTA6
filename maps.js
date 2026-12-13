@@ -1,9 +1,11 @@
+import {displayName} from './crew-names.js';
 import {storyMapSymbols,drawStoryMapSymbol,drawStoryMapLabels} from './story-map.js';
 import {streetLabelRuns,drawStreetNames,drawAtlasScale} from './atlas-cartography.js';
 import {deformVehiclePoint,panelDepth,vehicleDamageProfile} from './bodywork.js';
 import {venueIcon,layoutVenueMarkers,hitVenue} from './venue-symbols.js';
 export function createMaps(world, mini, big){
   const bounds=world.bounds,roads=world.roads;
+  const stations=(world.transitSites||[]).concat(world.islandLine?.ports||[]);
   const namedStreets=streetLabelRuns(roads);
   const roadInk={freeway:'#edb66f',highway:'#f3c888',arterial:'#edd3a4',collector:'#e7dbc1',ramp:'#c5dcc2',local:'#ddd9cb'};
   const trailExtents=new Map((world.trails||[]).map(t=>[t.id,{
@@ -11,7 +13,7 @@ export function createMaps(world, mini, big){
     z0:Math.min(...t.points.map(p=>p.z)),z1:Math.max(...t.points.map(p=>p.z))
   }]));
   const fieldSites=world.fieldSites||[],venues=world.venues||[],venueIds=new Set(venues.map(v=>v.id));
-  let trailMarkers=[],atlasMarkers=[],placeMarkers=[],miniMarkers=[],radar=false,venueFilter='all';
+  let transitMarkers=[],trailMarkers=[],atlasMarkers=[],placeMarkers=[],miniMarkers=[],radar=false,venueFilter='all';
   let atlasContacts=[],miniContacts=[],storyLabels=[];
   const exitGroups=new Map();
   for(const r of roads){
@@ -155,6 +157,33 @@ export function createMaps(world, mini, big){
       }
     }
     function line(points,col,width){if(points.length<2)return;ctx.beginPath();ctx.moveTo(px(points[0].x),pz(points[0].z));for(const q of points.slice(1))ctx.lineTo(px(q.x),pz(q.z));ctx.strokeStyle=col;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke()}
+    if(world.lantern&&(streetMini||wide&&zoom>=2)){
+      const island=world.lantern;
+      ctx.save();
+      ctx.beginPath();
+      for(const [i,p] of island.coastLine.entries()){
+        if(i)ctx.lineTo(px(p.x),pz(p.z));else ctx.moveTo(px(p.x),pz(p.z));
+      }
+      ctx.closePath();ctx.fillStyle='#edce91';ctx.fill();
+      ctx.beginPath();
+      for(const [i,p] of island.coastLine.entries()){
+        const x=px(p.x*.81+island.x*.19),z=pz(p.z*.81+island.z*.19);
+        if(i)ctx.lineTo(x,z);else ctx.moveTo(x,z);
+      }
+      ctx.closePath();ctx.fillStyle='#9cae62';ctx.fill();
+      line([island.port,...island.path],'#756450',Math.max(2.1,k*3.74));
+      line([island.port,...island.path],'#fff5ce',Math.max(1.1,k*2.51));
+      if(k>.18){
+        const x=px(island.x),y=pz(island.z);
+        ctx.beginPath();ctx.arc(x,y,Math.max(k*4,3),0,2*Math.PI);
+        ctx.fillStyle='#c75637';ctx.fill();ctx.strokeStyle='#fff2da';ctx.lineWidth=1.54;ctx.stroke();
+        if(k>.7){
+          ctx.fillStyle='#25343d';ctx.font='bold 11px sans-serif';ctx.textAlign='center';
+          ctx.fillText('Lantern Key',x,y-Math.max(11,k*9));
+        }
+      }
+      ctx.restore();
+    }
     if(wide&&state&&zoom>=4)drawStreetNames(ctx,namedStreets,atlasTransform);
     if(streetDetail){
       const visit=game.interior,site=visit&&venues.find(v=>v.id===visit.id),here=site?.sectionsById?.get(visit.section),connector=visit?.connector||visit?.passage;
@@ -180,6 +209,26 @@ export function createMaps(world, mini, big){
         const label=connector?'Connecting passage':here?.levelName;
         if(label){ctx.font='bold 11px sans-serif';ctx.textAlign='left';const width=ctx.measureText(label).width+14;
           ctx.fillStyle='#2e4549';ctx.fillRect(9,h-27,width,19);ctx.fillStyle='#e4ead7';ctx.fillText(label,16,h-14);}
+      }
+      ctx.restore();
+    }
+    if(wide)transitMarkers=[];
+    if(world.transitSites&&(streetMini||wide&&zoom>=2&&venueFilter==='all')){
+      ctx.save();
+      ctx.setLineDash([5,3]);
+      for(const path of world.railTracks)line(path.nodes,'#6ccbc6',wide?1.75:1.4);
+      for(const path of world.islandLine?.courses||[])line(path.points,'#ffe2a9',wide?2.0:1.6);
+      ctx.setLineDash([]);
+      for(const stop of stations){
+        const x=px(stop.x),y=pz(stop.z);
+        if(x<0||x>w||y<0||y>h)continue;
+        const r=wide?8:6;
+        ctx.fillStyle=stop.ferry?'#1e526c':stop.rail?'#1f6867':'#a54e39';
+        ctx.strokeStyle='#fff3dc';ctx.lineWidth=1.4;
+        ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.fillStyle='#fff3dc';ctx.font='bold '+(r+2)+'px sans-serif';ctx.textAlign='center';
+        ctx.fillText(stop.ferry?'F':stop.rail?'R':'B',x,y+r*.43);
+        if(wide)transitMarkers.push({stop,x,y});
       }
       ctx.restore();
     }
@@ -301,7 +350,7 @@ export function createMaps(world, mini, big){
           ctx.fillStyle=other.name==='Jason'?'#296859':'#894269';ctx.fill();
           ctx.strokeStyle='#fff2d7';ctx.lineWidth=1.5;ctx.stroke();
           ctx.fillStyle='#fff7ed';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-          ctx.fillText(other.name[0],x,y);ctx.restore();
+          ctx.fillText(displayName(other.name)[0],x,y);ctx.restore();
         }
       }
     }
@@ -318,6 +367,7 @@ export function createMaps(world, mini, big){
   }
   return {
     zoomBy,pan,pick,pinch,saveMiniScale,
+    transitAt:(x,y)=>transitMarkers.find(t=>Math.hypot(t.x-x,t.y-y)<10)?.stop,
     trailAt:(x,y)=>trailMarkers.find(t=>Math.hypot(t.x-x,t.y-y)<10)?.id,
     placeAt:(x,y)=>{
       let best=null,distance=8;

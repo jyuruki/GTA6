@@ -1,17 +1,18 @@
 // Passenger services use per-character progress while the same terminal remains open to both leads.
+export const windowSeats=['2A','2C','5A','5C','8A','8C'];
 const steps=['new','ticket','baggage','screened','at-gate','boarded'];
 export function restorePassengers(source={}){
   const passengers={};
   for(const name of ['Jason','Lucia']){
     const saved=source?.[name];
-    passengers[name]={step:steps.includes(saved?.step)?saved.step:'new',bag:['search','found','returned'].includes(saved?.bag)?saved.bag:'none'};
+    passengers[name]={seat:windowSeats.includes(saved?.seat)?saved.seat:'5A',step:steps.includes(saved?.step)?saved.step:'new',bag:['search','found','returned'].includes(saved?.bag)?saved.bag:'none'};
   }
   return passengers;
 }
 export function useTerminalService(action,passenger,game,save){
   function advance(step,message){passenger.step=step;save();return message}
   if(action==='airport-checkin'){
-    if(passenger.step==='new'||passenger.step==='boarded')return advance('ticket','Boarding pass printed. Coast Air LC 482 · North Yankton · Gate B8. Drop your bag or head to passenger screening.');
+    if(passenger.step==='new'||passenger.step==='boarded')return advance('ticket','Boarding pass printed. Coast Air LC 482 · Mile Zero · Gate B8. Drop your bag or head to passenger screening.');
     return 'LC 482 · Gate B8. Your boarding pass is already issued.';
   }
   if(action==='airport-bag'){
@@ -35,7 +36,7 @@ export function useTerminalService(action,passenger,game,save){
   if(action==='airport-board'){
     if(passenger.step==='boarded')return 'Your boarding pass has already been scanned.';
     if(passenger.step!=='at-gate')return 'Show your boarding pass to the agent at gate B8.';
-    return advance('boarded','LC 482 · Boarding complete. Seat 14A is on your pass.');
+    return advance('boarded','LC 482 · Boarding complete. Seat '+passenger.seat+' is on your pass.');
   }
   if(action==='airport-lost'){
     if(passenger.bag==='none'){passenger.bag='search';save();return 'A passenger left a red case on belt 01. Match the claim tag and return it to this desk.'}

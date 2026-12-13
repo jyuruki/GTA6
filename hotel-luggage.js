@@ -1,34 +1,39 @@
-// Chamfered travel cases share their geometry in the lobby, outdoor scenes and pedestrian rigs.
+// The hotel porter, street rig and baggage belt share the same Blender
+// shells. Only the spinner's two rails extend when a traveller pulls it.
+import cases from './studio-luggage.js';
+import {studioMesh} from './studio-mesh.js';
+
+export const caseGrip=[0,cases.Spinner.meta.grip+cases.Spinner.meta.extension,.038];
+
 const meshes=new Map();
-export function suitcaseMesh(color='#a06243',extended=false){
-  const key=color+extended;
+export function suitcaseMesh(color='#a06243',extended=false,detail=true,soft=false){
+  const key=color+extended+detail+soft;
   if(meshes.has(key))return meshes.get(key);
+  const model=soft?cases.Holdall:cases.Spinner;
   const faces=[];
-  const panel=(col,...points)=>faces.push({points,color:col});
-  function box(x,y,z,w,h,d,col){
-    const p=(i,j,k)=>[x+i*w/2,y+j*h/2,z+k*d/2];
-    panel(col,p(-1,-1,-1),p(-1,1,-1),p(1,1,-1),p(1,-1,-1));
-    panel(col,p(1,-1,1),p(1,1,1),p(-1,1,1),p(-1,-1,1));
-    panel(col,p(-1,-1,1),p(-1,1,1),p(-1,1,-1),p(-1,-1,-1));
-    panel(col,p(1,-1,-1),p(1,1,-1),p(1,1,1),p(1,-1,1));
-    panel(col,p(-1,1,-1),p(-1,1,1),p(1,1,1),p(1,1,-1));
-    panel(col,p(-1,-1,1),p(-1,-1,-1),p(1,-1,-1),p(1,-1,1));
+  for(const {bone,vertices,faces:parts} of studioMesh(model)){
+    if(!extended&&bone===4||!detail&&(bone===1||bone===2))continue;
+    const points=extended&&bone===3?
+      vertices.map(([x,y,z])=>[x,y+model.meta.extension,z]):vertices;
+    for(const {ids,slot} of parts){
+      faces.push({points:ids.map(i=>points[i]),color:slot==='main'?color:model.palette[slot]});
+    }
   }
-  const outline=[[-.190,.08],[-.245,.13],[-.245,.59],[-.19,.655],[.19,.655],[.245,.59],[.245,.13],[.19,.08]];
-  const rings=[[-.144,.935],[-.113,1],[-.009,1],[.005,1],[.115,1],[.144,.935]].map(([z,scale])=>outline.map(([x,y])=>[x*scale,.365+(y-.365)*scale,z]));
-  for(let i=0;i<outline.length;i++){
-    const j=(i+1)%outline.length;
-    panel(color,[0,.365,-.144],rings[0][i],rings[0][j]);
-    panel(color,[0,.365,.144],rings[5][j],rings[5][i]);
-    for(let k=0;k<rings.length-1;k++)panel(k===2?'#453e37':color,rings[k][j],rings[k][i],rings[k+1][i],rings[k+1][j]);
+  if(meshes.size>42)meshes.delete(meshes.keys().next().value);
+  meshes.set(key,faces);
+  return faces;
+}
+
+export function passMesh(detail){
+  const key=detail?'ticket':'ticket-outline';
+  if(meshes.has(key))return meshes.get(key);
+  const ticket=[];
+  for(const part of studioMesh(cases.BoardingPass)){
+    for(const {ids,slot} of part.faces){
+      if(!detail&&!['white','main','kiln'].includes(slot))continue;
+      ticket.push({points:ids.map(i=>part.vertices[i]),color:cases.BoardingPass.palette[slot]});
+    }
   }
-  for(const x of [-.17,.17])for(const z of [-.078,.077]){
-    box(x,.051,z,.077,.1,.087,'#3e4141');box(x,.092,z,.093,.035,.102,'#68675d');
-  }
-  for(const x of [-.153,-.053,.053,.153])for(const z of [-.145,.145])box(x,.36,z,.018,.41,.016,'#ac9682');
-  const top=extended?.966:.712;
-  for(const x of [-.075,.075])box(x,(top+.65)/2,.038,.016,top-.65,.021,'#c4beb1');
-  box(0,top,.038,.183,.035,.045,'#414743');
-  box(.17,.55,-.155,.069,.118,.012,'#f2d49c');box(.168,.558,-.163,.054,.015,.004,'#605954');
-  meshes.set(key,faces);return faces;
+  meshes.set(key,ticket);
+  return ticket;
 }

@@ -1,3 +1,4 @@
+import {placeButterfly} from './wildlife-models.js';
 import {tree,rock,sprig,coral,signage,tankLandscape,waterLight,wildlifeTextures,rememberTexture} from './wildlife-venues.js';
 
 const tau=2*Math.PI;
@@ -165,7 +166,7 @@ export function habitat(g,atlas,f,sign,side,biome,sea,index,size={}){
     const pool=[[edge+3,-wide*.55],[edge+depth*.72,-wide*.72],[edge+depth*.86,wide*.22],[edge+depth*.47,wide*.65],[edge+3,wide*.30]];
     face(g,f,pool.map(([u,v])=>[side*u,.09,v]),sign==='rhino'?'#887d65':'#7fa69b',shell(3));
   }
-  const glass=sea&&sign!=='penguin'&&sign!=='otter',height=glass?(biome==='ocean'||biome==='kelp'?5.8:4.7):1.12;
+  const glass=sea,height=glass?(biome==='ocean'||biome==='kelp'?5.8:4.7):1.12;
   if(glass){
     const img=tankLandscape(atlas,({deep:3,jelly:3,reef:1,kelp:4,estuary:4,polar:2})[biome]??0),u=side*(edge+depth-.06);
     for(let i=0;i<4;i++){
@@ -205,7 +206,12 @@ export function habitat(g,atlas,f,sign,side,biome,sea,index,size={}){
     }
   }
   for(let j=0;j<8;j++){
-    const p=f.at(side*(edge+Math.min(3.4,depth*.2)+(j%3)*depth*.29),Math.sin(j*1.55+index)*wide*.78);
+    // Keep the central view and the presentation lane clear, even at
+    // giraffe head height. Plant a line of cover behind the viewing area.
+    const dz=Math.sin(j*1.55+index)*wide*.78;
+    const row=edge+Math.min(3.4,depth*.2)+(j%3)*depth*.29;
+    const u=sea&&Math.abs(dz)<4.8?Math.max(edge+depth*.78,row):!sea&&Math.abs(dz)<9?Math.max(19,row):row;
+    const p=f.at(side*u,dz);
     if(glass){if(biome==='reef'||biome==='rescue')coral(g,p.x,p.z,.83+j%3*.38,['#cf9179','#cfa56c','#ac7c83'][j%3]);
       else if(biome==='kelp')sprig(g,p.x,p.z,2.7+(j%3)*1.02,true);
       else if(j%2===0)rock(g,p.x,p.z,1.24,.72+j%3*.25,1.09,pal[2]);else sprig(g,p.x,p.z,1.1,true);}
@@ -248,22 +254,7 @@ export function attractionDetails(g,f,name,biome,sea,animate){
     }
   }
   if(/Butterfly|Flight Dome|Listening Deck/.test(name)){
-    for(let j=0;j<8;j++){
-      const front=j%2?'#d99650':'#749fb7',parts=[];
-      for(const side of [-1,1]){
-        const pts=[[0,0,0],[side*.20,.01,.11],[side*.17,.012,-.08],[side*.035,0,-.14]].map(p=>p.slice());
-        g.face(pts,front);parts.push({s:side,face:g.faces.at(-1)});}
-      const tick=(t,p)=>{
-        if(p&&Math.hypot(f.o.x-p.x,f.o.z-p.z)>30)return;
-        const x=2.7*Math.sin(t*.51+j*2.19),z=3.0*Math.cos(t*.45+j*.91),y=1.5+.75*Math.sin(t*.51+j);
-        const flap=.19*Math.sin(t*12+j);
-        for(const part of parts){
-          const [cx,cy,cz]=f.p(x,y,z);part.face.ctr.splice(0,3,cx,cy,cz);
-          const local=[[0,y,0],[part.s*.19,y+flap,.11],[part.s*.16,y+flap,-.08],[part.s*.035,y,-.14]];
-          local.forEach(([u,yy,v],i)=>{const pt=f.p(x+u,yy,z+v);part.face.pts[i].splice(0,3,...pt);});
-        }};
-      tick(0);animate.push(tick);
-    }
+    for(let j=0;j<8;j++)animate.push(placeButterfly(g,f,j));
   }
   if(/Microscop|Research|Pressure Lab|Tide Clock|Current Control|Gauge|Water Wheel|Listening Gallery|Drifter|Observatory/.test(name)){
     box(g,f,3.7,.68,0,1.12,.11,3.1,pal[2]);

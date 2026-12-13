@@ -7,7 +7,7 @@ export function openFloor(scene,x,z){
 }
 // A renovation can put a new tank or fixture where a visitor previously stood.
 // For an old save, recover onto the closest marked walkway in the same section.
-export function restoreWalkPosition(scene,saved){
+export function restoreWalkPosition(scene,saved,entry=null){
   if(!Number.isFinite(saved?.x)||!Number.isFinite(saved.z))return null;
   if(openFloor(scene,saved.x,saved.z))return saved;
   let best=null,near=Infinity;
@@ -17,6 +17,25 @@ export function restoreWalkPosition(scene,saved){
     const x=a.x+t*dx,z=a.z+t*dz,d=Math.hypot(x-saved.x,z-saved.z);
     if(d<near&&openFloor(scene,x,z)){near=d;best={x,z}}
   }
+  if(best||!entry)return best;
+  // Furnished rooms have no authored walk paths. Prefer a point beside
+  // the old location that also has a way back out through the front door.
+  const [l,r,n,s]=scene.bounds;
+  const x=Math.max(l,Math.min(r,saved.x)),z=Math.max(n,Math.min(s,saved.z));
+  const consider=p=>{
+    const d=distance(p,saved);
+    if(d<near&&openFloor(scene,p.x,p.z)&&routeToNode(scene,p,entry)){best=p;near=d}
+  };
+  const space=radius+.106;
+  consider({x,z});
+  for(const b of scene.obstacles){
+    if(x<b.l-space||x>b.r+space||z<b.n-space||z>b.s+space)continue;
+    consider({x:b.l-space,z});consider({x:b.r+space,z});
+    consider({x,z:b.n-space});consider({x,z:b.s+space});
+  }
+  if(best||(r-l)*(s-n)>140000)return best;
+  const {point,mask}=gridFor(scene);
+  for(let i=0;i<mask.length;i++)if(mask[i])consider(point(i));
   return best;
 }
 // Clip the segment against each furniture footprint expanded by the pedestrian radius.

@@ -17,25 +17,36 @@ const groupSize={flamingo:5,pelican:3,macaw:3,sardine:9,reef:6,jelly:4,seahorse:
 const scaling={giraffe:1.12,rhino:1.13,capybara:1.21,ibex:1.14,macaw:1.19,otter:1.24,gator:1.29,
   horseshoe:1.46,reef:1.09,sardine:1.22,jelly:1.28,turtle:1.23,ray:1.36,hammerhead:1.39,shark:1.46,nautilus:1.42,seahorse:1.41,octopus:1.25};
 const showHeight={sardine:1.93,reef:1.95,penguin:1.82,turtle:1.72,ray:1.29,shark:2.04,hammerhead:2.20,octopus:.40,jelly:1.91,seahorse:1.34,nautilus:1.45,eel:1.08,horseshoe:.74};
-function placeGroup(g,kind,f,side,sectionIndex,id){
-  const count=groupSize[kind]||2,update=[],y=showHeight[kind]??.10;
+function placeGroup(g,kind,f,side,sectionIndex,id,sea){
+  const count=groupSize[kind]||2,update=[];
+  const y=sea&&kind==='otter'?1.26:kind==='gator'?.126:showHeight[kind]??.10;
+  const large=['elephant','rhino','giraffe'].includes(kind);
+  const small=['horseshoe','seahorse','nautilus','octopus'].includes(kind);
+  const swimmer=y>.40&&kind!=='horseshoe';
+  // Leave room for the full snout and tail sweep, including during the
+  // keeper approach. The tall animals also need a longer viewing distance.
+  const clearance={elephant:10.55,rhino:10.14,giraffe:12.68,zebra:9.18,okapi:9.25,
+    hammerhead:10.23,shark:10.67,turtle:9.11,ray:10.25,eel:8.59,otter:8.76,
+    gator:9.56,penguin:8.55,octopus:6.82}[kind]??(small?6.23:7.75);
   const perch=kind==='macaw',water=y>.40,lightMotion=['flamingo','macaw','jelly','nautilus','seahorse','horseshoe','octopus','gator','tortoise'].includes(kind);
   for(let i=0;i<count;i++){
-    const large=['elephant','rhino','giraffe'].includes(kind);
-    const along=i===0?0:(i%2?1:-1)*((large?3.8:1.35)+Math.floor((i-1)/2)*.65);
-    const small=['horseshoe','seahorse','nautilus','octopus'].includes(kind);
-    const school=kind==='sardine',base=f.at(side*((small?6.05:7.75)+(i%3)*(school?.25:small?.49:large?2.4:.90)),school?along*.34:along),height=y+(water?(i%3)*.34:0)+(perch?.63:0);
+    const spacing=kind==='giraffe'?3.38:large?4.55:small?1.89:['zebra','okapi','gator','ray','hammerhead'].includes(kind)?3.27:1.62;
+    const along=i===0?0:(i%2?1:-1)*(spacing+Math.floor((i-1)/2)*.96);
+    const school=kind==='sardine',base=f.at(side*(clearance+(i%3)*(school?.25:small?.49:large?2.4:1.17)),school?along*.34:along);
+    const height=y+(swimmer?(i%3)*.34:0)+(perch?.63:0);
     if(perch)g.tube(base.x,0,base.z,.17,height+.04,'#887453',6);
-    const site={x:base.x,z:base.z,y:height,scale:(scaling[kind]||1.07)*(1-(i%3)*.065),rx:lightMotion?0:.83,rz:lightMotion?0:1.12,
+    const site={x:base.x,z:base.z,y:height,tank:sea,scale:(scaling[kind]||1.07)*(1-(i%3)*.065),rx:lightMotion?0:.83,rz:lightMotion?0:1.12,
       yaw:angle(f.o,{x:base.x+f.fx*2,z:base.z+f.fz*2})+1.28,phase:id*.47+i*1.42+sectionIndex*.21,
-      speed:water?.27:.17,bob:kind==='penguin'?.49:water?.12:0,
-      schoolPhase:school?sectionIndex*.70-i*.105:undefined,cueYaw:Math.atan2(-f.fz*side,f.fx*side)};
+      speed:water?.27:.17,bob:kind==='penguin'?.49:swimmer?(kind==='otter'?.269:.12):0,
+      schoolPhase:school?sectionIndex*.70-i*.105:undefined,cueYaw:Math.atan2(-f.fz*side,f.fx*side)+
+        (i%2?-1:1)*(kind==='gator'?1.16:perch?.51:large?.77:small?.49:.65),
+      watchKeeper:!swimmer,strideLength:large?1.22:.66};
     const move=placeAnimal(g,kind,site);
     update.push((t,p,elapsed)=>{
       const cue=keeperApproach(elapsed,i,14),reach=perch?0:small?.74:water?1.6:1.29;
       const dx=-f.fz*side*reach,dz=f.fx*side*reach;
       site.x=base.x+dx*cue.amount;site.z=base.z+dz*cue.amount;site.cueVX=dx*cue.velocity;site.cueVZ=dz*cue.velocity;
-      site.attention=cue.amount;move(t+(perch?.85*cue.amount:0),p);
+      site.attention=cue.amount;site.attentionRate=cue.velocity;move(t+(perch?.85*cue.amount:0),p);
     });
   }
   return (t,p,interest)=>{for(const move of update)move(t,p,interest);};
@@ -80,9 +91,10 @@ function district(g,atlas,venue,region,sections,index){
       const smallTank={horseshoe:{wide:8,depth:7},seahorse:{wide:6,depth:5},eel:{wide:8,depth:7},octopus:{wide:8,depth:7},jelly:{wide:10,depth:8},nautilus:{wide:6,depth:5}};
       habitat(g,atlas,f,kind,side,biome,sea,k+index,sea?(smallTank[kind]||plan.habitatSize):plan.habitatSize);
       publicSign(g,atlas,f,name,sea?'ANIMAL VIEWING':'HABITAT LOOKOUT',sea,settings(biome)[3],side*4.54,-4.40,1.13,2.12);
-      const small=['horseshoe','seahorse','nautilus','octopus'].includes(kind),target=f.at(side*(small?6.05:7.75),.32);
-      const n=nodeAt(g,p,name,'Watch the '+plural+' · '+name,observation,{...target,y:kind==='horseshoe'?.99:y});
-      const cue={since:-Infinity,move:placeGroup(g,kind,f,side,index,k),p};
+      const small=['horseshoe','seahorse','nautilus','octopus'].includes(kind);
+      const target=f.at(side*(small?6.05:kind==='giraffe'?9.7:7.75),.03);
+      const n=nodeAt(g,p,name,'Watch the '+plural+' · '+name,observation,{...target,y:kind==='horseshoe'?.99:kind==='giraffe'?2.91:kind==='penguin'?2.17:sea&&kind==='otter'?1.79:y});
+      const cue={since:-Infinity,move:placeGroup(g,kind,f,side,index,k,sea),p};
       groups.push(cue);presentations.set(n,cue);
       if(sea&&!smallTank[kind])galleryHabitat(g,f,side,biome);
       const spectator=f.at(side*2.72,3.01);
@@ -107,7 +119,7 @@ function district(g,atlas,venue,region,sections,index){
     g.box(0,1.03,last.z-.25,6.35,.12,.20,pal[2]);g.block(0,last.z-.5,6.4,.1);
   }
   const landmarks=g.nodes.map(n=>({x:n.x,z:n.z,name:n.zone}));
-  const scene={...g,sky:sea?'aquarium':'zoo',viewDistance:sea?62:95,panorama:panorama(atlas,region.biome,sea),
+  const scene={...g,fixedGeometry:!!g.liveActors,sky:sea?'aquarium':'zoo',viewDistance:sea?62:95,panorama:panorama(atlas,region.biome,sea),
     bounds:plan.bounds,walkPaths:[...plan.paths,plan.tour],publicLoop:plan.publicLoop,serviceZones:plan.serviceZones,tour:plan.tour,gates,landmarks,spawn:{...first,a:0},
     present(n,t){const cue=presentations.get(n);if(cue&&Number.isFinite(t))cue.since=t;return n.message;},
     animate(t,p){

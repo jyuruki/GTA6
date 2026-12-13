@@ -1,22 +1,15 @@
+import {drawTalus} from './talus.js';
 // Short-range habitat detail. One clump is shared by several fronds or reeds;
 // distant tiles only keep silhouettes large enough to survive minification.
 const tau=Math.PI*2;
 export function vegetationDetail(g,p,lod){
-  const {x,z,y,a,size:r,kind}=p;
-  const pos=(angle,out,side,up)=>[x+r*(out*Math.cos(angle)-side*Math.sin(angle)),y+up*r,z+r*(out*Math.sin(angle)+side*Math.cos(angle))];
-  if(kind==='rock'){
-    const n=lod?4:6,base=[],mid=[];
-    for(let i=0;i<n;i++){
-      const t=a+i*tau/n,l=.79+.2*Math.sin(3*t+1);
-      base.push(pos(t,l,0,-.18));mid.push(pos(t,l*.75,0,.34+.16*Math.cos(2*t)));
-    }
-    const top=pos(a,.21,0,.67);
-    for(let i=0;i<n;i++){
-      const k=(i+1)%n;g.quad(base[i],mid[i],mid[k],base[k],'#928e7e');
-      g.tri(mid[k],mid[i],top,(i%3===0)?'#b7b09a':'#a5a18c');
-    }
+  if(!lod&&g.plant?.(p))return;
+  if(p.kind==='rock'){
+    if(g.talus)g.talus(p);else drawTalus(g,p,lod);
     return;
   }
+  const {x,z,a,size:r,kind}=p,y=p.y-(p.buried||0);
+  const pos=(angle,out,side,up)=>[x+r*(out*Math.cos(angle)-side*Math.sin(angle)),y+up*r,z+r*(out*Math.sin(angle)+side*Math.cos(angle))];
   if(lod)return;
   if(kind==='palmetto'){
     for(let i=0;i<5;i++){
@@ -143,5 +136,47 @@ export function baldCypress(g,t,lod){
   for(let j=0;j<4;j++){
     const a1=j*tau/4,a2=(j+1)*tau/4,r=h*.047;
     g.tri([sx+Math.cos(a2)*r,y+h*.86,sz+Math.sin(a2)*r],[sx+Math.cos(a1)*r,y+h*.86,sz+Math.sin(a1)*r],[sx,y+h*1.015,sz],shade[2]);
+  }
+}
+
+// Fold the two halves of each frond along a curved central rib. Varying
+// elevation by age gives the crown an upright heart and drooping outer skirt.
+export function coastalPalm(g,x,z,h,phase){
+  if(g.plant?.({kind:'palm',x,z,h,phase,baseY:0}))return;
+  const ring=(t,r)=>Array.from({length:9},(_,i)=>{
+    const a=phase+i*tau/9;
+    return [x+r*Math.cos(a)+.034*h*t*t*Math.cos(phase),h*t,z+r*Math.sin(a)+.034*h*t*t*Math.sin(phase)];
+  });
+  let base=ring(0,.29);
+  for(const [t,r,color] of [[.1,.225,'#806650'],[.48,.173,'#9e8062'],[.89,.14,'#af9370'],[.94,.19,'#807653'],[1,.15,'#667645']]){
+    const top=ring(t,r);
+    for(let i=0;i<9;i++){
+      const j=(i+1)%9;
+      g.quad(base[i],top[i],top[j],base[j],color);
+    }
+    base=top;
+  }
+  const cx=x+.034*h*Math.cos(phase),cz=z+.034*h*Math.sin(phase);
+  const greens=['#386d50','#528747','#6e994a','#77a654'];
+  for(let i=0;i<13;i++){
+    const a=phase+i*2.39996,dx=Math.cos(a),dz=Math.sin(a);
+    const tier=i/12,len=h*(.52-.31*tier*tier+.046*Math.sin(a*4));
+    const point=(t,s,drop=0)=>{
+      const reach=t*len,bend=.42*t-(.69-.56*tier)*t*t;
+      const offset=s+t*t*.28*Math.sin(phase+i);
+      return [cx+dx*reach-dz*offset,h*(.984+bend)-drop,cz+dz*reach+dx*offset];
+    };
+    const n=7,shade=Math.floor(tier*2.99);
+    for(let j=0;j<n;j++){
+      const t=j/n,next=(j+1)/n,w=.095+len*.096*Math.sin(Math.PI*(t+.045));
+      const start=point(t,0),end=point(next,0);
+      for(const side of [-1,1]){
+        const tip=point(Math.min(1,t+.26),w*side,w*.83);
+        const edge=point(Math.min(1,t+.12),w*side*.87,w*.57);
+        const color=greens[shade+(side>0?1:0)];
+        g.tri(start,edge,end,color,28);
+        if(j<n-1)g.tri(edge,tip,end,color,28);
+      }
+    }
   }
 }

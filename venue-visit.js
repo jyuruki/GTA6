@@ -3,6 +3,8 @@ import {campusPlacement,campusPassage} from './world-campus.js';
 import {campusWalk} from './walkable-world.js';
 import {measurePassage} from './campus-passage.js';
 import {geometry,atlas,stateFor,nearest,roomStyle} from './interior.js';
+import {createMarketVisit} from './market-visit.js';
+import {basketFloor,turnClear} from './basket-path.js';
 import {restoreWalkPosition,routeToNode} from './venue-routes.js';
 import {loadCampus} from './venue-campus.js';
 import {viaSection,walkingPace,joggingPace} from './campus-network.js';
@@ -85,12 +87,21 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   const scenes=new Map();
   function buildSection(id){
     if(!scenes.has(id)){
-      const room=bridge?.building.section(id).scene||byId.get(id).build(geometry(false),atlas,venue);
+      const room=bridge?.building.section(id).scene||byId.get(id).build(geometry(false,false,true),atlas,venue);
       scenes.set(id,room);
     }
     return scenes.get(id);
   }
-  const walk=campusWalk(venue,buildSection);
+  let loaded;
+  function shoppingFloor(){
+    if(venue.type!=='grocery')return;
+    const items=game.city.kitchen.data.orders[venue.id]?.items;
+    loaded=items&&Object.keys(items).length?basketFloor(scene):null;
+    if(p&&loaded){
+      const {x,z}=turnClear(loaded,p);p.x=x;p.z=z;
+    }
+  }
+  const walk=campusWalk(venue,id=>loaded||buildSection(id));
   function showSection(place){
     section=byId.get(place.id);placement=place;scene=buildSection(place.id);
     root.dataset.section=place.id;near=null;
@@ -98,7 +109,11 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   function begin(snapshot){
     showSection(campusPlacement(venue,byId.has(snapshot?.section)?snapshot.section:campus.sections[0].id));
     let at;
-    if(snapshot)at=restoreVenuePosition(venue,placement,scene,walk,snapshot);
+    shoppingFloor();
+    if(snapshot){
+      if(loaded&&Number.isFinite(snapshot.x)&&Number.isFinite(snapshot.z))snapshot=turnClear(loaded,snapshot);
+      at=restoreVenuePosition(venue,placement,scene,walk,snapshot);
+    }
     else{
       const feet={...game.player,a:bridge?.arrival?.a??game.player.a};
       at=walk.where(feet,placement);
@@ -128,7 +143,10 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     const {bounds,obstacles,nodes,gates,walkPaths}=other;return {bounds,obstacles,nodes,gates,walkPaths};
   }
   function setTarget(n,kind){
-    if(!n)return false;const path=routeToNode(scene,p,n);if(path===null)return false;
+    if(!n)return false;
+    shoppingFloor();
+    const path=routeToNode(loaded||scene,p,loaded?turnClear(loaded,n):n);
+    if(path===null)return false;
     target={node:n,kind};scene.marker={...n,y:n.y??1.25};trail=path;next=0;noProgress=0;return true;
   }
   function guide(){
@@ -178,6 +196,12 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
       tour.active=tour.started=true;guide();save();
     }
   });
+  function flightGuide(id,action){
+    if(!alive||venue.type!=='airport'||!byId.has(id))return;
+    const n=preview(id).nodes.find(v=>v.action===action);
+    if(!n)return;
+    takeOver();trip={id,n};guide();
+  }
   function walkOutside(){
     if(section.id==='entry'&&!connector&&dist(p,venue.entryLocal)<.025){close();return}
     takeOver();trip={id:'entry',exit:true};
@@ -198,6 +222,21 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     const n=near;takeOver();
     if(n.to){cross(n);return}
     game.city.stop(venue.id,stopKey(section.id,n));
+    if(n.department&&bridge.openMarket){
+      const walkToDepartment=id=>{
+        const next=scene.nodes.find(v=>v.department===id);
+        if(!next)return;
+        takeOver();trip={id:section.id,n:next};guide();
+      };
+      bridge.openMarket(venue,n,walkToDepartment);return;
+    }
+    // Select the reply before the service advances the boarding pass.
+    if(venue.type==='airport')game.airline?.address(n,scene);
+    if(venue.type==='airport'&&bridge.openFlights&&
+       ['airport-checkin','airport-bag','airport-screen','airport-gate-B8','airport-board'].includes(n.action)){
+      const message=n.action==='airport-board'?'':game.city.use(n.action,venue);
+      bridge.openFlights(message);return;
+    }
     if(n.action==='gun-counter'){bridge.openGunCounter();return}
     if(n.action==='arcade'){
       loadingArcade=true;root.hidden=false;bridge.openPanel('arcade');
@@ -215,12 +254,13 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   function update(dt,input){
       if(!alive||plan.visible||arcade||loadingArcade)return;
       const live=placement.toLocal(bridge.body());p.x=live.x;p.z=live.z;
+      shoppingFloor();
       const manual=Math.hypot(input.moveX,input.moveY)>.05;
       if(manual&&(trail||pending||tour.active||trip))takeOver();
       p.a=wrap(input.viewAngle-placement.a);p.pitch=input.pitch;
       if(pending)guide();
       simTime+=dt;if(simTime>nextSound){audio?.venueSound?.(venue.type,soundIndex++);nextSound=simTime+3.8+Math.random()*2.6}
-      const speed=trail?(input.sprint?joggingPace:walkingPace):(input.sprint?8:5.7);
+      const speed=trail?(input.sprint?joggingPace:walkingPace):(input.sprint?8:input.stroll?1.52:5.7);
       let dx=0,dz=0;
       if(trail&&target){
         const q=trail[next];
@@ -260,21 +300,26 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
       const service=nearest(scene,p),gates=scene.gates||[];
       const gate=gates.reduce((best,g)=>dist(g,p)<2.12&&(!best||dist(g,p)<dist(best,p))?g:best,null);
       near=gate&&(!service||dist(p,gate)<dist(p,service))?gate:service;
+      market?.update(p);
       if(simTime>=saveAt){save();saveAt=simTime+8}
   }
   function actionLabel(){
     if(!near)return '';
     if(near.to)return 'Walk to '+byId.get(near.to).name;
+    if(near.department)return near.department==='register'?'Check out · $'+game.city.kitchen.basket(venue.id).total:near.label;
     const price=near.action?game.city.price(near.action,venue):0;
     return near.label+(price?' · $'+price:'');
   }
   const remembered=resume?.id===venue.id?resume:null;
   begin(remembered);
+  const market=venue.type==='grocery'?createMarketVisit(venue.id,scene,game,notice):null;
   function onHide(){if(document.hidden)save()}
   window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',onHide);
   window.addEventListener('resize',plan.paint);
   document.getElementById('app').append(root);game.city.visit(venue.id);
-  return {update,interact,walkOutside,openPlan:plan.open,interrupt:takeOver,detach:(persist=true)=>close(true,persist),
+  return {update,interact,flightGuide,walkOutside,openPlan:plan.open,interrupt:takeOver,detach:(persist=true)=>close(true,persist),
+    get alternate(){return market?.label},useAlternate(){takeOver();market?.talk()},
+    get call(){return market?.call},paid(bill){market?.paid(bill)},shopper(person){market?.outfit(person)},
     get action(){return actionLabel()},get description(){return target?.node?.label||section.name},
     closePanel(){if(plan.visible)plan.close();if(arcade)arcade();root.hidden=true}};
 }

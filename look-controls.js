@@ -12,9 +12,14 @@ export function horizontalLook(delta,sensitivity){return (reversed?-1:1)*delta*s
 export function verticalLook(screenDelta,sensitivity){return -screenDelta*sensitivity}
 
 export const lookLimit=Math.PI/2;
-export function cameraRight(forward,heading=0){
+export function cameraRight(forward,heading=0,roll=0){
   const flat=Math.hypot(forward[0],forward[2]);
-  return flat>1e-8?[-forward[2]/flat,0,forward[0]/flat]:[Math.cos(heading),0,Math.sin(heading)];
+  const right=flat>1e-8?[-forward[2]/flat,0,forward[0]/flat]:[Math.cos(heading),0,Math.sin(heading)];
+  if(!roll)return right;
+  const c=Math.cos(roll),s=Math.sin(roll);
+  return [right[0]*c+right[2]*forward[1]*s,
+          (right[0]*forward[2]-right[2]*forward[0])*s,
+          right[2]*c-right[0]*forward[1]*s];
 }
 export function aimWithPitch(camera,pitch){
   if(!pitch)return camera;

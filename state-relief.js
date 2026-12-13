@@ -1,3 +1,6 @@
+import {reliefOutline} from './relief-outline.js';
+import {createEscarpment} from './escarpment.js';
+import {createRidgeBounds} from './terrain-visibility.js';
 import {createMountainPatches} from './state-mountains.js';
 // A continuous triangular height field under both the trail mesh and tyre probes.
 // The reference is planimetric. Ridge positions follow the shaded national park;
@@ -9,7 +12,7 @@ function bump(u,v,x,z,rx,rz,angle){
   const t=Math.max(0,1-a*a-b*b);
   return t*t;
 }
-export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
+export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains,original=false,wetCell){
   const spacing=82,cols=Math.ceil((bounds.maxX-bounds.minX)/spacing)+1,rows=Math.ceil((bounds.maxZ-bounds.minZ)/spacing)+1;
   const heights=new Float32Array(cols*rows),shore=new Float32Array(cols*rows);
   const x0=bounds.minX,z0=bounds.minZ;
@@ -62,38 +65,111 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
     }
     if(!changed)break;
   }
+  const visibility=createRidgeBounds(x0,z0,spacing,cols,rows);
   const mountains=createMountainPatches({x0,z0,spacing,scaleX,scaleZ});
-  function heightAt(x,z){
+  function baseline(x,z){
     const gx=(x-x0)/spacing,gz=(z-z0)/spacing,i=Math.floor(gx),j=Math.floor(gz);
     if(i<0||j<0||i+1>=cols||j+1>=rows)return 0;
     const fx=gx-i,fz=gz-j,k=j*cols+i,a=heights[k],b=heights[k+1],c=heights[k+cols],d=heights[k+cols+1];
     const base=fx+fz<=1?a+(b-a)*fx+(c-a)*fz:d+(c-d)*(1-fx)+(b-d)*(1-fz);
     return mountains.refined(i,j)?base+mountains.height(x,z):base;
   }
+  // Insert the finer survey where an 82 m triangle would otherwise
+  // span a channel. Retain every grade outside this near-shore strip.
+  const step=spacing/4,shelf=new Map(),banks=new Set();
+  const key=(i,j)=>i+2048*j;
+  if(wetCell)for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
+    const k=i+j*cols;
+    if(!(heights[k]||heights[k+1]||heights[k+cols]||heights[k+cols+1]||mountains.refined(i,j)))continue;
+    if(!wetCell(wx(i+.5),wz(j+.5),spacing*.5+.001))continue;
+    for(let iz=j*4;iz<j*4+4;iz++)for(let ix=i*4;ix<i*4+4;ix++){
+      if(!wetCell(x0+(ix+.5)*step,z0+(iz+.5)*step,step*.5+.001))continue;
+      for(let z=iz;z<=iz+1;z++)for(let x=ix;x<=ix+1;x++){
+        const d=baseline(x0+x*step,z0+z*step);
+        if(d>1e-9)shelf.set(key(x,z),d);
+      }
+    }
+  }
+  for(const k of shelf.keys()){
+    const i=k%2048,j=(k-i)/2048;
+    for(let dx=i-1;dx<=i;dx++)for(let dz=j-1;dz<=j;dz++)banks.add(key(dx>>2,dz>>2));
+  }
+  function survey(x,z){
+    const h=baseline(x,z);
+    if(!h)return 0;
+    const u=(x-x0)/step,v=(z-z0)/step,i=Math.floor(u),j=Math.floor(v);
+    if(!banks.has(key(i>>2,j>>2)))return h;
+    const f=u-i,t=v-j,k=key(i,j);
+    const a=shelf.get(k)||0,b=shelf.get(k+1)||0,c=shelf.get(k+2048)||0,d=shelf.get(k+2049)||0;
+    const cut=f+t<=1?a+(b-a)*f+(c-a)*t:d+(c-d)*(1-f)+(b-d)*(1-t);
+    return Math.max(0,h-cut);
+  }
+  const park=original?null:createEscarpment(x0,z0,spacing/4,survey,g);
+  const heightAt=park?(x,z)=>park.height(x,z)??survey(x,z):survey;
+  const refined=(i,j)=>banks.has(key(i,j))||mountains.refined(i,j)||park?.floor(i,j)!==undefined;
+  const outline=reliefOutline(x0,z0,step,scaleX,scaleZ);
+  const skin=h=>h<1e-8?-.038:h-.018;
   const tri=(a,b,c,color,mat=36)=>g.terrainTri?g.terrainTri(a,b,c,color,mat):g.tri(a,b,c,color,mat);
-  const colors=['#6f885f','#68835b','#627e55','#58764f','#536f4d','#66805a','#74805b'];
+
+  // Light the continuous survey, not the diagonal chosen for a particular
+  // triangle. A least-squares gradient over the six neighbours shares the
+  // same vertex normal across both halves of a cell and every tile edge.
+  const normals=new Map(),d=spacing/4;
+  function terrainNormal(p){
+    const i=Math.round((p[0]-x0)/d),j=Math.round((p[2]-z0)/d),key=j*2048+i;
+    let normal=normals.get(key);
+    if(normal)return normal;
+    const x=x0+i*d,z=z0+j*d;
+    const a=heightAt(x+d,z)-heightAt(x-d,z),b=heightAt(x,z+d)-heightAt(x,z-d);
+    const c=heightAt(x+d,z-d)-heightAt(x-d,z+d);
+    const u=-2*a-b-c,v=-a-2*b+c,dy=6*d,n=1/Math.hypot(u,v,dy);
+    normal=[u*n,dy*n,v*n];
+    normals.set(key,normal);
+    return normal;
+  }
+  const low=['#647e50','#678052','#6a8253','#6c8355','#718455','#778655','#80875a','#89895d'];
+  const high=['#76815d','#7e825f','#898567','#918a72','#9b937e','#a59c88','#aaa18b','#b5ac95'];
+  function terrainFace(a,b,c){
+    const x=(a[0]+b[0]+c[0])/3,y=(a[1]+b[1]+c[1])/3,z=(a[2]+b[2]+c[2])/3;
+    const na=terrainNormal(a),nb=terrainNormal(b),nc=terrainNormal(c);
+    const u=na[0]+nb[0]+nc[0],v=na[1]+nb[1]+nc[1],w=na[2]+nb[2]+nc[2];
+    const s=1/Math.hypot(u,v,w),n=[u*s,v*s,w*s];
+    const stone=Math.max(1-n[1],(y-275)/920);
+    const tone=clamp(.32+Math.sin(x*.0085+z*.002)*.22+.23*Math.cos(z*.011-x*.003)+.19*n[0],0,1);
+    const color=stone>.084?high[clamp(Math.round(12*stone+1.4*tone-1),0,7)]:low[Math.round(tone*7)];
+    // Cut embankments share the land material even where a shoulder
+    // meets a previously flat field. The GPU handles continuous pigment.
+    if(g.terrainTri)g.terrainTri(a,b,c,color,36,n,[na,nb,nc]);
+    else g.tri(a,b,c,color,36);
+  }
   for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
     const k=j*cols+i,ha=heights[k],hb=heights[k+1],hc=heights[k+cols],hd=heights[k+cols+1];
-    if(mountains.refined(i,j)){
+    // A sculpted gully can dip below the four coarse survey heights.
+    // Include every triangle touching this cell in the occlusion floor.
+    visibility.put(i,j,Math.min(banks.has(key(i,j))?-.018:Infinity,ha-.018,hb-.018,hc-.018,hd-.018,park?.floor(i,j)??Infinity));
+    if(refined(i,j)){
       const step=spacing/4;
       for(let zz=0;zz<4;zz++)for(let xx=0;xx<4;xx++){
+        const ix=i*4+xx,iz=j*4+zz;
+        if(park?.cell(ix,iz)){
+          outline.add(ix,iz,1,true,true);
+          continue;
+        }
         const x=wx(i)+xx*step,z=wz(j)+zz*step;
-        const p=(dx,dz)=>[x+dx,heightAt(x+dx,z+dz)-.018,z+dz];
+        const p=(dx,dz)=>[x+dx,skin(heightAt(x+dx,z+dz)),z+dz];
         const a=p(0,0),b=p(step,0),c=p(0,step),d=p(step,step);
-        const grade=Math.max(Math.abs(a[1]-b[1]),Math.abs(a[1]-c[1]),Math.abs(d[1]-c[1]))/step;
-        const level=(a[1]+b[1]+c[1]+d[1])*.25;
-        const band=Math.sin(level*.066+x*.0034+Math.cos(z*.005));
-        const tint=grade>.85?(band>.49?'#aeaa95':band<-.50?'#807e72':'#999686')
-          :level>526?(band>.2?'#b3ad91':'#969580'):grade>.42?'#898964':level>270?'#718061':'#71825d';
-        tri(a,c,b,tint);tri(b,c,d,tint);
+        const first=Math.max(a[1],c[1],b[1])>-.038,last=Math.max(b[1],c[1],d[1])>-.038;
+        outline.add(ix,iz,1,first,last);
+        if(first)terrainFace(a,c,b);
+        if(last)terrainFace(b,c,d);
       }
       continue;
     }
     if(!(ha||hb||hc||hd))continue;
-    const a=[wx(i),ha-.018,wz(j)],b=[wx(i+1),hb-.018,wz(j)],c=[wx(i),hc-.018,wz(j+1)],d=[wx(i+1),hd-.018,wz(j+1)];
-    const altitude=(ha+hb+hc+hd)*.25,phase=Math.sin(i*.21+j*.44)+.5*Math.cos(i*.41-j*.16);
-    const tint=colors[clamp(Math.floor(Math.min(5.6,altitude*.018)+phase*.49),0,6)];
-    if(ha||hb||hc)tri(a,c,b,tint);if(hb||hc||hd)tri(b,c,d,tint);
+    const a=[wx(i),skin(ha),wz(j)],b=[wx(i+1),skin(hb),wz(j)],c=[wx(i),skin(hc),wz(j+1)],d=[wx(i+1),skin(hd),wz(j+1)];
+    const first=!!(ha||hb||hc),last=!!(hb||hc||hd);
+    outline.add(i*4,j*4,4,first,last);
+    if(first)terrainFace(a,c,b);if(last)terrainFace(b,c,d);
   }
   // Clip the road polygon against the two planes in each terrain cell. This
   // keeps painted centre lines flush even where the slope changes mid-curve.
@@ -108,22 +184,27 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
     }
     return out;
   }
-  function drape(points,color,base=heightAt){
-    const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]);
-    const il=Math.floor((Math.min(...xs)-x0)/spacing),ir=Math.floor((Math.max(...xs)-x0)/spacing);
-    const jl=Math.floor((Math.min(...zs)-z0)/spacing),jr=Math.floor((Math.max(...zs)-z0)/spacing);
+  function drape(points,color,base=heightAt,flat=null,visit=null){
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    for(const p of points){
+      left=Math.min(left,p[0]);right=Math.max(right,p[0]);
+      top=Math.min(top,p[2]);bottom=Math.max(bottom,p[2]);
+    }
+    const il=Math.floor((left-x0)/spacing),ir=Math.floor((right-x0)/spacing);
+    const jl=Math.floor((top-z0)/spacing),jr=Math.floor((bottom-z0)/spacing);
     let raised=false;
     for(let j=jl;j<=jr&&!raised;j++)for(let i=il;i<=ir&&!raised;i++){
       const k=j*cols+i;raised=!!(heights[k]||heights[k+1]||heights[k+cols]||heights[k+cols+1]);
     }
     function emit(poly){
+      if(visit){visit(poly);return}
       const p=poly.map(([x,y,z])=>[x,y+base(x,z),z]);
       if(!raised&&p.length===4&&g.quad){g.quad(...p,color);return;}
       for(let n=1;n+1<p.length;n++){
         if(raised)tri(p[0],p[n],p[n+1],color,0);else g.tri(p[0],p[n],p[n+1],color);
       }
     }
-    if(!raised){emit(points);return;}
+    if(!raised){if(flat)flat();else emit(points);return;}
     for(let j=jl;j<=jr;j++)for(let i=il;i<=ir;i++){
       const left=wx(i),top=wz(j);
       let poly=points;
@@ -131,7 +212,7 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
         poly=clip(poly,fn);if(poly.length<3)break;
       }
       if(poly.length<3)continue;
-      const divisions=mountains.refined(i,j)?4:1,size=spacing/divisions;
+      const divisions=refined(i,j)?4:1,size=spacing/divisions;
       for(let y=0;y<divisions;y++)for(let x=0;x<divisions;x++){
         const l=left+x*size,t=top+y*size;
         let local=poly;
@@ -146,5 +227,5 @@ export function createStateRelief(bounds,scaleX,scaleZ,terrain,g,roadChains){
       }
     }
   }
-  return {heightAt,drape,isMountainAt:(x,z)=>mountains.refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
+  return {outline:outline.rings(),heightAt,survey,drape,terrainFace,hiddenFrom:cam=>visibility.hiddenFrom(cam,heightAt),isMountainAt:(x,z)=>refined(Math.floor((x-x0)/spacing),Math.floor((z-z0)/spacing))};
 }

@@ -1,3 +1,4 @@
+import {restoreKitchen,createKitchen} from './kitchen.js';
 import {restorePassengers,useTerminalService} from './airport-passengers.js';
 const bounded=(n,limit)=>Number.isFinite(n)?Math.max(0,Math.min(limit,Math.floor(n))):0;
 const goods={
@@ -14,7 +15,7 @@ export function createCityServices(game,carAt,save,stationAlarm=()=>{}){
   let record;
   function restore(d={}){
     const source=d||{},ids=a=>Array.isArray(a)?[...new Set(a.filter(id=>typeof id==='string'&&id.length<140))].slice(0,6000):[];
-    record={airport:restorePassengers(source.airport),visits:ids(source.visits),stops:ids(source.stops),provisions:bounded(source.provisions,999),drinks:bounded(source.drinks,999),
+    record={food:restoreKitchen(source.food),airport:restorePassengers(source.airport),visits:ids(source.visits),stops:ids(source.stops),provisions:bounded(source.provisions,999),drinks:bounded(source.drinks,999),
       keepsakes:bounded(source.keepsakes,999),books:bounded(source.books,999),shirts:bounded(source.shirts,999),best:bounded(source.best,5),
       tills:Object.fromEntries(Object.entries(source.tills||{}).filter(([id,until])=>['gulfstar','keysfuel'].includes(id)&&Number.isFinite(until)&&until>=0)),
       reports:bounded(source.reports,99999),lastReport:typeof source.lastReport==='string'?source.lastReport.slice(0,140):''};
@@ -67,7 +68,7 @@ export function createCityServices(game,carAt,save,stationAlarm=()=>{}){
     }
     game.cash-=cost;save();return message+' Paid $'+cost+' · $'+Math.floor(game.cash)+' left.';
   }
-  return {restore,get record(){return record},price,use,visit:id=>mark('visits',id),stop:(id,label)=>mark('stops',id+'/'+label),
+  return {kitchen:createKitchen(game,()=>record,save),restore,get record(){return record},price,use,visit:id=>mark('visits',id),stop:(id,label)=>mark('stops',id+'/'+label),
     arcade(score){record.best=Math.max(record.best,bounded(score,5));save();return record.best},
     consume(kind){
       if(!['provisions','drinks'].includes(kind)||!record[kind])return 'Your bag is empty.';

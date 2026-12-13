@@ -1,4 +1,5 @@
-import {lettering} from './guide-lettering.js';
+import {mountCourt} from './court-models.js';
+import {bowlingAlley} from './bowling-alley.js';
 // Courts use vacant, level roadside parcels. Angling markers are attached to real
 // supported piers, so a cast cannot originate in a road or a landlocked plaza.
 function parcel(world,anchor,used){
@@ -24,40 +25,30 @@ function parcel(world,anchor,used){
   }
   return null;
 }
-function drawCourt(g,site,solids){
-  const c=Math.cos(site.a),s=Math.sin(site.a),at=(x,y,z)=>[site.x+x*c-z*s,site.baseY+y,site.z+x*s+z*c];
-  const box=(x,y,z,w,h,d,col)=>g.box(...at(x,y,z),w,h,d,col,site.a);
-  const quad=(a,b,c,d,col)=>{if(g.quad)g.quad(a,b,c,d,col);else{g.tri(a,b,c,col);g.tri(a,c,d,col)}};
-  const line=(x,z,w,d)=>box(x,.035,z,w,.012,d,'#eadfbe');
-  box(0,.006,0,19,.045,32,'#5c8f88');box(0,.025,0,15,.01,28,'#be745c');
-  for(const side of [-1,1]){line(side*7.5,0,.09,28);line(0,side*14,15,.09);line(side*2.45,side*10.9,.08,6.2);line(0,side*7.8,4.9,.08)}
-  line(0,0,15,.09);
-  for(let i=0;i<40;i++){const a=i*Math.PI/20,b=(i+1)*Math.PI/20,r=1.8;quad(at(Math.cos(a)*r,.047,Math.sin(a)*r),at(Math.cos(b)*r,.047,Math.sin(b)*r),at(Math.cos(b)*(r+.075),.047,Math.sin(b)*(r+.075)),at(Math.cos(a)*(r+.075),.047,Math.sin(a)*(r+.075)),'#eadfbe')}
-  for(const side of [-1,1]){
-    box(0,1.8,side*14.9,.16,3.6,.16,'#566f71');box(0,3.42,side*14,1.83,1.07,.10,'#e9e1cb');box(0,3.23,side*13.94,.62,.46,.025,'#bd6548');box(0,3.23,side*13.91,.48,.33,.025,'#efe8d1');
-    const [x,,z]=at(0,0,side*14.9);solids.push({x,z,r:.16,h:3.6,baseY:site.baseY});
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8,b=(i+1)*Math.PI/8,r=.23,cx=0,cz=side*13.56;
-      quad(at(cx+Math.cos(a)*r,3.05,cz+Math.sin(a)*r),at(cx+Math.cos(b)*r,3.05,cz+Math.sin(b)*r),at(cx+Math.cos(b)*(r+.035),3.08,cz+Math.sin(b)*(r+.035)),at(cx+Math.cos(a)*(r+.035),3.08,cz+Math.sin(a)*(r+.035)),'#e87943');
-      if(i%2===0)quad(at(Math.cos(a)*r,3.04,cz+Math.sin(a)*r),at(Math.cos(a)*.13,2.66,cz+Math.sin(a)*.13),at(Math.cos(a+.05)*.13,2.66,cz+Math.sin(a+.05)*.13),at(Math.cos(a+.05)*r,3.04,cz+Math.sin(a+.05)*r),'#e8e2cf');
-    }
-  }
-  // Benches and a pull-up station sit outside the court's run-off.
-  for(const z of [-8,8]){box(-8.6,.47,z,.6,.12,2.8,'#d3ba91');box(-8.9,.82,z,.12,.62,2.8,'#c7a880')}
-  for(const x of [10.2,12.6]){box(x,1.25,5,.12,2.5,.12,'#697776');const [xx,,zz]=at(x,0,5);solids.push({x:xx,z:zz,r:.1,h:2.5,baseY:site.baseY})}
-  box(11.4,2.47,5,2.5,.1,.1,'#abb8ad');box(11.4,.012,3,4,.04,5,'#a59578');
-  box(8.7,1.8,-12,.12,3.6,.12,'#718483');box(8.7,2.7,-12,3.1,.85,.12,'#405d63');
-  lettering((l,b,r,t,col)=>quad(at(l,b,-12.07),at(r,b,-12.07),at(r,t,-12.07),at(l,t,-12.07)),'COURTS',7.55,2.94,.063,'#f8e4b5');
-  return (u,v)=>{const [x,,z]=at(u,0,v);return {x,z}};
-}
 export function buildRecreationSites(g,world){
   const sites=[],courts=[];
   for(const [anchorId,label] of [['beach','Ocean Beach'],['bayside','Bayside'],['gellhorn','Gellhorn']]){
     const anchor=world.places.find(p=>p.id===anchorId);if(!anchor)continue;
     const p=parcel(world,anchor,courts);if(!p)continue;
     const id=anchorId+'-court',name=label+' Community Court';world.markSite(p.x,p.z,22);
-    const at=drawCourt(g,p,world.solids),site={...p,id,name,kind:'basketball',point:at(0,8),hoop:at(0,13.56)};
+    const site={...p,id,name,kind:'basketball'};
+    const at=mountCourt(g,site,world.solids,world.lights);
+    site.point=at(0,8);
+    site.hoop=at(0,13.56);
     courts.push(site);sites.push(site,{...p,id:anchorId+'-fitness',name:label+' Fitness Station',kind:'workout',point:at(11.4,3)});
+    world.places.push({...p.road,id,name,recreation:true});
+  }
+  const alleys=[];
+  if(world.lights)for(const [anchorId,district] of [['beach','Ocean Beach'],['bayside','Bayside'],['gellhorn','Gellhorn']]){
+    const anchor=world.places.find(p=>p.id===anchorId);
+    if(!anchor)continue;
+    const p=parcel(world,anchor,courts.concat(alleys));
+    if(!p)continue;
+    world.markSite(p.x,p.z,20);
+    const id=anchorId+'-lanes',name='Palm Lanes · '+district;
+    const site={...p,id,name,kind:'bowling'};
+    site.point=bowlingAlley(g,site,world);
+    sites.push(site);alleys.push(site);
     world.places.push({...p.road,id,name,recreation:true});
   }
   for(const d of world.docks||[]){
@@ -75,6 +66,7 @@ export function buildRecreationSites(g,world){
     const marina=world.places.find(p=>p.id==='marina');
     if(marina)sites.push({id:'key-lento-angling',name:'Key Lento Shore Fishing',kind:'fishing',point:{x:-70,z:314},water:{x:-81,z:310},road:marina,baseY:0});
   }
-  const reserved=(x,z,r=0)=>courts.some(s=>Math.hypot(x-s.x,z-s.z)<23+r);
+  const parcels=courts.concat(alleys);
+  const reserved=(x,z,r=0)=>parcels.some(s=>Math.hypot(x-s.x,z-s.z)<23+r);
   return {sites,reserved};
 }

@@ -1,3 +1,4 @@
+import {stridePhase} from './locomotion.js';
 // Compact gathering places beside marked destinations. All positions are in street coordinates.
 const settings={
   cargo:new Set(['packinghouse','canescales','port','gellhorn','gellhornquay','draper','sugar','millport','portline','garage','wildhogapron','milezeroapron']),
@@ -133,7 +134,7 @@ export function installDestinationLife(world,{roadsNear,fits,place,roadDistance}
       const walking=cycle<5||cycle>=8&&cycle<13;
       const pose=walking?(vacancy?'luggage':'idle'):s.setting==='cargo'?'carry':'watch';
       cast.push({...local(s,across-2.5,-1.45),id:s.id+'-visitor',a:yaw+(walking?(cycle<5?1:-1)*Math.PI/2:Math.PI),
-        color:colors[(s.seed+1)%colors.length],role:s.setting==='cargo'?'deckhand':'guest',walk:walking?time*5.5:0,pose});
+        color:colors[(s.seed+1)%colors.length],role:s.setting==='cargo'?'deckhand':'guest',walk:walking?stridePhase(.3,cycle<5?across:5-across,1):0,speed:walking?1:0,pose});
       if(work||vacancy)cast.push({...local(s,1.29,-.80),id:s.id+'-local',a:yaw-2.4,role:'local',
         color:colors[(s.seed+2)%colors.length],pose:s.setting==='cargo'?'phone':'talk'});
     }
@@ -145,7 +146,7 @@ export function installDestinationLife(world,{roadsNear,fits,place,roadDistance}
       cast.push({...place(-d.w*.30,d.len-2),id:d.id+'-pier',a:heading+(freight?.6:Math.PI/2),role:freight?'deckhand':'guest',
         color:freight?'#a57b5c':'#67968b',pose:freight?'line':'fish'});
       cast.push({...place(.62,7+run),id:d.id+'-crew',a:heading+(cycle>=15?Math.PI:0),color:'#9b876a',role:'deckhand',
-        pose:freight?'carry':walking?'idle':'watch',walk:walking?time*5:0});
+        pose:freight?'carry':walking?'idle':'watch',walk:walking?stridePhase(.7,cycle<12?run:12-run,1):0,speed:walking?1:0});
     }
     for(const [i,trail] of (world.trails||[]).entries()){
       const {points,lookout}=trail,head=trail.trailhead;
@@ -157,7 +158,7 @@ export function installDestinationLife(world,{roadsNear,fits,place,roadDistance}
           const a=points[idx-1],b=points[idx],len=b.s-a.s,t=(along-a.s)/len,dx=(b.x-a.x)/len,dz=(b.z-a.z)/len;
           const walking=cycle<22||cycle>=27&&cycle<49;
           cast.push({id:trail.id+'-hiker',x:a.x+t*(b.x-a.x)-dz*.61,z:a.z+t*(b.z-a.z)+dx*.61,
-            a:Math.atan2(dx,-dz)+(cycle>=27?Math.PI:0),color:colors[i],role:'guest',walk:walking?time*5.15:0,pose:walking?'idle':'watch'});
+            a:Math.atan2(dx,-dz)+(cycle>=27?Math.PI:0),color:colors[i],role:'guest',walk:walking?stridePhase(.1,cycle<22?cycle:cycle-27,1):0,speed:walking?1:0,pose:walking?'idle':'watch'});
         }
       }
       if(Math.hypot(player.x-lookout.x,player.z-lookout.z)<100){

@@ -1,3 +1,4 @@
+import {stridePhase} from './locomotion.js';
 // Authored pedestrians are described by time-based functions. Keep one actor
 // per person so aiming, collision, animation and rendering see the same body.
 import {hotelGuests} from './beach-frontage.js';
@@ -54,11 +55,18 @@ export function createStreetCast(world,player,courier,clock,marinaBusy,valetPhas
       for(const offset of [0,.6,-.6,1.23,-1.23]){
         const turn=a+offset,next={x:p.x+Math.sin(turn)*step,z:p.z-Math.cos(turn)*step};
         if(!clear(next,p))continue;
-        p.x=next.x;p.z=next.z;p.a=turn;p.pose='idle';p.walk=(p.returnStride||0)+step*5;p.returnStride=p.walk;p.speed=1.45;break;
+        p.x=next.x;p.z=next.z;p.a=turn;p.pose='idle';p.walk=stridePhase(p.returnStride||0,step,1.45);p.returnStride=p.walk;p.speed=1.45;break;
       }
     }
   }
-  function engage(p){if(records.get(p.id)===p)changed.add(p)}
+  function engage(p){
+    if(records.get(p.id)!==p)return;
+    if(p.shopList){
+      delete p.shopList;delete p.shopBag;delete p.eyeContact;
+      delete p.gaitBlend;delete p.footwork;
+    }
+    changed.add(p);
+  }
   function snapshot(){
     return [...changed].filter(p=>p.health<100||p.duel||p.returning)
       .sort((a,b)=>distance(a,player)-distance(b,player)).slice(0,128).map(p=>({

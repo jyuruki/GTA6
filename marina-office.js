@@ -27,7 +27,7 @@ export function buildMarinaOffice(g, chart, panorama, returning) {
   box(1.81,1.23,-1.309,.18,.075,.015,'#9dd3b0',{emit:true});
   tube(2.03,1.34,-1.55,.017,.43,'#4a5053',5);
   if(returning){box(.58,1.115,-1.13,.37,.06,.23,'#bb995e');box(.58,1.15,-1.14,.035,.014,.24,'#eadbb3');}
-  const owner=roomActor(g,'owner',.46,-2.18,0,Math.PI,'#eeb685','talk');
+  const owner=roomActor(g,'owner',.46,-2.18,0,Math.PI,'#eeb685','talk',true,null,1,'Nora');
   // A deckhand sorts a coil beside the rack. The chart and counter stay reachable.
   const hand=roomActor(g,'deckhand',3.38,1.94,0,Math.PI/2,'#729398','line',false);
   box(3.99,.19,1.50,.72,.38,.88,'#9f815e');block(3.99,1.50,.72,.88);
@@ -48,7 +48,7 @@ export function buildMarinaOffice(g, chart, panorama, returning) {
     tube(4.24,1.40,z,.09,.38,i%2?'#b77d58':'#62999b',7);
     tube(4.24,1.60,z,.093,.075,'#f4dbac',7);box(4.24,1.96,z,.02,.38,.02,'#a19169');
   }
-  node(.54,-.83,1.57,'goal',returning?'Set down the sample':'Talk to Mara');
+  node(.54,-.83,1.57,'goal',returning?'Set down the sample':'Talk to Nora');
   node(-3.56,.12,1.65,'chart','Read the channel chart');
   return {...g, club:false, spawn:{x:.05,z:2.8,a:.07}, bounds:[-4.29,4.29,-4.26,4.27], animate, panorama};
 }

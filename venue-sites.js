@@ -2,6 +2,7 @@ import {markForecourtParking} from './municipal-parking.js';
 import {prepareCampus} from './world-campus.js';
 import {streetParcels} from './world-campus-data.js';
 import {drawReserveYard,drawCompound,drawPedestrianLinks,parkRail,shellWall} from './world-campus-exterior.js';
+import {terminalCurb} from './apron-passengers.js';
 import {airportFrontage,drawTerminalWing,apronParcel} from './airport-apron.js';
 import {lettering} from './guide-lettering.js';
 
@@ -58,10 +59,17 @@ function localFrame(g,site,blocks,solids,lights){
     if(!d||!g.quad){g.tri(a,b,c,col,mat);if(d)g.tri(a,c,d,col,mat)}
     else g.quad(a,b,c,d,col,mat);
   }
-  const floor=(u,v,w,d,col,h=.092)=>face([[u-w/2,h,v-d/2],[u-w/2,h,v+d/2],[u+w/2,h,v+d/2],[u+w/2,h,v-d/2]],col);
+  function floor(u,v,w,d,col,h=.092){
+    const corners=[[u-w/2,h,v-d/2],[u-w/2,h,v+d/2],[u+w/2,h,v+d/2],[u+w/2,h,v-d/2]];
+    face(corners,col);
+    if(w>=1.1&&d>=1.1&&h<.25)g.pave?.(...corners.map(pt));
+  }
   const block=(u,v,w,d,h)=>blocks.push({...at(u,v,a),w,d,h});
   const pole=(u,v,r,h)=>solids.push({...at(u,v),r,h});
   const light=(u,y,v)=>{const p=at(u,v);lights.push({x:p.x,y,z:p.z})};
+  function rainRoof(u,top,v,w,d){
+    const p=at(u,v);g.rainRoof?.(p.x,top,p.z,w,d,a);
+  }
   function sign(u,y,v,text,w,h,bg,ink,lit=false){
     box(u,y,v,w,.99*h,.16,bg);
     const units=Array.from(text).reduce((sum,k)=>sum+(k===' '?3.4:6),-1);
@@ -84,7 +92,7 @@ function localFrame(g,site,blocks,solids,lights){
     for(let i=0;i<3;i++)box(u,.51,v-.19+i*.18,1.91,.095,.15,'#a58266');
     box(u,.88,v+.21,1.91,.28,.09,'#a58266');block(u,v,1.91,.54,1);
   }
-  return {at,box,pipe,face,floor,block,pole,light,sign,planter,lamp,bench};
+  return {at,box,pipe,face,floor,block,pole,light,sign,planter,lamp,bench,rainRoof};
 }
 
 function entry(f,site){
@@ -93,11 +101,13 @@ function entry(f,site){
   const {box,block,floor,pipe}=f;
   floor(center,fore/2,w+1.8,fore,'#908f88',.084);
   floor(center,v-3.1,w+.3,6,paver,.102);
-  const bay=type==='gas'?2:0;
-  floor(bay,7.55,3.2,.105,'#e7d9a3',.103);
-  for(const u of [-1.6,1.6])floor(bay+u,4.81,.10,5.5,'#e7d9a3',.103);
-  // Painted pedestrian crossing between the visitor parking bay and the entrance plaza.
-  for(let t=7;t<v-4.4;t+=1.3)floor(0,t,2.05,.40,'#e8dfc5',.103);
+  if(type!=='airport'){
+    const bay=type==='gas'?2:0;
+    floor(bay,7.55,3.2,.105,'#e7d9a3',.103);
+    for(const u of [-1.6,1.6])floor(bay+u,4.81,.10,5.5,'#e7d9a3',.103);
+    // Painted pedestrian crossing between the visitor parking bay and the entrance plaza.
+    for(let t=7;t<v-4.4;t+=1.3)floor(0,t,2.05,.40,'#e8dfc5',.103);
+  }
   f.lamp(w/2-.65,2.0);f.planter(-w/2+1.05,v-1.81,wide);
   if(w>22)f.bench(w/2-2.53,v-1.35);
   const height={gunshop:4.72,hospital:14.6,police:8.8,grocery:6.8,convenience:4.65,gas:4.8,zoo:5.8,aquarium:13.2,mall:14.5,airport:6.75}[type];
@@ -380,14 +390,15 @@ export function buildVenueSites(g,blocks,solids,nearRoad){
     for(let i=0;i<venues.length;i++){
       const site=venues[i],f=frames[i];
       if(Math.hypot(player.x-site.door.x,player.z-site.door.z)>125)continue;
-      const busy=['zoo','aquarium','mall','airport'].includes(site.type),uniform=palettes[site.type][2],count=busy?7:3;
+      if(site.type==='airport'){terminalCurb(f,site,time,result);continue}
+      const busy=['zoo','aquarium','mall'].includes(site.type),uniform=palettes[site.type][2],count=busy?7:3;
       for(let j=0;j<count;j++){
         const visitor=!!j,span=site.w*(busy?.22:.21),period=26+(i*3+j*7)%17,phase=((time+j*7.31+i)%period)/period;
         const moving=visitor&&phase<.80,reverse=phase>.40;
         const t=phase<.40?phase/.40:phase<.8?(phase-.4)/.4:0;
         const laneCenter=site.type==='hospital'?2.8:0;
         const u=visitor?laneCenter+(phase>=.8?-span:span*(reverse?1-2*t:2*t-1)):3.5;
-        const walkway=site.type==='airport'?2.0:site.type==='zoo'||site.type==='aquarium'?6.5:site.type==='hospital'?5.65:site.type==='mall'?7.5:3.4;
+        const walkway=site.type==='zoo'||site.type==='aquarium'?6.5:site.type==='hospital'?5.65:site.type==='mall'?7.5:3.4;
         const v=visitor?site.fore-walkway-(j%3)*.81:site.fore-.98;
         const p=f.at(u,v,site.a+(moving?(reverse?-Math.PI/2:Math.PI/2):0));
         result.push({...p,id:site.id+'-'+j,role:visitor?'guest':'worker',officer:!visitor&&site.type==='police',

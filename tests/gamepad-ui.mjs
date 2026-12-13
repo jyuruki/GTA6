@@ -73,3 +73,18 @@ test('a focused Keep playing button takes precedence when opening a reset confir
   tick('sub','east');assert.equal(calls.at(-1),'back');
   assert(!tick(''));assert(!calls.includes('erase'));
 });
+
+test('conversation replies take focus ahead of the exit button and the D-pad confirms just one choice',t=>{
+  const {doc,element,calls,tick}=fixture(t);
+  const scene=element('scene','DIV'),leave=element('skipScene','BUTTON',scene);
+  const a=element('choiceA','BUTTON',scene),b=element('choiceB','BUTTON',scene);
+  const next=element('next','BUTTON',scene);next.hidden=true;
+  a.dataset={reply:'a'};b.dataset={reply:'b'};
+  a.onclick=()=>calls.push('a');b.onclick=()=>calls.push('b');next.onclick=()=>calls.push('next');
+  leave.onclick=()=>calls.push('leave');
+  tick('scene');assert.equal(doc.activeElement,a);
+  tick('scene',null,{nav:'down'});assert.equal(doc.activeElement,b);
+  tick('scene','south');assert.deepEqual(calls,['b']);
+  a.hidden=b.hidden=true;next.hidden=false;
+  tick('scene','south');tick('scene','north');assert.deepEqual(calls,['b','next','back']);
+});

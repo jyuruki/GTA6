@@ -1,3 +1,4 @@
+import {stridePhase} from './locomotion.js';
 // A responder keeps the same actor and assigned cruiser from the door crossing
 // until they are seated again. All street movement uses a pedestrian-sized body.
 import {cabinDimensions,driverIdentity,localToStreet} from './vehicle-cabin.js';
@@ -70,7 +71,7 @@ export function createFootPatrol(world,spatial,fleet,rosterChanged,clock=()=>0){
     if(!clear({x,z})){f.path=[];f.navTime=1.1;p.walk=p.speed=0;return false}
     const angle=heading(p,next),delta=Math.atan2(Math.sin(angle-p.a),Math.cos(angle-p.a));
     p.a+=Math.max(-7*dt,Math.min(7*dt,delta));p.x=x;p.z=z;p.speed=step/dt;
-    p.walk=(p.walk||.001)+step*3.7;
+    p.walk=stridePhase(p.walk||.001,step,p.speed);
     if(d-step<.09)f.path.shift();
     return distance(p,goal)<=stop+.016;
   }
