@@ -7,6 +7,7 @@ import {filmFile,shorts,transcript} from '../short-films.js';
 // without requiring a desktop codec or a separate asset registry for tests.
 const cuts={
   'spare-keys':[24,1,58,142,205],
+  'last-light':[24,1,38,85,147,214],
   'last-possession':[30,1,57,102,140,182,211]
 };
 function boxes(bytes,key){

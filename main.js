@@ -966,6 +966,7 @@ function keyGuide(back=recreationMenu){
      button(row,'Route to '+p.name,()=>{pinTransit(p);closeAll();info('Follow the timber walk to the striped gate')});
    }
  }
+ button(row,'Watch Last Light',()=>playShort(shorts.find(f=>f.id==='last-light'),()=>keyGuide(back)));
  if(book.complete&&legacyDoor(world,'apartment'))button(row,'Route to the Bayside stereo',markKitchen);
  finishPage(row,back);
 }
@@ -1215,7 +1216,8 @@ function showLog(){
  const episodes=game.availableEpisodes;
  const row=page('Story',game.completed+' of '+episodes.length+' episodes complete',journal);
  if(game.storyContact&&!gear.active&&!garage)button(row,'Meet '+game.storyContact.name+' · '+game.storyContact.title,storyLead,'strong');
- button(row,'Watch Spare Keys',()=>playShort(shorts[0],showLog));
+ const preview=title=>button(row,'Watch '+title,()=>playShort(shorts.find(f=>f.title===title),showLog));
+ preview('Spare Keys');
  if(game.filmUnlocked)button(row,'Replay Supper Service',()=>openCuttingRoom('picture',true),'strong');
  if(game.storyFinished)button(row,'Closing credits',()=>openCuttingRoom('credits',true));
  const chapters=new Map();
@@ -1233,6 +1235,7 @@ function showLog(){
      state.textContent=ep.completed?'Completed':game.missionActive?'In progress':'Contact available';
      if(ep.completed&&game.lastStoryResult?.title===ep.title&&game.lastStoryResult.outcome)state.textContent+=' · '+game.lastStoryResult.outcome;
      el.append(state);row.append(el);
+     if(ep.title==='Last Light')preview(ep.title);
    }
    const locked=entries.length-known.length;
    if(locked){

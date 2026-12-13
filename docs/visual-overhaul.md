@@ -466,6 +466,14 @@ On reopening the saved scene, 1,240,536 animated samples differed from
 the live rig by at most 0.08300 mm. The smallest opening frame margin
 was 6.5% and the largest gap under the supporting sole was 0.700 mm.
 
+Play the [finished eleven-second scene](../cinema/last-light.mp4) from
+**Journal → Short films**, the Lantern Key ferry guide or the *Last Light*
+entry in the story log once discovered. All five shots are indexed for
+seeking. The print carries stereo sound and an English subtitle track.
+The in-game player uses the same six cues as WebVTT. On a server with byte
+ranges, seeking, replay and closing the player were checked in Chromium
+at desktop and phone sizes. Opening the Journal does not fetch the film.
+
 ### Seated passengers and gestures
 
 As a passenger sits down, both elbows move out and the palms turn onto the
