@@ -2,7 +2,8 @@
 import {projectionSource,still} from './first-print.js';
 
 export const shorts=[
-  {id:'spare-keys',title:'Spare Keys',seconds:13,place:'Ocean Beach',logline:'Mara has already promised her mother a place to stay. Ellis has news.'}
+  {id:'spare-keys',title:'Spare Keys',seconds:13,place:'Ocean Beach',logline:'Mara has already promised her mother a place to stay. Ellis has news.'},
+  {id:'last-possession',title:'Last Possession',seconds:9,place:'Ocean Beach',logline:'Tied at eight. One clean look from beyond the arc could win it.'}
 ];
 export const filmFile=(id,extension)=>new URL('cinema/'+id+'.'+extension,import.meta.url).href;
 const el=(host,type,css,text='')=>{

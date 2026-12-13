@@ -6,7 +6,8 @@ import {filmFile,shorts,transcript} from '../short-films.js';
 // Confirm the audio, captions and camera cuts on the actual delivery files
 // without requiring a desktop codec or a separate asset registry for tests.
 const cuts={
-  'spare-keys':[24,1,58,142,205]
+  'spare-keys':[24,1,58,142,205],
+  'last-possession':[30,1,57,102,140,182,211]
 };
 function boxes(bytes,key){
   const list=[];

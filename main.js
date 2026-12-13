@@ -243,7 +243,8 @@ function gameEvent(name){
    yaw=Math.atan2(site.dx,-site.dz);localNoticeUntil=0;return;
  }
  if(name==='open-sport'){
-   pauseAction();playMenu(game,{page,button,closeAll,refresh,start(mode,kit){
+   pauseAction();playMenu(game,{page,button,closeAll,refresh,
+   showFilm:(id,back)=>playShort(shorts.find(f=>f.id===id),back),start(mode,kit){
      if(!game.sports.start(mode,null,kit))return;
      cam=null;journalMarker=null;clearWaypoint();closeAll();
    }});return;

@@ -141,7 +141,8 @@ export function bindSportControls(get,pause){
   return {input,key,controller,draw,clear};
 }
 
-export function playMenu(game,{page,button,closeAll,refresh,start}){
+export function playMenu(game,ui,selection){
+  const {page,button,closeAll,refresh,start,showFilm}=ui;
   const site=game.sports.here();if(!site){closeAll();return}
   const basket=site.kind==='basketball',record=game.sports.record;
   const row=page(basket?'Pickup basketball':'Palm Lanes',site.name,closeAll);
@@ -152,7 +153,7 @@ export function playMenu(game,{page,button,closeAll,refresh,start}){
   row.append(text);
   if(basket){
     const options=[['home','Teal jersey'],['away','Coral jersey'],[null,'Street clothes']];
-    let choice=game.outfit()==='away'?1:0;
+    let choice=selection??(game.outfit()==='away'?1:0);
     const ready=fitPatterns();
     const play=async mode=>{
       // This match can borrow a jersey. Leaving the park never changes
@@ -170,6 +171,7 @@ export function playMenu(game,{page,button,closeAll,refresh,start}){
     });
     uniform.title='Change your outfit for this game';
     button(row,'Five-shot practice',()=>play('practice'));
+    if(showFilm)button(row,'Watch Last Possession',()=>showFilm('last-possession',()=>playMenu(game,ui,choice)));
   }else{
     let dye=0;
     button(row,'Solo game',()=>start('solo',dye),'strong');
