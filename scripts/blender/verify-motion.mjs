@@ -7,6 +7,7 @@ import {errand} from './basket.mjs';
 import {league} from './league.mjs';
 import {possession} from './pickup.mjs';
 import {performance} from './spare_keys.mjs';
+import {breakwater} from './breakwater.mjs';
 import {lastLight} from './last_light.mjs';
 import {steeringSamples} from './driver.mjs';
 import {skinChild} from '../../actor-skin.js';
@@ -14,7 +15,9 @@ import {actorGeometry,articulatePoint} from '../../actor-model.js';
 
 const kind=process.argv[2];
 const source={cast:'motion',residents:'lineup',company:'company',tailor:'outfit-poses'}[kind];
-const samples=kind==='portraits'?lastLight().cast.map(({name,lead,frames,expressions})=>({
+const samples=kind==='breakwater'?breakwater().cast.map(({name,lead,look,frames,expressions,positions})=>({
+  person:{lead,outfit:look.id},look:{face:name},frames,expressions,positions
+})):kind==='portraits'?lastLight().cast.map(({name,lead,frames,expressions})=>({
   person:{lead},look:{face:name},frames,expressions
 })):kind==='basket'?(await errand()).cast:kind==='lanes'?(await league()).cast:kind==='hardcourt'?possession().cast:kind==='keys'?performance().cast.map(({name,lead,frames})=>({
   person:{lead},look:{face:name},frames
@@ -32,6 +35,7 @@ for(const {person,look,frames,props,positions,expressions} of actors){
   const rest=points.map(v=>[...v.slice(0,3),v[4]<-32?skinChild(v[4]):v[3]]);
   const motion=frames.map((matrices,i)=>points.map(v=>articulatePoint(v,{matrices,expression:expressions?.[i]})));
   checks[look.face]={rest,motion};
+  if(kind==='breakwater')checks[look.face].positions=positions;
   if(props){
     const world={};
     for(const [name,paths] of Object.entries(props)){

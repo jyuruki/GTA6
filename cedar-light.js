@@ -11,6 +11,10 @@ export const cedarVertex=`
    // The shore wings meet in a mitre. Keep the grain aligned with
    // each tread on its own side. UVs are local to the instanced kit.
    float stride=aMat<206.5?.25:aMat<207.5?6./26.:aMat<208.5?7./30.:8./34.;
+   // Keep the object axes. The instanced station ramps follow the
+   // coast and can rotate independently of the east-west quays.
+   float yaw=uModel.w+aObjectPose.w;
+   vBind.zw=vec2(cos(yaw)-(aMat==205.&&aPos.z<0.?5.:2.),sin(yaw));
    vBind.xy=aMat==205.?vec2(aPos.x/3.2,(abs(aPos.z)-6.125)/(12.*.368)):
             aMat==206.?vec2(aPos.z/3.2,-aPos.x/(12.*.368)):
                         vec2(aPos.z/3.2,aPos.x/(24.*stride));
@@ -19,13 +23,21 @@ export const cedarVertex=`
 
 export const cedarShader=`
 vec3 quayLight(inout vec3 n,float dist){
- vec3 along=vMat<205.5&&vMat>204.5?vec3(0.,0.,1.):vec3(1.,0.,0.);
+ bool reverse=vBind.z< -3.5;
+ vec3 u=vec3(vBind.z+(reverse?5.:2.),0.,vBind.w),v=vec3(-u.z,0.,u.x);
+ bool wing=abs(vMat-205.)<.5;
+ vec3 along=wing?v:u;
  vec3 move=uTread.xyz+dist*uSweep;
- float width=min(.162,abs(dot(move,along)))/max(.002,dist*uTread.w);
+ // A sideways track can cross hundreds of knot and grain texels
+ // even if it does not cross a single plank boundary.
+ float grain=dot(move,wing?u:v),pitch=dot(move,along);
+ float width=min(.162,length(vec2(pitch,.846*grain)))/max(.002,dist*uTread.w);
  float bias=.43+min(3.39,.52*log2(1.+width*width*1.42));
  vec3 paint=texture2D(uArtwork,vBind.xy,bias).rgb;
  if(width>.22&&dist<41.){
-   vec2 travel=vec2(0.,min(.034,abs(dot(move,along))*.202));
+   float rows=vMat<204.5?.166667:vMat<206.5?.22645:vMat<207.5?.18056:vMat<208.5?.17857:.17708;
+   vec2 drift=vec2(grain*.3125,(reverse||abs(vMat-206.)<.5?-pitch:pitch)*rows);
+   vec2 travel=drift*min(1.19-.285*abs(grain)/max(.00001,length(move.xz)),.034/max(.00001,length(drift)));
    vec3 lo=texture2D(uArtwork,vBind.xy-travel,bias).rgb;
    vec3 hi=texture2D(uArtwork,vBind.xy+travel,bias).rgb;
    paint+=(lo+hi-2.*paint)*(.316*smoothstep(.22,1.,width)*(1.-smoothstep(29.,41.,dist)));

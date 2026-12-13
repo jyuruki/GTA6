@@ -1,3 +1,5 @@
+import {contactPlayer} from './contact-foley.js';
+
 const tau=Math.PI*2;
 const hz=24000;
 
@@ -75,23 +77,5 @@ export function waterRhythm(play){
 }
 
 export function swimFoley(ac,master){
-  const clips=new Map();
-  return waterRhythm((kind,variant,volume,pan,pitch)=>{
-    const key=kind+variant;
-    let buffer=clips.get(key);
-    if(!buffer){
-      const samples=waterSamples(kind,variant);
-      buffer=ac.createBuffer(1,samples.length,hz);
-      buffer.getChannelData(0).set(samples);
-      clips.set(key,buffer);
-    }
-    const source=ac.createBufferSource(),gain=ac.createGain();
-    source.buffer=buffer;source.playbackRate.value=pitch+.026*(variant-1);gain.gain.value=volume;
-    source.connect(gain);
-    const stereo=ac.createStereoPanner?.();
-    if(stereo){stereo.pan.value=pan;gain.connect(stereo);stereo.connect(master)}
-    else gain.connect(master);
-    source.onended=()=>{source.disconnect();gain.disconnect();stereo?.disconnect()};
-    source.start(ac.currentTime);
-  });
+  return waterRhythm(contactPlayer(ac,master,waterSamples,hz,.026));
 }

@@ -129,7 +129,7 @@ function courtStride(sample,track,moving,dt){
 // The player and their companion have stable identities. Record the
 // contact point in street coordinates once per footfall, so it stays
 // there even if the body turns. Never put renderer data in a saved game.
-export function trackStride(p,dt,distance,heading,ground,court=false){
+export function trackStride(p,dt,distance,heading,ground,court=false,onPlant=null){
   if(!(dt>0))return;
   const moving=distance>dt*.04;
   let track=tracks.get(p);
@@ -137,6 +137,7 @@ export function trackStride(p,dt,distance,heading,ground,court=false){
     track={phase:0,speed:0,blend:0,heading:p.a,pins:[{},{}],sample:newCycle()};
     tracks.set(p,track);
   }
+  const previous=track.phase;
   const speed=moving?Math.min(8.5,distance/dt):0;
   if(moving){
     if(!track.blend)track.speed=speed;
@@ -219,6 +220,10 @@ export function trackStride(p,dt,distance,heading,ground,court=false){
     foot.ox=pin.ox=(pin.x-tx)*c+(pin.z-tz)*s;
     foot.oz=pin.oz=-(pin.x-tx)*s+(pin.z-tz)*c;
     foot.oa=pin.oa=pin.a-yaw;
+    // A real heel strike crosses phase zero on this foot. Releasing
+    // the stick and reacquiring a stationary pin is not a new step.
+    if(onPlant&&speed>.32&&foot.cycle<(track.phase-previous+tau)%tau/tau)
+      onPlant(side,pin.x,pin.z,speed);
   }
 
 }

@@ -1,4 +1,5 @@
 import {duneShade} from './strand.js';
+import {watchShade} from './watch-sites.js';
 import {terrainSampler} from './terrain-sampler.js';
 
 export function sandSampler(data,size=512){
@@ -29,7 +30,7 @@ export function sandFace(points,field,ink,dye){
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 const pack=(r,g,b,alpha=255)=>alpha<<24|Math.min(255,b)<<16|Math.min(255,g)<<8|Math.min(255,r);
 
-export function beachBrush({cam,w,h,forward,right,up,lens,travel},face,earth,read,light,time,sunlight,horizon){
+export function beachBrush({cam,w,h,forward,right,up,lens,travel},face,earth,read,light,time,sunlight,horizon,watch){
   const {axis,scale}=earth;
   const {x,z,ix,iz,jx,jz}=face;
   const [a,b,c]=face.sand.map(light);
@@ -47,7 +48,8 @@ export function beachBrush({cam,w,h,forward,right,up,lens,travel},face,earth,rea
     const i=(wx-x)*ix+(wz-z)*iz,j=(wx-x)*jx+(wz-z)*jz;
     const span=Math.max(.017,sweep*2.4,d/lens,d*d*scale);
     const coverage=1-smooth((d-22)/82);
-    let tone=1-.521*duneShade(wx,wz)*(1-smooth((span-1)/3.5));
+    const mark=wx>5784?watchShade(watch,wx,wz):duneShade(wx,wz);
+    let tone=1-.521*mark*(1-smooth((span-1)/3.5));
     if(coverage>0&&read){
       const p=read((wx-5700)/5.6,(wz-390)/5.6,0,span/5.6);
       tone+=(p-.532)*.73*coverage;

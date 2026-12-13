@@ -8,6 +8,7 @@ import {createDoorFoley} from './vehicle-foley.js';
 import {venueAmbience} from './venue-ambience.js';
 import {createWeatherAudio} from './weather-audio.js';
 import {swimFoley} from './swim-sound.js';
+import {stepFoley} from './step-sound.js';
 import {playCoast} from './coastal-audio.js';
 const stations=['Radio off','Keys FM','Vice Pulse','Gulf Nights'];
 export function createSound(){
@@ -65,7 +66,7 @@ export function createSound(){
      voiced=true;return true;
    }catch{return false}finally{if(id===voiceId)voiceLoading=false}
  }
- let water,doorFoley,ac,master,dialogueBus,blastBus,lastBlast=-10,blastCount=0,engine,bass,siren,sirenVolume,rotorRate,rotorGain,noiseBuffer,weatherAudio,radio=0,mute=false,next=0,step=0,nextFoot=0;
+ let water,footsteps,doorFoley,ac,master,dialogueBus,blastBus,lastBlast=-10,blastCount=0,engine,bass,siren,sirenVolume,rotorRate,rotorGain,noiseBuffer,weatherAudio,radio=0,mute=false,next=0,step=0;
  try{mute=localStorage.getItem('ld-muted')==='1';radio=Number(localStorage.getItem('ld-radio'))||0}catch{}
  const records=createRecordPlayer({context:()=>ac,master:()=>master,clips:voices});
  function unlock(){
@@ -79,6 +80,7 @@ export function createSound(){
    transitAudio=createTransitAudio(ac,master,voices,tone,noise);
    weatherAudio=createWeatherAudio(ac,master);doorFoley=createDoorFoley(ac,master);
    water=swimFoley(ac,master);
+   footsteps=stepFoley(ac,master);
    engine=ac.createOscillator();engine.type='sawtooth';const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=192;bass=ac.createGain();bass.gain.value=.0001;engine.connect(filter);filter.connect(bass);bass.connect(master);engine.start();
    siren=ac.createOscillator();siren.type='triangle';sirenVolume=ac.createGain();sirenVolume.gain.value=.0001;siren.connect(sirenVolume);sirenVolume.connect(master);siren.start();
    const turbine=ac.createOscillator(),chop=ac.createGain(),pulse=ac.createGain();
@@ -259,11 +261,7 @@ export function createSound(){
  const loud=Math.max(0,1-nearest/125);sirenVolume.gain.setTargetAtTime(loud*.044+.0001,now,.10);if(loud)siren.frequency.setTargetAtTime(520+300*(.5+.5*Math.sin(now*3.3)),now,.03);
  const walker=audible&&!flight&&!riding&&!game.vehicle;
  water(walker?game.swim:null);
- if(walker&&!game.swim&&s>.5&&now>nextFoot){
-   nextFoot=now+(s>6?.28:.39);noise(now,.063,.064,350);tone(75,now,.06,.033);
-   const wet=game.weather?.wetness||0;
-   if(wet>.12){noise(now+.016,.05+.07*wet,.036*wet,1450,'bandpass');noise(now+.055,.04,.019*wet,2200)}
- }
+ footsteps(game.footstep,walker&&!game.swim);
  if(!flight&&!riding&&game.status==='play'&&!document.hidden&&!mute&&now>nextAmbient){
    nextAmbient=now+1.25+Math.random()*1.1;playCoast(region,now,driving,tone,noise);
  }

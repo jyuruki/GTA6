@@ -13,7 +13,8 @@ export function lampPower(light,rain=0){
 
 // Families 1–4 are site lights, promenade lamps, bus shelter strips and
 // street lamps. Sign, hotel and interior lights use the shorter throws below.
-const limits=[0,23,23,4,23,8,8,5];
+// Family 8 is the small downlight above a timber landing.
+const limits=[0,23,23,4,23,8,8,5,3];
 export function storeLights(world,add){
   for(const b of world.frontageInteriors||[]){
     const at=(u,v,h,family)=>add({x:b.x+b.c*u-b.s*v,y:b.baseY+h,z:b.z+b.s*u+b.c*v,family});
@@ -162,8 +163,9 @@ vec3 localLights(vec3 p,vec3 n,vec3 ray,vec3 albedo,float dist,float film,float 
     if(kind==5.)tint=vec3(1.,.704,.365);
     if(kind==6.)tint=vec3(.312,1.,.745);
     if(kind==7.)tint=vec3(1.,.862,.679);
+    if(kind==8.)tint=vec3(1.,.738,.472);
     float radius=canopy?clamp(d.y*.84+1.37,1.,4.):clamp(1.53*d.y+2.56,1.,23.);
-    if(kind>4.5)radius=min(radius,kind==7.?5.:8.);
+    if(kind>4.5)radius=min(radius,kind==7.?5.:(kind==8.?3.:8.));
     float width=max(0.,1.-dot(d.xz,d.xz)/(radius*radius));
     if(width<=0.){if(last)break;continue;}
     float down=canopy?smoothstep(0.,.6,d.y)*(1.-smoothstep(2.35,3.35,d.y)):
@@ -171,6 +173,7 @@ vec3 localLights(vec3 p,vec3 n,vec3 ray,vec3 albedo,float dist,float film,float 
     if(kind>4.5){
       down=smoothstep(0.,1.15,d.y)*(1.-smoothstep(4.5,5.3,d.y));
       down*=kind==7.?.324:(kind==6.?.59:.64);
+      if(kind==8.)down*=1.-smoothstep(1.99,2.22,d.y);
     }
     vec3 toLight=d*inversesqrt(.001+dot(d,d));
     float wrap=.36+.64*max(0.,dot(n,toLight));

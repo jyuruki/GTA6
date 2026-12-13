@@ -763,7 +763,7 @@ python scripts/terrain-stability.py --landing --webgl --desktop
 
 The telescope has 1,868 triangles at a distance and 7,878 up close. The brass rings and paired lenses share one optical axis. Entering the viewer moves the camera onto that axis and removes the stand from view. Each bearing comes from a placed object. Zoom increases the reach and detail of the pier and hotel so a small distant subject stays readable.
 
-The WebGL renderer groups visible pier parts by model and detail level. It updates moving plates and lamps before grouping. Run `python scripts/quay-stability.py` in a desktop session or add `--swiftshader` for software Vulkan. It renders the same 17 views with and without grouping, compares SHA-256 digests of RGBA pixels, checks triangle totals and reports draw counts.
+The WebGL renderer groups visible pier parts by model and detail level. It updates moving plates and lamps before grouping. Run `python scripts/quay-stability.py` in a desktop session or add `--swiftshader` for software Vulkan. It renders the same 22 views of the harbours, island, ramps and swimming lanes with and without grouping, compares SHA-256 digests of RGBA pixels, checks triangle totals and reports draw counts.
 
 Run the following from the repository root with Blender 4.3.
 
@@ -998,3 +998,68 @@ python scripts/terrain-stability.py --bank --webgl --desktop
 ```
 
 These cameras move sideways at water level. The test counts the entire image, including the trees and buildings above the bank. Both paths compare the same shader with the camera displacement enabled and disabled.
+
+### Ocean Watch
+
+[Bayline Watch](../../art/Bayline-watch.blend) opens on the centre station.
+The other enamel number plates are hidden in the Outliner. Frames 1, 61,
+121 and 181 show the approach, serving window, buoy line and folding
+chairs. The roof flag shares a parent with its mast. The chairs instance
+the same mesh and each assembly can move independently.
+
+[These six gameplay views](../../docs/ocean-watch.webp) show the kit after
+placement on the beach. The deck has 20 level and 32 sloping planks. Its
+eight-metre run drops 1.21 m. The collision profile reads the same dimensions
+from the Blender export. Each toe is set into the sand by at least 28 mm.
+The surface under a shoe changes where the boards emerge. The two lamps
+throw light down to the deck and fade out before the sand below.
+
+The edited models keep quads. The export contains 12,476 triangles after
+splitting them. Distant chairs and parasols cost 34 and 40 triangles each.
+The second colourway shares the decoded geometry. Contact shadows on the
+sand share a texture with the dune grass. The WebGL pass uses the actual
+orientation of each placement to filter motion along and across the grain.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/shore_watch.py
+npm run release:assets
+node --test tests/watch.mjs tests/strand.mjs tests/landing.mjs tests/steps.mjs
+python scripts/terrain-stability.py --watch
+python scripts/terrain-stability.py --watch --webgl --desktop
+```
+
+### Breakwater
+
+[Open the two-swimmer rig study](../../art/Bayline-breakwater.blend) and
+play frames 1–360 at 30 fps. The first three cuts follow the approach, lift
+and catch. Frame 198 isolates the resting scull. The last three views cover
+the kick, the outside lane and the finish. The scene has two independent
+armatures, close portrait meshes, facial keys, packed paint and stereo
+audio. Ellis has already taken nine simulation ticks when the take begins.
+
+[The motion sampler](breakwater.mjs) runs the game at 60 Hz. Each swimmer
+follows the same shelf and the same recorded foot, shoulder, jaw and wrist
+motion as the playable suits. The cinema study uses a straight training
+lane. Surface contacts supply the initial positions and velocities for
+the Blender drops. The shader reads the swimmers' actual positions to move
+the ripples. [The mix](../music/breakwater.mjs) uses the gameplay foley and
+adds a bed of shore wash.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 3 --factory-startup --python-exit-code 1 -P scripts/blender/breakwater.py
+blender -b -t 3 art/Bayline-breakwater.blend --python-exit-code 1 -P scripts/blender/verify_motion.py
+node --test tests/swimming.mjs tests/steps.mjs
+```
+
+The verifier opens the saved file, checks cuts, duration and audio, then
+compares both root transforms and the final deformed vertices with the
+game on every frame. Rerun it after changing a suit or joint channel.
+
+To render the short, run the following with the Blender Python module,
+OpenImageDenoise and FFmpeg installed. The first command resumes completed
+frames only when the source scene has the same digest.
+
+```sh
+python scripts/blender/picture/opening.py /tmp/bayline-swim --film breakwater --threads 3
+python scripts/blender/picture/opening.py /tmp/bayline-swim --film breakwater --encode
+```

@@ -1,5 +1,6 @@
 import {advanceSwim,swimGlide,swimPace,walkingBottom,shorePace} from './swimming.js';
 import {trackStride,resetStride,stridePhase} from './locomotion.js';
+import {treadAt} from './step-sound.js';
 import {onDeck} from './harbor-motion.js';
 import {displayName} from './crew-names.js';
 import {createCorners} from './corners.js';
@@ -489,6 +490,10 @@ export function createGame(world, callbacks={}) {
     get cookingAtHome(){return currentStep()?.mode==='supper'},
     get storyTrail(){const id=step()?.trail;return id&&world.trails?.find(t=>t.id===id)},syncInterior,leaveInterior,
     get swim(){return !activeCar&&!building&&!boardingCar?footPerson?.swim:null},
+    get footstep(){
+      return lastStep&&!activeCar&&!boardingCar&&!footPerson?.swim&&s.time>=lastStep.time&&s.time-lastStep.time<.153?
+        lastStep:null;
+    },
     player,cars:fleet,people:[],fx,get items(){const props=packageDrop?films.concat(packageDrop):marina.active?marina.items:valet.active?valet.items:films;return props.concat(courier.items(player),fieldJobs.items(player,s.time),showScenery(),recreation.items());},status:'ready',health:100,cash:180,day:lastDay,time:0,elapsedSeconds:0,
     get city(){return city},get neighbors(){return neighbors},get encounters(){return encounters},
     rentVehicle,rentalIssue,
@@ -1829,6 +1834,11 @@ export function createGame(world, callbacks={}) {
       const item=films[i];if(distance(player,item)<2.9){found.add(item.id);films.splice(i,1);s.cash+=50;s.health=Math.min(100,s.health+10);notify('Film roll '+found.size+' / 8 · +$50',3);signal('collect');save();}
     }
   }
+  let lastStep=null,stepNumber=0;
+  function plantFoot(side,x,z,speed){
+    lastStep={time:s.time,serial:++stepNumber,speed,side,x,z,
+      surface:treadAt(world,x,z,!!building),wetness:building?0:weather.state.wetness};
+  }
   function animateFoot(dt,travelYaw,attack,travelled=player.speed*dt,sprint=false){
     const aiming=attack?.pose==='fire'||attack?.pose==='aim';
     footPerson.strideAngle=aiming&&player.speed>.1?turn(travelYaw-attack.a):0;
@@ -1838,7 +1848,8 @@ export function createGame(world, callbacks={}) {
     footPerson.swimming=!building&&isWater(player);
     if(footPerson.swimming)advanceSwim(footPerson,world,dt,travelled,sprint);
     else if(footPerson.swim)delete footPerson.swim;
-    trackStride(footPerson,dt,travelled,travelYaw,building?null:feetSurface(footPerson));
+    trackStride(footPerson,dt,travelled,travelYaw,building?null:feetSurface(footPerson),false,
+      footPerson.swim?null:plantFoot);
     if(footPerson.swim)footPerson.swim.step=footPerson.walk;
     footPerson.carryParcel=courier.carrying||missionOn&&campaigns[story].key==='morningedition'&&stage>0;
     const performance=s.surrendering?{pose:'surrender',actionT:clamp(police.surrenderTime/.65,0,1)}:recreation.performance||attack;

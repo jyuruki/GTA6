@@ -1,10 +1,14 @@
 import {ferryPoint,ferryPose} from './harbor-motion.js';
 import library from './studio-quays.js';
+import watch from './studio-watch.js';
+import {simpleSeat,visitWatch,waveHeight} from './watch-art.js';
+const swaps={SunsetShade:[watch.BeachShade,{lagoon:'#ec5544',deep:'#aa3c42'}],
+  BlueSling:[watch.BeachSling,{berry:'#158b91',neck:'#194965'}]};
 import lantern from './studio-lantern.js';
 import {studioMesh} from './studio-mesh.js';
 const material={metal:1,wire:1,brass:1,brasswork:1,main:1,gold:1,
   gilt:1,polished:1,rim:1,bronze:1,enamel:1,silver:1,iris:2,core:2,blueglass:2,shadeglass:2,
-  glass:2,haze:2,sky:2,foam:4,white:4,aqua:4,lens:4,prism:4,
+  glass:2,lightpane:2,haze:2,sky:2,foam:4,white:4,aqua:4,lens:4,prism:4,
   copper:1,oxidized:1,sand:10,flax:10,coquina:10,sage:9,lime:9,grass:9,brush:9};
 const display={
   LanternKey:[103,1941],BeaconHouse:[26,1869],FirstOrder:[3,741],KeepersCottage:[10.47,938],LensStand:[2.04,168],
@@ -14,7 +18,7 @@ const display={
 };
 const bay=[9.79,454];
 const prepared=new WeakMap();
-const boardTags={TimberWalk:204,BathingSteps:204,QuayHead:207,QuayBay:207,QuaySlope:208,QuayLong:209};
+const boardTags={PatrolDeck:204,TimberWalk:204,BathingSteps:204,QuayHead:207,QuayBay:207,QuaySlope:208,QuayLong:209};
 const planks=new Set(['cedar','pine','oak','bleached','plank']);
 const {run,width}=library.BathingSteps.meta;
 function boardTag(name,slot,part,ids){
@@ -44,6 +48,7 @@ export function visitQuays(world,frame,eye,visible,draw,mode='colour'){
   // At 161 m the reflection has faded out. A ray between two points
   // inland of the same beach never crosses the water plane.
   const zoom=mode==='colour'||software?frame.cam?.spyglass||1:1;
+  if(world.watch)visitWatch(world.watch,frame,eye,visible,draw,mode,zoom);
   const max=software?Math.min(1030,244*zoom):mirror?161:1941;
   if(x<quays.x0-max||x>quays.x1+max||z<quays.z0-max||z>quays.z1+max)return;
   for(const {port,first,end,x0,x1,island} of quays.groups){
@@ -87,7 +92,8 @@ function surfaces(part,name){
   let faces=prepared.get(part);
   if(!faces){
     faces=part.faces.map(({slot,ids})=>{
-      const tag=boardTags[name]?boardTag(name,slot,part,ids):material[slot]||0;
+      const tag=boardTags[name]?boardTag(name,slot,part,ids):
+        name==='PatrolHut'&&slot==='lamp'?4:material[slot]||0;
       return {ids,slot,tag};
     });
     prepared.set(part,faces);
@@ -95,7 +101,9 @@ function surfaces(part,name){
   return faces;
 }
 export function quayMesh(g,name,level,transform=null){
-  const model=library[name]||lantern[name];
+  if(level===0&&simpleSeat(g,name,transform))return g;
+  const swap=swaps[name];
+  const model=library[name]||lantern[name]||watch[name]||swap?.[0];
   if(level===0&&name==='TimberWalk'){
     const corners=[[-6,0,-2.445],[-6,0,2.445],[6,0,2.445],[6,0,-2.445]];
     g.quad(...(transform?corners.map(transform):corners),'#be8862');return g;
@@ -104,7 +112,7 @@ export function quayMesh(g,name,level,transform=null){
     if(part.bone>level)continue;
     const vs=transform?part.vertices.map(transform):part.vertices;
     for(const face of surfaces(part,name)){
-      const {slot,ids,tag}=face,color=model.palette[slot];
+      const {slot,ids,tag}=face,color=swap?.[1][slot]||model.palette[slot];
       if(transform&&tag>=204&&tag<210&&g.timber){
         const uv=face.uv??=ids.map(i=>boardUV(part.vertices[i],tag));
         g.timber(ids.map(i=>vs[i]),color,tag,uv);
@@ -152,6 +160,21 @@ export function waterfrontLights(world,frame,right,up,day,effect,canvas=false){
   for(const {x,y,z} of world.quays.lights){
     const d=range(x,z);
     if(d<147)glow(x,y,z,.63+d*.009,warm,.418*(1-d/152));
+  }
+  if(world.watch&&eye.x>5700&&eye.z<930){
+    for(const {x,y,z} of world.watch.lights){
+      const d=range(x,z);
+      if(d<78)glow(x,y,z,.43+d*.005,warm,.557*(1-d/78));
+    }
+    const t=frame.simTime??frame.time??0;
+    for(const p of world.watch.sites){
+      if(p.wave==null||p.name==='SwimFloat')continue;
+      const d=range(p.x,p.z);
+      if(d>101)continue;
+      const h=p.name==='TurnBuoy'?1.34:1.036;
+      const y=p.y+h+(frame.reducedMotion?0:waveHeight(p,t));
+      glow(p.x,y,p.z,.21+d*.0035,lens,.422*(1-d/103));
+    }
   }
   const d=range(key.x,key.z);
   if(d>982)return;

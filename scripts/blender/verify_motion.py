@@ -78,6 +78,7 @@ def verify():
     turns = list(scene['wheel_turns']) if kind == 'drivers' else None
     frames = range(1, len(turns)+1) if turns else [1, *range(12, 45)]
     shoots = {
+        'breakwater': (30, 360, [1, 64, 107, 170, 223, 281, 328]),
         'portraits': (24, 264, [1, 38, 85, 147, 214]),
         'basket': (24, 264, [1, 42, 64, 92, 134, 178, 221]),
         'lanes': (30, 270, [1, 31, 68, 98, 143, 182, 212, 246]),
@@ -122,8 +123,8 @@ def verify():
             if ob.hide_render or ob.type != 'MESH':
                 continue
             layer = ob.data.attributes.get(INFLUENCE)
-            cheek = kind == 'portraits' and ob['joint'] == 32
-            if kind == 'portraits':
+            cheek = kind in ('portraits', 'breakwater') and ob['joint'] == 32
+            if kind in ('portraits', 'breakwater'):
                 assert ob.data.uv_layers.get('Portrait • fitted') and ob.data.attributes.get('Tint')
                 if ob['joint'] in (32, 38):
                     assert ob.data.shape_keys.key_blocks['Rounded vowel']
@@ -154,6 +155,11 @@ def verify():
     for sample, frame in enumerate(frames):
         scene.frame_set(frame)
         deps = bpy.context.evaluated_depsgraph_get()
+        if kind == 'breakwater':
+            for name, rig in rigs.items():
+                x,y,z,a = actors[name]['positions'][sample]
+                gap = (rig.matrix_world.translation - Vector(xyz((x,y,z)))).length
+                assert gap < .00001 and abs(rig.rotation_euler.z+a)<.000005, (name,frame,gap)
         for grip, paths in attachments:
             matrix = grip.evaluated_get(deps).matrix_world
             for actual, expected in zip(basis, paths[sample]):
@@ -171,6 +177,7 @@ def verify():
                 count += 1
     if kind == 'portraits':
         shot_coverage(scene, rigs, False)
+    if kind in ('portraits', 'breakwater'):
         paint = bpy.data.images['Bayline • Portrait paint']
         assert paint.packed_file and tuple(paint.size) == (1024, 1024)
     if kind == 'basket':

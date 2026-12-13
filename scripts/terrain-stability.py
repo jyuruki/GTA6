@@ -29,8 +29,16 @@ VIEW = """async ([count,gpu,wood,talus,beach,bank,meadow,foliage])=>{
   const results=[];
   // Walk across rather than toward each branch. Both captures use
   // identical geometry, lighting, masks and depth settings.
-  const landing=wood==='landing';
-  const views=landing?[
+  const watch=wood==='watch',landing=wood==='landing'||watch;
+  function approach(i,label,u,v,h,tx,tz,ty,fov){
+    const {x,y,z,c,s}=w.watch.stations[i];
+    return [label,0,x+u*c-v*s,z+u*s+v*c,[tx*c-tz*s,tz*c+tx*s,y+h,y+ty,fov],.037];
+  }
+  const views=watch?[
+      approach(0,'north ramp',9.59,.092,.498,-3.7,-.096,-.615,45),
+      approach(1,'queue',5.441,-.147,1.15,-3.784,.215,-.117,51),
+      approach(1,'inside rail',2.088,-.409,1.626,3.862,.064,-.52,44),
+      approach(2,'counter',1.564,1.315,1.417,.127,-3.8,-.449,49)]:landing?[
       ['wet treads',0,5860.112,496.63,[-5.7,-6.12,.78,-.758,32],.037],
       ['shelter',0,5856.386,493.703,[-4.81,-.784,1.51,-.33,36],.037],
       ['pier approach',0,5841.731,488.571,[5.05,.31,1.62,-.48,37],.037],
@@ -181,7 +189,7 @@ def check(browser,root,port,gpu,wood,talus,beach,bank,meadow,foliage,legacy):
     mineral?1+((point(x*19.1,z*23.1,0)-128)*0.00191+(point(x*4.24,z*6.39,1)-128)*0.00231)*Math.min(1,Math.max(0,(140-d)/65)):
     1+(point(x*7,z*7,0)-128)*.0011*Math.max(0,1-d/100)+(point(x*.9,z*.9,1)-128)*.0008:
     reliefTone(x,z,d,span)};"""
-    if gpu and wood=='landing':
+    if gpu and wood in ('landing','watch'):
         # Keep identical cedar, lighting and cameras. Disable motion
         # filtering and restore the hard shadow cut for the control.
         file='render.js'
@@ -189,7 +197,7 @@ def check(browser,root,port,gpu,wood,talus,beach,bank,meadow,foliage,legacy):
         probe='shadow(geometric,dock||bank||'
         control='shadow(geometric,(dock&&uSignalTime<18.)||bank||'
         cedar=(root/'cedar-light.js').read_text()
-        target='float width=min(.162,abs(dot(move,along)))'
+        target='float grain=dot(move,wing?u:v),pitch=dot(move,along);'
         if cedar.count(target)!=1:
             raise SystemExit('Update the dock control')
         page.route('**/cedar-light.js',lambda r:r.fulfill(content_type='application/javascript',
@@ -289,6 +297,7 @@ def main():
     route.add_argument('--bank',action='store_true',help='Track along exposed shore and canal banks')
     route.add_argument('--beach',action='store_true',help='Cross dry and wet sand at Ocean Beach')
     route.add_argument('--talus',action='store_true',help='Pass four individual boulders up close')
+    route.add_argument('--watch',action='store_true',help='Walk the three Ocean Beach watch ramps')
     route.add_argument('--landing',action='store_true',help='Walk over the Palm Court stairs and pier')
     route.add_argument('--boardwalk',action='store_true',help='Track forward over four cedar spans')
     args=parser.parse_args()
@@ -300,7 +309,7 @@ def main():
             with sync_playwright() as pw:
                 flags=['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl'] if args.desktop else ['--enable-unsafe-swiftshader']
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=not args.desktop,args=flags)
-                wood='landing' if args.landing else args.boardwalk
+                wood='watch' if args.watch else 'landing' if args.landing else args.boardwalk
                 foliage='dunes' if args.dunes else args.foliage
                 check(browser,root,server.server_port,args.webgl,wood,args.talus,args.beach,
                       args.bank,args.meadow,foliage,args.no_derivatives)

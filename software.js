@@ -715,7 +715,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if(earth&&rock?.sand)polish=beachBrush(roadCamera,rock,earth,drift.sample,c=>{
      const light=.83*Math.max(0,dot(c.n,sun))+.17*Math.max(0,c.n[1]);
      return shade(c.id,Math.round((.42+.55*light)*15),fog,202);
-   },waterTime/128,light,horizon);
+   },waterTime/128,light,horizon,world.watch);
    if(earth&&rock?.corners)polish=talusBrush(rock,roadCamera,earth,c=>{
      const light=.83*Math.max(0,dot(c.n,sun))+.17*Math.max(0,c.n[1]);
      return shade(c.id??=colorIndex(c.color),Math.round((.42+.55*light)*15),fog,36);

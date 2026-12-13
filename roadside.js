@@ -391,7 +391,7 @@ export function installRoadside(mesh,world){
     const k=x+','+z;if(k===prevKey&&lightRevision===roadProps.revision)return near;
     prevKey=k;lightRevision=roadProps.revision;near=[];
     range(x-80,z-80,x+80,z+80,t=>{for(const light of lightIndex.get(t)||[]){
-      if((!light.family||lightMount.has(light))&&!lightMount.get(light)?.loose&&(light.x-x)**2+(light.z-z)**2<6400)near.push(light);
+      if((!light.family||light.family===8||lightMount.has(light))&&!lightMount.get(light)?.loose&&(light.x-x)**2+(light.z-z)**2<6400)near.push(light);
     }});
     near.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));near.length=Math.min(near.length,4);return near;
   }

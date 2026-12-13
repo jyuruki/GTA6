@@ -730,3 +730,19 @@ and estimates transmission per pixel. Both retain the dry portion above
 the surface. Water contacts trigger the wake and stereo foley. Reduced
 motion stops the moving refraction and spray. Reloading a save in deep
 water begins in a resting float at the saved position.
+
+### Ocean Watch
+
+![In-game views of the three stations, beach chairs, course markers and night lighting](ocean-watch.webp)
+
+Walk to the sea from the second, fourth or seventh entrance along Ocean
+Beach. Each watch station has a numbered serving window and a ramp onto
+the sand. The feather flags mark a course entrance. Short orange buoys
+come in pairs and the taller red ones mark turns. The three routes are
+about 52, 104 and 209 metres long. All eight public paths still run to the
+water, including the timber approach to Palm Court.
+
+A heel strike now triggers the footstep. The sound follows the ground
+under the planted foot. Sand has a brief shifting scrape. The boards on
+the stations, ferry piers and wetland trail give a hollow knock. Rain
+adds a soft splash. Wading and swimming take over at the waterline.

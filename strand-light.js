@@ -1,8 +1,9 @@
 import {duneField} from './strand.js';
+import {watchField} from './watch-sites.js';
 
 // Shaded sand uses no portrait textures. Borrow that sampler for the
 // short beach pass to stay inside the WebGL 1 limit of eight units.
-export function sandContacts(gl){
+export function sandContacts(gl,watch){
   let texture;
   return {
     bind(u){
@@ -11,8 +12,15 @@ export function sandContacts(gl){
         texture=gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D,texture);
         const limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-        const {width,height,map}=duneField(Math.min(2,limit/1024));
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,width,height,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,map);
+        const scale=Math.min(2,limit/1024);
+        const {width,height,map}=duneField(scale);
+        const alpha=watch&&watchField(watch,scale).map;
+        const data=new Uint8Array(map.length*2);
+        for(let k=0;k<map.length;k++){
+          data[k*2]=map[k];
+          if(alpha)data[k*2+1]=alpha[k];
+        }
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,width,height,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,data);
         gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -67,10 +75,12 @@ export const strandLight=`
      sand=mix(sand,sand*vec3(.641,.66,.655),ebb);
      vec3 bent=normalize(n+vec3(sheet.g,0.,sheet.b)*(.27+.52*spread-.34*ebb));
      float sunFace=max(0.,dot(bent,uSun))*(1.-uWeather.x*.87);
-     vec2 mark=(vPos.xz-vec2(5640.,-128.)+.052*sheet.gb+.123*beds.rg)/vec2(128.,1024.);
-     float contact=texture2D(uPaint,mark,.098+bias*.29).r;
+     float east=step(5784.,vPos.x);
+     vec2 mark=(vPos.xz-vec2(5640.+160.*east,-128.)+.052*sheet.gb+.123*beds.rg)/vec2(128.,1024.);
+     vec2 marks=texture2D(uPaint,mark,.098+bias*.29).ra;
+     float contact=mix(marks.r,marks.g,east);
      float shadowing=(1.-.19*oats)*(1.-contact*.537);
-     sand*=mix(vec3(1.),vec3(.806,.88,.668),contact);
+     sand*=mix(vec3(1.),mix(vec3(.806,.88,.668),vec3(.84,.92,1.04),east),contact);
      c=sand*shadowing*(skyFill*.91+sunColor*sunFace*vis*(.13+.57*uLight));
      c+=vec3(.014,.021,.033)*(1.-uLight);
      if(ebb>0.){

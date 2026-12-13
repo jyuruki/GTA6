@@ -21,6 +21,7 @@ class Film:
 
 
 FILMS={f.name:f for f in (
+    Film('breakwater','Breakwater','breakwater',360,30,(1,64,107,170,223,281,328),14),
     Film('last-light','Last Light','portraits',264,24,(1,38,85,147,214),14),
     Film('half-a-dozen','Half a Dozen','basket',264,24,(1,42,64,92,134,178,221),16),
     Film('spare-keys','Spare Keys','keys',312,24,(1,58,142,205),14),
@@ -60,6 +61,11 @@ def render(film,folder,threads,start,stop):
     s.cycles.use_denoising=True
     s.cycles.denoiser='OPENIMAGEDENOISE'
     s.cycles.samples=film.samples
+    if film.source=='breakwater':
+        s.cycles.max_bounces=5
+        s.cycles.diffuse_bounces=2
+        s.cycles.glossy_bounces=2
+        s.cycles.transmission_bounces=4
     if film.source=='lanes':
         s.cycles.max_bounces=4
         s.cycles.diffuse_bounces=2

@@ -4,6 +4,7 @@ import {pavementPoint,joinPavement} from './road-joints.js';
 import {installTownLots} from './town-lots.js';
 import {walkwayIndex} from './walk-surfaces.js';
 import {drawStrand,duneTile,shoreCover,shoreHeight,strandLayer,strand} from './strand.js';
+import {buildWatch} from './watch-sites.js';
 import {coastIndex,drawBank} from './coastline.js';
 import {visibleSurfaces} from './terrain-surfaces.js';
 import {layRunway} from './runway-art.js';
@@ -105,7 +106,7 @@ function project(p,r) {
 export function buildStateWorld(geometry,{survey=false}={}) {
   const paths=walkwayIndex();
   const g=geometry.quad?{...geometry,pave:paths.add}:{...geometry,pave:paths.add,quad(a,b,c,d,col,mat){geometry.tri(a,b,c,col,mat);geometry.tri(a,c,d,col,mat);}};
-  let oceanHotel=null,waterLine=null,quays=null,lantern=null,venueSites=null,wilderness=null,storySites=null;
+  let oceanHotel=null,waterLine=null,quays=null,watch=null,lantern=null,venueSites=null,wilderness=null,storySites=null;
   const beachFurniture=[],blocks=[],solids=[],roads=[],roadCells=new Map(),buildingCells=new Map();
   const groundRaster=new Uint8Array(mapWidth*mapHeight);
   const cell=100,bin=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
@@ -231,6 +232,7 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   let circles=[];
   function surface(x,z){
     if(lantern?.near(x,z)&&lantern.elevation(x,z)>0)return 'paved';
+    if(watch?.support(x,z)!=null)return 'paved';
     if(nearbyRoad(x,z)||storySites?.reserved(x,z)||airstripAt(x,z,0)||oceanHotel?.pavement(x,z)||quays?.support(x,z)>0||quays?.steps(x,z)!=null||venueSites?.reserved(x,z))return 'paved';
     for(const p of circles)if((x-p.x)**2+(z-p.z)**2<apronRadius**2)return 'paved';
     if(wilderness?.near(x,z)||harbors.onPierPath(x,z))return 'dirt';
@@ -475,6 +477,7 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     oceanHotel=buildOceanHotel({...g,plant},{hotel:hotelRoad,ferry:ferryRoad,blocks,solids,terrain});
     waterLine=islandLine(oceanHotel,beachPoint(oceanHotel.pierHead.z-432));
     quays=buildQuays(waterLine,g,blocks,solids);
+    watch=buildWatch(strand,solids);
     places.push({...oceanHotel.road,id:'oceanhotel',name:'Palm Court Hotel · Ocean Beach',grid:origin.grid},
       {...oceanHotel.ferryRoad,id:'pelicanpier',name:'Pelican Pier · Ferry terminal',grid:origin.grid});
   }
@@ -627,6 +630,8 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   const coastMask={shoreline,data:groundRaster,width:mapWidth,height:mapHeight};
   if(waterLine)lantern=buildKey(waterLine.ports[1],{...g,plant},quays,blocks,solids,coastMask,bounds);
   function supportAt(x,z){
+    const deck=watch?.support(x,z);
+    if(deck!=null)return deck;
     const step=quays?.steps(x,z);
     if(step!=null)return Math.max(step,shoreHeight(x,z)??-.62);
     const base=heightAt(x,z),pier=quays?.support(x,z);
@@ -640,7 +645,7 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     venuePeopleAt:(t,p)=>venueSites.peopleAt(t,p).concat(fieldPlaces.peopleAt(t,p)),hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:supportAt,landHeightAt:(x,z)=>lantern?.near(x,z)?Math.max(0,lantern.ground(x,z)):landHeightAt(x,z),
     trails:wilderness.trails,trailAt:wilderness.at,trailProgress:wilderness.progress,peaks,
     sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
-    bridgeSections,runways,landmarks,docks:harbors.docks,onPierPath:harbors.onPierPath,keyLento:harbors.keyLento,oceanHotel,islandLine:waterLine,quays,siteLights:[...(quays?.lights||[]),...storySites.lights,...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
+    bridgeSections,runways,landmarks,docks:harbors.docks,onPierPath:harbors.onPierPath,keyLento:harbors.keyLento,oceanHotel,islandLine:waterLine,quays,watch,siteLights:[...(watch?.lights||[]),...(quays?.lights||[]),...storySites.lights,...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
 
   stateWorld.walkHeightAt=(x,z)=>lantern?.near(x,z)&&lantern.elevation(x,z)||paths.height(x,z,stateWorld.heightAt(x,z));
   installDistrictParking(g,stateWorld);

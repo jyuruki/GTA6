@@ -1441,7 +1441,7 @@ export function createRenderer(canvas,buildWorld){
   const portraits=portraitAtlas(gl,anisotropy);
   const strata=stoneAtlas(gl,anisotropy,world.ridgeTexture);
   const cedar=stoneAtlas(gl,anisotropy,world.cedarTexture);
-  const contacts=sandContacts(gl);
+  const contacts=sandContacts(gl,world.watch);
   const drift=stoneAtlas(gl,anisotropy,world.strand?.texture);
   const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove?.ready]).then(([rocks])=>rocks);
   let previousEye,previousForward;

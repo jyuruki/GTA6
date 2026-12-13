@@ -30,15 +30,16 @@ export function timberFrame([p,q,r],uv){
 export function timberAxes({cam,lens,forward,up,right,travel},{p,u,v,s,t},read){
   const origin=delta([cam.x,cam.y,cam.z],p);
   const e=dot(u,right),f=dot(v,right);
-  const step=travel?Math.abs(dot(v,travel)):0;
-  const offset=Math.min(.024,step*.964);
-  const near=Math.min(.056,step*2.68);
+  const step=travel?[dot(u,travel),dot(v,travel)]:null;
+  const distance=step?Math.hypot(...step):0,offset=Math.min(.024,distance*.964);
+  const scale=offset/(distance||1),a0=step?step[0]*scale:0,b0=step?step[1]*scale:0;
+  const near=Math.min(.056,distance*2.68);
   const tone=offset>.00066?(a,b,d,span)=>{
     const width=Math.max(near,span);
     const m=read(a,b,d,width);
     if(span>=offset*14)return m;
     const blend=.319*Math.min(1,(14-span/offset)/6);
-    return m+blend*(read(a,b-offset,d,width)+read(a,b+offset,d,width)-2*m);
+    return m+blend*(read(a-a0,b-b0,d,width)+read(a+a0,b+b0,d,width)-2*m);
   }:read;
   return {x:dot(u,origin)+s,z:dot(v,origin)+t,a:dot(u,forward),b:dot(v,forward),
     c:dot(u,up),d:dot(v,up),e,f,du:e/lens,dv:f/lens,read:tone};

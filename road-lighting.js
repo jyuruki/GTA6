@@ -3,8 +3,8 @@
 // the street or shining through an elevated bridge or a bus-shelter roof.
 export function createPavementLighting(){
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-  const red=[0,1,1,.73,1,.64,.184,.324],lime=[0,.812,.697,.846,.899,.45,.59,.279],
-    sky=[0,.582,.382,.88,.744,.234,.44,.22];
+  const red=[0,1,1,.73,1,.64,.184,.324,.64],lime=[0,.812,.697,.846,.899,.45,.59,.279,.472],
+    sky=[0,.582,.382,.88,.744,.234,.44,.22,.302];
   let halo=null;
   return function paint(dest,w,h,lens,cam,forward,right,up,zBuffer,district,night,head){
     if(!night||(!district?.lights.length&&!head))return;
@@ -26,11 +26,11 @@ export function createPavementLighting(){
         const lights=district?.at(x,z);
         if(lights)for(const light of lights){
           const dh=light.y-y,kind=light.family||1,canopy=kind===3,shop=kind>4;
-          if(dh<=0||dh>=(canopy?3.35:shop?5.3:16))continue;
-          const r=canopy?Math.min(4,dh*.84+1.37):Math.min(shop?kind===7?5:8:23,dh*1.53+2.56);
+          if(dh<=0||dh>=(canopy?3.35:kind===8?2.22:shop?5.3:16))continue;
+          const r=canopy?Math.min(4,dh*.84+1.37):Math.min(kind===8?3:shop?kind===7?5:8:23,dh*1.53+2.56);
           const dx=x-light.x,dz=z-light.z,f=1-(dx*dx+dz*dz)/(r*r);
           if(f<=0)continue;
-          const down=canopy?Math.min(1,dh/.6,3.35-dh):shop?Math.min(1,dh/1.15,(5.3-dh)/.8):Math.min(1,dh/2.97,(16-dh)/3);
+          const down=canopy?Math.min(1,dh/.6,3.35-dh):shop?Math.min(1,dh/1.15,kind===8?(2.22-dh)/.23:(5.3-dh)/.8):Math.min(1,dh/2.97,(16-dh)/3);
           const g=f*f*down*down*(3-2*down);
           glow+=g*red[kind];green+=g*lime[kind];blue+=g*sky[kind];
         }
