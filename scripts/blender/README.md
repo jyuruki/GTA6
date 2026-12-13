@@ -391,6 +391,10 @@ the nine-second **League Night** animation. The eight cuts follow Ellis’s fina
 at Ocean Beach from 170–185 to 190–185. The five armatures, ball, moving table, sweep and
 each numbered pin can be selected separately. The stereo mix is packed in the sequence editor.
 Scrub to frame 93 for the handoff, 156 for the first impact and 205 for the score.
+In shot four, ease the lateral move and tilt but keep forward travel linear. The
+camera stays 1.12–1.48 m behind the ball's centre. The motion verifier checks
+the entire silhouette and focus distance at the beginning, centre and end
+of each shutter interval, including the move past the lane arrows.
 
 The layout in `lanes.py` places the actual collision shapes, return rails, seats and
 rain cover for each of the three halls. The game reuses its paint geometry as filtered

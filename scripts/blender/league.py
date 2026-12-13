@@ -134,6 +134,21 @@ def sound(stage,show):
     stage.sync_mode='AUDIO_SYNC'
     stage.render.use_sequencer=False
 
+def tracking(camera):
+    # Remove the automatic ease on the axis parallel to the boards.
+    # At 30 fps the ball travels almost 29 cm between frames. The
+    # ease used to put the lens inside the ball near frame 129.
+    for curve in camera.animation_data.action.fcurves:
+        if curve.data_path=='location' and curve.array_index==1:
+            for mark in curve.keyframe_points:
+                mark.interpolation='LINEAR'
+    # Keep the resin in focus through the move, then shift to the rack
+    # on the cut to the pin deck. Leave the sideways arc and tilt eased.
+    for frame,focus in ((98,1.54),(118,1.39),(142,1.19)):
+        camera.data.dof.focus_distance=focus
+        camera.data.dof.keyframe_insert('focus_distance',frame=frame)
+
+
 def cameras(stage):
     collection=bpy.data.collections.new('League night • Eight shots')
     stage.collection.children.link(collection)
@@ -171,10 +186,10 @@ def cameras(stage):
       (85,(1.024,.66,10.642),(-.084,.843,10.379)),
       (92,(.859,.445,9.733),(-.146,.367,9.37)),
       (97,(.931,.415,8.829),(-.134,.343,8.262))])
-    lens('04 • Boards',28,7.4,[
+    tracking(lens('04 • Boards',28,7.4,[
       (98,(.431,.534,9.009),(-.079,.398,6.682)),
       (118,(.244,.413,3.169),(-.073,.51,.64)),
-      (142,(-.231,.335,-3.83),(-.061,.523,-6.389))])
+      (142,(-.231,.335,-3.83),(-.061,.523,-6.389))]))
     lens('05 • Ten down',38,6.3,[
       (143,(-.561,.419,-7.131),(.049,.411,-9.354)),
       (154,(-.473,.378,-7.247),(.077,.386,-9.415)),

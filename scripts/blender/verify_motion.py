@@ -106,6 +106,38 @@ def throat(kind='flex'):
     print('Neck and jaw |', count, 'poses without self-intersection')
 
 
+def lane_tracking(scene):
+    """The entire resin shell must stay in frame throughout shot four."""
+    from bpy_extras.object_utils import world_to_camera_view
+    import math
+    ball = scene.objects['Lagoon • Delivery and return']
+    radius = max(ball.dimensions)/2
+    old = scene.frame_current
+    shutter = scene.render.motion_blur_shutter*.5
+    width, height = scene.render.resolution_x, scene.render.resolution_y
+    camera = scene.objects['04 • Boards']
+    lens = camera.data
+    minimum = float('inf')
+    border = 1.
+    count = 0
+    for index in range(98, 143):
+        for t in (-shutter, 0, shutter):
+            frame = index+t
+            scene.frame_set(math.floor(frame), subframe=frame%1)
+            point = ball.matrix_world.translation
+            u, v, z = world_to_camera_view(scene, camera, point)
+            assert z > 1 and abs(z-lens.dof.focus_distance) < .12, (frame, z)
+            # Conservative screen-space bound including the near hemisphere.
+            reach = radius*lens.lens/lens.sensor_width/(z-radius)
+            gap = min(u, 1-u, v*height/width, (1-v)*height/width)-reach
+            assert gap > .07, (index, u, v, gap)
+            minimum = min(minimum, z)
+            border = min(border, gap)
+            count += 1
+    scene.frame_set(old)
+    print(f'Lane three | {count} shutter samples, {minimum:.3f} m minimum depth, {border:.1%} margin')
+
+
 def verify():
     kind = Path(bpy.data.filepath).stem.split('-')[-1]
     module = Path(__file__).with_name('verify-motion.mjs')
@@ -230,6 +262,8 @@ def verify():
     if kind in ('portraits', 'breakwater', 'flex'):
         paint = bpy.data.images['Bayline • Portrait paint']
         assert paint.packed_file and tuple(paint.size) == (1024, 1024)
+    if kind == 'lanes':
+        lane_tracking(scene)
     if kind == 'basket':
         shot_coverage(scene, rigs, True)
         assert prop_count == 2*4*len(frames)
