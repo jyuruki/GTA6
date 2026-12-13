@@ -105,6 +105,8 @@ export function beginPassage(v,mode,person,companion,clear){
       if(!clearRoute(v,swing,clear)||!clear(localToStreet(v,side*1.90,seatZ-.50)))continue;
       const approach=mode==='enter'?approachRoute(v,actor,outside,clear):null;
       if(mode==='enter'&&!approach)continue;
+      // Even at the door, leave time to face the handle before the pull.
+      if(approach)approach.approach=Math.max(.19,approach.approach);
       return {side,seatSide,delay:0,startYaw:actor.a??v.a,...approach};
     }
   }
