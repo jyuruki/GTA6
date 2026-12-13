@@ -37,6 +37,24 @@ export function limb(a,b,lo,hi){
   transform.rotation=[...basis[0],0,...basis[1],0,...basis[2],0];
   return transform;
 }
+// Join the collar edge of any top to the portrait. A jacket, a rash
+// guard and the club shirt have different edge counts. Use every point
+// exactly once around the contour, keeping shared normals and weights.
+function joinCollar(neck,collar,faces,color){
+  const sort=points=>Array.from(points,([id,[x,y,z]])=>({id,a:(Math.atan2(x,-z)+2*Math.PI)%(2*Math.PI)}))
+    .sort((p,q)=>p.a-q.a);
+  const lo=sort(collar),hi=sort(neck);
+  if(!lo.length||!hi.length)return;
+  let i=0,j=0;
+  const emit=ids=>faces.push({ids,color,bone:33,finish:1});
+  while(i<lo.length||j<hi.length){
+    const a=lo[i%lo.length].id,b=hi[j%hi.length].id;
+    if(i<lo.length&&(j===hi.length||(lo[i+1]?.a??7)<(hi[j+1]?.a??7)))
+      emit([a,b,lo[++i%lo.length].id]);
+    else emit([a,b,hi[++j%hi.length].id]);
+  }
+}
+
 export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,vertices,faces,occlusion}){
   const narrow=key?key==='Mara':costume.slim;
   const look=key?drawingOutfit(p.outfit):costume;
@@ -87,6 +105,8 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     pivots[43+j]=marker(.004,.109,-.008);
     pivots[45+j]=marker(-.006,.027,-.019);
   }
+  const fitNeck=key&&detail===true&&!p.headDestroyed;
+  const neck=fitNeck&&new Map(),collar=fitNeck&&new Map();
   const bends={},seams=new Map();
   function skin(part,i){
     const source=part.vertices[i],w=part.weights[i],id=part.bone;
@@ -142,6 +162,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
           if(mark&&seams.has(mark))return seams.get(mark);
           const id=vertices.push(v)-1;
           if(mark)seams.set(mark,id);
+          if(fitNeck&&bone===32&&part.weights[i]===-127)neck.set(id,point);
           if(part.occlusion)occlusion[id]=part.occlusion[i];
           return id;
         });
@@ -151,7 +172,15 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
       const start=vertices.length,transform=change[bone];
       if(part.occlusion)for(let i=0;i<part.vertices.length;i++)occlusion[start+i]=part.occlusion[i];
       for(const v of part.vertices)vertices.push([...transform(fit?fit(v):v),bone]);
-      for(const {slot,ids} of part.faces)faces.push({ids:ids.map(i=>start+i),color:colors[slot]||slot,bone,finish:actorFinish(slot)});
+      for(const {slot,ids} of part.faces){
+        const throat=fitNeck&&bone===33&&slot==='shade';
+        if(throat&&ids.some(i=>part.vertices[i][1]>1.50)){
+          for(const i of ids)if(part.vertices[i][1]<1.50)collar.set(start+i,part.vertices[i]);
+          continue;
+        }
+        const color=throat?cast[key].palette.skin:colors[slot]||slot;
+        faces.push({ids:ids.map(i=>start+i),color,bone,finish:actorFinish(slot)});
+      }
     }
   }
   const suffix=detail==='mid'?'Md':detail?'':'Lo';
@@ -166,6 +195,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
         }else if(cut)apply(patternLibrary[key+cut+(detail?'':'Lo')],null,false,true);
       }
     }
+    if(fitNeck)joinCollar(neck,collar,faces,cast[key].palette.skin);
     return ear;
   }
   const head=company[costume.face+suffix]||residents[costume.face+suffix]||shoreModels?.[costume.face+suffix];

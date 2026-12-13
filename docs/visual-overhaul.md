@@ -433,10 +433,10 @@ served as its own middle distance. These counts do not predict frame rate.
 
 | Person | Previous | Portrait | Street | Far |
 | --- | ---: | ---: | ---: | ---: |
-| Mara | 13,750 | 18,668 | 11,073 | 1,622 |
-| Ellis | 15,644 | 21,458 | 13,359 | 1,586 |
+| Mara | 13,750 | 18,997 | 11,073 | 1,622 |
+| Ellis | 15,644 | 21,911 | 13,359 | 1,586 |
 
-The new close-ups add 36% and 37% respectively. At street distance the
+The new close-ups add 38% and 40% respectively. At street distance the
 savings are 19% and 15%. The nominal portrait boundary for pedestrians
 is 3.8 m in WebGL and 2.5 m in Canvas. Zooming in with the camera
 extends that range. The [portrait tests](../tests/portrait-rigs.mjs)
@@ -473,6 +473,33 @@ seeking. The print carries stereo sound and an English subtitle track.
 The in-game player uses the same six cues as WebVTT. On a server with byte
 ranges, seeking, replay and closing the player were checked in Chromium
 at desktop and phone sizes. Opening the Journal does not fetch the film.
+
+#### Neck, collar and jaw
+
+[The glass shop](../art/Bayline-flex.blend) has the latest close-up rigs.
+Each head has five rows of skin between the base of the neck and the
+jaw. Mara has 286 weighted points, Ellis 357 including the two cuts in
+his beard. The same 16 points join tops with 14, 16 or 24 points at the
+neckline. The visible shirt and the chin share edges through the turn.
+The long seams on the linen jacket now follow each triangle on the back,
+where the original straight strips dipped into the curved fabric.
+
+The neck uses the existing signed weight field and two-bone rotation
+blend. The facial controls occupy the spare fourth rows of the rigid root
+and spine. There is no new shader uniform or vertex attribute. The street
+and far silhouettes keep their original costs. Run
+[the wardrobe edge and motion tests](../tests/portrait-neck.mjs) after
+changing the neck, a top or the face controls.
+
+Both the game and Blender play the two steps, glance at the drawing,
+raised hands and reply in *Sugar Glass*. The saved file includes the
+original pane, seven camera cuts and a ten-second mix with glass harp,
+footsteps and the two voices. On reopening the file, 1,288,800 point
+comparisons had a maximum deviation of 0.08347 mm. The supporting soles
+stayed within 0.451 mm of the floor. The Blender verifier also checks
+the quantised skin and beard triangles at rest, through a 243-pose grid
+and in each of the 240 recorded frames. No non-adjacent triangles crossed
+at either neck in these 968 checks.
 
 ### Seated passengers and gestures
 

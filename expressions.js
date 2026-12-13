@@ -27,25 +27,25 @@ export function shapeMouth(v,controls){
     v[2]+.00143*up-.00437*o,v[3],v[4]];
 }
 
-// A rigid head and spine only need three rows. Do not alter the raw
+// The rigid root and spine only need three rows. Do not alter the raw
 // transform used by feet, hands, seated riders or the Blender exporter.
 export function packExpression(buffer,controls){
   if(!controls)return;
-  for(let i=0;i<4;i++)buffer[35+4*i]=controls[i];
+  for(let i=0;i<4;i++)buffer[3+4*i]=controls[i];
   buffer[19]=controls[4];
 }
 
 export const expressionShader=`
-  if(aMat<-.5&&uJoint[2][0].w>0.){
+  if(aMat<-.5&&uJoint[0][0].w>0.){
     float id=aMat< -511.5?mod(floor((-aMat-16.)/128.),32.):
       aMat< -32.?mod(-aMat-64.,32.):-1.-aMat;
     if(id==2.||id==14.){
-      float inv=uJoint[2][0].w;
-      vec3 q=(p-vec3(0.,uJoint[2][1].w,uJoint[2][2].w))*inv;
+      float inv=uJoint[0][0].w;
+      vec3 q=(p-vec3(0.,uJoint[0][1].w,uJoint[0][2].w))*inv;
       q.y-=.05;
       vec2 d=abs(q.xy);
       float f=(1.-smoothstep(-.095,-.058,q.z))*(1.-smoothstep(.006,.043,d.y))/inv;
-      float up=uJoint[2][3].w*f*smoothstep(.004,.028,d.x)*(1.-smoothstep(.032,.071,d.x));
+      float up=uJoint[0][3].w*f*smoothstep(.004,.028,d.x)*(1.-smoothstep(.032,.071,d.x));
       float o=uJoint[1][0].w*f*(1.-smoothstep(.019,.048,d.x))*(1.-smoothstep(.005,.028,d.y));
       p+=vec3(.0047*sign(q.x),.00545,.00143)*up+vec3(-.235*q.x,.132*q.y,-.00437)*o;
     }

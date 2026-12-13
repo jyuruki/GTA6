@@ -3,7 +3,7 @@ from math import cos, sin, exp, pi
 from studio import TAU
 
 
-def portrait(model,narrow,low,traits=None,*,focus=None):
+def portrait(model,narrow,low,traits=None,*,focus=None,neck=False):
     traits_map=traits or {}
     p=model.part('Profile • ears and facial planes',32)
     lid=model.part('Lids',37)
@@ -111,12 +111,26 @@ def portrait(model,narrow,low,traits=None,*,focus=None):
         return front_arc+back_arc+[head(-w*f,y,skin_depth(-w*f,row)) for f in reversed(coords[1:])]
 
     rings=[ring(row) for row in profile]
+    if neck:
+        from nape import jaw_arc
+        jaw_arc(rings)
     beard=traits_map.get('beard',not narrow)
     if beard:
         from beard import cut_beard
-        cut_beard(p,profile,rings,coords,low)
+        cut_beard(p,profile,rings,coords,low,neck)
+    elif neck:
+        n=len(rings[0]);s=len(coords)-1
+        for j,(a,b) in enumerate(zip(rings,rings[1:])):
+            for i in range(n):
+                if j<7 and s<=i<n-s:continue
+                k=(i+1)%n
+                p.face([a[i],b[i],b[k],a[k]],'skin')
+        p.face(rings[-1][::-1],'skin')
     else:
         p.loft(rings,'skin')
+    if neck:
+        from nape import anatomy,attach
+        weights=anatomy(p,rings,len(coords)-1,narrow)
     def patch(points,color,obj=p):
         # The raised centre gives lips, lids and eyes a convex silhouette.
         def at(v):
@@ -233,7 +247,8 @@ def portrait(model,narrow,low,traits=None,*,focus=None):
                    (s*.024,.065,.003),(s*.032,.059,.003),(s*.037,.053,.003),
                    (s*.036,.046,.003),(s*.031,.052,.003),(s*.022,.057,.003),
                    (s*.014,.059,.002),(s*.005,.059,.002)],'beard')
-    p.build()
+    profile_obj=p.build()
+    if neck:attach(profile_obj,weights)
     lid.build()
     if not low:
         brow.build()

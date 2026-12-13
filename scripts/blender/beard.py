@@ -36,7 +36,7 @@ def partition(vertices,channel,threshold):
     return a,b
 
 
-def cut_beard(p,rows,rings,edge,low):
+def cut_beard(p,rows,rings,edge,low,neck=False):
     angles=[asin(v) for v in edge]
     n=len(rings[0])
     back=n-2*(len(edge)-1)
@@ -46,13 +46,16 @@ def cut_beard(p,rows,rings,edge,low):
     strip=[]
     for row,ring in zip(rows,rings):
         inner,outer=limits(row[0])
+        if neck and row[0]<.052:
+            outer+=min(1,(.052-row[0])/.026)*(pi/2-outer)
         strip.append([(*point,a-inner,outer-a) for a,point in zip(angles,ring)])
 
     def face(vs,slot):
         if len(vs)>=3:
             p.face([v[:3] for v in vs],slot)
-    for bottom,top in zip(strip,strip[1:]):
+    for row,(bottom,top) in enumerate(zip(strip,strip[1:])):
         for i in range(n):
+            if neck and row<7 and len(edge)-1<=i<n-len(edge)+1:continue
             k=(i+1)%n
             pieces=[bottom[i],top[i],top[k],bottom[k]]
             if all(v[3]<0 for v in pieces) or all(v[4]<0 for v in pieces):
@@ -68,5 +71,5 @@ def cut_beard(p,rows,rings,edge,low):
                 margin,inside=partition(inside,3,.043)
                 face(margin,'stubble')
             face(inside,'beard')
-    p.face(rings[0],'skin')
+    if not neck:p.face(rings[0],'skin')
     p.face(rings[-1][::-1],'skin')

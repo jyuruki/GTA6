@@ -111,10 +111,10 @@ function chooseSet(world,game,names,remote,clip){
   return {...best,cast,entrance:clear(entrance)?entrance:null};
 }
 
-// The two steps on the boards finish at .474 s and 1.096 s. Resolve the
+// The two steps into the scene finish at .474 s and 1.096 s. Resolve the
 // sole targets from absolute marks so the live scene can skip frames
 // or start on the reply without accumulating any slide.
-function pierSteps(a,set,index,t){
+function arrivalSteps(a,set,index,t){
   const moving=index===0,mark=set.spots[index];
   const step=(lo,hi)=>ease((t-lo)/(hi-lo));
   const right=step(.0,.474),left=step(.543,1.096);
@@ -162,9 +162,9 @@ export function createCampaignCinema(world,clip){
     }
     const set=last.set,cast=set.cast;
     const arrival=beat==='intro'&&scene.index===1&&!remote&&set.entrance&&!frame.reducedMotion;
-    const pier=episode==='Last Light'&&beat==='intro'&&cast.length===2;
+    const marked=(episode==='Last Light'||episode==='Sugar Glass')&&beat==='intro'&&cast.length===2;
     const u=arrival?Math.min(1,Math.max(0,elapsed/1.38)):1;
-    const approach=pier?1-(1-u)**1.59:ease(u);
+    const approach=marked?1-(1-u)**1.59:ease(u);
     const arrivalActor=cast[0],mark=set.spots[0];
     Object.assign(arrivalActor,blend(set.entrance||mark,mark,approach));
     arrivalActor.y=set.floor(arrivalActor)-(world.heightAt?.(arrivalActor.x,arrivalActor.z)||0);
@@ -180,13 +180,13 @@ export function createCampaignCinema(world,clip){
     const holder=prop&&(cast.find(a=>!a.lead)||cast.find(a=>a.lead==='Lucia')||speaker);
     for(const a of cast){
       const to=a===speaker?listener:speaker;
-      const i=pier?cast.indexOf(a):-1,here=pier?set.spots[i]:a;
-      a.a=pier?facing(here,set.spots[1-i]):to?facing(a,to):facing(a,local(set,-.60,2.7));
+      const i=marked?cast.indexOf(a):-1,here=marked?set.spots[i]:a;
+      a.a=marked?facing(here,set.spots[1-i]):to?facing(a,to):facing(a,local(set,-.60,2.7));
       // Cheat eyelines a little toward the common camera side.
       const cameraYaw=facing(here,local(set,0,3.3));
       a.a+=Math.atan2(Math.sin(cameraYaw-a.a),Math.cos(cameraYaw-a.a))*.21;
       a.pose=phone&&(caller||a===speaker)?'phone':a===speaker?'talk':'watch';
-      if(pier)pierSteps(a,set,i,arrival?elapsed:1.38);
+      if(marked)arrivalSteps(a,set,i,arrival?elapsed:1.38);
       if(to&&a.pose!=='phone')a.eyeContact=eyeContact(a,to,set.floor);
       a.cinemaProp=a===holder?prop:null;
     }

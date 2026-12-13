@@ -46,6 +46,42 @@ function direction(p,scene,u){
       nod=-.105*beat(u,.715,.806,.836,.971);
       tilt=-.046*club;brow=.36*yes;
     }
+  }else if(scene.title==='Sugar Glass'&&scene.direction?.beat==='intro'){
+    // The glassmaker's drawing sits low. Both actors follow its lines
+    // up to the proposed lintel, then meet each other's eyes again.
+    if(scene.speaker==='Lucia'){
+      const sketch=beat(u,.061,.204,.246,.383);
+      const frame=beat(u,.271,.47,.615,.773);
+      const delivery=beat(u,.689,.816,.883,1);
+      if(talking){
+        lift(0,.76*sketch+.937*frame,.241+.22*frame,.26-.48*frame,.106+.63*frame,.186,1.326);
+        lift(1,.911*frame+.698*delivery,.235,.15-.368*frame,.825,.16,1.302);
+        yaw=.304*sketch+.753*beat(u,.22,.392,.557,.719);
+        pitch=-.272*sketch+.242*frame;
+        nod=-.073*delivery;lean=.047*sketch+.061*delivery;
+        tilt=.069*sketch-.046*delivery;brow=.619*frame;smile=.361*sketch-.187*delivery;
+      }else{
+        yaw=-.335*sketch-.733*beat(u,.31,.467,.628,.838);
+        pitch=-.125*sketch+.177*frame;tilt=.071*frame;
+        nod=-.096*beat(u,.818,.869,.905,.973);
+        brow=.44*frame;smile=-.246*frame;
+      }
+    }else{
+      // Each promise gets a small denial. The quiet beat between the
+      // second and third phrases is where the listener starts to smile.
+      const first=beat(u,0,.146,.181,.289),second=beat(u,.25,.383,.437,.58);
+      const answer=beat(u,.541,.742,.872,1);
+      if(talking){
+        lift(0,.86*first+.772*second,.137,.096,.804,.133,1.27);
+        lift(1,.931*answer,.171,.278,1.079,.062,1.51);
+        yaw=-.295*first+.226*second;pitch=-.079*first+.082*answer;
+        nod=-.104*beat(u,.61,.751,.779,.917);lean=.043*answer;
+        tilt=.057*first-.04*second;smile=.873*answer;brow=.67*second+.336*answer;
+      }else{
+        tilt=-.073*second;smile=.273*second+.877*answer;
+        nod=-.083*beat(u,.723,.828,.844,1);brow=.87*first;
+      }
+    }
   }else if(scene.title==='Last Light'&&scene.direction?.beat==='intro'){
     // He frames the old photograph with his hands, then follows the
     // skyline. She picks up the same line of sight on the next turn.

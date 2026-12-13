@@ -84,6 +84,8 @@ def sleeve_weights(obj, shoulder, elbow, wrist, upper):
 
 
 def next_joint(joint):
+    if joint == 33:
+        return 32
     if joint in (16, 17):
         return joint+23
     if joint in (41, 42):

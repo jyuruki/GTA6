@@ -5,15 +5,15 @@ from hands import forearm, hand
 from fabric import denim_weights, shoulder_weights, sleeve_rings, sleeve_weights, print_blocks
 
 
-def dress(model,narrow,low):
-    torso(model,narrow,low)
+def dress(model,narrow,low,*,neck=False):
+    torso(model,narrow,low,neck=neck)
     trousers(model,narrow,low)
     for s in [-1,1]:
         shoes(model,narrow,low,s)
         arms(model,narrow,low,s)
 
 
-def torso(model,narrow,low,layers=None,*,pattern=None):
+def torso(model,narrow,low,layers=None,*,pattern=None,neck=False):
     part=model.part('Canvas • lining, waist and shoulders',33)
     n=10 if low else 24
     fit=.894 if narrow else 1.06
@@ -105,7 +105,7 @@ def torso(model,narrow,low,layers=None,*,pattern=None):
     columns=[-w for w in widths[::-1]]+[0.]+widths
     line=[neck(u) for u in columns]
     for a,b in zip(line,line[1:]):
-        for j,col in enumerate(['tee','hem','shade']):
+        for j,col in enumerate(['tee','hem','skin' if neck else 'shade']):
             patch([a[j],b[j],b[j+1],a[j+1]],col,.007)
     # Bridge the front of the clavicle into the actual neck ring.
     # Starting exactly at the projected patches avoids a floating lip
@@ -118,7 +118,12 @@ def torso(model,narrow,low,layers=None,*,pattern=None):
     for i,(a,b) in enumerate(zip(edge,upper[0])):
         x,y,z=blend(a,b,.42)
         mid.append((x*.976,y-.0013,z-.0003))
-    jacket.loft([edge,mid,*upper],'shade',False)
+    if neck:
+        from nape import collar as collar_bridge,attach
+        jacket.loft([edge,mid],'skin',False)
+        weights=collar_bridge(jacket,mid)
+    else:
+        jacket.loft([edge,mid,*upper],'shade',False)
     for s in [-1,1]:
         patch([(s*.060,1.430),(s*.07,1.430),(s*.081,1.48),(s*.068,1.479)],'hem',.008)
         def side(poly):
@@ -152,7 +157,8 @@ def torso(model,narrow,low,layers=None,*,pattern=None):
             ([(.053,1.339),(.128,1.348),(.087,1.332),(.051,1.318)],'panel'),
             ([(0,1.289),(.025,1.251),(.003,1.267)],'panel')]:
             patch([(x*s,y) for x,y in pts],color,.008,True)
-    jacket.build()
+    fabric=jacket.build()
+    if neck:attach(fabric,weights)
     tee=model.part('Cotton tee • crew neck and chest print',33,'tee')
     tee.loft(neck_rings,'shade')
     tee.loft([section(0,y,.006,w,d,20) for y,w,d in [(1.465,.108,.096),(1.486,.084,.082),(1.487,.062,.066)]],'hem',False)

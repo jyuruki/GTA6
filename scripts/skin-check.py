@@ -21,7 +21,7 @@ CHECK = """async () => {
   const {seatedActors}=await import('/vehicle-cabin.js');
   const {motorCatalog}=await import('/motor-catalog.js');
   const {outfits,fitPatterns}=await import('/clothes.js');
-  if(!await fitPatterns())throw Error('Missing wardrobe library');
+  if(!await fitPatterns()||!await fitPatterns('relay'))throw Error('Missing wardrobe library');
   const gl=document.createElement('canvas').getContext('webgl2');
   if(!gl)throw Error('Transform feedback requires WebGL 2');
   const program=gl.createProgram();
@@ -78,7 +78,12 @@ CHECK = """async () => {
       ['drive',0,0],['ride',0,0],['sit',0,0],['wave',0,0],['talk',0,0],['layup',0,0]
     ]){
       let person={...actor,pose,speed,walk,actionT:.58,sitProgress:1};
-      if(pose==='talk')Object.assign(person,{smile:.79,lipRound:.72,lips:.85});
+      if(pose==='talk'){
+        const side=actor.lead==='Jason'?1:-1;
+        Object.assign(person,{smile:.79,lipRound:.72,lips:.85,
+          eyeContact:{yaw:.92*side,pitch:-.477,distance:1.3},
+          acting:{arms:[null,null],tilt:-.094*side,smile:.79}});
+      }
       if(pose==='steering'){
         const {name:model,style}=motorCatalog.find(v=>v.shell==='Duval');
         const car={model,style,occupied:true,crewLead:actor.lead,x:0,z:0,a:0};

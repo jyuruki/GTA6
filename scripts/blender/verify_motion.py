@@ -11,7 +11,7 @@ from studio import xyz
 from fabric import INFLUENCE, next_joint
 
 
-def shot_coverage(scene, rigs, market):
+def shot_coverage(scene, rigs, market, glass=False):
     """Check camera composition, support height and any hand inserts."""
     import numpy as np
     parts = [(name, ob, ob['joint']) for name, rig in rigs.items() for ob in rig.children
@@ -31,7 +31,9 @@ def shot_coverage(scene, rigs, market):
         soles = {}
         for name, src, joint in parts:
             if joint == 32:
-                if market:
+                if glass:
+                    inside = shot in ((1, 2, 4, 6, 7) if name == 'Mara' else (1, 5, 7))
+                elif market:
                     inside = shot != 3 and (shot not in (4, 6) if name == 'Mara' else shot not in (2, 5))
                 else:
                     inside = shot in (1, 4, 5) if name == 'Mara' else shot in (1, 2, 3, 5)
@@ -57,6 +59,15 @@ def shot_coverage(scene, rigs, market):
         for name, low in soles.items():
             assert 0 <= low - surface < .001, (frame, name, low)
             clearance = max(clearance, low - surface)
+        if glass and shot == 3:
+            # The insert follows Mara's hand, leaving a clear view
+            # of the sun and its lower reflected light at every frame.
+            origin = cam.matrix_world.translation
+            for y, z in [(-.136,1.384), (-.255,1.376), (.07,1.302), (-.044,1.023)]:
+                target = Vector((-1.05, y, z))
+                hit = scene.ray_cast(deps, origin, (target-origin).normalized())
+                assert hit[4] and hit[4].name.startswith('Opalescent light'), (frame, hit[4])
+                sights += 1
         if market and shot == 3:
             origin = cam.matrix_world.translation
             for item in fruit:
@@ -64,11 +75,33 @@ def shot_coverage(scene, rigs, market):
                 hit = scene.ray_cast(deps, origin, (target-origin).normalized(), distance=1.4)
                 assert hit[4] == item, (frame, item.name)
                 sights += 1
-    assert sights == (28*6 if market else 0)
-    label = 'Market' if market else 'Landing'
+    assert sights == (28*6 if market else 36*4 if glass else 0)
+    label = 'Market' if market else 'Workshop' if glass else 'Landing'
     print(f'{label} | {min_edge:.1%} frame margin, sole gap {clearance*1000:.3f} mm')
     if market:
         print('Market |', sights, 'fruit rays')
+
+
+def throat():
+    from mathutils.bvhtree import BVHTree
+    script = Path(__file__).with_name('verify-neck.mjs')
+    count = 0
+    with subprocess.Popen(['node', str(script)], stdout=subprocess.PIPE, text=True) as poses:
+        for row in poses.stdout:
+            data = json.loads(row)
+            if isinstance(data, dict):
+                triangles, moving = data['triangles'], data['moving']
+                groups = [set(t) for t in triangles]
+                assert sum(moving) > 600
+                continue
+            tree = BVHTree.FromPolygons(data, triangles, all_triangles=True)
+            for i, j in tree.overlap(tree):
+                if i < j and (moving[i] or moving[j]):
+                    assert not groups[i].isdisjoint(groups[j]), (count, i, j)
+            count += 1
+        assert poses.wait() == 0
+    assert count == 2*(1+9*9*3+240)
+    print('Neck and jaw |', count, 'poses without self-intersection')
 
 
 def verify():
@@ -78,6 +111,7 @@ def verify():
     turns = list(scene['wheel_turns']) if kind == 'drivers' else None
     frames = range(1, len(turns)+1) if turns else [1, *range(12, 45)]
     shoots = {
+        'flex': (24, 240, [1, 29, 81, 117, 151, 201, 224]),
         'breakwater': (30, 360, [1, 64, 107, 170, 223, 281, 328]),
         'portraits': (24, 264, [1, 38, 85, 147, 214]),
         'basket': (24, 264, [1, 42, 64, 92, 134, 178, 221]),
@@ -126,8 +160,8 @@ def verify():
             if ob.hide_render or ob.type != 'MESH':
                 continue
             layer = ob.data.attributes.get(INFLUENCE)
-            cheek = kind in ('portraits', 'breakwater') and ob['joint'] == 32
-            if kind in ('portraits', 'breakwater'):
+            cheek = kind in ('portraits', 'breakwater', 'flex') and ob['joint'] == 32
+            if kind in ('portraits', 'breakwater', 'flex'):
                 assert ob.data.uv_layers.get('Portrait • fitted') and ob.data.attributes.get('Tint')
                 if ob['joint'] in (32, 38):
                     assert ob.data.shape_keys.key_blocks['Rounded vowel']
@@ -139,9 +173,9 @@ def verify():
                 assert ob.modifiers['Game skeleton'].use_deform_preserve_volume, ob.name
             pairs = []
             for v in ob.data.vertices:
-                if cheek and (round(v.co.z,4) >= 1.616 or round(v.co.y,4) <= .05):
-                    continue
                 w = layer.data[v.index].value if layer else 0
+                if cheek and not w and (round(v.co.z,4) >= 1.616 or round(v.co.y,4) <= .05):
+                    continue
                 if not w and not face:
                     continue
                 child = next_joint(ob['joint']) if w > 0 else ob['joint']
@@ -158,7 +192,7 @@ def verify():
     for sample, frame in enumerate(frames):
         scene.frame_set(frame)
         deps = bpy.context.evaluated_depsgraph_get()
-        if kind == 'breakwater':
+        if kind in ('breakwater', 'flex'):
             for name, rig in rigs.items():
                 x,y,z,a = actors[name]['positions'][sample]
                 gap = (rig.matrix_world.translation - Vector(xyz((x,y,z)))).length
@@ -178,9 +212,12 @@ def verify():
                 assert delta < .00015, (frame, ob.name, vertex, index, delta)
                 peak = max(peak, delta)
                 count += 1
+    if kind == 'flex':
+        shot_coverage(scene, rigs, False, True)
+        throat()
     if kind == 'portraits':
         shot_coverage(scene, rigs, False)
-    if kind in ('portraits', 'breakwater'):
+    if kind in ('portraits', 'breakwater', 'flex'):
         paint = bpy.data.images['Bayline • Portrait paint']
         assert paint.packed_file and tuple(paint.size) == (1024, 1024)
     if kind == 'basket':

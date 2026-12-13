@@ -5,7 +5,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from types import SimpleNamespace
 import bpy
 
 HERE=Path(__file__).resolve().parent
@@ -16,7 +15,7 @@ from contact import bake
 from portrait import portrait
 from portrait_paint import lips, paint_cast
 from skeleton import skeleton
-from studio import Model, ROOT, export, xyz
+from studio import Model, ROOT, game, xyz
 from tailoring import dress
 from textiles import finish_cast
 import lot as L
@@ -24,22 +23,23 @@ import lot as L
 
 def heads():
     actors={}
-    parts=[]
+    rest={}
     for name,palette in palettes.items():
         m=Model(name,(0,0,0),palette)
         portrait(m,name=='Mara',False,focus='close')
         bake(m)
         actors[name]=m
-        # The eye, blink, brow and jaw parts already travel in the
-        # shared character library. Only the rigid head needs replacing.
-        parts.append(SimpleNamespace(key=name,palette=palette,objects=[
-            o for o in m.objects if o['joint']==32]))
-    export(parts,'studio-portraits.js')
+        # Keep the bind points from the two films shot with this sculpt
+        # for verify-motion. The flexible head is built by flex.py.
+        points={tuple(round(c*10000) for c in game(v.co))
+                for ob in m.objects if ob['joint']==32 for v in ob.data.vertices}
+        rest[name]=sorted(q for q in points if q[1]<16160 and q[2]<-500)
+    (HERE/'rigid-mouth.json').write_text(json.dumps(rest,separators=(',',':'))+'\n')
     return actors
 
 
-def perform(model,record,atlas):
-    dress(model,model.key=='Mara',False)
+def perform(model,record,atlas,*,title='Last Light',neck=False):
+    dress(model,model.key=='Mara',False,neck=neck)
     for ob in list(model.objects):
         if ob['variants'] in ('tee','closed'):
             model.objects.remove(ob)
@@ -47,7 +47,7 @@ def perform(model,record,atlas):
     finish_cast(model.key)
     paint_cast(model,atlas)
     lips(model,record['expressions'])
-    skeleton(model,record['frames'],continuous='Last Light')
+    skeleton(model,record['frames'],continuous=title)
     rig=next(o for o in model.collection.objects if o.type=='ARMATURE')
     for i,(x,y,z,a) in enumerate(record['positions']):
         L.move(rig,i/L.FPS,xyz((x,y,z)),(0,0,-a))
@@ -55,15 +55,16 @@ def perform(model,record,atlas):
     return rig
 
 
-def soundtrack(sc):
+def soundtrack(sc,title='Last Light',label='Pier mix'):
+    source=title.lower().replace(' ','_')+'.py'
     with tempfile.TemporaryDirectory() as folder:
-        subprocess.run([os.getenv('PYTHON','python3'),str(ROOT/'scripts/music/last_light.py'),folder],
+        subprocess.run([os.getenv('PYTHON','python3'),str(ROOT/'scripts/music'/source),folder],
                        cwd=ROOT,check=True)
-        path=Path(folder)/'Last Light.wav'
+        path=Path(folder)/(title+'.wav')
         editor=sc.sequence_editor_create()
-        strip=editor.sequences.new_sound('Last Light • Pier mix',str(path),1,1)
+        strip=editor.sequences.new_sound(title+' • '+label,str(path),1,1)
         strip.sound.pack()
-        strip.sound.filepath='//Last Light.wav'
+        strip.sound.filepath='//'+path.name
         assert strip.frame_final_duration==sc.frame_end
     sc.sync_mode='AUDIO_SYNC'
     sc.render.use_sequencer=False

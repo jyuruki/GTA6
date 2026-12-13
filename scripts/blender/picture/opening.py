@@ -21,6 +21,7 @@ class Film:
 
 
 FILMS={f.name:f for f in (
+    Film('sugar-glass','Sugar Glass','flex',240,24,(1,29,81,117,151,201,224),15),
     Film('breakwater','Breakwater','breakwater',360,30,(1,64,107,170,223,281,328),14),
     Film('last-light','Last Light','portraits',264,24,(1,38,85,147,214),14),
     Film('half-a-dozen','Half a Dozen','basket',264,24,(1,42,64,92,134,178,221),16),

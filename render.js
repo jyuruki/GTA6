@@ -1232,6 +1232,7 @@ function makePerson(p,detail,mesh=cinematicActorGeometry(p,detail)) {
         // The throat is made of many small panels to follow the collar.
         // Give the continuous skin one curved shading frame at the seam.
         const v=mesh.vertices[id],k=g.dress[1],h=v[1]*k-g.dress[2],z=v[2]*k-g.dress[3];
+        if(detail===true&&h>=1.48)return smooth;
         const upper=ease(1.449,1.542,h);
         const neck=unit([v[0]*k*(.56+.49*upper),.058*(1-upper),z-.009+.013*upper]);
         if(dot(neck,smooth)>-.3)return unit(smooth.map((n,i)=>.105*n+.895*neck[i]));
@@ -1247,6 +1248,7 @@ function makePerson(p,detail,mesh=cinematicActorGeometry(p,detail)) {
         // The chin and the wardrobe are baked separately. Restore the
         // short contact gradient between them in the fitted neck space.
         const v=mesh.vertices[id],k=g.dress[1],h=v[1]*k-g.dress[2];
+        if(detail===true)return (1-shadow)*(1-.112*(1-ease(1.471,1.506,h)));
         const chin=ease(1.448,1.547,h)*(1-ease(.031,.111,Math.abs(v[0])*k));
         return (1-shadow*.43)*(1-.218*chin);
       }

@@ -7,7 +7,7 @@ export const order=[0,33,32,10,11,14,15,34,35,12,13,16,17,36,38,37,39,40,41,42,4
 export const parents=[null,0,33,0,0,10,11,14,15,33,33,12,13,33,32,32,16,17,39,40,41,42,39,40,32,32,32];
 export const jointFloats=16*order.length;
 export const jointIndex=Object.fromEntries(order.map((bone,i)=>[bone,i]));
-const flexible=[10,11,12,13,14,15,16,17,38,39,40,41,42,43,44,45,46];
+const flexible=[32,10,11,12,13,14,15,16,17,38,39,40,41,42,43,44,45,46];
 export function skinChild(tag){
   const pair=(-16-tag)>>7;
   return order[pair>=240?pair-224:pair>>4];
@@ -117,7 +117,7 @@ export const skinShader=`
     float child=mod(pair,32.);
     // The parent is fixed by the palette. Recover it here so all corners
     // can carry a material even when a bend spans two different fabrics.
-    float parent=child<5.?0.:child<7.?child-2.:child<11.?1.:
+    float parent=child<3.?1.:child<5.?0.:child<7.?child-2.:child<11.?1.:
       child<13.?child-2.:child<16.?2.:child<18.?child-5.:
       child<22.?child-2.:child-6.;
     mat4 A=uJoint[int(parent)],B=uJoint[int(child)];

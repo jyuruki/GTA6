@@ -42,6 +42,42 @@ the import map with `npm run release:assets` and check both leads with
 `node --test tests/portrait-texture.mjs` and
 `python scripts/coach-stability.py --portraits`.
 
+### Flexible portraits and Sugar Glass
+
+Open [the glazing shop](../../art/Bayline-flex.blend) to edit Mara's
+and Ellis's close-up models. The skin runs from the collar to the
+underside of the chin. The five intermediate loops have different
+weights for each performer. Edit the shape and the beard boundary in
+[nape.py](nape.py). Each cut must land on its matching edge in
+[beard.py](beard.py). A tee, a jacket and a rash guard have different
+numbers of points at the collar. The game connects all of them to a
+single sixteen-point loop.
+
+Play frames 1–240 at 24 fps. Follow Mara's hands in the insert at 91,
+her expression at 128 and Ellis's reply at 164. The seven cuts and the
+packed stereo track share one timeline. The workshop and the hammered
+light use [glassworks.py](picture/glassworks.py) and the window design
+in [sunburst.py](sunburst.py). Edit the hand cues and looks in
+[dialogue-performance.js](../../dialogue-performance.js). The live
+episode and the Blender actors read the same motion and voice envelopes.
+
+Use the same dependencies as *Last Light*. To export just the game meshes,
+prefix the first command with `PORTRAITS_ONLY=1`. The complete build writes
+both the meshes and the editable film. The verifier reopens the saved
+rigs, checks the cameras, measures the planted feet and checks each
+moving throat for triangle intersections.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --python-exit-code 1 -P scripts/blender/flex.py
+blender -b art/Bayline-flex.blend -t 2 --python-exit-code 1 -P scripts/blender/verify_motion.py
+npm run release:assets
+node --test tests/portrait-neck.mjs tests/portrait-rigs.mjs tests/skin-weights.mjs
+python scripts/skin-check.py
+python scripts/skin-check.py --swiftshader
+python scripts/blender/picture/opening.py /tmp/bayline-glass --film sugar-glass --threads 3
+python scripts/blender/picture/opening.py /tmp/bayline-glass --film sugar-glass --encode
+```
+
 ### Last Light
 
 [The pier scene](../../art/Bayline-portraits.blend) contains both close
@@ -67,7 +103,9 @@ python scripts/blender/picture/opening.py /tmp/bayline-pier --film last-light --
 ```
 
 [The hair builder](hair_studio.py) shares a scalp between the street
-and portrait models. Only the two parts on the rigid head travel in
+and portrait models. The earlier pier and swimming shoots use the
+rigid chin. Rebuilding the pier writes their 1,107 original facial samples
+to `rigid-mouth.json` for the motion verifier. Only `flex.py` writes
 `studio-portraits.js`. Keep the lids and irises in `studio-actors.js`.
 [The Blender controls](portrait_paint.py) and
 [the game controls](../../expressions.js) apply the same falloff to

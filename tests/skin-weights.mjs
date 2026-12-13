@@ -10,7 +10,7 @@ import cast from '../studio-actors.js';
 import residents from '../studio-residents.js';
 
 const limbs=[10,11,12,13,14,15,16,17];
-const flexible=[...limbs,38,39,40,41,42,43,44,45,46];
+const flexible=[...limbs,32,38,39,40,41,42,43,44,45,46];
 const guests=['Yvette','Gil','Lin','Andre','Sora','Emil','Paloma','Victor'];
 
 test('every two-bone blend fits the original signed 20-byte vertex format without aliasing',()=>{
@@ -34,7 +34,7 @@ test('every two-bone blend fits the original signed 20-byte vertex format withou
   assert.equal(packed.byteLength,tags.size*20);
   const shorts=new Int16Array(packed);
   for(let i=9;i<shorts.length;i+=10)assert.equal(shorts[i],input[i]);
-  for(const bad of [[0,14,1],[10,14,0],[10,14,128],[12,16,.5],[33,32,64],[0,36,64]])
+  for(const bad of [[0,14,1],[10,14,0],[10,14,128],[12,16,.5],[10,32,64],[0,36,64]])
     assert.throws(()=>skinTag(...bad),/Invalid/);
   const part=cast.Mara.parts.find(row=>row[5]);
   assert.throws(()=>studioMesh({...cast.Mara,parts:[[...part.slice(0,5),'AA==']]}),/Invalid joint/);
@@ -83,7 +83,7 @@ test('each knee and elbow has one closed loop shared by the two halves of the ga
         if(child>=39)continue;
         assert.equal(parents[code>>11],order[(code>>7)&15]);
         assert.ok(code&127);
-        if(child<14||(code&127)!==64)continue;
+        if(child<14||child>17||(code&127)!==64)continue;
         if(!rings.has(child))rings.set(child,new Set());
         rings.get(child).add(i);
         edges.set(i,new Map());
@@ -158,7 +158,9 @@ test('signed Blender influence layers exist only on fitted meshes and cover all 
         }
       }
     }
-    const expected=key.endsWith('Md')?limbs:key==='Slim'||key==='Classic'?flexible.filter(n=>n!==38):flexible;
+    // The flexible head ships separately with the close portraits.
+    const body=flexible.filter(n=>n!==32);
+    const expected=key.endsWith('Md')?limbs:key==='Slim'||key==='Classic'?body.filter(n=>n!==38):body;
     assert.deepEqual(pairs,new Set(expected));
   }
 });

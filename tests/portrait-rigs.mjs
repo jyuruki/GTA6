@@ -104,8 +104,8 @@ test('smiles and rounded vowels deform the cheeks and jaw, with the same rest fr
     const original=state.matrices.slice(),out=new Float32Array(jointFloats);
     skinPalette(state.matrices,out,state.expression);
     assert.deepEqual(state.matrices,original);
-    assert.equal(out[35],state.expression[0]);
-    assert.equal(out[47],state.expression[3]);
+    assert.equal(out[3],state.expression[0]);
+    assert.equal(out[15],state.expression[3]);
     assert.equal(out[19],state.expression[4]);
     const [inv,y,z]=state.expression;
     const corner=[.027*scale,y+.05*scale,z-.121*scale,38];
@@ -127,9 +127,9 @@ test('smiles and rounded vowels deform the cheeks and jaw, with the same rest fr
     const idle=actorMovement(p,1.2,mesh);
     assert.equal(idle.expression,null);
     skinPalette(idle.matrices,out,idle.expression);
-    assert.equal(out[35],0);
+    assert.equal(out[3],0);
     assert.equal(out[19],0);
-    assert.equal(out[47],1);
+    assert.equal(out[15],1);
   }
 });
 
