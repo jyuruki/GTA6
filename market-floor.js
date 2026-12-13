@@ -1,3 +1,74 @@
+import daylight from './studio-grovesun.js';
+import market from './studio-mercado.js';
+import {placeFitting} from './room-fittings.js';
+import {marketProp} from './market-art.js';
+
+export const marketPlan=market.Till.meta;
+
+// Paint the price cards and aisle boards together. Each has a coloured
+// gutter for mip filtering. Both branches require just one sheet of type.
+function labelSheet(k,harbor,name){
+  const captions={'@market':name,'@deli':harbor?'Harbor deli':'Grove kitchen',
+    '@lunch':harbor?'CATCH OF THE DAY':'LUNCH SPECIAL'};
+  const colors={...market.Till.palette,...(harbor?marketPlan.harbor:{})};
+  let big=0,small=0;
+  const labels=marketPlan.signs.map(([x,y,z,w,h,title,note,bg])=>{
+    const large=w>1.4,index=large?big++:small++;
+    const tw=large?512:256,th=large?140:76;
+    const left=index*tw%1024,top=(large?0:560)+Math.floor(index*tw/1024)*th;
+    return {x,y,z,w,h,large,left,top,tw,th,title:captions[title]||title,
+      note:captions[note]||note,bg:colors[bg]||'#21615c'};
+  });
+  const tex=k.atlas(1024,1024,(c,w,h)=>{
+    c.fillStyle=colors.spruce;c.fillRect(0,0,w,h);
+    c.textAlign='center';c.textBaseline='middle';
+    for(const l of labels){
+      const {left,top,tw,th,large,title,note,bg}=l;
+      c.fillStyle=bg;c.fillRect(left,top,tw,th);c.fillStyle='#fff0ce';
+      const cx=left+tw*.5,cy=top+th*.5;
+      c.font=large?'600 53px Georgia':'600 31px system-ui';
+      c.fillText(title,cx,note?cy-13:cy+1,tw-46);
+      if(note){
+        c.fillStyle='#f9c87d';c.font='700 18px system-ui';
+        c.fillText(note,cx,cy+28,tw-58);
+      }
+    }
+  });
+  for(const {x,y,z,w,h,left,top,tw,th} of labels){
+    const n=k.g.faces.length;
+    k.g.plaque(x,y,z,w,h,tex);
+    for(let i=n;i<k.g.faces.length;i++)for(const uv of k.g.faces[i].uv){
+      uv[0]=(left+10+uv[0]*(tw-20))/1024;uv[1]=(top+10+uv[1]*(th-20))/1024;
+    }
+  }
+}
+
+function dressShop(k,harbor,name){
+  const {g}=k;
+  if(!g.liveActors&&!g.preview)return;
+  const colors=harbor?marketPlan.harbor:{};
+  for(const {x,y,z,a,model,size=1,stock} of marketPlan.placements){
+    if(stock)marketProp(g,model,x,y,z,a,size);
+    else placeFitting(g,market[model],x,y,z,{width:size,height:size,depth:size,angle:a,colors});
+  }
+  g.lamps=marketPlan.lights.map(([x,y,z,col])=>({ctr:[x,y,z],col,emit:true}));
+  g.batchStatic=true;g.splitFittings=true;g.daylight=daylight;
+  // Insets in the solid timber of each cabinet. These contain no gaps,
+  // glass, products or moving parts. They never enter the collision map.
+  g.screens=[];
+  for(const x of [-1.95,2.25]){
+    g.screens.push([0,x,-2.50,.206,1.90,1.581]);
+    for(const d of [-1,1])g.screens.push([2,-.3+d*2.18,x-.459,.246,x+.459,1.59]);
+  }
+  for(let j=0;j<5;j++){
+    const x=3.52+j*1.34;
+    for(const d of [-1,1])g.screens.push([0,x+d*.606,-7.513,.192,-6.701,2.094]);
+    g.screens.push([2,-7.477,x-.612,.193,x+.612,2.109]);
+  }
+  g.screens.push([2,-7.566,-4.79,.427,-.73,1.778],[2,3.7,3.79,.216,7.21,.887]);
+  labelSheet(k,harbor,name);
+}
+
 // Artwork for the two branches uses the same ink colours as the shop signs.
 function poster(atlas,harbor,fruit){
   return atlas(512,512,(c,w,h)=>{
@@ -33,58 +104,18 @@ function poster(atlas,harbor,fruit){
   });
 }
 
-export function finishMarket(k,harbor){
-  const {g,atlas,sign}=k,green=harbor?'#497989':'#476e5a',gold='#dca561';
-  // A low timber wainscot, a back-room door and ceiling rails give the
-  // cashier a complete backdrop when the camera turns around at checkout.
-  for(const side of [-1,1]){
-    g.box(side*10.831,.69,0,.065,.53,15.7,green);
-    g.box(side*10.79,.981,0,.073,.067,15.71,gold);
-    g.box(side*10.816,3.45,0,.088,.32,15.78,green);
-    for(let i=0;i<3;i++){
-      const z=-5.36+5.28*i;
-      g.box(side*10.748,3.28,z,.205,.114,1.74,'#384842');
-      g.box(side*10.66,3.223,z,.113,.04,1.58,'#ffe8c3',{emit:true});
-    }
-    for(const z of [-6.23,6.21]){
-      g.box(side*5.61,3.655,z,.048,.37,.048,'#515849');
-    }
-    g.box(side*6.26,.69,7.827,8.91,.55,.056,green);
-    g.box(side*6.26,.991,7.804,8.93,.073,.074,gold);
-    g.box(side*5.62,3.51,7.808,10.22,.31,.147,green);
-  }
+export function finishMarket(k,harbor,name){
+  dressShop(k,harbor,name);
+  const {g,atlas,sign}=k,green=harbor?'#497989':'#476e5a';
+  g.plaque(-10.676,1.398,4.42,5.21,1.85,k.panorama,{side:'left'});
   for(const z of [-4.3,4.24]){
     const fruit=z>0?!harbor:harbor;
-    g.box(10.87,2.13,z,.08,2.19,2.19,'#826045');
-    g.plaque(10.8,2.13,z,2.11,2.11,poster(atlas,harbor,fruit),{side:'right'});
+    g.plaque(10.732,2.145,z,2.057,2.057,poster(atlas,harbor,fruit),{side:'right'});
   }
-  g.box(10.72,1.39,.06,.133,2.78,1.68,'#b98b59');
-  g.box(10.63,1.326,.06,.079,2.65,1.48,green);
-  g.box(10.575,1.94,.06,.055,.58,.466,'#334d57');
-  g.box(10.55,1.21,.06,.065,.08,1.21,'#bbc2b4');
-  sign(10.572,2.433,.06,1.17,.223,'Stockroom','','#284540','#ffedc7','right');
-  sign(5.6,2.17,7.865,4.79,1.18,'Thank you','LOCAL FOOD   •   LOCAL PEOPLE',green,'#fff2cf','back');
-  sign(-4.27,2.17,7.865,4.79,1.18,'Market hours','OPEN DAY AND NIGHT',green,'#fff2cf','back');
-  for(const x of [-5.57,5.57]){
-    g.box(x,3.51,0,.091,.094,13.03,'#617269');
-    for(let i=0;i<4;i++){
-      const z=-5.41+i*3.5;
-      g.tube(x,3.33,z,.104,.32,'#967554');
-      g.tube(x,3.28,z,.085,.082,'#ffdc93',10,true);
-    }
-  }
-  for(const z of [-4.9,-1.45,1.85]){
-    for(const j of [-1,1]){
-      g.box(-7.64+j*.53,.727,z,.041,.17,1.219,'#ad7c44');
-      g.box(-7.64+j*1.47,.576,z+.693,.128,.112,.035,'#3a644b');
-    }
-    g.box(-7.64,.776,z+.72,1.02,.265,.052,'#573e34');
-    sign(-7.64,.773,z+.758,.977,.236,
-      z>0?'Tomatoes':z<-2?'Key limes':'Oranges','','#315f48');
-  }
-  for(const x of [-9.82,9.74]){
-    g.plant(x,6.96,1.79);g.block(x,6.96,.58,.58);
-  }
+  sign(10.646,2.363,.06,1.17,.223,'Stockroom','','#284540','#ffedc7','right');
+  sign(5.6,2.17,7.727,4.768,1.186,'Thank you','LOCAL FOOD   •   LOCAL PEOPLE',green,'#fff2cf','back');
+  sign(-4.27,2.17,7.727,4.768,1.186,'Market hours','OPEN DAY AND NIGHT',green,'#fff2cf','back');
+  for(const x of [-9.82,9.74])g.block(x,6.96,.58,.58);
 }
 
 // A shopper crosses an aisle, slows to a stop, inspects a shelf and turns

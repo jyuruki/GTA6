@@ -464,3 +464,35 @@ suitcase poses and 864 two-handed ticket poses. The clearance test
 projects each moving leg into the rigid case's local frame. It uses
 a box around the whole shell, including its rounded edges. The clock
 test also checks the boarding window and the next flight past midnight.
+
+### Palm Grove Market and Harbor Fresh
+
+The 24 fixed views included both ends of the two aisles, each service
+counter, the bakery, the street entrance and the view along the cooler
+doors. The two runs used the same dressed store, lighting, actors and
+cameras. The reference kept the old cell batching and frustum test.
+The second run added solid shelf panels, individual product bounds and
+batched indexed draws. Counts include the surrounding street and terrain.
+
+| Desktop Chromium, WebGL at 772 × 446 | Reference | Revised |
+| --- | ---: | ---: |
+| Triangles with multi-draw | 1,771,615 | 1,585,065 |
+| Draw calls with multi-draw | 732 | 643 |
+| Triangles without multi-draw | 1,771,615 | 1,595,775 |
+| Draw calls without multi-draw | 2,128 | 2,126 |
+
+All 8,263,488 pixels matched the reference in both WebGL runs. A separate
+24-view test of Harbor Fresh matched all 7,755,264 pixels in the software
+renderer. In a projection-only replay of those camera angles the shelves
+hid 17,053 of 126,373 queued furniture polygons. These counts measure
+render work. The tests did not measure a phone frame rate.
+
+For the shimmer check, hold the clock still, omit people and move the eye
+and aim sideways together by 0.55 mm for 20 steps. Count a brief flash
+when a channel changes by more than 48 levels and all three return within
+six levels of the first sample on the following frame. In 16 views, eight
+such changes remained in WebGL and 57 in software. No pixel flashed three
+times in the same sweep. Thin trim below the lamp and the ends of a metal
+rail had caused repeat flashes. The new lamp uses a continuous profile
+and the rail curves down into the counter. This check covers slow lateral
+moves in the stores. Oblique views in other rooms can still show aliasing.

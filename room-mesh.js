@@ -1,4 +1,4 @@
-import {boundsOf,localFrustum,inFrustum,worldBounds} from './room-visibility.js';
+import {boundsOf,fittingCover,localFrustum,inFrustum,worldBounds} from './room-visibility.js';
 import {fittingBounds,fittingBuffers,projectFittings} from './room-fittings.js';
 import {indexMesh} from './mesh-buffer.js';
 import {bakeRoomLighting,windowMap,windowBrush} from './room-lighting.js';
@@ -87,6 +87,8 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
   gl.bindTexture(gl.TEXTURE_2D,white);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+  const multi=gl.getExtension('WEBGL_multi_draw');
+  const joinGap=multi?.multiDrawElementsWEBGL?0:1650;
   const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
   const filtering=anisotropy?Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
   const maxArt=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
@@ -100,12 +102,16 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
       const station=face.display;
       // Batch nearby fixtures into cells. Keep a moving belt or luggage out
       // of the immutable buffer, even if its colour matches the stationary rim.
-      const batch=station&&scene.batchStatic?
+      const batch=station&&scene.batchStatic&&!scene.splitFittings?
         Math.floor(station.x/9)+','+Math.floor(station.z/9):display;
       const key=face.tex||(rgba[3]<1?glass:station?batch:fixed?fixedShell:null);
       if(!groups.has(key))groups.set(key,{fixed:true,tex:face.tex,transparent:rgba[3]<1,data:[],vertices:[],colors:[],
         floor:face.tex&&Math.abs(face.ctr[1])<.04&&face.n[1]>.98});
       const g=groups.get(key);
+      if(station&&scene.splitFittings){
+        const parts=g.parts??=[];
+        if(parts.at(-1)?.station!==station)parts.push({station,start:g.vertices.length});
+      }
       if(!fixed||face.uv?.some(p=>p.some(v=>v<0||v>1)))g.fixed=false;
       if(face.changingColor)g.colors.push({face,first:g.vertices.length,count:(face.pts.length-2)*3});
       for(let j=1;j<face.pts.length-1;j++)for(const i of [0,j,j+1]){
@@ -119,6 +125,20 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
         g.bounds=boundsOf(g.vertices);
         g.world=worldBounds(room,g.bounds);
         const {vertices,indices}=packDisplay(g.data);
+        if(g.parts){
+          // Imported products share the same static buffer. Keep their small
+          // bounds so one visible orange needn't draw a whole aisle.
+          if(!indices||g.parts.length<2)g.parts=null;
+          else{
+            g.runs=[];
+            for(let i=0;i<g.parts.length;i++){
+              const p=g.parts[i];
+              p.end=g.parts[i+1]?.start??g.count;
+              p.bounds=boundsOf(g.vertices.slice(p.start,p.end));
+              p.station=null;
+            }
+          }
+        }
         gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
         if(indices){
           g.index=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.index);
@@ -126,6 +146,7 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
         }
         g.data=g.vertices=null;
       }else{
+        g.parts=null;
         g.data=new Float32Array(g.data);
         gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);gl.bufferData(gl.ARRAY_BUFFER,g.data,gl.DYNAMIC_DRAW);
       }
@@ -177,6 +198,8 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
       if(!resident.has(room))resident.set(room,build(room));
       const mesh=resident.get(room);
       const planes=localFrustum(view,room,eye);
+      const cover=room.scene.screens&&fittingCover(room,...eye,.24*Math.hypot(1,
+        1/Math.hypot(view[0],view[4],view[8]),1/Math.hypot(view[1],view[5],view[9])));
       for(const g of mesh.groups){
         if(g.motion){
           g.bounds=fittingBounds(g.motion);g.world=worldBounds(room,g.bounds);
@@ -187,9 +210,9 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
           // moves in the static buffer and the surviving draw order is unchanged.
           const runs=g.runs;
           runs.length=0;
-          for(const p of g.parts)if(inFrustum(p.bounds,planes)){
+          for(const p of g.parts)if(inFrustum(p.bounds,planes)&&!cover?.(p.bounds)){
             // A short hidden strip costs less than a separate draw call.
-            if(runs.length&&p.start-runs[runs.length-1]<=1050)runs[runs.length-1]=p.end;
+            if(runs.length&&p.start-runs[runs.length-1]<=joinGap)runs[runs.length-1]=p.end;
             else runs.push(p.start,p.end);
           }
           g.visible=runs.length>0;
@@ -247,7 +270,17 @@ export function createRoomMeshes(gl,createProgram,bindProgram){
               gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.index);
               if(g.runs){
                 const r=g.runs;
-                for(let i=0;i<r.length;i+=2)gl.drawElements(gl.TRIANGLES,r[i+1]-r[i],gl.UNSIGNED_SHORT,r[i]*2);
+                if(r.length>2&&multi?.multiDrawElementsWEBGL){
+                  // Reuse client lists. Offsets are bytes, unlike the
+                  // start and end indices shared with the fallback path.
+                  const counts=g.counts??=new Int32Array(g.parts.length);
+                  const offsets=g.offsets??=new Int32Array(g.parts.length);
+                  for(let j=0;j<r.length;j+=2){
+                    counts[j/2]=r[j+1]-r[j];offsets[j/2]=r[j]*2;
+                  }
+                  multi.multiDrawElementsWEBGL(gl.TRIANGLES,counts,0,gl.UNSIGNED_SHORT,offsets,0,r.length/2);
+                }else for(let i=0;i<r.length;i+=2)
+                  gl.drawElements(gl.TRIANGLES,r[i+1]-r[i],gl.UNSIGNED_SHORT,r[i]*2);
               }else gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0);
             }else gl.drawArrays(gl.TRIANGLES,0,g.count);
             continue;

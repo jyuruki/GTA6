@@ -1,7 +1,7 @@
 // Furniture is authored in metres, facing local +Z. Each placement keeps
 // one transform. Repeated pieces share their corners, creases and baked AO.
 import {studioMesh,panelShading} from './studio-mesh.js';
-import {boundsOf,worldBounds} from './room-visibility.js';
+import {boundsOf,worldBounds,fittingCover} from './room-visibility.js';
 import {indexMesh} from './mesh-buffer.js';
 
 const templates=new WeakMap(),streams=new WeakMap();
@@ -180,10 +180,12 @@ function clipNear(list,near){
 // after clipping so an edge crossing the near plane cannot leave a pinhole.
 export function projectFittings(room,cameraPoint,{w,h,lens,near,cam,roomCover},queue,polish=null){
   const lx=.5*w/lens,ly=.5*h/lens;
+  const cover=room.scene.screens&&fittingCover(room,cam.x,cam.y,cam.z,near*Math.hypot(1,lx,ly));
   for(const item of room.scene.fittings){
     if(item.hidden)continue;
-    const box=item.movable?worldBounds(room,fittingBounds(item)):
-      (item.world??=worldBounds(room,fittingBounds(item)));
+    const bounds=item.movable?fittingBounds(item):(item.local??=fittingBounds(item));
+    if(cover?.(bounds))continue;
+    const box=item.movable?worldBounds(room,bounds):(item.world??=worldBounds(room,bounds));
     const [l,n,r,s,t,b]=box,radius=.01+.5*Math.hypot(r-l,s-n,t-b);
     const [u,v,d]=cameraPoint([.5*(r+l),.5*(t+b),.5*(s+n)]);
     if(d+radius<near||Math.abs(u)>Math.max(d,0)*lx+radius*(1+lx)||

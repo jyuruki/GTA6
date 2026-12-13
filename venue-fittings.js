@@ -73,6 +73,9 @@ export function venueFittings(g,atlas,style){
   function stripes(x,z,w,d,col){floor(x,z,w,d,.014,col,{order:160});}
   function enclosure(w,d,h,colors,doors={}){
     const [fl,wl,ce,trim]=colors;
+    // The exterior market shell extends 16 cm inside the survey. Line it
+    // on the room side without moving the entrance or reducing floor area.
+    const offset=style==='grocery'?.113:0;
     const cols=Math.ceil(w/12),rows=Math.ceil(d/12);
     for(let iz=0;iz<rows;iz++)for(let ix=0;ix<cols;ix++){
       const x=-w/2+(ix+.5)*w/cols,z=-d/2+(iz+.5)*d/rows;
@@ -81,7 +84,7 @@ export function venueFittings(g,atlas,style){
     for(const s of [-1,1]){
       const door=doors[s<0?'north':'south'];
       if(door){
-        const opening=door.width||3.2,z=s*d/2;
+        const opening=door.width||3.2,z=s*(d/2-offset);
         frontDoorWall(wall,z,w,h,.15,door.x,opening,2.85,wl);
         for(const edge of [-1,1]){
           const end=edge*w/2,jamb=door.x+edge*opening/2;
@@ -90,11 +93,11 @@ export function venueFittings(g,atlas,style){
         }
         box(door.x,2.91,z-s*.11,opening+.22,.12,.17,trim);
       }else{
-        for(let ix=0;ix<cols;ix++)wall(-w/2+(ix+.5)*w/cols,h/2,s*d/2,w/cols+.025,h,.15,wl);
-        wall(0,.25,s*(d/2-.10),w,.48,.09,trim);
+        for(let ix=0;ix<cols;ix++)wall(-w/2+(ix+.5)*w/cols,h/2,s*(d/2-offset),w/cols+.025,h,.15,wl);
+        wall(0,.25,s*(d/2-.10-offset),w,.48,.09,trim);
       }
-      for(let iz=0;iz<rows;iz++)wall(s*w/2,h/2,-d/2+(iz+.5)*d/rows,.15,h,d/rows+.025,wl);
-      wall(s*(w/2-.10),.25,0,.09,.48,d,trim);
+      for(let iz=0;iz<rows;iz++)wall(s*(w/2-offset),h/2,-d/2+(iz+.5)*d/rows,.15,h,d/rows+.025,wl);
+      wall(s*(w/2-.10-offset),.25,0,.09,.48,d,trim);
     }
     const grout=style==='hospital'?'#b8c3b6':style==='police'?'#acaea0':'#b4a88f';
     const spacing=style==='mall'?3.2:2;

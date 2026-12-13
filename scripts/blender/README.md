@@ -358,6 +358,26 @@ the grip except for the bent turner, which stores the axis and grip centre
 in Blender. The cook and worktop share local metres. X points to the
 cook’s right and negative Z points across the counter.
 
+[Palm Grove • Early shift](../../art/Bayline-mercado.blend) contains the shop
+floor and seven inspection cameras. Rebuild it after editing the base products
+in `market.py`. The 29 fixtures include the shelf stock, deli, basket rails,
+bakery, lamps and coast mural. The shop floor has 120 placements. The
+`harbor` palette in the export gives Harbor Fresh its own finishes.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --python-exit-code 1 -P scripts/blender/mercado.py
+npm run release:assets
+node --test tests/mercado.mjs tests/kitchen.mjs tests/room-streaming.mjs
+```
+
+The four floor channels store nearby ground occlusion and sunlight through
+the windows and door at three times of day. Keep the light-map origin half
+a metre outside the surveyed bounds. The sign sheet has space for eight
+large signs and 24 small cards. The gutters keep the lettering readable
+when the texture shrinks. If you move a shelf, update its solid panels in
+`market-floor.js`. The test checks these against the exported timber and
+steel and compares the fast visibility calculation to individual rays.
+
 [Bayline Market](../../art/Bayline-market.blend) contains all 21 products, 12
 finished dishes, the produce crates, basket, till and kitchen equipment. Each
 plated dish has a separate serving mesh so the kitchen can place the cooked
