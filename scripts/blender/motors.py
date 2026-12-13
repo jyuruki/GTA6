@@ -6,7 +6,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from math import sin,cos,pi,exp
 import bpy
 from mathutils import Vector
+from door_pulls import door_pulls
 from fenders import WheelOpenings
+from side_intakes import sculpt_intake
 from cockpits import cockpit_library, footwell, add_preview
 from coachwork import OPEN, instruments, coachwork, fleet_models, fleet_instances, studio_floor
 from studio import TAU,Model,section,blend,xyz,material,clear,export
@@ -90,6 +92,7 @@ def build_shell(model,spec):
                 (width*.54,y+.024+f*.19,z),(width*.369,y+.036,z),(0,y+.047,z)]
     zs={-half,-half+.083,-half+.204,-half+.32,front,hinge,-.82,-.32,0,end,.54,.76,back,half-.30,half-.11,half}
     zs=openings.stations(zs)
+    pocket=hubs[1]-openings.outside-openings.leg
     def mirror(pt,s):
         return [pt[0]*s,pt[1],pt[2]]
     for side in [-1,1]:
@@ -100,6 +103,8 @@ def build_shell(model,spec):
             a,b=edge(z0),edge(z1)
             body=doors if hinge<middle<end else panel
             for k in range(len(a)-1):
+                if sport and end<middle<pocket and k in (1,2):
+                    continue
                 color='shade' if k==0 and not openings.opening(middle) else 'paint'
                 body.face(list(map(pt,[a[k],a[k+1],b[k+1],b[k]])),color,(side,.25 if k>=3 else 0,0))
             if front<middle<back:
@@ -124,9 +129,7 @@ def build_shell(model,spec):
                 stripe(skirt,[a[0]*side+side*.003,a[1]+.001,a[2]],[b[0]*side+side*.003,b[1]+.001,b[2]],
                        .009,'seal',(0,0,1),(side,0,0))
         skirt.box((side*(w-.022),.226 if not big else .281,0),(.067,.080,1.736),'carbon')
-        door_y=belt-.112
-        doors.box((side*(w*.976),door_y,.174),(.041,.037,.195),'graphite')
-        doors.box((side*(w*.997),door_y+.004,.168),(.017,.014,.152),'metal')
+        door_pulls(model,doors,side,edge,end,belt,w)
         openings.trim_card(doors,side,hinge,end,belt)
         doors.box((side*(w-.25),.685,.023),(.12,.068,.32),'seat')
         doors.pipe([(side*w*.849,belt+.045,front+.22),(side*w*1.003,belt+.112,front+.16)],.029,'carbon',7)
@@ -134,10 +137,8 @@ def build_shell(model,spec):
         doors.oval((x,belt+.129,front+.18),(.127,.060,.085),'paint',12,5)
         doors.oval((x,belt+.128,front+.232),(.108,.047,.042),'mirror',10,4)
         if sport:
-            for t in range(2):
-                p0=[side*(shape(.57)[0]+.002),.632+t*.053,.57]
-                p1=[side*(shape(.823)[0]+.004),.729+t*.043,.823]
-                stripe(skirt,p0,p1,.032,'carbon',(0,1,0),(side,0,0))
+            cuts=[z for z in zs if end<=z<=pocket+1e-6]
+            sculpt_intake(model.key,side,edge,cuts,panel,skirt)
     skirt.box((0,.213,.0),(2*(w-.54),.085,half*1.85),'black')
     for s in [-1,1]:
         z=s*half

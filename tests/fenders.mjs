@@ -128,3 +128,71 @@ test('all four wheel openings clear the doors, undertray, dashboard and seats fr
     assert(gap>.009&&gap<.03,name+' clearance '+gap);
   }
 });
+
+test('every sculpted intake is sewn to its quarter panel without an open edge or doubled skin',()=>{
+  let pockets=0;
+  for(const [key,style] of bodies)if(style==='sport'||style==='coupe'){
+    const parts=studioMesh(models[key]);
+    for(const s of [-1,1]){
+      const label=key+' side '+s;
+      // Follow the three complete rings from the back plate to the
+      // surrounding bodywork, across the painted and solid parts.
+      const all=parts.flatMap(p=>p.faces.map(({ids,slot})=>({
+        slot,v:ids.map(n=>p.vertices[n])
+      })));
+      const visited=new Set();
+      const faces=all.filter(f=>f.v.every(([x,y,z])=>x*s>.83&&y>.38&&z>=.318&&z<.88));
+      let previous=new Set();
+      const edges=new Map();
+      for(const [index,color] of ['inlet','carbon','paint','paint'].entries()){
+        const selected=faces.filter(f=>!visited.has(f)&&f.slot===color&&(index===0||
+          f.v.filter(p=>previous.has(p.join())).length===2));
+        assert.equal(selected.length,12,label+' ring '+index);
+        const next=new Set();
+        for(const f of selected){
+          visited.add(f);
+          assert.equal(f.v.length,index?4:3,label+' face '+index);
+          for(let i=0;i<f.v.length;i++){
+            const p=f.v[i].join(),q=f.v[(i+1)%f.v.length].join();
+            if(!previous.has(p))next.add(p);
+            if(edges.has(q+'|'+p))edges.delete(q+'|'+p);
+            else{
+              assert(!edges.has(p+'|'+q),label+' double edge');
+              edges.set(p+'|'+q,[p,q]);
+            }
+          }
+        }
+        assert.equal(edges.size,12,label+' boundary '+index);
+        previous=next;
+      }
+      const neighbors=new Set();
+      for(const f of all)if(!visited.has(f)){
+        const v=f.v.map(p=>p.join());
+        for(let i=0;i<v.length;i++)neighbors.add(v[i]+'|'+v[(i+1)%v.length]);
+      }
+      for(const [p,q] of edges.values())assert(neighbors.has(q+'|'+p),label+' open perimeter '+p);
+      pockets++;
+    }
+  }
+  assert.equal(pockets,16);
+});
+
+test('all interior and exterior grip marks sit on a matching pair of moving pulls',()=>{
+  assert.equal(bodies.size,20);
+  for(const key of bodies.keys()){
+    const model=models[key],{pulls}=model.meta;
+    assert.equal(pulls.length,2,key);
+    const door=studioMesh(model).filter(p=>p.bone===34).flatMap(p=>p.vertices);
+    for(const side of [-1,1])for(const [x,y,z] of pulls){
+      const points=door.filter(([u,h,v])=>Math.abs(side*u-x)<.016&&Math.abs(h-y)<.014&&Math.abs(v-z)<.08);
+      assert.equal(points.length,14,key+' '+side+' '+z);
+      for(const u of [-.077,.072]){
+        const loop=points.filter(p=>Math.abs(p[2]-z-u)<.0002);
+        assert.equal(loop.length,7,key+' handle section');
+        for(const [i,mid] of [[0,x*side],[1,y]]){
+          assert(loop.some(p=>p[i]<mid)&&loop.some(p=>p[i]>mid),key);
+        }
+      }
+    }
+  }
+});

@@ -1257,6 +1257,22 @@ and records both edges of each blade in a repeating angular section.
 To add another split pattern, check the measured coverage against the
 recorded intervals. The shader accepts up to two branches per section.
 
+## Quarter panels and door pulls
+
+The eight sports and coupe bodies use the two middle rows between
+the latch seam and the rear wheel return for a recessed pocket. The
+twelve outer vertices in `side_intakes.py` must match the panel. The
+lip, chamfer, throat and backing plate share their edge coordinates.
+The metal and graphite blades stop behind the inner walls.
+
+`door_pulls.py` samples the actual door skin for each mounting point.
+Both handles and their gaskets belong to the moving door. The two
+centres in `meta.pulls` are in metres, outside first, inside second.
+Reflect the X coordinate on the driver side before swinging the door.
+After changing any of these fits, rebuild the motors and showroom and
+run `node --test tests/fenders.mjs`. That check follows each pocket from
+its backing plate into the body and tests both ends of all 80 handles.
+
 ## Bayline Motor House
 
 Open [Bayline-showroom.blend](../../art/Bayline-showroom.blend) and

@@ -49,9 +49,6 @@ def coachwork(model,spec,panel,skirt,head,tail,low=False):
             if not low:
                 for j in range(5):
                     skirt.box((s*.327,belt+.089,1.278+.084*j),(.44+j*.073,.027,.055),'inlet')
-                skirt.pipe([(s*.935,.384,.286),(s*1.026,.656,.87),(s*1.045,.823,1.038)],.053,'carbon',6)
-                side([(.993,.386,.392),(1.041,.741,.973),(1.062,.841,.747),(1.023,.768,.476)],'inlet')
-                side([(1.043,.677,.868),(1.045,.703,.899),(1.059,.824,.627),(1.053,.833,.587)],'chrome')
                 skirt.pipe([(s*.95,.268,-.873),(s*1.025,.24,-.063),(s*1.056,.344,.877)],.052,'graphite',7)
     if key=='Duval':
         # Folded canvas top, chromed waist and two leather backrests.
