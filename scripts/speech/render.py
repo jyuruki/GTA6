@@ -23,6 +23,7 @@ STYLES={
     'nell':('bf_emma','bf_lily',.35,1.01),
     'rosa':('af_bella','af_jessica',.62,1.00),
     'birdie':('af_sarah','af_jessica',.32,.94),
+    'pearl':('af_river','af_jessica',.42,.935),
     'nora':('af_sky','af_nova',.32,1.04),
     'adrian':('am_liam','am_fenrir',.45,1.02),
     'cal':('am_echo','am_michael',.5,1.02),

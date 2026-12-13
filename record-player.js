@@ -1,7 +1,11 @@
 // One turntable shared by Sol's booth and the apartment. It borrows the game
 // audio context, master volume and decoded-clip cache. New selections supersede
 // any pending decode, even if the previous request happens to finish last.
-import sides from './record-sides.js';
+import records from './record-sides.js';
+import pressing from './keeper-side.js';
+
+const sides=[...records,pressing];
+export const recordShelf=unlocked=>unlocked?sides:records;
 
 export function createRecordPlayer({context,master,clips,now=()=>performance.now()/1000}){
   let active=null,generation=0,running=false,audible=false,duck=false;

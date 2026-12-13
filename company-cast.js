@@ -10,6 +10,7 @@ const profiles=[
   ['June',0,6,'Waves','#937861','Round','polo tee','#3b7082','#384858',-.064,1.04,.072],
   ['Cleo',1,0,'Twists','#211b1f','Sun','crew tee sunset','#bf5634','#333440',.085,.993,-.029],
   ['Nora',0,4,'Ballcap','#614234',null,'polo tee utility','#9a6346','#3f5047',-.028,1.05,.13],
+  ['Pearl',1,2,'Knot','#a6a497','Round','polo tee utility','#32727a','#534441',-.046,1.084,.114],
   ['Sol',1,1,'Fade','#21191d','Sun','crew tee marina','#663e82','#384059',.072,1.09,-.012],
   ['Rafe',1,4,'Shag','#593026',null,'blazer jacket','#7b7854','#3e4552',.028,1.056,.067],
   ['Captain Ward',1,5,'Ballcap','#989694','Round','polo tee utility','#416583','#353b48',.011,1.12,.28],
@@ -20,7 +21,7 @@ const profiles=[
   ['Dockhand',1,0,'Crop','#312325',null,'polo tee utility','#845b47','#424a5c',.051,1.129,.076]
 ];
 export const companyCast=Object.fromEntries(profiles.map(([name,iris,skin,cut,hair,frame,layers,coat,pants,...build],i)=>[name,{
-  name,face:name.replaceAll(' ',''),iris,skin,cut,hair,frame,layers:layers.split(' '),coat,pants,build,slim:i<8
+  name,face:name.replaceAll(' ',''),iris,skin,cut,hair,frame,layers:layers.split(' '),coat,pants,build,slim:i<9
 }]));
 export function castName(name){
   const label=name==='Host'?'Alma':name==='Glassmaker'?'Rosa':name;

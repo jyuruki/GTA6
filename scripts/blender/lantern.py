@@ -293,18 +293,86 @@ def keeper():
 
 def guide():
     m=site('LensStand')
+    m.palette.update(jet='#111b24',rubber='#263338',polished='#ffe6aa',etched='#503410',
+                     bronze='#915932',rim='#ce9954',shadeglass='#1c4761',coat='#183237',
+                     enamel='#196475',iris='#347a85',core='#0c2e46',silver='#bdc4b2',
+                     blueglass='#49788b',rosewood='#723e2b')
     b,t,d=m.layers
-    pilaster(b,0,0,[(0,.289,'iron'),(.079,.284,'oxidized'),(.158,.218,'main'),
-                    (.248,.116,'copper'),(.291,.091,'main'),(1.317,.086,'copper'),
-                    (1.439,.135,'main'),(1.465,.092,'main')],10)
+    def turn(p,x,y,rows,n=24,tilt=.0571,start=False,cap=True):
+        # Turn a section on the lens axis. Adjacent races and their
+        # flanges share the same edge, even in the low precision export.
+        rings=[[(x+u*cos(a),y+v*sin(a)-tilt*z,z) for a in (TAU*i/n for i in range(n))]
+               for z,r,_ in rows for u,v in [r if isinstance(r,tuple) else (r,r)]]
+        p.loft(rings,lambda j,i:rows[j][2],False)
+        if cap:p.face(rings[-1],rows[-1][2])
+        if start:p.face(rings[0][::-1],rows[0][2])
+    pilaster(b,0,0,[(0,.289,'coat'),(.049,.289,'enamel'),(.091,.222,'iron'),
+                    (.164,.167,'oxidized'),(.238,.145,'copper'),(.261,.114,'coat'),(.309,.092,'enamel'),
+                    (1.18,.091,'bronze'),(1.222,.113,'rim'),(1.283,.108,'coat'),(1.321,.121,'enamel'),
+                    (1.403,.113,'brass'),(1.414,.099,'main')],16)
+    pilaster(t,0,0,[(.354,.093,'rim'),(.37,.096,'gilt'),(.397,.096,'rim'),(.409,.093,'enamel')],18)
+    for j in range(8):
+        a=j*TAU/8
+        x,z=.243*cos(a),.243*sin(a)
+        t.pipe([(x,.033,z),(x,.085,z)],.019,'silver',6)
+    # Bronze objective rim, cast body, black gasket and a rolled faceplate.
+    turn(b,0,1.633,[
+        (-.386,(.163,.11),'blueglass'),(-.377,(.179,.126),'jet'),
+        (-.39,(.194,.141),'polished'),(-.381,(.2,.147),'bronze'),
+        (-.365,(.207,.151),'rim'),(-.306,(.207,.151),'coat'),
+        (-.29,(.198,.14),'enamel'),(-.229,(.212,.153),'copper'),
+        (-.213,(.214,.154),'gilt'),(-.186,(.211,.153),'enamel'),
+        (-.042,(.22,.161),'bronze'),(-.024,(.223,.166),'rim'),
+        (.024,(.223,.166),'gilt'),(.04,(.217,.162),'enamel'),
+        (.17,(.209,.153),'bronze'),(.182,(.21,.153),'polished'),
+        (.202,(.208,.151),'rim'),(.213,(.198,.141),'coat'),
+        (.224,(.197,.14),'enamel'),(.231,(.186,.129),'enamel')],32,start=True)
+    b.pipe([(-.268,1.624,0),(.268,1.624,0)],.059,'bronze',12)
     for s in (-1,1):
-        b.pipe([(.032*s,1.346,0),(.199*s,1.427,0),(.221*s,1.629,0)],.044,'oxidized',6)
-        t.pipe([(.089*s,1.555,.241),(.089*s,1.568,.396)],.067,'iron',9)
-        d.pipe([(.089*s,1.571,.389),(.089*s,1.573,.412)],.043,'sky',10)
-    b.pipe([(0,1.564,.312),(0,1.628,0),(0,1.659,-.323)],
-           [(.159,.11),(.215,.174),(.216,.157)],'gilt',12)
-    t.pipe([(0,1.656,-.316),(0,1.661,-.371)],(.204,.148),'main',10)
-    d.pipe([(0,1.661,-.368),(0,1.663,-.379)],(.161,.105),'glass',12)
+        b.pipe([(.027*s,1.359,0),(.19*s,1.409,0),(.248*s,1.478,0),(.248*s,1.624,0)],
+               [.05,.047,.038,.036],'main',9)
+        t.pipe([(.226*s,1.624,0),(.265*s,1.624,0),(.277*s,1.624,0)],
+               [.079,.077,.056],'rim',16)
+        t.pipe([(.269*s,1.624,0),(.292*s,1.624,0)],.037,'coat',8)
+        t.pipe([(.24*s,1.532,0),(.314*s,1.438,.053),(.34*s,1.396,.126)],.018,'silver',9)
+        t.pipe([(.34*s,1.396,.109),(.34*s,1.39,.126),(.34*s,1.39,.247),(.34*s,1.392,.26)],
+               [.021,.035,.033,.023],'rosewood',10)
+        # Paired eyepieces with recessed optics, a knurled focus collar
+        # and a rounded rubber hood. All Z values describe real depth.
+        x=s*.087
+        turn(t,x,1.625,[
+            (.218,.085,'coat'),(.254,.085,'bronze'),(.258,.079,'polished'),
+            (.269,.078,'rim'),(.28,.067,'jet'),(.29,.07,'rubber'),(.345,.07,'rubber'),
+            (.349,.067,'rim'),(.363,.067,'polished'),(.366,.058,'coat'),(.39,.062,'jet'),
+            (.402,.072,'rubber'),(.415,.074,'rubber'),(.423,.067,'rubber'),
+            (.423,.058,'jet'),(.409,.053,'coat'),(.402,.053,'jet')],32)
+        turn(d,x,1.625,[
+            (.404,.0529,'bronze'),(.408,.051,'polished'),(.408,.048,'rim'),
+            (.405,.045,'jet'),(.405,.043,'iris'),(.406,.04,'shadeglass'),
+            (.41,.035,'blueglass'),(.412,.03,'shadeglass'),(.414,.026,'core'),
+            (.415,.015,'core')],36)
+        for j in range(32):
+            a=j*TAU/32
+            def pos(z,r):
+                return x+r*cos(a),1.625-.0571*z+r*sin(a),z
+            d.pipe([pos(.295,.069),pos(.339,.069)],.0027,'gunmetal',4)
+        for j in range(7):
+            a=(j-3)*pi/8
+            u,v=s*.17*cos(a),1.633+.115*sin(a)
+            turn(d,u,v,[(.229,.0072,'silver'),(.234,.0069,'silver'),(.237,.0053,'polished')],8)
+            d.box((u,v-.0135,.2375),(.008,.0016,.0011),'coat')
+        # Graduations on the wheel face. Only build each once.
+        for i in range(8):
+            a=(i-.196)*pi/16
+            d.pipe([(.204*s*cos(a),1.617+.145*sin(a),.21),
+                    (.197*s*cos(a),1.617+.14*sin(a),.216)],.0023,'etched',4)
+    turn(d,0,1.704,[(.229,.022,'bronze'),(.239,.021,'polished'),(.246,.017,'enamel')],16)
+    for i in range(4):
+        a=TAU*i/4
+        d.face([(0,1.69,.2469),(.004*cos(a+.7),1.69+.004*sin(a+.7),.247),
+                (.015*cos(a),1.69+.015*sin(a),.247),
+                (.004*cos(a-.7),1.69+.004*sin(a-.7),.247)],'polished')
+    m.meta.update(axis=1.635,barrel=.425)
     return m.finish()
 
 
@@ -318,8 +386,8 @@ def build():
     for o in house.objects:
         o.location=xyz((-22,2.398,16.124))
     for o in scope.objects:
-        o.location=xyz(point(last-.18,rim,7.17))
-        o.rotation_euler.z=.5*pi+last-.18
+        o.location=xyz(point(last-.186,rim,7.171))
+        o.rotation_euler.z=-(.5*pi+last-.186)
     for o in lenses.objects:
         o.location=xyz((0,lenses.meta['axis'],0))
         for frame in [1,403]:
@@ -334,7 +402,7 @@ def build():
         if key in ('lens','prism','foam'):
             b['Emission Color'].default_value=mat.diffuse_color
             b['Emission Strength'].default_value=8 if key=='prism' else 3.41
-        if key in ('glass','sky','copper','main','iron','seam','oxidized'):
+        if key in ('glass','sky','copper','main','iron','seam','oxidized','bronze','polished','rim','iris','core','blueglass','silver'):
             b['Metallic'].default_value=.548
             b['Roughness'].default_value=.204
     scene=bpy.context.scene

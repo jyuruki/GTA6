@@ -1,8 +1,8 @@
-import sides from './record-sides.js';
+import {recordShelf} from './record-player.js';
 import {furnishHome} from './bayside.js';
 import {doorCorners,doorDepth,frontDoorWall} from './room-street.js';
 import {legacyPlacement,roomReach,storyRoomMarks,kitchenStation} from './legacy-sites.js';
-import {routeToNode,openFloor} from './venue-routes.js';
+import {routeToNode,openFloor,restoreWalkPosition} from './venue-routes.js';
 import {roomActor} from './room-actor.js';
 import {buildHotelLobby} from './hotel-lobby.js';
 import {buildMarinaOffice,drawChannelChart,keysWindow} from './marina-office.js';
@@ -360,13 +360,13 @@ export function enterInterior(kind,onClose,options={}){
   const club=kind==='club',hotel=kind==='hotel',marina=kind==='marina',returning=options.phase===5;
   const p=stateFor(scene),goal=scene.nodes[0],entry=site.entryLocal,saved=options.resume;
   const local=site.toLocal(options.entryWorld||site.threshold);
-  const valid=saved?.id===kind&&Number.isFinite(saved.a)&&openFloor(scene,saved.x,saved.z);
-  Object.assign(p,valid?{x:saved.x,z:saved.z,a:saved.a,pitch:saved.pitch||0,step:saved.step||0}:
+  const valid=saved?.id===kind&&Number.isFinite(saved.a)&&restoreWalkPosition(scene,saved,entry);
+  Object.assign(p,valid?{x:valid.x,z:valid.z,a:saved.a,pitch:saved.pitch||0,step:saved.step||0}:
     {x:clamp(local.x,entry.x-entry.width/2+.17,entry.x+entry.width/2-.17),z:openFloor(scene,local.x,local.z)?local.z:entry.z,a:local.a,pitch:options.entryWorld?.pitch||0});
   const base=site.toWorld({x:0,z:0,a:0}).a;
   p.facing=valid&&Number.isFinite(saved.facing)?saved.facing-base:p.a;
   let closed=false,departing=null,chatting=false,reply='',song=0,saveIn=8;
-  const records=options.audio?.records;
+  const records=options.audio?.records,sides=recordShelf(options.keeperRecord);
   const storyRoom=club||kind==='apartment',meeting=()=>storyRoom&&options.storyMeeting();
   const objective=()=>hotel?'Meet Inez at the front desk':marina?'Find Nora at the counter':club?'Meet Sol':options.roomTask?.()||'Collect the keys';
   const headingOut=()=>storyRoom&&!meeting()&&options.onMission();

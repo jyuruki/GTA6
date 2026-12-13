@@ -17,9 +17,9 @@ import {companyVoice,voicedLine} from '../dialogue-audio.js';
 import banks from '../company-takes.js';
 import {speechKey} from '../neighborhood-script.js';
 
-test('sixteen principals keep their own Blender heads and clothing at street, portrait and distance settings',()=>{
+test('seventeen principals keep their own Blender heads and clothing at street, portrait and distance settings',()=>{
   const fingerprints=new Set();
-  assert.equal(Object.keys(companyCast).length,16);
+  assert.equal(Object.keys(companyCast).length,17);
   for(const [name,spec] of Object.entries(companyCast)){
     const p=storyContactActor({name,x:0,z:0,a:0,color:'#ff3344'},{x:0,z:2});
     const look=residentStyle(p);
@@ -45,7 +45,7 @@ test('sixteen principals keep their own Blender heads and clothing at street, po
     assert.equal(actorKey(g.liveActors[0]),actorKey(p));
     assert.equal(residentStyle(g.liveActors[0]),look);
   }
-  assert.equal(fingerprints.size,16);
+  assert.equal(fingerprints.size,17);
 });
 test('a meeting and the next camera cut retain the same face at the same height above the sidewalk',()=>{
   const world={ground:()=>'land',heightAt:()=>0,walkHeightAt:()=>.16};

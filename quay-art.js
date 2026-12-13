@@ -3,6 +3,7 @@ import library from './studio-quays.js';
 import lantern from './studio-lantern.js';
 import {studioMesh} from './studio-mesh.js';
 const material={metal:1,wire:1,brass:1,brasswork:1,main:1,gold:1,
+  gilt:1,polished:1,rim:1,bronze:1,enamel:1,silver:1,iris:2,core:2,blueglass:2,shadeglass:2,
   glass:2,haze:2,sky:2,foam:4,white:4,aqua:4,lens:4,prism:4,
   copper:1,oxidized:1,sand:10,flax:10,coquina:10,sage:9,lime:9,grass:9,brush:9};
 const display={
@@ -19,15 +20,17 @@ export function visitQuays(world,frame,eye,visible,draw,mode='colour'){
   const [x,y,z]=eye,software=mode==='canvas',mirror=mode==='mirror';
   // At 161 m the reflection has faded out. A ray between two points
   // inland of the same beach never crosses the water plane.
-  const max=software?244:mirror?161:1941;
+  const zoom=mode==='colour'||software?frame.cam?.spyglass||1:1;
+  const max=software?Math.min(1030,244*zoom):mirror?161:1941;
   if(x<quays.x0-max||x>quays.x1+max||z<quays.z0-max||z>quays.z1+max)return;
   for(const {port,first,end,x0,x1,island} of quays.groups){
-    const reach=island?max:Math.min(max,554);
+    const reach=island?max:Math.min(max,554*zoom);
     if(x<x0-reach||x>x1+reach||Math.abs(z-port.edge.z)>reach+(island?106:35))continue;
     const edge=port.edge.x-port.length+10;
     const dry=mirror&&!port.offshore&&x<edge&&Math.abs(z-port.edge.z)<44;
     for(let k=first;k<end;k++){
       const item=quays.sites[k],{name}=item;
+      if(name==='LensStand'&&frame.cam?.spyglass)continue;
       const flat=name==='TimberWalk';
       if(flat&&(mirror||mode==='sun')||mirror&&name==='FirstOrder')continue;
       const [r,reach]=display[name]||bay;
@@ -39,10 +42,12 @@ export function visitQuays(world,frame,eye,visible,draw,mode='colour'){
         u+=port.dx*slide;w+=port.dz*slide;
       }
       const d2=(x-u)**2+(y-item.y-1)**2+(z-w)**2;
-      if(d2>Math.min(max,reach)**2)continue;
+      if(d2>Math.min(max,reach*zoom)**2)continue;
+      const projected=d2/(zoom*zoom);
       if(!visible(u,mirror?-1.24-item.y:item.y,w,r))continue;
       let level=mode==='sun'||mirror?0:
-        d2<(software?13:24)**2?2:d2<(software?33:82)**2?1:0;
+        projected<(software?13:24)**2?2:projected<(software?33:82)**2?1:0;
+      if(name==='LensStand'&&d2>(software?5:11)**2)level=0;
       const far=name==='BeaconHouse'&&d2>(software?34:mirror?0:173)**2;
       if(name==='BeaconHouse'&&!mirror&&d2<43**2)level=Math.max(1,level);
       const a=name==='FirstOrder'?lampRotation(frame):item.a;

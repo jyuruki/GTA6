@@ -77,7 +77,7 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
     }
     return batch;
   }
-  function collect(terrain,planes,eye,hidden,room){
+  function collect(terrain,planes,eye,hidden,room,zoom){
     let count=0;
     for(const b of batches.values())b.sites.length=0;
     function visit(sites){
@@ -87,7 +87,13 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
         if(s.fitting==='ties'&&(eye[1]<root[1]||Math.abs(x-eye[0])>94||Math.abs(z-eye[2])>94))continue;
         if(!volumeVisible(planes,x,s.mid,z,s.radius))continue;
         if(hidden&&hidden(x-r,z-r,x+r,z+r,s.top,s.bottom))continue;
-        const level=buildingLevel(s,...eye);
+        // Use projected size within the telescope frustum. Keep distant
+        // interiors culled and preserve the street camera's LOD history.
+        let level=buildingLevel(s,...eye);
+        if(zoom>1&&level===2&&!s.fitting){
+          const d2=(x-eye[0])**2+(z-eye[2])**2;
+          if(d2<(s.r+Math.min(1140,zoom*135))**2)level=1;
+        }
         if(level===3)continue;
         group(s,level,false).sites.push(s);
         count++;
@@ -126,7 +132,7 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
     return count;
   }
   function draw(terrain,planes,eye,frame,pass,hidden){
-    if(!collect(terrain,planes,eye,hidden,pass.room))return;
+    if(!collect(terrain,planes,eye,hidden,pass.room,pass.depth?1:frame.cam?.spyglass))return;
     const program=pass.depth?shadow:shader,{a,u}=program;
     bindProgram(program);
     gl.uniformMatrix4fv(u.uView,false,pass.view);

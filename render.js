@@ -14,6 +14,7 @@ import {drawSportGuides,equipment} from './sport-art.js';
 import {alleyLighting,installAlley} from './lane-light.js';
 import {resinShader} from './lane-finish.js';
 import {visitLanes,laneKey,laneMesh,laneLight,hallEnclosed} from './bowling-alley.js';
+import {quayBatch} from './quay-batch.js';
 import {visitQuays,quayMesh,waterfrontLights} from './quay-art.js';
 import {packetMesh,fleetDetail,ferryMechanisms,packetWake,waterSamples} from './island-fleet.js';
 import {signFaces} from './transit-signs.js';
@@ -297,7 +298,7 @@ function builder(tiled=false,scenery=false) {
 
 const vert=`
 precision highp float;
-attribute vec3 aPos,aNorm,aColor;attribute float aMat;
+attribute vec3 aPos,aNorm,aColor;attribute float aMat;attribute vec4 aPierModel;
 uniform mat4 uView,uSunMat;uniform vec4 uModel,uAnchor;uniform float uAnimal;
 uniform vec2 uBreeze;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[${actorJoints.length}];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;uniform vec4 uColumn;
 varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
@@ -358,8 +359,9 @@ void main(){
    mat2 rake=mat2(cos(uSlope.y),sin(uSlope.y),-sin(uSlope.y),cos(uSlope.y));
    p.xy=bank*p.xy;p.yz=rake*p.yz;n.xy=bank*n.xy;n.yz=rake*n.yz;
   }
-  mat2 spin=mat2(cos(uModel.w),sin(uModel.w),-sin(uModel.w),cos(uModel.w));
-  p.xz=spin*p.xz;n.xz=spin*n.xz;if(!seatedView)p+=uModel.xyz;
+  vec4 pose=uModel+aPierModel;
+  mat2 spin=mat2(cos(pose.w),sin(pose.w),-sin(pose.w),cos(pose.w));
+  p.xz=spin*p.xz;n.xz=spin*n.xz;if(!seatedView)p+=pose.xyz;
  }
  // uAnchor.w is zero for map vertices, negative for moving objects
  // and the car length on transit. Keep offsets small through projection
@@ -1297,8 +1299,15 @@ export function createRenderer(canvas,buildWorld){
   canvas.addEventListener('webglcontextlost',lose);canvas.addEventListener('webglcontextrestored',restore);
   function bindProgram(program){
     for(const i of prevA)gl.disableVertexAttribArray(i);
-    prevA=Object.values(program.a);gl.useProgram(program.p);for(const i of prevA)gl.enableVertexAttribArray(i);
+    prevA=Object.values(program.a);gl.useProgram(program.p);
+    for(const i of prevA){
+      if(i===program.a.aPierModel)gl.vertexAttrib4f(i,0,0,0,0);
+      else gl.enableVertexAttribArray(i);
+    }
   }
+  const quays=quayBatch(gl,world,{bind:bindMesh,draw:drawMesh,
+    get:(name,level)=>cached('quay:'+name+level,()=>quayMesh(builder(),name,level))
+  });
   const waterLight=createWaterLight(gl,{createProgram,bindProgram,drawMesh});
   const roomMeshes=createRoomMeshes(gl,createProgram,bindProgram),roomWalls=wallVisibility([]);
   function matrix(u,v){if(u)gl.uniformMatrix4fv(u,false,v);}
@@ -1497,7 +1506,7 @@ export function createRenderer(canvas,buildWorld){
     let visible=0;
     if(cityView)for(const chunk of city){
       if(!markers&&(chunk.ocean||chunk.paint))continue;
-      if(chunk.fine&&(eye[0]<chunk.min[0]-425||eye[0]>chunk.max[0]+425||
+      if(chunk.fine&&!f.cam.spyglass&&(eye[0]<chunk.min[0]-425||eye[0]>chunk.max[0]+425||
         eye[2]<chunk.min[2]-425||eye[2]>chunk.max[2]+425))continue;
       if(!boxVisible(planes,chunk)||obscured(chunk))continue;
       const last=visible-1;
@@ -1600,10 +1609,7 @@ export function createRenderer(canvas,buildWorld){
     }
     if(cityView&&world.quays){
       illuminate(null);
-      visitQuays(world,f,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),(name,level,x,y,z,a)=>{
-        modelPose(x,y,z,a);
-        drawMesh(shader,cached('quay:'+name+level,()=>quayMesh(builder(),name,level)));
-      },markers?'colour':'sun');
+      quays.submit(shader,f,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),markers?'colour':'sun');
     }
     if(markers)for(const p of f.departures||[]){
       if(!sphereVisible(planes,p.x,p.y,p.z,p.radius||1.23))continue;
@@ -1620,7 +1626,7 @@ export function createRenderer(canvas,buildWorld){
       illuminate(null);
       for(const v of f.ferries){
         if(!sphereVisible(planes,v.x,2.5,v.z,9.3))continue;
-        const near=fleetDetail(v,eye),q=craftPose(v,f);
+        const near=fleetDetail(v,eye,false,markers?f.cam.spyglass:1),q=craftPose(v,f);
         const mesh=cached('packet:'+v.id+near,()=>packetMesh(builder(),v,near));
         modelPose(v.x,q.y,v.z,v.a);
         gl.uniform1f(u.uBodyPivot,q.pivot);gl.uniform3f(u.uFlight,q.bank,q.pitch,0);
@@ -1866,8 +1872,8 @@ export function createRenderer(canvas,buildWorld){
     foliage?.update(f.cam.x,f.cam.z);
     const {cam}=f,eye=[cam.x,cam.y,cam.z],target=[cam.tx,cam.ty,cam.tz],forward=unit(sub(target,eye));
     const right=cameraRight(forward,cam.viewHeading,cam.roll),up=cross(right,forward);
-    const fov=clamp(cam.fov||61,cam.optics?20:32,100),aspect=width/height;
-    const lens=perspective(fov,aspect,.24,world.kind==='state'?6500:2700);
+    const fov=clamp(cam.fov||61,cam.spyglass?1.3:cam.optics?20:32,100),aspect=width/height;
+    const lens=perspective(fov,aspect,cam.spyglass?3.24:.24,world.kind==='state'?6500:2700);
     const view=multiply(lens,lookAt(eye,target,up)),planes=clipPlanes(view);
     const relative=multiply(lens,lookAt([0,0,0],forward,up));
     const alley=laneLight(world.recreationSites,eye),half=Math.tan(fov*Math.PI/360);
@@ -2021,7 +2027,7 @@ export function createRenderer(canvas,buildWorld){
     damagedModels.clear();
     for(const model of modelCache.values())releaseModel(model);
     modelCache.clear();
-    waterLight.destroy();
+    quays.dispose();waterLight.destroy();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
   return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,get portraitPainted(){return portraits.loaded}};

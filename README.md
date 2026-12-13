@@ -135,7 +135,7 @@ Face another shopper and select **Ask** with **T**, **Y / Triangle** or the butt
 
 Your basket shows the actual groceries you pick up. Pay at **Checkout 01** to put them in the pantry. Back at Bayside, use the kitchen counter to prepare a meal. Each recipe has three timed actions. Tap the named step or press **Space** when the marker enters the green band. **Assist this step** works at any point. **View** cycles between the cook, the work surface and the opposite side of the counter. Use **Save for later** to pause mid-recipe, then return to the counter to resume. Eat your meal or save it in the fridge. In *One Pot* the crew supplies the ingredients and Cleo can help.
 
-In the apartment, walk to the stereo on the entrance wall and choose **Play a record**. Interact again to switch from *Night Ferry* to *After Hours* and *Coastal FM*, then **Lift the needle** to stop. The records pause with the game. Leaving the room stops playback.
+In the apartment, walk to the stereo on the entrance wall and choose **Play a record**. Interact again to switch from *Night Ferry* to *After Hours* and *Coastal FM*. Helping Pearl on Lantern Key adds *Two Short, One Long* as a fourth choice. Use **Lift the needle** to stop. The records pause with the game. Leaving the room stops playback.
 
 ## Wilderness and hiking
 
@@ -218,6 +218,25 @@ Under **Transit → All stops**, choose **Pelican Pier** or **Palm Court Landing
 The $5 fare includes the trip home from Lantern Key to either mainland pier. Free roam covers every trip. Cycle the camera for views from the stern, bow, sun deck and waterline. **Skip ride** takes you straight to the booked stop. Saving on board keeps the ticket and the ship’s position even after midnight.
 
 On the island, the lit path winds past the cottage and up 72 steps to a lookout 14.54 metres above the map datum. Return down the same staircase to catch the next sailing.
+
+### Two Short, One Long
+
+![Pearl on her porch, the gallery and the view across the water](docs/keeper.webp)
+
+Open **Pause → Journal → Home & recreation → Lantern Key** to route to a pier. From Free Roam you can also open the guide with `?mode=free&job=lantern`. Meet Pearl James on the cottage path. Her mother left three clues to a song, and the brass telescope looks out over all three places.
+
+Select a bearing. Follow the gold arrow or choose **Center**, then zoom until the ring turns green. Use **Log bearing** to hear Pearl’s note. Each entry saves immediately. Return to the porch with a full book and decide what to put on the record sleeve. Pearl pays $75 and gives you a copy to play at Bayside.
+
+| Telescope | Keyboard | Controller |
+| --- | --- | --- |
+| Pan | Arrows | Either stick |
+| Choose a place | 1, 2, 3 or brackets | Left or right on the pad |
+| Center or replay a note | C | Top face button |
+| Zoom from 2× to 24× | + or − | Bumpers or up and down on the pad |
+| Log, listen or advance | E | Bottom face button |
+| Leave | Esc | Right face button |
+
+On a phone, drag the view to pan and use the plus and minus buttons. Bearings and notes also work with captions alone.
 
 ## Vice City International Airport
 

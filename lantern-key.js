@@ -116,6 +116,7 @@ export function buildKey(port,g,quays,blocks,solids,coast,bounds){
   const lookout=polar(last-.186,7.171);
   const viewer=polar(last-.186,6.16);
   const scope=piece('LensStand',lookout,rim,last-.186+Math.PI/2);
+  scope.axis=library.LensStand.meta.axis;
   solids.push({...lookout,r:.246,h:1.79,baseY:rim,cameraBase:rim});
   const path=walk.path.slice();
   // Keep the lens drum clear of the player at the base. The outer

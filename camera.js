@@ -62,3 +62,14 @@ export function createCameraClip(world) {
     return eye;
   }
 }
+
+export function walkView(p,alt,cam,a,first){
+  const d=Math.hypot(cam.x-p.x,cam.z-p.z);
+  if(d>(first?1.718:1.071))return cam;
+  // A handrail, doorway or corner can push the camera into the
+  // walker's back. Keep the view aligned with the stick. A wider
+  // release threshold avoids oscillation when brushing a handrail.
+  const y=alt+1.608;
+  return {x:p.x,y,z:p.z,tx:p.x+Math.sin(a)*3,ty:y-.449,tz:p.z-Math.cos(a)*3,
+    fov:Math.max(cam.fov,73),walkEye:true};
+}

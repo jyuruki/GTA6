@@ -79,6 +79,46 @@ function direction(p,scene,u){
         brow=.279*horizon;smile=.623*horizon;
       }
     }
+  }else if(scene.direction?.beat==='porch'){
+    // The keeper shows the height of the glass with a glance, and
+    // plays the two bell strikes on her palm before the held note.
+    const key=scene.direction.line;
+    const hear=beat(u,.016,.154,.223,.336),palm=beat(u,.09,.336,.437,.69);
+    const answer=beat(u,.42,.687,.856,1);
+    const up=key==='start'||key==='favor'||key==='climb'||key==='lamp';
+    const present=key==='gift'||key==='hand'||key==='keep'||key==='finish';
+    if(!talking){
+      const agree=beat(u,.447,.639,.651,.808);
+      tilt=.036*palm;nod=-.092*agree;brow=.24*answer;
+      if(up){yaw=.384*answer;pitch=.116*answer}
+      if(present){smile=.527*answer;pitch=-.097*palm}
+    }else if(up){
+      const point=beat(u,.223,.448,.629,.923);
+      yaw=-.524*beat(u,.07,.248,.422,.701);pitch=.155*point;
+      lift(0,point,.529,-.179,.785,.194,1.017);
+      lean=.034*answer;nod=.061*point;brow=.625*point;
+    }else if(present){
+      const ring=beat(u,.051,.143,.149,.245)+beat(u,.227,.322,.334,.491);
+      const a=key==='finish'?ring:palm;
+      lift(1,.86*palm+.58*answer,.28,.199,1.33,.042,1.086);
+      lift(0,.763*a,.251,.423,.331,.061,1.385+.152*a);
+      pitch=-.148*palm;smile=.659*answer;tilt=.029*a;
+      lean=.062*palm;nod=-.066*a;
+    }else if(scene.speaker==='Pearl James'){
+      const greeting=key==='intro'||key==='late'||key==='rain';
+      lift(greeting?0:1,.918*palm,.337,.178,1.252,.156,1.25);
+      if(!greeting)lift(0,.663*answer,.16,.21,.411,.082,1.426);
+      yaw=greeting?.272*hear:-.113*palm;lean=.052*palm;
+      nod=-.06*answer;tilt=-.062*palm;smile=.554*answer;brow=.42*hear;
+    }else{
+      if(key==='ask'||key==='hello'){
+        lift(1,.773*answer,.232,.041,1.044,.173,1.327);
+        brow=.783*answer;tilt=-.067*answer;lean=.05*answer;
+      }else{
+        lift(0,.767*palm,.193,.32,.675,.061,1.381);
+        smile=.52*answer;nod=-.105*hear+.034*palm;
+      }
+    }
   }else{
     // Without authored marks, vary the hand and timing by performer, line
     // and punctuation. A question holds the open palm through the answer.

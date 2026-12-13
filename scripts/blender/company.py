@@ -21,6 +21,7 @@ people={
     'June':        (.94,.972,1.042,.039,.006,.024,.010,-.001,-.053,.145,.93,.98),
     'Cleo':        (1.01,.997,.963,.045,.002,.015,.015,.001,.089,.154,1.14,1.22),
     'Nora':        (.93,1.018,.973,.064,.006,.024,.011,.002,.067,.143,1.03,1.08),
+    'Pearl':       (.997,1.047,.952,.026,.012,.017,.017,-.002,.056,.151,1.088,1.16),
     'Sol':         (1.08,1.084,1.018,.073,.002,.016,.014,.003,.065,.143,1.09,1.21),
     'Rafe':        (1.14,1.038,1.053,-.01,.011,.026,.011,-.003,-.022,.137,.95,.99),
     'CaptainWard': (1.08,1.083,.986,.059,.007,.029,.015,.002,-.073,.138,1.04,.86),
@@ -37,14 +38,14 @@ def portraits(folder):
     fields='jaw width height cheek chin bridge nose eyes tilt brow mouth lip'.split()
     for i,(name,values) in enumerate(people.items()):
         pattern=dict(zip(fields,values))
-        pattern.update(freckles=name in ('Nell','Rosa','Adrian','Nora','Denny'),
-                       earring=name in ('Inez','Alma','Birdie','Cleo','Sol','Nora'),
-                       mature=name in ('CaptainWard','Birdie','Nell','Benji'),
-                       fold=name in ('CaptainWard','Birdie','Nell','June','Cal','Rafe','Benji'),
+        pattern.update(freckles=name in ('Nell','Rosa','Adrian','Nora','Denny','Pearl'),
+                       earring=name in ('Inez','Alma','Birdie','Cleo','Sol','Nora','Pearl'),
+                       mature=name in ('CaptainWard','Birdie','Nell','Benji','Pearl'),
+                       fold=name in ('CaptainWard','Birdie','Nell','June','Cal','Rafe','Benji','Pearl'),
                        beard=name in ('Sol','Rafe','Cal','CaptainWard'))
         for lod,suffix in enumerate(SUFFIX):
             model=Model(name+suffix,(0,0,0),base,folder)
-            sculpt(model,pattern,i<8,name,lod)
+            sculpt(model,pattern,i<9,name,lod)
             slots={mat.name.split(' / ',1)[1] for obj in model.objects for mat in obj.data.materials}
             model.palette={k:base[k] for k in sorted(slots)}
             bake(model)
@@ -68,16 +69,17 @@ def build():
     assert sorted(people)==sorted(x['look']['face'] for x in presets)
     rows=[collection(x) for x in ['Leonida • company A','Leonida • company B']]
     for i,preset in enumerate(presets):
-        model=styled(patterns,preset,i%8,rows[i//8])
+        row=int(i>=9)
+        model=styled(patterns,preset,i-9 if row else i-.5,rows[row])
         model.collection['Cast']=preset['person']['company']
         for o in model.collection.objects:
             if o.type=='ARMATURE':
-                o.location.y+=(i//8)*1.2
-                if i>=8:o.location.x+=.36
+                o.location.y+=row*1.2
+                if row:o.location.x+=.36
     camera,orient=studio()
     camera.location=xyz((.18,3.03,-12.2))
     camera.data.type='ORTHO'
-    camera.data.ortho_scale=7.31
+    camera.data.ortho_scale=7.86
     orient(camera,(.18,.96,-.49))
     scene=bpy.context.scene
     scene.render.fps=30
@@ -104,7 +106,7 @@ def build():
             from mathutils import Vector
             v=area.spaces.active
             v.region_3d.view_location=Vector(xyz((.18,.96,-.54)))
-            v.region_3d.view_distance=6.6
+            v.region_3d.view_distance=7.35
             v.region_3d.view_perspective='ORTHO'
             v.region_3d.view_rotation=Vector(xyz((.1,-.65,1))).to_track_quat('-Z','Y')
             v.overlay.show_overlays=False
@@ -120,7 +122,7 @@ def build():
             rows[1-i].hide_render=True
             camera.location=xyz((.36*i,1.43,-10.2))
             orient(camera,(.36*i,.94,-1.2*i))
-            camera.data.ortho_scale=6.88
+            camera.data.ortho_scale=6.88 if i else 7.77
             scene.render.filepath='/tmp/company-'+str(i)+'.png'
             bpy.ops.render.render(write_still=True)
 

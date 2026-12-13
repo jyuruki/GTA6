@@ -139,3 +139,20 @@ python scripts/speech/audit.py scripts/speech/island.mjs island-takes.js
 npm run release:assets
 node --test tests/island-line.mjs
 ```
+
+## Two Short, One Long
+
+On Lantern Key, Pearl James speaks with Mara or Ellis. Her synthetic voice
+blends `af_river` and `af_jessica`. All 38 lines, including the three
+telescope notes, use the caption text in `keeper-lines.js`. Each actor
+has a separate bank. The turntable uses a separate stereo recording.
+The bell pair and the long piano note return in its closing bars.
+
+```bash
+python scripts/speech/render.py scripts/speech/keeper.mjs keeper-takes.js \
+  --models /tmp/ld-weights --cache /tmp/ld-lines --threads 2
+python scripts/speech/audit.py scripts/speech/keeper.mjs keeper-takes.js
+python scripts/music/porch.py
+npm run release:assets
+node --test tests/keeper.mjs
+```

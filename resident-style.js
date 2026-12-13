@@ -69,7 +69,7 @@ export function residentStyle(p){
   const frame=cast?cast.frame:role==='performer'?'Sun':!spec&&((seed>>>9)+profile)%6===1?'Sun':
     role!=='athlete'&&((seed>>>15)+profile)%5===1?'Round':null;
   const [skin,blush,shade,nostril,freckle,lip,rose]=skins[tintId];
-  const gray=cut==='Silver'||cast?.name==='Birdie'||cast?.name==='Captain Ward',base=cast?cast.hair:gray?'#8e8983':hair[((seed>>>21)+profile*7)%hair.length];
+  const gray=cut==='Silver'||cast?.name==='Birdie'||cast?.name==='Pearl'||cast?.name==='Captain Ward',base=cast?cast.hair:gray?'#8e8983':hair[((seed>>>21)+profile*7)%hair.length];
   const coat=p.swat?'#47545a':p.officer?'#364e64':role==='paramedic'?'#266462':
     role==='keeper'?'#9b9264':color;
   const pants=cast?cast.pants:role==='officer'?'#303b4f':role==='paramedic'?'#293f48':

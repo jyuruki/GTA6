@@ -11,8 +11,8 @@ const daybreak={...boats.Osprey14.palette,hull:'#df6237',plimsoll:'#183947',chin
 const tags={glass:2,sky:2,smoke:2,chrome:1,hull:1,frame:1,enamel:1,stripe:1,metal:1,gel:1,
   lamp:4,white:4,red:4,green:4};
 export const packet=boats.Osprey14.meta;
-export const fleetDetail=(v,eye,software=false)=>
-  (v.x-eye[0])**2+(v.z-eye[2])**2+(2.7-eye[1])**2 < (software?34:94)**2;
+export const fleetDetail=(v,eye,software=false,zoom=1)=>
+  (v.x-eye[0])**2+(v.z-eye[2])**2+(2.7-eye[1])**2 < ((software?34:94)*zoom)**2;
 
 function drawPacket(v,near,moving,transform,draw){
   const model=near?boats.Osprey14:boats.Osprey14Lo;
@@ -45,7 +45,7 @@ function gear(v,pose,draw){
 }
 export function ferryMechanisms(frame,eye,triangle){
   for(const v of frame.ferries||[]){
-    if(v.retired||!fleetDetail(v,eye))continue;
+    if(v.retired||!fleetDetail(v,eye,false,frame.cam?.spyglass))continue;
     gear(v,ferryPose(v,frame),([a,b,c,d],col,tag)=>{
       triangle(a,b,c,col,tag);
       if(d)triangle(a,c,d,col,tag);
@@ -53,7 +53,7 @@ export function ferryMechanisms(frame,eye,triangle){
   }
 }
 export function projectPacket(v,frame,eye,draw){
-  const q=ferryPose(v,frame),near=fleetDetail(v,eye,true);
+  const q=ferryPose(v,frame),near=fleetDetail(v,eye,true,frame.cam?.spyglass);
   drawPacket(v,near,false,p=>ferryPoint(v,q,...p),draw);
   if(near)gear(v,q,draw);
 }

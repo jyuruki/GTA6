@@ -663,7 +663,7 @@ The walking surface index takes the vertices of raised decks, sidewalks and publ
 
 ## Recurring cast
 
-[Bayline Company](../../art/Bayline-company.blend) contains 16 rigged principals. The first two collections are the two rows of performers. An expanded portrait library holds 48 sculpts. The lower detail versions keep the distinctive proportions of each jaw, brow and skull. The close versions include eyelids, lips, ears, age lines and hair fitted to those proportions. The people in the club, hotel and marina use the same casting records as the story cameras.
+[Bayline Company](../../art/Bayline-company.blend) contains 17 rigged principals, including Pearl at the Lantern Key cottage. The first two collections are the two rows of performers. An expanded portrait library holds 48 sculpts. The lower detail versions keep the distinctive proportions of each jaw, brow and skull. The close versions include eyelids, lips, ears, age lines and hair fitted to those proportions. The people in the club, hotel and marina use the same casting records as the story cameras.
 
 Run these commands from the game root. Blender invokes Node to sample the poses in `company.mjs`. When rebuilding from a missing portrait export, first run the Blender command with `KIT_ONLY=1`. Add `RENDER=1` to the second run to render both rows.
 
@@ -722,6 +722,10 @@ Daybreak uses the orange livery and Ward’s vessel stays at the captain’s ber
 
 [Bayline Quays](../../art/Bayline-quays.blend) contains the ticket hall, signed platforms, timber ramp sections, lighting, seating and moving plate. [Lantern Key](../../art/Bayline-lantern.blend) contains the island, cottage, telescope, rotating lens and two tower resolutions. The runtime walkable surface comes from the island triangles. The stair dimensions and the lens axis are exported as metadata. The same island and pier parts feed the daylight, shadow, reflection and software passes.
 
+The telescope has 1,868 triangles at a distance and 7,878 up close. The brass rings and paired lenses share one optical axis. Entering the viewer moves the camera onto that axis and removes the stand from view. Each bearing comes from a placed object. Zoom increases the reach and detail of the pier and hotel so a small distant subject stays readable.
+
+The WebGL renderer groups visible pier parts by model and detail level. It updates moving plates and lamps before grouping. Run `python scripts/quay-stability.py` in a desktop session or add `--swiftshader` for software Vulkan. It renders the same 17 views with and without grouping, compares SHA-256 digests of RGBA pixels, checks triangle totals and reports draw counts.
+
 Run the following from the repository root with Blender 4.3.
 
 ```bash
@@ -730,7 +734,7 @@ do
   BLENDER_OUT="$PWD/art" blender -b -t 2 --python-exit-code 1 -P "scripts/blender/$part.py" || exit 1
 done
 npm run release:assets
-node --test tests/island-line.mjs tests/ocean-hotel.mjs
+node --test tests/island-line.mjs tests/keeper.mjs tests/ocean-hotel.mjs
 ```
 
 Use Chromium and Python Playwright for the optional water check. It reads five 26-frame sequences from the WebGL buffer, once with a fixed lens and four times with a moving camera. The animated pass advances the wave clock. To compare software Vulkan with desktop OpenGL, run both commands in a desktop session.

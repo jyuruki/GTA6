@@ -8,7 +8,7 @@ import furniture from '../studio-bayside.js';
 import {studioMesh} from '../studio-mesh.js';
 import {fittingBuffers} from '../room-fittings.js';
 import {bakeRoomLighting,windowBrush,windowMap,windowSun} from '../room-lighting.js';
-import {openFloor,routeToNode,clearLeg} from '../venue-routes.js';
+import {openFloor,routeToNode,clearLeg,restoreWalkPosition} from '../venue-routes.js';
 import {createRecordPlayer} from '../record-player.js';
 import records from '../record-sides.js';
 
@@ -219,4 +219,23 @@ test('turntable follows game pause, dialogue ducking, mute, missing clips and en
   player.select(1);requests[3].fail();await Promise.resolve();
   assert(player.failed);player.update(true,true);assert.equal(requests.length,4);
   player.select(2);assert(!player.failed);player.stop();
+});
+
+test('a room saved inside the new furniture recovers onto reachable floor by the original fixture',()=>{
+  const entry={x:.09,z:5.20};
+  const old={x:-2.212,z:4.25};
+  assert.ok(!openFloor(scene,old.x,old.z));
+  const next=restoreWalkPosition(scene,old,entry);
+  assert.ok(Math.hypot(next.x-old.x,next.z-old.z)<.59);
+  assert.equal(nearest(scene,next)?.kind,'music');
+  assert.equal(restoreWalkPosition(scene,next,entry),next);
+  assert.equal(restoreWalkPosition(scene,{x:NaN,z:1},entry),null);
+  for(const b of scene.obstacles){
+    const pos=restoreWalkPosition(scene,{x:(b.l+b.r)*.5,z:(b.n+b.s)*.5},entry);
+    assert.ok(openFloor(scene,pos.x,pos.z));
+    const route=routeToNode(scene,pos,entry);
+    assert.ok(route);
+    let last=pos;
+    for(const q of route){assert.ok(clearLeg(scene,last,q));last=q}
+  }
 });

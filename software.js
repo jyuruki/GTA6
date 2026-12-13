@@ -273,7 +273,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  }
  const nearWatercraft=new WeakSet();
  const cabinOrigin=ternRig({x:0,y:0,z:0,a:0,bank:0,pitch:0});
- const near=.24,queue=[],glazing=[],timeNow=()=>performance.now(),vehicles=new Map(),damagedVehicles=new WeakMap();
+ const queue=[],glazing=[],timeNow=()=>performance.now(),vehicles=new Map(),damagedVehicles=new WeakMap();
  function detailedVehicle(style,color,crush,livery,model,driver){
   const raw=getSoftwareVehicleGeometry(style,color||'#ab7972',crush,livery,model,driver),vertices=[],faces=[],ids=new Map();
   const vertex=(i,prop)=>{
@@ -414,7 +414,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(margin){
     ctx.save();ctx.translate(.5*vw,.5*vh);ctx.rotate(-cam.roll);ctx.translate(-.5*w,-.5*h);
   }
-  const fov=clamp(cam.fov||64,cam.optics?20:32,100),lens=vh/(2*Math.tan(fov*Math.PI/360));
+  const fov=clamp(cam.fov||64,cam.spyglass?1.3:cam.optics?20:32,100),lens=vh/(2*Math.tan(fov*Math.PI/360));
   let xlim=w/(2*lens),ylim=h/(2*lens);
   const horizonY=h*.5+lens*forward[1]/Math.max(.08,up[1]);
   const day=Number.isFinite(frame.day)?frame.day:.72,cloud=cloudCover(frame),rain=frame.weather?.rain||0,wet=frame.weather?.wetness||0,flash=skyFlash(frame);
@@ -524,7 +524,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   queue.length=0;glazing.length=0;
   let carCoverage=1,coach=null;
-  const far=performanceScale<.79?140:200,cut=performanceScale<.79?2.0:.65;
+  const near=cam.spyglass?3.24:.24,far=cam.spyglass?1024:performanceScale<.79?140:200,cut=performanceScale<.79?2.0:.65;
   const shadeCache=new Map(),{horizon,sun,light,dusk}=lighting;
   const shade=(id,shadeBin,fog,mat)=>{
    const index=((id*24+shadeBin)*13+fog)*192+mat;
@@ -592,7 +592,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const facing=solid?incidence:Math.abs(incidence);
    const nd=.83*facing+.17*Math.max(0,coach===cabinOrigin?dot(n,planeUp):n[1]);
    if(panel){id=colorIndex('#ffffff');cz=cameraPoint([panel.cx,panel.cy,panel.cz])[2]}
-   const fog=clamp(Math.floor(Math.max(0,cz-30)/(17-rain*7)),0,12);
+   const fog=clamp(Math.floor(Math.max(0,cz-30)/(cam.spyglass?86-rain*29:17-rain*7)),0,12);
    let color=shade(id,clamp(Math.round((.42+.55*nd)*15),0,15),fog,mat),middle=points[0];
    // An illuminated cabin strip has its own output. Sun direction must
    // never modulate it through a bank or a refresh of the depth layer.
@@ -632,10 +632,10 @@ export function createSoftwareRenderer(canvas,buildWorld){
    (alpha<1?glazing:queue).push({xy,iz,depth:depth/points3.length+depthBias,color,alpha,polish:mat>=192&&mat<196?brush:null,coverage:carCoverage,earth:(mat===36||mat===37)&&cz<110});
   }
   // Project roads and their paint at screen resolution. Stripes are thinner than a texel.
-  const cellX=Math.floor(cam.x/CELL),cellZ=Math.floor(cam.z/CELL),currentCell=cellX+','+cellZ;
+  const cellX=Math.floor(cam.x/CELL),cellZ=Math.floor(cam.z/CELL),span=cam.spyglass?28:8,currentCell=cellX+','+cellZ+','+span;
   if(currentCell!==previousCell){
    previousCell=currentCell;nearbyCells=[];
-   for(let x=cellX-8;x<=cellX+8;x++)for(let z=cellZ-8;z<=cellZ+8;z++){
+   for(let x=cellX-span;x<=cellX+span;x++)for(let z=cellZ-span;z<=cellZ+span;z++){
     const tile=stage.tiles.get(x+','+z);
     if(tile)nearbyCells.push(tile);
    }
