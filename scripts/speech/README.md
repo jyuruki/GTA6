@@ -156,3 +156,15 @@ python scripts/music/porch.py
 npm run release:assets
 node --test tests/keeper.mjs
 ```
+
+## Breeze stop recordings
+
+The release groups the spoken pickups and arrivals by destination. Each local bank serves up to 12 shelters. A separate bank covers transfers to the main bus and rail network. The rider only needs the bank for the chosen destination. The build plan reads names from the stop finder and spells out the individual digits of each boarding code.
+
+```sh
+python scripts/speech/render.py scripts/speech/breeze.mjs breeze-takes.js \
+  --models /tmp/ld-weights --cache /tmp/ld-lines --threads 2
+python scripts/speech/audit.py scripts/speech/breeze.mjs breeze-takes.js
+npm run release:assets
+node --test tests/breeze.mjs
+```

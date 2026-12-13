@@ -8,9 +8,9 @@ export function coachRig(unit){
   if(!r){
     r={};rigs.set(unit,r);
   }
-  if(r.x!==unit.x||r.z!==unit.z||r.floor!==height||r.a!==unit.a||r.rail!==rail){
-    Object.assign(r,{x:unit.x,z:unit.z,a:unit.a,floor:height,rail,
-      c:Math.cos(unit.a),s:Math.sin(unit.a),length:rail?5.65:4.74,width:rail?1.295:1.21});
+  if(r.x!==unit.x||r.z!==unit.z||r.floor!==height||r.a!==unit.a||r.rail!==rail||r.shuttle!==unit.shuttle||r.tilt!==unit.tilt){
+    Object.assign(r,{x:unit.x,y:unit.y,z:unit.z,a:unit.a,tilt:unit.tilt,floor:height,rail,shuttle:unit.shuttle,
+      c:Math.cos(unit.a),s:Math.sin(unit.a),length:rail?5.65:unit.shuttle?3.116:4.74,width:rail?1.295:unit.shuttle?1.072:1.21});
   }
   return r;
 }
@@ -22,12 +22,32 @@ export function coachOf(part){
   const v=parts.get(part);
   return v?coachRig(v):null;
 }
+// A coach can be on a grade. Keep the same pivot for bodywork, seats,
+// signage, lighting, people, camera and the contact patches.
+export const upright=new Float32Array([1,0,0,0,1,0,0,0,1]);
+export function coachVector(r,x,y,z){
+  const m=r.tilt;
+  return [m[0]*x+m[3]*y+m[6]*z,m[1]*x+m[4]*y+m[7]*z,m[2]*x+m[5]*y+m[8]*z];
+}
+export function coachSurface(r,p){
+  if(!r?.tilt)return p;
+  const [x,y,z]=coachVector(r,p[0]-r.x,p[1]-r.y,p[2]-r.z);
+  return [r.x+x,r.y+y,r.z+z];
+}
+function untilt(m,x,y,z){
+  return [m[0]*x+m[1]*y+m[2]*z,m[3]*x+m[4]*y+m[5]*z,m[6]*x+m[7]*y+m[8]*z];
+}
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 
 // Canvas uses one filtered light level per polygon, after culling.
 // Fade smoothly to the outdoor colour on the exterior and through the open door.
 export function coachFill(r,p,n,day){
-  const dx=p[0]-r.x,dz=p[2]-r.z,h=p[1]-r.floor;
+  let dx=p[0]-r.x,dz=p[2]-r.z,h=p[1]-r.floor;
+  if(r.tilt){
+    [dx,h,dz]=untilt(r.tilt,dx,p[1]-r.y,dz);
+    h-=.326;
+    n=untilt(r.tilt,...n);
+  }
   const x=dx*r.c+dz*r.s,z=Math.abs(dz*r.c-dx*r.s);
   const weight=smooth((r.width-.016-Math.abs(x))/.124)*smooth((r.length-.16-z)/.29)*
     smooth((h+.026)/.025)*smooth((2.31-h)/.08);
@@ -51,8 +71,14 @@ export function coachFill(r,p,n,day){
 export const coachLightShader=`
 uniform vec4 uAnchor;
 uniform vec4 uAisle;
+uniform mat3 uCoachTilt;
 vec3 carriageLight(vec3 original,vec3 n,vec3 ray,float dist){
   vec3 p=vScene;
+  if(uAnchor.w<3.3){
+    vec3 lift=vec3(0.,.326,0.);
+    p=(p+lift)*uCoachTilt-lift;
+    n=n*uCoachTilt;ray=ray*uCoachTilt;
+  }
   vec2 side=uAisle.xy,along=vec2(-side.y,side.x);
   vec3 v=vec3(dot(p.xz,side),p.y,dot(p.xz,along));
   vec3 local=vec3(dot(n.xz,side),n.y,dot(n.xz,along));

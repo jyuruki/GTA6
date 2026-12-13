@@ -372,6 +372,21 @@
 }
 
 /* Bayline pocket timetable */
+.breezeSearch,.breezeStops,.breezeButton{grid-column:1/-1}
+.breezeSearch{border:1px solid #9be6d555;background:#0e1421;border-radius:8px;color:#fff8e6;padding:14px;font-size:16px;width:100%;user-select:text;-webkit-user-select:text}
+.breezeSearch::placeholder{color:#b7ccc9}
+.breezeSearch:focus-visible{outline:2px solid #7be0cf;outline-offset:1px}
+.breezeStops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#menu .menuitems .breezeButton{background:#8adaca;color:#0d3336;text-align:center;font-weight:780}
+.routeBadge.breeze{background:#8adaca}
+.lastLeg{margin:8px 0 0;color:#91dfd5;font-size:14px}
+@media(max-width:460px){
+ .breezeStops{grid-template-columns:1fr}
+ #menu[data-page=transit] .sheet{padding:14px 13px}
+ #menu[data-page=transit] .tripTitle{font-size:14px;overflow-wrap:anywhere}
+ #menu[data-page=transit] .clockRow{gap:6px}
+}
+
 #menu[data-page=transit] .sheet{width:min(590px,100%)}
 #menu[data-page=transit] .menuitems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #menu[data-page=transit] h2{font-size:clamp(25px,4.6vw,36px)}

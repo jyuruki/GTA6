@@ -43,7 +43,7 @@ import {createWeather} from './weather.js';
 import {createValetJob,walkingApproach} from './valet-job.js';
 import {createMarinaOuting} from './key-lento-job.js';
 import {createRoadTrip} from './autodrive.js';
-import {laneCenter} from './road-network.js';
+import {laneCenter,permittedTurn} from './road-network.js';
 import {createStreetIncidents} from './street-incidents.js';
 import {stopForSignal} from './traffic-approach.js';
 import {scatterFragments,stepFragment} from './collision-fragments.js';
@@ -71,14 +71,6 @@ function closestPoint(p, road) {
   const dx = road.x2 - road.x1, dz = road.z2 - road.z1;
   const t = clamp(((p.x-road.x1)*dx+(p.z-road.z1)*dz)/(dx*dx+dz*dz||1),0,1);
   return {x:road.x1+t*dx,z:road.z1+t*dz};
-}
-
-// At a slip road, the legal movement continues in the direction of travel.
-// Only the ramp mouth is directional; ordinary cross streets can turn either way.
-function permittedTurn(from,node,to,incoming,outgoing){
-  if(!node.rampGate||!incoming||!outgoing)return true;
-  if(incoming.roadClass!=='ramp'&&outgoing.roadClass!=='ramp')return true;
-  return (node.x-from.x)*(to.x-node.x)+(node.z-from.z)*(to.z-node.z)>=-.01;
 }
 
 function buildNetwork(world) {

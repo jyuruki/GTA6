@@ -17,6 +17,7 @@ import {buildOceanHotel} from './ocean-hotel.js';
 import {beachHotel} from './shop-displays.js';
 import {dressHotel} from './beach-frontage.js';
 import {gradePainter} from './bridge-surface.js';
+import {apronRadius,turningCircles} from './breeze-streets.js';
 import {installRoadside} from './roadside.js';
 import {addRegionalRoads,regionalPlaces} from './regional-highways.js';
 import {addTownStreets,townStops} from './state-town-streets.js';
@@ -195,9 +196,11 @@ export function buildStateWorld(geometry) {
     return top;
   }
   const ground=(x,z)=>terrain(x,z)!=='water'||nearbyRoad(x,z)||wilderness?.support(x,z)>-Infinity||harbors.support(x,z)>0||quays?.support(x,z)>0?'land':'water';
+  let circles=[];
   function surface(x,z){
     if(lantern?.near(x,z)&&lantern.elevation(x,z)>0)return 'paved';
     if(nearbyRoad(x,z)||storySites?.reserved(x,z)||airstripAt(x,z,0)||oceanHotel?.pavement(x,z)||quays?.support(x,z)>0||venueSites?.reserved(x,z))return 'paved';
+    for(const p of circles)if((x-p.x)**2+(z-p.z)**2<apronRadius**2)return 'paved';
     if(wilderness?.near(x,z)||harbors.onPierPath(x,z))return 'dirt';
     const cover=terrain(x,z);
     if(z>=beachZ0&&z<=beachZ1&&x>spawn.x-100&&x<spawn.x+350){
@@ -597,5 +600,6 @@ export function buildStateWorld(geometry) {
   installAirports({...g,plant},stateWorld);
   installTransit(g,stateWorld,railTracks);
   installTownLots(stateWorld,plots,{pave:paths.add,nearbyRoad,clearSite,markSite,streetTree});
+  circles=turningCircles(stateWorld,g);
   return stateWorld;
 }

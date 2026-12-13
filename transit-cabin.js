@@ -1,4 +1,5 @@
-import {placeInCoach} from './coach-light.js';
+import {placeInCoach,coachSurface} from './coach-light.js';
+import {breezeLayout} from './breeze-model.js';
 
 // A passenger's position follows the same clock and vehicle transform as
 // the doors. All times here are timetable minutes, including past midnight.
@@ -124,12 +125,8 @@ const frontSeat=[-.828,-1.22];
 const stepsIn=[3.407,2.812,2.168,1.631,1.036,.529,.035];
 const stepsOut=[.022,.501,.969,1.592,2.123,2.775,3.371];
 function footprints(v,x,z,enter,ground){
-  const path=enter?stepsIn:stepsOut,dir=enter?-1:1,n=path.length-1;
+  const path=enter?stepsIn:stepsOut,dir=enter?-1:1;
   const street=v.y-.027;
-  let i=0;
-  while(i<n-1&&dir*(x-path[i+1])>0)i++;
-  const t=i+step(x,path[i],path[i+1]);
-  const plant=Math.round(t),f=step(t,Math.max(0,plant-.5),Math.min(n,plant+.5));
   function contact(j){
     const u=path[j];
     if(u<1.3)return deck(v);
@@ -138,6 +135,15 @@ function footprints(v,x,z,enter,ground){
     const a=coachPoint(v,u+.159,z);
     return ground(a.x,a.z);
   }
+  return stepCycle(path,dir,x,contact);
+}
+
+function stepCycle(path,dir,x,contact){
+  const n=path.length-1;
+  let i=0;
+  while(i<n-1&&dir*(x-path[i+1])>0)i++;
+  const t=i+step(x,path[i],path[i+1]);
+  const plant=Math.round(t),f=step(t,Math.max(0,plant-.5),Math.min(n,plant+.5));
   const previous=Math.max(0,plant-1),next=Math.min(n,plant+1);
   const lo=contact(previous),hi=contact(next),h=contact(plant);
   const planted=[h,dir*(x-path[plant])];
@@ -212,13 +218,85 @@ function localCoach(v,table,time,add,ground){
   }
 }
 
+// The door centre, tread and seat live in the same coordinates as the
+// animated mesh. Reverse the planted sequence for the trip to the curb.
+export function breezeBoarding(v,who,stop,age,exit,ground){
+  const [seatX,seatZ]=breezeLayout.seats[0];
+  const dir=exit?1:-1,door=breezeLayout.door;
+  const start=(stop.x-v.x)*Math.cos(v.a)+(stop.z-v.z)*Math.sin(v.a);
+  const delay=start>3.72?.66:0;
+  const cross=step(age,1.36,5.04+delay),turn=ease(step(age,5.04+delay,5.91+delay));
+  const sit=ease(step(age,5.91+delay,7.46+delay));
+  const x=mix(mix(start,.045,cross),-.265,turn),z=mix(door,seatZ,turn);
+  const yaw=dir*quarter*(1-turn);
+  if(turn>=1)return sitting(v,who,mix(x,seatX,sit),z,0,sit);
+  const path=[start];
+  if(delay)path.push(3.424);
+  path.push(2.923,2.381,1.863,1.368,.866,.428,.045);
+  if(exit)path.reverse();
+  function sidewalk(u){
+    const q=coachPoint(v,u,door);
+    const h=ground?.(q.x,q.z)??v.y-.039;
+    // Undo the parked vehicle's slope before fitting this stance foot.
+    if(!v.tilt)return u<=start-1.80?Math.max(h,v.y-.004):h;
+    return v.y+(h-v.y-v.tilt[1]*(q.x-v.x)-v.tilt[7]*(q.z-v.z))/v.tilt[4];
+  }
+  const contact=i=>{
+    const s=path[i];
+    if(s<1.08)return v.y+.335;
+    if(s<1.61)return v.y+.231;
+    return sidewalk(s);
+  };
+  const treads=cross>0&&cross<1?stepCycle(path,dir,x,contact):null;
+  const h=x>=1.88?sidewalk(x):mix(sidewalk(1.88),deck(v),ease(step(x,1.88,.94)));
+  const at=coachPoint(v,x,z),walking=cross>0;
+  return {...who,...at,a:v.a+yaw,y:0,groundY:h,seatFloor:h,carriage:x<1.78,
+    treads,pose:walking?'walk':'watch',gaitBlend:treads?1:.18*4*turn*(1-turn),
+    walk:treads?treads.t*Math.PI+.2:0,speed:treads?1.31:0};
+}
+
+function breezeCrew(v,time,add,hero,ground){
+  const [x,z,rise]=breezeLayout.pilot;
+  const rim={radius:.267,y:.636,z:-.305,up:.142,rake:.225};
+  add({id:'operator/'+v.id,role:'dispatcher',color:'#376461',a:v.a,
+    ...coachPoint(v,x,z),seatFloor:deck(v),y:rise,steer:v.steer,pose:'drive',walk:0,speed:0,carriage:true,rim});
+  const hour=hourOf(v.start);
+  const count=hour<5?1:hour>=7&&hour<10||hour>=16&&hour<19?4:2;
+  for(let i=0;i<count;i++){
+    const [sx,sz,h]=breezeLayout.seats[[2,1,5,3][i]];
+    const who={id:'guest/'+v.id+'/'+i,color:colors[(i*3+v.id.length)%colors.length],seatRise:h};
+    add(sitting(v,who,sx,sz,0,1,h));
+  }
+  if(!hero)return;
+  if(!v.waiting){add(sitting(v,hero,...breezeLayout.seats[0]));return}
+  const exit=v.stopIndex===1;
+  add(breezeBoarding(v,hero,v.here,exit?v.until-time:time-v.start,exit,ground));
+}
+
+export function breezeQueue(list,network,eye,time){
+  for(const p of network.local){
+    const s=p.shelter;
+    if(Math.abs(s.x-eye.x)>44||Math.abs(s.z-eye.z)>44)continue;
+    const seed=Number(p.code.slice(1));
+    const n=Math.floor(((time+seed*19)%1440)/91);
+    const count=hourOf(time)<5?(seed%4===0?1:0):[1,0,2,1,1,2][(seed+n)%6];
+    for(let i=0;i<count;i++){
+      const u=.184,z=[-.79,-.116,.63,1.28][(seed+i*2)%4];
+      list.push({x:s.x-u*s.dz-z*s.dx,z:s.z+u*s.dx-z*s.dz,a:p.a-quarter,
+        id:'shelter/'+p.code+'/'+i,color:colors[(seed+i*3)%colors.length],seatFloor:s.y+.171,
+        y:-.055,sitProgress:1,pose:'ride',walk:0,speed:0});
+    }
+  }
+}
+
 function sameRun(j,v){
   return j&&j.unit.id===v.id&&Math.abs(v.start-j.unit.start)<.001;
 }
-function nearEye(cam,p){
+function nearEye(cam,p,v){
   if(!cam.inCoach)return false;
   const y=(p.seatFloor||0)+(p.y||0)+(p.pose==='walk'?1.62:1.29);
-  return (cam.x-p.x)**2+(cam.z-p.z)**2+(cam.y-y)**2<.207;
+  const [x,h,z]=coachSurface(v,[p.x,y,p.z]);
+  return (cam.x-x)**2+(cam.z-z)**2+(cam.y-h)**2<.207;
 }
 export function cabinPeople(list,units,eye,time,table,journey,hero,ground){
   for(const v of units){
@@ -226,7 +304,11 @@ export function cabinPeople(list,units,eye,time,table,journey,hero,ground){
     const distance=(v.x-eye.x)**2+(v.z-eye.z)**2;
     if(!occupied&&distance>46*46)continue;
     const rail=v.kind==='rail';
-    const add=p=>{if(p&&!nearEye(eye,p))list.push(placeInCoach(p,v))};
+    const add=p=>{if(p&&!nearEye(eye,p,v))list.push(placeInCoach(p,v))};
+    if(v.shuttle){
+      breezeCrew(v,time,add,occupied?hero:null,ground);
+      continue;
+    }
     add(operator(v));
     if(!occupied&&distance>32*32)continue;
     if(rail){

@@ -1,6 +1,8 @@
-import {boarding,busBoarding,cabinPeople,railQueueSize} from './transit-cabin.js';
+import {boarding,busBoarding,cabinPeople,railQueueSize,breezeQueue} from './transit-cabin.js';
 import {laneCenter} from './road-network.js';
 import {minutesPerSecond,railHeight,trackOffset,travelPath} from './transit-path.js';
+import {breezeNetwork} from './breeze-network.js';
+import {runningGear} from './breeze-suspension.js';
 import {ferryPeople} from './island-cabin.js';
 import {ferryPosition} from './island-line.js';
 
@@ -57,8 +59,9 @@ function busPath(graph,a,b){
 // Compute a speed envelope, including stops at each end and a lateral
 // acceleration limit through bends. Integrate in both directions so braking
 // begins before the restriction. The last fraction of a clock minute is coast.
-function makeLeg(path,rail,reverse,world){
-  const max=rail?27:14,accel=rail?2.12:2.42;
+function makeLeg(path,rail,reverse,world,shuttle=false){
+  const max=rail?27:shuttle?19:14,accel=rail?2.12:shuttle?1.94:2.42;
+  let gear;
   const pts=path.nodes.map(({m},i,nodes)=>{
     if(!i||i===nodes.length-1)return {m,v:0};
     const a=nodes[i-1],b=nodes[i],c=nodes[i+1];
@@ -90,7 +93,10 @@ function makeLeg(path,rail,reverse,world){
     const v=p.v+(q.v-p.v)*f,m=p.m+dt*(p.v+v)*.5;
     const unit=path.pose(m,rail?(reverse?-trackOffset:trackOffset):0,rail?2.8:2.3);
     if(reverse)unit.a+=Math.PI;
-    unit.y=rail?railHeight:(world.heightAt?.(unit.x,unit.z)||0)+.027;
+    if(shuttle){
+      gear??=runningGear(path,world.heightAt);
+      gear(unit,m,a);unit.shuttle=true;
+    }else unit.y=rail?railHeight:(world.heightAt?.(unit.x,unit.z)||0)+.027;
     unit.speed=v*seconds*minutesPerSecond/duration;
     return unit;
   }
@@ -161,7 +167,13 @@ export function buildTimetable(world,graph){
     finished.delete(from);
     return [...finished.values()];
   }
-  return {stops,stations,ports,services,lookup,departures,routes};
+  const breeze=breezeNetwork(world,graph,stops,path=>makeLeg(path,false,false,world,true));
+  for(const p of breeze.local)lookup.set(p.id,p);
+  function ticket(from,to,now){
+    if(lookup.get(from)?.local||lookup.get(to)?.local)return breeze.plan(from,to,now);
+    return routes(from,now).find(r=>r.stop.id===to);
+  }
+  return {stops,stations,ports,services,lookup,departures,routes,breeze,ticket};
 }
 
 export function servicePosition(service,start,now,eye,range){
@@ -180,19 +192,28 @@ export function servicePosition(service,start,now,eye,range){
   const pos=leg.position(next?(t-call.leave)/leg.duration:1);
   const open=waiting?clamp(Math.min(t-call.arrive,call.leave-t)/.94,0,1):0;
   return {...pos,start,stopIndex:i,kind:service.kind,id:service.id,open,waiting,
-    here:call.stop,next:next?.stop,due:next?start+next.arrive:null};
+    here:call.stop,until:start+call.leave,next:next?.stop,due:next?start+next.arrive:null};
 }
 
 export function createTransit(world,graph,state,ctx){
   const table=buildTimetable(world,graph);
   let journey=null,trips=0,last=null;
   const now=()=>journey?.clock??state.day*dayLength;
-  const nearest=()=>{
-    if(!table.stations.length)return null;
-    return table.stations.reduce((p,q)=>gap(state.player,q)<gap(state.player,p)?q:p);
-  };
+  const entrances=table.stations.concat(table.breeze.local);
+  function nearest(){
+    let best=Infinity,stop=null;
+    for(const p of entrances){
+      const d=(p.x-state.player.x)**2+(p.z-state.player.z)**2;
+      if(d<best){best=d;stop=p}
+    }
+    return stop;
+  }
   function here(){
-    return table.stations.find(p=>gap(state.player,p)<=(p.ferry?2.62:3.25))||null;
+    for(const p of entrances){
+      const d=(p.x-state.player.x)**2+(p.z-state.player.z)**2;
+      if(d<=(p.ferry||p.local?2.62:3.25)**2)return p;
+    }
+    return null;
   }
   function issue(from,to){
     if(journey||!['play','pause'].includes(state.status)||!ctx.available(from,to))return 'Finish your current activity first.';
@@ -226,7 +247,7 @@ export function createTransit(world,graph,state,ctx){
   function buy(from,to){
     const reason=issue(from,to);
     if(reason)return {error:reason};
-    const booked=now(),route=table.routes(from,booked).find(r=>r.stop.id===to);
+    const booked=now(),route=table.ticket(from,to,booked);
     if(!route)return {error:'No connecting service.'};
     const paid=ctx.free||ctx.pass?.(from,to)?0:route.price;
     if(state.cash<paid)return {error:'Not enough cash for that trip.'};
@@ -255,7 +276,7 @@ export function createTransit(world,graph,state,ctx){
     last=table.lookup.has(data?.last)?data.last:null;
     const t=data?.ticket;
     if(!t||issue(t.from,t.to)||!Number.isFinite(t.booked)||t.booked<0||t.booked>=dayLength||!Number.isFinite(t.clock)||t.clock<t.booked)return;
-    const route=table.routes(t.from,t.booked).find(r=>r.stop.id===t.to);
+    const route=table.ticket(t.from,t.to,t.booked);
     // Across the 12 stops and 1,440 booking minutes, the old schedule
     // may arrive up to 70 minutes later. Only unversioned trips get that
     // allowance. Complete them on the next tick so the arrival hooks fire.
@@ -267,6 +288,9 @@ export function createTransit(world,graph,state,ctx){
   }
   function nearby(eye,range=500,busOnly=false){
     const time=now(),units=[];
+    const car=journey?.unit;
+    const shuttle=car?.shuttle&&Math.abs(car.x-eye.x)<range&&Math.abs(car.z-eye.z)<range?car:null;
+    if(shuttle)units.push(shuttle);
     // Generate only the runs that can still be in service. The same formula
     // works from either end of a line and across a midnight rollover.
     for(const s of table.services){
@@ -274,7 +298,10 @@ export function createTransit(world,graph,state,ctx){
       let start=s.offset+Math.floor((time-s.offset)/s.interval)*s.interval;
       for(;start>=time-s.length;start-=s.interval){
         const unit=servicePosition(s,start,time,eye,range);
-        if(unit&&Math.abs(unit.x-eye.x)<range&&Math.abs(unit.z-eye.z)<range)units.push(unit);
+        if(!unit||Math.abs(unit.x-eye.x)>=range||Math.abs(unit.z-eye.z)>=range)continue;
+        // Only one coach can occupy a curb during the booked pickup.
+        if(shuttle&&unit.kind==='bus'&&Math.abs(shuttle.y-unit.y)<3.5&&gap(shuttle,unit)<8.3)continue;
+        units.push(unit);
       }
     }
     return units;
@@ -305,6 +332,7 @@ export function createTransit(world,graph,state,ctx){
         }
       }
     }
+    breezeQueue(list,table.breeze,eye,clock);
     cabinPeople(list,units,eye,clock,table,journey,hero,world.walkHeightAt);
     ferryPeople(list,world.islandLine,eye,clock,journey,hero);
     return list;

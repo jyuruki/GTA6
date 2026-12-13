@@ -1,8 +1,9 @@
+import {breezeLayout} from './breeze-model.js';
 import {portPoint} from './island-line.js';
 import {archStation} from './island-sites.js';
 import {transitClock} from './transit.js';
 import {lettering} from './guide-lettering.js';
-import {placeInCoach} from './coach-light.js';
+import {placeInCoach,coachOf,coachSurface} from './coach-light.js';
 import {coachPoint} from './transit-cabin.js';
 
 const short={airport:'AIRPORT',washington:'WASHINGTON',hearts:'HEARTS ISL',tisha:'FLEA MKT'};
@@ -26,11 +27,15 @@ function glyphs(key,generate){
 // Draw the same pixels on the vehicle display, street sign and Canvas
 // fallback. Only the model transform changes as an approaching bus moves.
 export function signFaces(sign,quad){
+  if(sign.key.startsWith('breeze/')){
+    quad([-.237,-.092,-.006],[.394,-.092,-.006],[.394,.092,-.006],[-.237,.092,-.006],'#14334a',0);
+  }
   for(const [l,b,r,t,col] of sign.rects)quad([l,b,0],[r,b,0],[r,t,0],[l,t,0],col,4);
 }
 export function projectSign(sign,draw){
   const c=Math.cos(sign.a),s=Math.sin(sign.a);
-  const at=([x,y])=>[sign.x+x*c,sign.y+y,sign.z+x*s];
+  const cabin=coachOf(sign);
+  const at=([x,y,z])=>coachSurface(cabin,[sign.x+x*c-z*s,sign.y+y,sign.z+x*s+z*c]);
   signFaces(sign,(a,b,c,d,col,mat)=>draw([at(a),at(b),at(c),at(d)],col,mat));
 }
 export function transitDisplays(transit,eye,units){
@@ -65,6 +70,14 @@ export function transitDisplays(transit,eye,units){
       },43);
     }
   }
+  for(const p of transit.table.breeze?.local||[]){
+    if(Math.abs(eye.x-p.x)>17||Math.abs(eye.z-p.z)>17)continue;
+    const s=p.shelter,sign=coachPoint({...s,a:p.a},.503,-1.59);
+    add(sign.x,s.y+1.929,sign.z,p.a+Math.PI/2,'breeze/'+p.code,rects=>{
+      layout(rects,'BREEZE',.0089,0,-.189,0,mint);
+      layout(rects,p.code,.00917,1,.362,0,white);
+    },15);
+  }
   for(const p of transit.table.stops){
     if(Math.abs(eye.x-p.x)>22||Math.abs(eye.z-p.z)>22)continue;
     const rows=transit.table.departures(p.id,time).slice(0,4).map(({service:s,leave,boarding})=>[
@@ -82,6 +95,15 @@ export function transitDisplays(transit,eye,units){
   }
   for(const v of units){
     if((v.x-eye.x)**2+(v.z-eye.z)**2>41**2)continue;
+    if(v.shuttle){
+      const to=v.waiting?v.here:v.next;
+      const text=(v.waiting?'AT ':'NEXT ')+(to.local?to.code+' '+to.name.slice(7).toUpperCase():title(to));
+      const [u,y,z]=breezeLayout.display,q=coachPoint(v,u,z);
+      add(q.x,v.y+y,q.z,v.a,'inside/'+text,rects=>{
+        layout(rects,text,Math.min(.015,.249/text.length),.5,0,0,v.waiting?mint:amber);
+      },9,v);
+      continue;
+    }
     const s=transit.table.services.find(s=>s.id===v.id);
     if(!s||!v.here)continue;
     const rail=v.kind==='rail',head=s.line+'  '+title(s.calls.at(-1).stop);

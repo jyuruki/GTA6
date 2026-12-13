@@ -26,7 +26,7 @@ export function travelPath(input,turn=22){
     const a=simple[i-1],b=simple[i],c=simple[i+1],u=gap(a,b),v=gap(b,c);
     const reach=Math.min(turn,u*.46,v*.46);
     const bend=1-((b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z))/(u*v);
-    if(bend<.0005){add(b);continue}
+    if(!turn||bend<.0005){add(b);continue}
     const start=mix(b,a,reach/u),end=mix(b,c,reach/v);
     const count=Math.min(16,Math.ceil(2+Math.sqrt(bend*reach)*3));
     for(let j=0;j<=count;j++){

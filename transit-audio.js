@@ -2,6 +2,8 @@ import {announcement} from './transit-cues.js';
 import {speechKey} from './neighborhood-script.js';
 import recordings from './transit-takes.js';
 import island from './island-takes.js';
+import breeze from './breeze-takes.js';
+import {breezeBank} from './breeze-cues.js';
 
 // Keep the PA on its own bus. It must never animate a character’s mouth
 // or interrupt a conversation if the player skips the ride during a fetch.
@@ -23,9 +25,9 @@ export function createTransitAudio(ac,output,voices,tone,noise){
       motor=volume=filter=null;
     }
   }
-  function start(rail){
+  function start(rail,shuttle){
     volume=ac.createGain();volume.gain.value=0;volume.connect(output);
-    motor=ac.createOscillator();motor.type=rail?'sine':'triangle';motor.connect(volume);motor.start();
+    motor=ac.createOscillator();motor.type=rail||shuttle?'sine':'triangle';motor.connect(volume);motor.start();
     filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=4170;
     filter.Q.value=.78;filter.connect(output);
     railJoint=0;lastTime=ac.currentTime;
@@ -45,11 +47,11 @@ export function createTransitAudio(ac,output,voices,tone,noise){
   }
   function update(j){
     if(!j){if(run)release();return}
-    const v=j.unit,rail=v.kind==='rail',ferry=v.kind==='ferry',now=ac.currentTime;
+    const v=j.unit,rail=v.kind==='rail',ferry=v.kind==='ferry',shuttle=v.shuttle,now=ac.currentTime;
     position=j.clock;
     if(run!==j.ride){
-      release();run=j.ride;start(rail);
-      bank=ferry?island['island-line']:recordings['bayline-pa'];
+      release();run=j.ride;start(rail,shuttle);
+      bank=ferry?island['island-line']:shuttle?breeze[breezeBank(run.to)]:recordings['bayline-pa'];
       // The whole line uses a small bank. Warm it once during boarding.
       voices.get(bank.clip).catch(()=>{});
     }
@@ -67,6 +69,14 @@ export function createTransitAudio(ac,output,voices,tone,noise){
           tone(548,now,.35,.053);tone(548+direction*132,now+.23,.45,.051);
           noise(now+.21,.746,.047,913,'bandpass');
         }
+      }else if(shuttle){
+        if(state==='open'){
+          tone(523,now,.32,.05);tone(784,now+.141,.32,.037);
+          noise(now+.084,.59,.024,926,'bandpass');
+        }else if(state==='close'){
+          tone(784,now,.24,.034);tone(523,now+.145,.25,.041);
+          noise(now+.363,.631,.025,788,'bandpass');
+        }else tone(126,now,.147,.025);
       }else if(state==='open'){
         noise(now,.284,rail?.038:.078,1740,'bandpass');
         tone(658,now,.22,.074);tone(987,now+.119,.28,.051);
@@ -78,8 +88,8 @@ export function createTransitAudio(ac,output,voices,tone,noise){
       }
     }
     const speed=v.speed||0;
-    motor.frequency.setTargetAtTime(ferry?37+speed*2.17:rail?115+speed*7.2:49+speed*2.91,now,.141);
-    volume.gain.setTargetAtTime(ferry?.019+.0042*speed:rail?.005+.017*Math.min(1,speed/13):.046+.014*Math.min(1,speed/7),now,.104);
+    motor.frequency.setTargetAtTime(ferry?37+speed*2.17:shuttle?158+8.24*speed:rail?115+speed*7.2:49+speed*2.91,now,.141);
+    volume.gain.setTargetAtTime(ferry?.019+.0042*speed:shuttle?.003+.008*Math.min(1,speed/10):rail?.005+.017*Math.min(1,speed/13):.046+.014*Math.min(1,speed/7),now,.104);
     if(ferry&&speed>1){
       railJoint+=speed*Math.min(.26,now-lastTime);
       if(railJoint>4.73){

@@ -203,6 +203,16 @@ Rail and bus lines run in both directions. The timetable advances through the wa
 
 Use **V** or the upper controller button to cycle through chase, cab, aisle and window views. The view button on screen names the next camera. **Space**, the lower controller button or **Skip ride** completes the whole trip. Resume a saved trip to continue from the same vehicle position.
 
+### Breeze shuttle
+
+![Breeze on Ocean Drive, the boarding tread, the aisle and the passenger seats](docs/breeze.webp)
+
+Find a **B** code on a shelter map, or use **Pause → Transit → All stops → Find a Breeze stop**. The shuttle connects 198 local stops to one another and to the 12 bus and rail stations. The two waterfront shelters link to the Island Line piers on foot.
+
+Walk to the curb and choose **Transit → Find a destination**. At a main station use **Breeze shuttle**. Search by name, stop code, or an activity such as basketball, bowling or grocery shopping. The ticket shows the next pickup, departure, arrival, road distance and fare before purchase. A plus sign after the arrival clock counts additional days. Nearby stops may offer a shorter walk.
+
+Pickups run every 15 game minutes on request. The game advances to boarding. Campaign fares start at $3 and rise by $1 every 3.5 km, up to $7. Free play includes the ride. **Skip ride** completes the journey, including disembarking. Saving and loading preserves your original fare, vehicle position, seats and door timing.
+
 ### Island Line
 
 ![Daybreak at the mainland pier, the island beacon under the stars, and the approach from the water](docs/island-line.webp)

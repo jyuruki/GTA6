@@ -20,7 +20,7 @@ import {quayBatch} from './quay-batch.js';
 import {visitQuays,quayMesh,waterfrontLights} from './quay-art.js';
 import {packetMesh,fleetDetail,ferryMechanisms,packetWake,waterSamples} from './island-fleet.js';
 import {signFaces} from './transit-signs.js';
-import {coachLightShader,coachRig,coachOf} from './coach-light.js';
+import {coachLightShader,coachRig,coachOf,coachSurface,coachVector,upright} from './coach-light.js';
 import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
 import {assembleMotor,steeringColumn} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
@@ -302,7 +302,7 @@ function builder(tiled=false,scenery=false) {
 const vert=`
 precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;attribute vec4 aObjectPose;
-uniform mat4 uView,uSunMat;uniform vec4 uModel,uAnchor;uniform float uAnimal;
+uniform mat4 uView,uSunMat;uniform mat3 uCoachTilt;uniform vec4 uModel,uAnchor;uniform float uAnimal;
 uniform vec2 uBreeze;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[${actorJoints.length}];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;uniform vec4 uColumn;
 varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
 ${portraitMap}
@@ -331,7 +331,7 @@ void main(){
   }
   if(abs(aMat-21.)<.1){
    // Rotate spokes and hands in the same tilted steering plane.
-   vec2 up=vec2(.934583,-.355745);
+   vec2 up=uAnchor.w>0.?normalize(vec2(.142,-.225)):vec2(.934583,-.355745);
    float sn=sin(uColumn.w),cs=cos(uColumn.w);
    vec3 q=p-uColumn.xyz;
    float h=dot(q.yz,up),k=dot(n.yz,up);
@@ -365,6 +365,10 @@ void main(){
   vec4 pose=uModel+aObjectPose;
   mat2 spin=mat2(cos(pose.w),sin(pose.w),-sin(pose.w),cos(pose.w));
   p.xz=spin*p.xz;n.xz=spin*n.xz;if(!seatedView)p+=pose.xyz;
+  if(uAnchor.w>0.&&uAnchor.w<3.3){
+   vec3 deck=vec3(0.,.326,0.);
+   p=uCoachTilt*(p+deck)-deck;n=uCoachTilt*n;
+  }
  }
  // uAnchor.w is zero for map vertices, negative for moving objects
  // and the car length on transit. Keep offsets small through projection
@@ -1183,6 +1187,10 @@ export function createRenderer(canvas,buildWorld){
       effectVertices[j+8]=alpha;effectVertices[j+9]=kind;effectSize+=10;
     }
   }
+  function coachShade(r,x,y,z,ux,uy,uz,vx,vy,vz,col,alpha,kind){
+    if(!r.tilt){effect(x,y,z,ux,uy,uz,vx,vy,vz,col,alpha,kind);return}
+    effect(...coachSurface(r,[x,y,z]),...coachVector(r,ux,uy,uz),...coachVector(r,vx,vy,vz),col,alpha,kind);
+  }
   allBuffers.push(effectBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,effectBuffer);
   gl.bufferData(gl.ARRAY_BUFFER,effectVertices.byteLength,gl.DYNAMIC_DRAW);
   const steam=createSteamRenderer(gl);
@@ -1486,13 +1494,16 @@ export function createRenderer(canvas,buildWorld){
     };
     let coach=null;
     function illuminate(r){
-      if(!markers||r===coach)return;
-      if(pass.seatView&&(coach?.tern||r?.tern)){
+      if(!markers&&!r?.shuttle)r=null;
+      if(r===coach)return;
+      if(pass?.seatView&&(coach?.tern||r?.tern)){
         matrix(u.uView,r?.tern?pass.seatView:pass.view);
         if(!r?.tern){gl.uniform3f(u.uFlight,0,0,0);gl.uniform1f(u.uBodyPivot,0)}
       }
       coach=r;
       if(!r){dynamicOrigin();return}
+      if(r.shuttle)gl.uniformMatrix3fv(u.uCoachTilt,false,r.tilt||upright);
+      if(!markers){gl.uniform4f(u.uAnchor,r.x,r.floor,r.z,r.length);return}
       gl.uniform4f(u.uAnchor,r.x-eye[0],r.floor-eye[1],r.z-eye[2],r.tern?(pass.seatView?-3:-2):r.length);
       if(r.tern)gl.uniform4f(u.uAisle,r.c,r.s,r.bank,r.pitch);
       else gl.uniform4f(u.uAisle,r.c,r.s,r.width,pass.pixelAngle);
@@ -1659,10 +1670,12 @@ export function createRenderer(canvas,buildWorld){
       const detail=markers&&serviceDetail(v,...eye);
       if(markers&&v.kind==='bus'&&detail){
         const c=Math.cos(v.a),s=Math.sin(v.a);
-        effect(v.x,v.y+.069,v.z,1.78*c,0,1.78*s,-5.47*s,0,5.47*c,shade,.50,2);
+        const w=v.shuttle?1.36:1.78,d=v.shuttle?3.55:5.47;
+        coachShade(v,v.x,v.y+.069,v.z,w*c,0,w*s,-d*s,0,d*c,shade,.50,2);
       }
-      illuminate(detail?coachRig(v):null);
-      visitTransitGroups(v,detail,(name,group,dz,dx=0)=>{
+      if(v.shuttle&&detail)gl.uniform1f(u.uBodyPivot,0);
+      illuminate(detail||v.shuttle?coachRig(v):null);
+      visitTransitGroups(v,detail,(name,group,dz,dx=0,motion)=>{
         const key='transit:'+name+group+(group===0&&detail==='street'?'s':'');
         const model=cached(key,()=>{
           const g=transitMesh(builder(),name,group,undefined,detail);
@@ -1671,8 +1684,11 @@ export function createRenderer(canvas,buildWorld){
         });
         const c=Math.cos(v.a),s=Math.sin(v.a);
         const x=v.x+c*dx-s*dz,z=v.z+s*dx+c*dz;
-        modelPose(x,v.y,z,v.a);
+        if(motion?.column)gl.uniform4fv(u.uColumn,motion.column);
+        if(motion?.spin)gl.uniform3f(u.uFlight,0,motion.spin,0);
+        modelPose(x,v.y+(motion?.y||0),z,v.a+(motion?.turn||0));
         drawMesh(shader,model,0,model.solidCount);
+        if(motion?.spin)gl.uniform3f(u.uFlight,0,0,0);
         // A moving window and its door leaf share the same transform.
         if(markers&&model.solidCount<model.count)glazing.push({
           v:{x,z,a:v.a},cabin:coach,m:model,pose:{bank:0,pitch:0},y:v.y,
@@ -1761,17 +1777,17 @@ export function createRenderer(canvas,buildWorld){
             shade,.63*fade*(1-ease(.04,.20,h+offset-slope)),2);
         }
       }
-      const cabin=markers?(p.flight?ternRig(p.flight):coachOf(p)):null;
-      if(cabin&&!cabin.tern&&p.pose==='ride'&&p.seatFloor!==undefined&&range2<256){
+      const cabin=p.flight?ternRig(p.flight):coachOf(p);
+      if(markers&&cabin&&!cabin.tern&&p.pose==='ride'&&p.seatFloor!==undefined&&range2<256){
         const co=Math.cos(p.a||0),si=Math.sin(p.a||0),rig=actorGeometry(p,false);
         const fade=1.-ease(9,16,Math.sqrt(range2)),seat=ease(.67,1,p.sitProgress??1);
-        effect(p.x-.036*si,cabin.floor+.407,p.z+.036*co,
+        coachShade(cabin,p.x-.036*si,cabin.floor+.407+(p.seatRise||0),p.z+.036*co,
           .322*co,0,.322*si,-.207*si,0,.207*co,shade,.65*fade*seat,2);
         for(const bone of [34,35]){
           const pivot=rig.pivots[bone];
           const [x,h,z]=articulatePoint([pivot[0],pivot[1]-.087,pivot[2]-.042,bone],motion);
           const footprint=fade*(1-ease(.04,.19,h+py));
-          effect(p.x+x*co-z*si,cabin.floor+.009,p.z+x*si+z*co,
+          coachShade(cabin,p.x+x*co-z*si,cabin.floor+.009+(p.seatRise||0),p.z+x*si+z*co,
             .131*co,0,.131*si,-.244*si,0,.244*co,shade,.74*footprint,2);
         }
       }

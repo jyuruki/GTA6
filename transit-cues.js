@@ -1,3 +1,4 @@
+import {breezeCall} from './breeze-cues.js';
 import {ferryCall} from './island-cues.js';
 
 // Display and announce the same information, including transfers after
@@ -10,6 +11,7 @@ export const finalStop=place=>place+'. This is your stop.';
 
 export function announcement(j){
   if(!j)return null;
+  if(j.unit.shuttle)return breezeCall(j);
   if(j.unit.kind==='ferry')return ferryCall(j);
   const {unit:v,ride:r,route,clock}=j,call=r.service.calls[v.stopIndex];
   const leaving=v.start+call.leave;

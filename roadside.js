@@ -147,7 +147,7 @@ export function installRoadside(mesh,world){
   }
   const roadProps=createRoadProps(height);world.roadProps=roadProps;
   const counts={bin:0,parasol:0,beachLamp:0,bench:0,lamp:0,signal:0,streetSign:0,shelter:0,bend:0,guide:0,tree:0,sidewalk:0,destination:0};
-  const lights=[...(world.siteLights||[])];
+  const lights=[...(world.siteLights||[])],shelters=[];
   const lightMount=new WeakMap();
   // Parks have their own bank of inward-facing lights. Keep the four
   // roadside slots for ordinary lamps, including the street by the gate.
@@ -171,6 +171,19 @@ export function installRoadside(mesh,world){
       const source=lightPosition(item);source.family=item.kind==='lamp'?4:2;
       lights.push(source);lightMount.set(source,item);add(lightIndex,key(source.x,source.z),source);
     }
+  }
+  function shelter(x,z,dx,dz,rx,rz,edge,quay){
+    if(!fits(x,z,2.8))return false;
+    const item={kind:'shelter',x,z,dx,dz};
+    place(item,0,0);
+    // Keep the actual approach direction and road centre, even at
+    // junctions where a second road is closer to the bench.
+    shelters.push({...item,edge,road:{x:rx,z:rz},quay});
+    const roof={x,z,w:1.45,d:4.7,h:2.60,a:Math.atan2(dx,-dz),baseY:item.y};
+    world.solids.push(roof);occupy(roof,2.6);
+    const bx=x-.12*dz-3.10*dx,bz=z+.12*dx-3.10*dz;
+    if(fits(bx,bz,.31))place({kind:'bin',x:bx,z:bz},.30,.98);
+    return true;
   }
   for(const {item,solid} of world.beachFurniture||[]){
     place(item,0,0,solid.baseY||0);roadProps.add(item,solid,drawItem[item.kind]);
@@ -277,19 +290,25 @@ export function installRoadside(mesh,world){
         if(fits(x,z,.23,bridge))place({kind:'lamp',x,z,dx:dx*side,dz:dz*side,h:major?8.8:7.2,arm:-(major?3.3:2.6)},.14,8.9,height(xx,zz));
         if(!town||bridge||hasShelter||i%3!==0||seed%4!==0)continue;
         const bx=x+rx*side*2.1+dx*6.2,bz=z+rz*side*2.1+dz*6.2;
-        if(fits(bx,bz,2.8)){
-          const item={kind:'shelter',x:bx,z:bz,dx:dx*side,dz:dz*side};
-          place(item,0,0);
-          const roof={x:bx,z:bz,w:1.45,d:4.7,h:2.60,a:Math.atan2(item.dx,-item.dz),baseY:item.y};
-          world.solids.push(roof);occupy(roof,2.6);hasShelter=true;
-          const binX=bx-.12*item.dz-3.10*item.dx,binZ=bz+.12*item.dx-3.10*item.dz;
-          if(fits(binX,binZ,.31))place({kind:'bin',x:binX,z:binZ},.30,.98);
-        }
+        hasShelter=shelter(bx,bz,dx*side,dz*side,xx+dx*6.2,zz+dz*6.2,index);
       }
     }else if(forest&&length>85&&seed%3===0){
       const side=seed%2?1:-1,off=r.w/2+1.45;
       const x=mx+rx*off*side,z=mz+rz*off*side;
       if(fits(x,z,.20))place({kind:'bend',x,z,dx:dx*side,dz:dz*side},.07,2);
+    }
+  }
+  // Give both mainland footbridges their own stop on Ocean Drive.
+  // The boarding gates themselves are a short walk out along the piers.
+  for(const p of world.islandLine?.ports||[]){
+    const road=p.road;
+    if(!road)continue;
+    const edge=world.roads.findIndex(r=>roadDistance(road.x,road.z,r)<.05);
+    if(edge===-1)continue;
+    const x=road.x+world.roads[edge].w/2+3.33;
+    for(const off of [-5.7,6.9,-9.25,10.6,-16.6,18.4,-20.6,24.8]){
+      const z=road.z+off;
+      if(shelter(x,z,0,-1,road.x,z,edge,p.id))break;
     }
   }
   const destinations=installDestinationLife(world,{roadDistance,fits,
@@ -349,5 +368,5 @@ export function installRoadside(mesh,world){
     }});
     near.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));near.length=Math.min(near.length,4);return near;
   }
-  world.trafficSignals=signals;world.roadside={counts,lights,lightsNear,lighting,destinations};return world;
+  world.trafficSignals=signals;world.roadside={counts,shelters,lights,lightsNear,lighting,destinations};return world;
 }

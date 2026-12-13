@@ -832,3 +832,17 @@ node --test tests/avenue.mjs tests/scenery-buffer.mjs tests/road-prop-physics.mj
 The exporter writes 13 models to `studio-avenue.js`. Local X points away from traffic and local +Z faces the approach. Keep feet at Y = 0 in game coordinates. Keep the light position on the underside of the shade. The renderer and the simulation read the same local bulb position. On a fallen lamp the physics mesh takes over, and the bulb and its pool go dark.
 
 The three additive layers are structure, trim and hardware. Model the full silhouette in the first layer, including the signal lenses. A detail layer can add rivets or shutters but covering an existing face at the same depth will cause flicker. The geometry test compares coplanar triangles after export, including across layers. Bring the bounds in `avenue.js` up to date if an edit extends a model beyond its original silhouette.
+
+## Breeze electric shuttle
+
+Open [Bayline Breeze](../../art/Bayline-breeze.blend) at frame 49 for the open curbside doorway. The eight-second action includes extending the tread, closing the two plug doors, rolling away and steering out of the stop. Unhide the street and distant collections to inspect the reduced meshes.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/breeze.py
+npm run release:assets
+node --test tests/breeze-model.mjs tests/breeze.mjs
+```
+
+The Blender scene and three runtime meshes use metres. Local +X faces the boarding curb and −Z points forwards. The export includes the passenger and pilot positions, steering shaft, front display, door travel, tread and both axles. The script checks both shell variants across steering, rolling and door motions before baking contact shading.
+
+The renderer keeps the body, seats, people and glass on one pitched and banked frame. The wheel rotations and the amount of tread extension are functions of distance and timetable time, so a resumed trip has the same pose in either renderer.

@@ -94,7 +94,10 @@ export function createCollisionWorld(world){
     for(const v of nearby){
       const key=v.id+'/'+v.start;
       let box=coaches.get(key);
-      if(!box){box=rect(v.x,v.z,1.23,4.73,v.a);coaches.set(key,box)}
+      if(!box){
+        box=v.shuttle?rect(v.x,v.z,1.072,3.178,v.a):rect(v.x,v.z,1.23,4.73,v.a);
+        coaches.set(key,box);
+      }
       box.x=v.x;box.z=v.z;box.c=Math.cos(v.a);box.s=Math.sin(v.a);
       box.seen=true;box.service=v;
     }

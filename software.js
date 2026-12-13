@@ -19,7 +19,7 @@ import {projectStreet} from './avenue.js';
 import {projectQuays,waterfrontLights} from './quay-art.js';
 import {projectPacket} from './island-fleet.js';
 import {projectSign} from './transit-signs.js';
-import {coachRig,coachOf,coachFill} from './coach-light.js';
+import {coachRig,coachOf,coachFill,coachSurface} from './coach-light.js';
 import {projectTransit,serviceDetail} from './transit-art.js';
 import {assembleMotor,steeringColumn,turnSteeringWheel} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
@@ -818,7 +818,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   for(const v of frame.transit||[]){
    const pc=cameraPoint([v.x,v.y,v.z]);
    if(pc[2]<-7||pc[2]>far||Math.abs(pc[0])>Math.max(0,pc[2])*xlim+7)continue;
-   if(v.kind==='bus'&&pc[2]<75)shadow(v.x,v.z,1.73,5.4,v.a,.33);
+   if(v.kind==='bus'&&pc[2]<75)shadow(v.x,v.z,v.shuttle?1.35:1.73,v.shuttle?3.52:5.4,v.a,.33);
    const detail=serviceDetail(v,cam.x,cam.y,cam.z,true);
    coach=detail?coachRig(v):null;
    projectTransit(v,detail,dynamic);
@@ -920,7 +920,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const worldPoint=v=>{
     const [x,h,z]=articulatePoint(v,motion);
     if(localSeat)return [x+p.seatPoint[0],h+p.seatPoint[1],z+p.seatPoint[2]];
-    return [p.x+x*co-z*si,y+h,p.z+x*si+z*co];
+    return coachSurface(cabin,[p.x+x*co-z*si,y+h,p.z+x*si+z*co]);
    };
    const eye=localSeat?local.eye:camPos;
    const cabin=localSeat?cabinOrigin:p.flight?ternRig(p.flight):coachOf(p);
