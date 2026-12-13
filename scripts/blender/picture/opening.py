@@ -21,6 +21,7 @@ class Film:
 
 
 FILMS={f.name:f for f in (
+    Film('last-light','Last Light','portraits',264,24,(1,38,85,147,214),14),
     Film('half-a-dozen','Half a Dozen','basket',264,24,(1,42,64,92,134,178,221),16),
     Film('spare-keys','Spare Keys','keys',312,24,(1,58,142,205),14),
     Film('league-night','League Night','lanes',270,30,(1,31,68,98,143,182,212,246),16),

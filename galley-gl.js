@@ -229,7 +229,7 @@ export function chefGL(gl){
   function draw(frame){
     const cook=frame.items.find(o=>o.motion);
     if(actor!==cook.source){drop(actor);actor=cook.source}
-    skinPalette(cook.motion.matrices,palette);
+    skinPalette(cook.motion.matrices,palette,cook.motion.expression);
     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
     const key=kitchenView(frame,1,true),view=kitchenView(frame,w/h);
     gl.bindTexture(gl.TEXTURE_2D,null);

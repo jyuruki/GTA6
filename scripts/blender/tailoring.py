@@ -48,9 +48,11 @@ def torso(model,narrow,low,layers=None,*,pattern=None):
             ring[k]=(x+sin(a)*lift,h+.004*warp*cos(a*4+.7),d-cos(a)*lift)
         rings.append(ring)
     part.loft(rings,'coat')
-    part.loft([section(0,y,z,w,d,8 if low else 16) for y,z,w,d in [
+    neck_rings=[section(0,y,z,w,d,8 if low else 16) for y,z,w,d in [
         (1.441,.018,.104,.085),(1.480,.009,.067,.065),(1.506,.001,.055,.054),
-        (1.559,-.006,.050,.052),(1.584,-.010,.053,.055)]],'shade')
+        (1.559,-.006,.050,.052),(1.584,-.010,.053,.055)]]
+    if low or layers:
+        part.loft(neck_rings,'shade')
     part.build()
     if low:
         return
@@ -87,12 +89,38 @@ def torso(model,narrow,low,layers=None,*,pattern=None):
         (1.458,.112,.103),(1.482,.091,.086),(1.492,.078,.077),(1.497,.072,.070),(1.497,.063,.061)]],
         lambda k,i:'stripe' if k==2 else 'hem',False)
     openings=[(.967,.031),(.996,.034),(1.021,.032),(1.052,.030),(1.130,.033),(1.21,.037),(1.288,.040),
-              (1.339,.043),(1.391,.052),(1.430,.061),(1.454,.069),(1.472,.074)]
+              (1.339,.043),(1.391,.052),(1.430,.061)]
     for (a,x),(b,z) in zip(openings,openings[1:]):
         patch([(-x,a),(x,a),(z,b),(-z,b)],'tee',.007)
         for s in [-1,1]:
             patch([(s*x,a),(s*(x+.009),a),(s*(z+.009),b),(s*z,b)],'hem',.008)
+    # Fit each band to the exact triangles under the neckline. The
+    # ribbing turns into a folded edge at each end of the collar.
+    def neck(u):
+        rim=1.443+.031*u*u
+        return [(.061*u,1.430),(.067*u,rim-.004),(.068*u,rim+.002),(.071*u,1.485)]
+    # Include the crossings on the uppermost coat ring. This welds
+    # the clipped surface to the neck without a T seam on either side.
+    widths=sorted([rings[-1][i][0]/.071 for i in range(1,5)]+[.158,.458,.684,1.])
+    columns=[-w for w in widths[::-1]]+[0.]+widths
+    line=[neck(u) for u in columns]
+    for a,b in zip(line,line[1:]):
+        for j,col in enumerate(['tee','hem','shade']):
+            patch([a[j],b[j],b[j+1],a[j+1]],col,.007)
+    # Bridge the front of the clavicle into the actual neck ring.
+    # Starting exactly at the projected patches avoids a floating lip
+    # on the collar when seen from below.
+    edge=[cloth(.071*u,1.485,.007) for u in columns]+neck_rings[1][5:12]
+    def throat(ring):
+        return [blend(ring[i//2],ring[i//2+1],(i%2)*.5) for i in range(-8,9)]+ring[5:12]
+    upper=[throat(ring) for ring in neck_rings[2:]]
+    mid=[]
+    for i,(a,b) in enumerate(zip(edge,upper[0])):
+        x,y,z=blend(a,b,.42)
+        mid.append((x*.976,y-.0013,z-.0003))
+    jacket.loft([edge,mid,*upper],'shade',False)
     for s in [-1,1]:
+        patch([(s*.060,1.430),(s*.07,1.430),(s*.081,1.48),(s*.068,1.479)],'hem',.008)
         def side(poly):
             return [(s*x,y) for x,y in poly]
         if not narrow:
@@ -126,13 +154,14 @@ def torso(model,narrow,low,layers=None,*,pattern=None):
             patch([(x*s,y) for x,y in pts],color,.008,True)
     jacket.build()
     tee=model.part('Cotton tee • crew neck and chest print',33,'tee')
+    tee.loft(neck_rings,'shade')
     tee.loft([section(0,y,.006,w,d,20) for y,w,d in [(1.465,.108,.096),(1.486,.084,.082),(1.487,.062,.066)]],'hem',False)
     patch([(.064,1.340),(.122,1.339),(.117,1.283),(.090,1.272),(.065,1.282)],'hem',part=tee)
     patch([(.068,1.335),(.116,1.335),(.116,1.323),(.068,1.323)],'stripe',.008,part=tee)
     tee.build()
     necklace=model.part('Pendant • hammered brass',33)
-    necklace.pipe([cloth(x,y,.017) for x,y in [(-.061,1.466),(-.045,1.428),(-.031,1.388),(0,1.359),
-                                                   (.031,1.388),(.045,1.428),(.061,1.466)]],.0016,'gold',5)
+    chain=[(.071,1.477),(.062,1.462),(.052,1.446),(.045,1.428),(.039,1.411),(.031,1.388),(.017,1.370)]
+    necklace.pipe([cloth(x,y,.017) for x,y in ([(-x,y) for x,y in chain]+[(0,1.359)]+chain[::-1])],.0016,'gold',5)
     necklace.oval(cloth(0,1.348,.016),(.010,.014,.004),'gold',8,4)
     necklace.oval(cloth(0,1.348,.019),(.005,.008,.003),'dial',6,4)
     necklace.build()

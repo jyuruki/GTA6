@@ -9,7 +9,7 @@ def smooth(t):
     return t*t*(3-2*t)
 
 
-def groom(model,narrow,low,head,profile,depth):
+def groom(model,narrow,low,head,profile,depth,focus=None):
     p=model.part('Hair • swept crown' if narrow else 'Hair • tapered curls',32)
     # Sample the same skull as the face. At the nape the skull tapers
     # quickly into the neck. Above the ear the roots pass behind its rim.
@@ -49,15 +49,19 @@ def groom(model,narrow,low,head,profile,depth):
         if t>=1:
             return head(0,.242+lift,.006)
         return head(w*s+normal.x*lift,y+normal.y*lift,z+normal.z*lift)
-    # Turn the root edges into the scalp. No flat underside at the neck.
-    n=16 if low else 40
-    levels=[-.012,.0,.17,.41,.64,.866,1] if low else [-.013,0,.042,.121,.21,.32,.438,.559,.68,.8,.895,.96,1]
-    rings=[[point(TAU*i/n,t) for i in range(n)] for t in levels]
-    p.loft(rings,lambda j,i:'hair' if narrow or low or j>1 else 'fade',False)
-    if narrow:
-        twist(p,low,head,point)
-    elif not low:
-        curls(p,point)
+    if focus:
+        from hair_studio import swept, curled
+        (swept if narrow else curled)(p,head,point,focus=='close')
+    else:
+        # Turn the root edges into the scalp. No flat underside at the neck.
+        n=16 if low else 40
+        levels=[-.012,.0,.17,.41,.64,.866,1] if low else [-.013,0,.042,.121,.21,.32,.438,.559,.68,.8,.895,.96,1]
+        rings=[[point(TAU*i/n,t) for i in range(n)] for t in levels]
+        p.loft(rings,lambda j,i:'hair' if narrow or low or j>1 else 'fade',False)
+        if narrow:
+            twist(p,low,head,point)
+        elif not low:
+            curls(p,point)
     obj=p.build()
     for mat in obj.data.materials:
         # Reduce the hard plastic-like reflections on individual coils.

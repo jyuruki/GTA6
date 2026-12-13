@@ -86,7 +86,7 @@ def build():
         for low in (False,True):
             offset=((.43 if i==0 else -.43),0,0)
             model=Model(name+('Lo' if low else ''),offset,palette)
-            portrait(model,i==0,low)
+            portrait(model,i==0,low,focus=None if low else 'street')
             if os.getenv('HEADS_ONLY') is None:
                 from tailoring import dress
                 dress(model,i==0,low)

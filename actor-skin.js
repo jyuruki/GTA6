@@ -1,3 +1,5 @@
+import {packExpression} from './expressions.js';
+
 // The first 27 negative material IDs are rigid joints. Limb blends carry
 // two four-bit indices followed by a seven-bit weight. The unused last
 // row of that table holds the eight wrist and finger pairs, in order.
@@ -44,10 +46,11 @@ function relative(out,a,i,b,j){
   return out;
 }
 const tmp=new Float64Array(4);
-export function skinPalette(raw,buffer){
+export function skinPalette(raw,buffer,expression){
   // The shader reads only the first three rows of a rigid transform.
   // Reuse the fourth for the parent-relative quaternion of each bend.
   buffer.set(raw);
+  packExpression(buffer,expression);
   for(const id of flexible){
     const k=jointIndex[id],b=k*16,a=jointIndex[parents[k]]*16;
     relative(tmp,raw,a,raw,b);

@@ -322,6 +322,54 @@ case. The comparison covered 2,881,440 pixels per backend, with no change
 in the central 180 × 174 crop on ANGLE OpenGL or SwiftShader. This does
 not test moving shadows, occlusion by passers-by or the whole map.
 
+#### Portraits in direct sunlight
+
+Mara's swept hair and Ellis's curls have separate Blender meshes for
+the street and for close dialogue. The eyes, jaw, brows, shoe soles and
+joint locations stay the same through the transition. The camera keeps
+its previous selection inside a small band around each cut. A shadow
+request for a walker can use the street rig before the camera asks for
+either close portrait. A seat in the aircraft still uses row distance.
+
+The table counts triangles for one standing person in the Coast outfit,
+including shoes, jewellery, hands and hair. The previous near model also
+served as its own middle distance. These counts do not predict frame rate.
+
+| Person | Previous | Portrait | Street | Far |
+| --- | ---: | ---: | ---: | ---: |
+| Mara | 13,750 | 18,668 | 11,073 | 1,622 |
+| Ellis | 15,644 | 21,458 | 13,359 | 1,586 |
+
+The new close-ups add 36% and 37% respectively. At street distance the
+savings are 19% and 15%. The nominal portrait boundary for pedestrians
+is 3.8 m in WebGL and 2.5 m in Canvas. Zooming in with the camera
+extends that range. The [portrait tests](../tests/portrait-rigs.mjs)
+exercise the transitions at walking speed with camera jitter.
+
+The four shadow samples that shade a person have a smooth comparison
+across the depth of a head. This compensates for the 90 mm width of a
+sun texel. The fitted surfaces supply contact shading under the chin.
+A very close object can therefore cast a softer shadow on a coat.
+Buildings, trees and road surfaces keep the original depth test.
+
+Run `python scripts/coach-stability.py --costumes --sun` and repeat with
+`--portraits --sun`. The moving crops sample the crown, collar, eyes and
+mouth while rebuilding the sun map at each stop. On ANGLE OpenGL the
+largest channel jump on the collars went from 43 to zero. Both OpenGL
+and SwiftShader matched across all 5,762,880 pixel comparisons per
+backend. An additional stop under a canopy darkened each crop, checking
+that real shadows still reach the actors. These tests isolate camera
+translation at fixed lighting and do not cover all weather or costumes.
+
+[Last Light](../art/Bayline-portraits.blend) pairs each voice with a
+rounded-vowel and a mouth-corner shape in addition to the jaw. The
+deformation runs in rest space before skinning. The eyes follow the
+speaker's gesture. Ellis's two steps land on the sounds of the boards,
+and the handheld camera appears after the loan at the overlook.
+On reopening the saved scene, 1,240,536 animated samples differed from
+the live rig by at most 0.08300 mm. The smallest opening frame margin
+was 6.5% and the largest gap under the supporting sole was 0.700 mm.
+
 ### Seated passengers and gestures
 
 As a passenger sits down, both elbows move out and the palms turn onto the

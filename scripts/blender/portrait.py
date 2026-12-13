@@ -3,7 +3,7 @@ from math import cos, sin, exp, pi
 from studio import TAU
 
 
-def portrait(model,narrow,low,traits=None):
+def portrait(model,narrow,low,traits=None,*,focus=None):
     traits_map=traits or {}
     p=model.part('Profile • ears and facial planes',32)
     lid=model.part('Lids',37)
@@ -96,18 +96,25 @@ def portrait(model,narrow,low,traits=None):
             return skin_depth(u*r[1],r)*(1-s)+skin_depth(v*r[1],r)*s
         return at(a)*(1-t)+at(b)*t
 
+    # The street face follows the same outer contour. Simplify only
+    # the rigid base. Facial controls and the small raised patches still
+    # sample the full surface so the eyes and lips do not change axes.
+    street=focus=='street'
+    coords=[0,.108,.208,.35,.54,.72,.875,.98,1.] if street else edge
+    profile=[row for j,row in enumerate(rows) if j not in (1,4,6,9,13,15,17)] if street else rows
+
     def ring(row):
         y,w,front,back,side=row
-        front_arc=[head(w*f,y,skin_depth(w*f,row)) for f in edge]
-        steps=4 if low else 10
+        front_arc=[head(w*f,y,skin_depth(w*f,row)) for f in coords]
+        steps=4 if low else 6 if street else 10
         back_arc=[head(w*cos(pi*i/steps),y,side+(back-side)*sin(pi*i/steps)) for i in range(1,steps)]
-        return front_arc+back_arc+[head(-w*f,y,skin_depth(-w*f,row)) for f in reversed(edge[1:])]
+        return front_arc+back_arc+[head(-w*f,y,skin_depth(-w*f,row)) for f in reversed(coords[1:])]
 
-    rings=[ring(row) for row in rows]
+    rings=[ring(row) for row in profile]
     beard=traits_map.get('beard',not narrow)
     if beard:
         from beard import cut_beard
-        cut_beard(p,rows,rings,edge,low)
+        cut_beard(p,profile,rings,coords,low)
     else:
         p.loft(rings,'skin')
     def patch(points,color,obj=p):
@@ -232,4 +239,4 @@ def portrait(model,narrow,low,traits=None):
         brow.build()
     if traits is None:
         from groom import groom
-        groom(model,narrow,low,head,scalp,skin_depth)
+        groom(model,narrow,low,head,scalp,skin_depth,focus)

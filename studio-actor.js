@@ -5,6 +5,7 @@ import company from './studio-company.js';
 import residents from './studio-residents.js';
 import grips from './studio-grips.js';
 import cast from './studio-actors.js';
+import closeups from './studio-portraits.js';
 import {studioMesh} from './studio-mesh.js';
 
 export {castKey} from './crew-names.js';
@@ -101,6 +102,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     const shoes=key?{...model.palette,...look.footwear}:top;
     for(const part of studioMesh(model)){
       const {bone,variants:style}=part;
+      if(key&&detail===true&&!extra&&!hand&&bone===32)continue;
       const leg=bone===0||bone===10||bone===11||bone===14||bone===15;
       const foot=bone===34||bone===35;
       if(key&&!extra&&!hand){
@@ -143,6 +145,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
   }
   const suffix=detail==='mid'?'Md':detail?'':'Lo';
   apply(key?cast[key+(detail?'':'Lo')]:residents[costume.body+suffix]);
+  if(key&&detail===true)apply(closeups[key],null,false,true);
   if(wheel)apply(grips[narrow?'Mara':'Ellis'],null,true);
   if(key){
     if(look.patterns){

@@ -14,6 +14,7 @@ from playwright.sync_api import sync_playwright
 CHECK = """async () => {
   const {actorGeometry,actorMovement,articulatePoint,actorMaterial}=await import('/actor-model.js');
   const {packMesh}=await import('/mesh-buffer.js');
+  const {shapeMouth}=await import('/expressions.js');
   const {actorJointShader,weightedTag}=await import('/actor-light.js');
   const {skinPalette,order,jointFloats}=await import('/actor-skin.js');
   const {companyCast}=await import('/company-cast.js');
@@ -77,6 +78,7 @@ CHECK = """async () => {
       ['drive',0,0],['ride',0,0],['sit',0,0],['wave',0,0],['talk',0,0],['layup',0,0]
     ]){
       let person={...actor,pose,speed,walk,actionT:.58,sitProgress:1};
+      if(pose==='talk')Object.assign(person,{smile:.79,lipRound:.72,lips:.85});
       if(pose==='steering'){
         const {name:model,style}=motorCatalog.find(v=>v.shell==='Duval');
         const car={model,style,occupied:true,crewLead:actor.lead,x:0,z:0,a:0};
@@ -84,7 +86,8 @@ CHECK = """async () => {
         if(!person.rim?.road)throw Error('Missing steering pose');
       }
       const mesh=actorGeometry(person,detail),state=actorMovement(person,1.87,mesh);
-      const verts=mesh.vertices.filter(v=>v[4]<-32||v[3]===37||v[3]===38||v[3]>=47);
+      const rotation={matrices:state.matrices};
+      const verts=mesh.vertices.filter(v=>v[4]<-32||v[3]===37||v[3]===38||v[3]>=47||pose==='talk'&&v[3]===32);
       if(!verts.length)throw Error('No blended vertices on '+mesh.key);
       const raw=[];
       for(const [i,v] of verts.entries()){
@@ -92,7 +95,7 @@ CHECK = """async () => {
         raw.push(v[0],v[1],v[2],+(i%3===0),+(i%3===1),+(i%3===2),1,1,1,v[4]<-32?weightedTag(v[4],rigid):rigid);
       }
       gl.bufferData(gl.ARRAY_BUFFER,packMesh(raw),gl.STREAM_DRAW);
-      gl.uniformMatrix4fv(joints,false,skinPalette(state.matrices,palette));
+      gl.uniformMatrix4fv(joints,false,skinPalette(state.matrices,palette,state.expression));
       const values=new Float32Array(verts.length*7);
       gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,target);
       gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,values.byteLength,gl.STREAM_READ);
@@ -108,8 +111,11 @@ CHECK = """async () => {
         const group=i%5;
         const expect=group||v[4]<-32?-27-group:actorMaterial(v[3]);
         if(values[i*7+6]!==expect)throw Error('Material changed at '+mesh.key+' '+i);
-        const point=v.slice();point[i%3]+=1;
-        const tip=articulatePoint(point,state);
+        // Each normal starts on the shaped point. A one-metre normal
+        // tip is a direction and must not be sampled as another lip.
+        const point=(state.expression&&(v[3]===32||v[3]===38)?shapeMouth(v,state.expression):v).slice();
+        point[i%3]+=1;
+        const tip=articulatePoint(point,rotation);
         for(let k=0;k<3;k++){
           peak=Math.max(peak,Math.abs(p[k]-values[i*7+k]));
           light=Math.max(light,Math.abs(tip[k]-p[k]-values[i*7+3+k]));

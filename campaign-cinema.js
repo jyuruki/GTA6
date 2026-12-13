@@ -16,7 +16,7 @@ const wardrobe={
 const actions={
   'Spare Keys':{outro:'key'},
   'Dead Air':{outro:'recorder'},
-  'Last Light':{intro:'camera',outro:'camera'},
+  'Last Light':{outro:'camera'},
   'The Last Broadcast':{intro:'recorder',meeting:'recorder',outro:'recorder'},
   'Borrowed Time':{intro:'tape',meeting:'tape',outro:'tape'},
   'The Morning Edition':{intro:'paper',meeting:'paper',outro:'paper'},
@@ -111,6 +111,32 @@ function chooseSet(world,game,names,remote,clip){
   return {...best,cast,entrance:clear(entrance)?entrance:null};
 }
 
+// The two steps on the boards finish at .474 s and 1.096 s. Resolve the
+// sole targets from absolute marks so the live scene can skip frames
+// or start on the reply without accumulating any slide.
+function pierSteps(a,set,index,t){
+  const moving=index===0,mark=set.spots[index];
+  const step=(lo,hi)=>ease((t-lo)/(hi-lo));
+  const right=step(.0,.474),left=step(.543,1.096);
+  const first=Math.sin(Math.PI*right),last=Math.sin(Math.PI*left);
+  const sway=moving?first-last:0,strength=moving?.566*(first+last):0;
+  const c=Math.cos(a.a),s=Math.sin(a.a);
+  const phase=.038+(right+left)*Math.PI;
+  const feet=[-1,1].map(sign=>{
+    const u=sign>0?right:left;
+    const lift=moving?.072*Math.sin(Math.PI*u):0;
+    const start=sign>0?-.746:-.554,end=sign>0?-.121:.099;
+    const along=moving?mix(start,end,u):sign*.052;
+    const x=mark.x-along*set.nz-a.x,z=mark.z+along*set.nx-a.z;
+    return {side:sign*.119,z:0,ox:c*x+s*z,oz:c*z-s*x,oa:0,
+      yaw:sign*.104,pitch:-1.935*lift*Math.sin(2*Math.PI*u),
+      contact:lift<.000001,lift,fixedLift:true,cycle:.6+.4*u,strength:1};
+  });
+  a.walk=phase;
+  a.footwork={phase,feet,strength,weight:-.033*sway,twist:.61*sway,rise:-.014*strength,
+    jog:0,run:0,center:0,direction:0,contact:.6};
+}
+
 function handAt(actor,time){
   const [x,y,z]=articulatePoint([.23,1.26,-.35,17],actorMovement(actor,time));
   const c=Math.cos(actor.a),s=Math.sin(actor.a);
@@ -136,7 +162,9 @@ export function createCampaignCinema(world,clip){
     }
     const set=last.set,cast=set.cast;
     const arrival=beat==='intro'&&scene.index===1&&!remote&&set.entrance&&!frame.reducedMotion;
-    const approach=arrival?ease(elapsed/1.38):1;
+    const pier=episode==='Last Light'&&beat==='intro'&&cast.length===2;
+    const u=arrival?Math.min(1,Math.max(0,elapsed/1.38)):1;
+    const approach=pier?1-(1-u)**1.59:ease(u);
     const arrivalActor=cast[0],mark=set.spots[0];
     Object.assign(arrivalActor,blend(set.entrance||mark,mark,approach));
     arrivalActor.y=set.floor(arrivalActor)-(world.heightAt?.(arrivalActor.x,arrivalActor.z)||0);
@@ -152,11 +180,13 @@ export function createCampaignCinema(world,clip){
     const holder=prop&&(cast.find(a=>!a.lead)||cast.find(a=>a.lead==='Lucia')||speaker);
     for(const a of cast){
       const to=a===speaker?listener:speaker;
-      a.a=to?facing(a,to):facing(a,local(set,-.60,2.7));
+      const i=pier?cast.indexOf(a):-1,here=pier?set.spots[i]:a;
+      a.a=pier?facing(here,set.spots[1-i]):to?facing(a,to):facing(a,local(set,-.60,2.7));
       // Cheat eyelines a little toward the common camera side.
-      const cameraYaw=facing(a,local(set,0,3.3));
+      const cameraYaw=facing(here,local(set,0,3.3));
       a.a+=Math.atan2(Math.sin(cameraYaw-a.a),Math.cos(cameraYaw-a.a))*.21;
       a.pose=phone&&(caller||a===speaker)?'phone':a===speaker?'talk':'watch';
+      if(pier)pierSteps(a,set,i,arrival?elapsed:1.38);
       if(to&&a.pose!=='phone')a.eyeContact=eyeContact(a,to,set.floor);
       a.cinemaProp=a===holder?prop:null;
     }

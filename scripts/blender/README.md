@@ -42,6 +42,38 @@ the import map with `npm run release:assets` and check both leads with
 `node --test tests/portrait-texture.mjs` and
 `python scripts/coach-stability.py --portraits`.
 
+### Last Light
+
+[The pier scene](../../art/Bayline-portraits.blend) contains both close
+portraits, with editable mouth shapes on the jaw, face and hair, five
+tracked cameras, moving water and an eleven-second stereo mix. Frame 68
+looks over Mara's shoulder. Frame 113 follows Ellis's gaze up to the towers.
+Frame 201 follows Mara's answer. Look toward the channel at frame 236.
+
+The build uses the local voice recordings, the original score in
+[last_light.py](../music/last_light.py), Liberation fonts, FFmpeg and the
+same Python libraries as the opening film. Rebuild the cast if the
+shared face, collar or pivot definitions changed. Rebuild the ferry
+before the pier. Its library supplies the model that crosses the channel.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --python-exit-code 1 -P scripts/blender/ferry.py
+BLENDER_OUT="$PWD/art" blender -b -t 2 --python-exit-code 1 -P scripts/blender/portraits.py
+blender -b art/Bayline-portraits.blend --python-exit-code 1 -P scripts/blender/verify_motion.py
+npm run release:assets
+node --test tests/portrait-rigs.mjs tests/portrait-texture.mjs
+python scripts/blender/picture/opening.py /tmp/bayline-pier --film last-light --threads 3
+python scripts/blender/picture/opening.py /tmp/bayline-pier --film last-light --encode
+```
+
+[The hair builder](hair_studio.py) shares a scalp between the street
+and portrait models. Only the two parts on the rigid head travel in
+`studio-portraits.js`. Keep the lids and irises in `studio-actors.js`.
+[The Blender controls](portrait_paint.py) and
+[the game controls](../../expressions.js) apply the same falloff to
+both sides of each lip. The preview includes packed paint and audio.
+Open a fresh output directory when rerendering an edited source.
+
 ### Fitting a custom outfit
 
 [Bayline Tailor](../../art/Bayline-tailor.blend) contains ten dressed rigs.
@@ -675,6 +707,16 @@ python scripts/blender/picture/encode.py "$FILM_OUT" --release /tmp/Supper-Servi
 npm run release:assets
 node --test tests/first-print.mjs tests/field-audio.mjs tests/supper-service.mjs
 ```
+
+## Pelican Pier ferries
+
+[Bayline Ferry](../../art/Bayline-ferry.blend) holds two resolutions of
+the Osprey 14 passenger catamaran. The mean sea surface in game space is
+at −0.62 m. The main deck fits a 0.66 m pontoon, with an open staircase
+to twelve upper-deck seats. The two gates slide independently and the
+mast turns once every 72 frames. Scrub frames 12–48 for the boarding
+stroke, then 91–127 for the return. The distant collection replaces
+9,380 triangles with 1,124. It is hidden in the Blender review scene.
 
 ## Harbor craft
 

@@ -7,13 +7,16 @@ import {errand} from './basket.mjs';
 import {league} from './league.mjs';
 import {possession} from './pickup.mjs';
 import {performance} from './spare_keys.mjs';
+import {lastLight} from './last_light.mjs';
 import {steeringSamples} from './driver.mjs';
 import {skinChild} from '../../actor-skin.js';
 import {actorGeometry,articulatePoint} from '../../actor-model.js';
 
 const kind=process.argv[2];
 const source={cast:'motion',residents:'lineup',company:'company',tailor:'outfit-poses'}[kind];
-const samples=kind==='basket'?(await errand()).cast:kind==='lanes'?(await league()).cast:kind==='hardcourt'?possession().cast:kind==='keys'?performance().cast.map(({name,lead,frames})=>({
+const samples=kind==='portraits'?lastLight().cast.map(({name,lead,frames,expressions})=>({
+  person:{lead},look:{face:name},frames,expressions
+})):kind==='basket'?(await errand()).cast:kind==='lanes'?(await league()).cast:kind==='hardcourt'?possession().cast:kind==='keys'?performance().cast.map(({name,lead,frames})=>({
   person:{lead},look:{face:name},frames
 })):kind==='drivers'?steeringSamples(JSON.parse(readFileSync(0,'utf8'))):JSON.parse(execFileSync(process.execPath,[fileURLToPath(new URL('./'+source+'.mjs',import.meta.url))],
   {maxBuffer:8*1024*1024}));
@@ -22,11 +25,12 @@ const actors=kind==='cast'?[
   {person:{lead:'Jason'},look:{face:'Ellis'},frames:samples.Ellis}
 ]:kind==='drivers'?samples.map(v=>({...v,look:{face:v.name}})):samples;
 const checks={};
-for(const {person,look,frames,props,positions} of actors){
+for(const {person,look,frames,props,positions,expressions} of actors){
   const mesh=actorGeometry(person,true);
-  const points=mesh.vertices.filter(v=>v[4]<-32||v[3]===37||v[3]===38||v[3]>=47);
+  const points=mesh.vertices.filter(v=>v[4]<-32||v[3]===37||v[3]===38||v[3]>=47||
+    expressions&&v[3]===32&&v[1]<1.616&&v[2]<-.05);
   const rest=points.map(v=>[...v.slice(0,3),v[4]<-32?skinChild(v[4]):v[3]]);
-  const motion=frames.map(matrices=>points.map(v=>articulatePoint(v,{matrices})));
+  const motion=frames.map((matrices,i)=>points.map(v=>articulatePoint(v,{matrices,expression:expressions?.[i]})));
   checks[look.face]={rest,motion};
   if(props){
     const world={};

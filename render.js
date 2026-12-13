@@ -41,7 +41,7 @@ import {cinematicActorGeometry} from './cinematic-props.js';
 import {dressSpace,portraitMap,portraitPaint,portraitAtlas} from './portrait-texture.js';
 import {actorJointShader,portraitLightShader,weightedTag} from './actor-light.js';
 import {skinPalette,jointFloats,order as actorJoints} from './actor-skin.js';
-import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articulatePoint} from './actor-model.js';
+import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articulatePoint,supportMesh} from './actor-model.js';
 import {signalShader} from './road-signals.js';
 import {fragments} from './collision-fragments.js';
 import {createGrove} from './grove-render.js';
@@ -407,7 +407,7 @@ vec3 zenith(){
 }
 vec3 fogCol(vec3 ray){return horizon()+vec3(.085,.044,.014)*pow(max(0.,dot(ray,uSun)),4.)*uDusk;}`;
 const shadowCode=`float depthRead(vec2 uv){return dot(texture2D(uDepth,uv).rgb,vec3(1.,1./255.,1./65025.));}
-float shadow(vec3 n){
+float shadow(vec3 n,bool performer){
  if(uShadows<.5)return 1.;vec3 q=vShadow.xyz/vShadow.w*.5+.5;
  if(q.x<.002||q.x>.998||q.y<.002||q.y>.998||q.z<.001||q.z>.999)return 1.;
  // A shadow texel spans 92/uShadowSize metres. Depth changes
@@ -421,11 +421,20 @@ float shadow(vec3 n){
  // Bilinear PCF on the four visibility results. Interpolating the packed
  // RGB depths themselves would create false occluders along silhouettes.
  vec2 pixel=q.xy*uShadowSize-.5,f=fract(pixel),uv=(floor(pixel)+.5)*texel;
- float d=q.z-bias;
- float vis=mix(mix(step(d,depthRead(uv)),step(d,depthRead(uv+vec2(texel,0.))),f.x),
-               mix(step(d,depthRead(uv+vec2(0.,texel))),step(d,depthRead(uv+texel)),f.x),f.y);
+ vec4 taps=vec4(depthRead(uv),depthRead(uv+vec2(texel,0.)),depthRead(uv+vec2(0.,texel)),depthRead(uv+texel));
+ // One sun texel spans nine centimetres at 1024. A normal-dependent
+ // binary test used to cut hard bands into moving cheeks and collars.
+ // Ignore the first 25 cm and ramp to full occlusion by 53 cm.
+ vec4 seen;
+ if(performer){
+   float w=.212*texel;
+   float d=q.z-w*(2.885+.07*min(1.3,depthSlope));
+   seen=smoothstep(vec4(d-w),vec4(d+w),taps);
+ }else seen=step(vec4(q.z-bias),taps);
+ float vis=mix(mix(seen.x,seen.y,f.x),mix(seen.z,seen.w,f.x),f.y);
  float edge=smoothstep(0.,.055,min(min(q.x,1.-q.x),min(q.y,1.-q.y)));return mix(1.,vis,edge);
 }
+float shadow(vec3 n){return shadow(n,false);}
 `;
 const mainFrag=`
 precision highp float;
@@ -488,7 +497,7 @@ void main(){
    float crest=smoothstep(.34,.56,.41*cap+.29*swell+.81*chop.y);
    c+=vec3(.16,.19,.17)*crest*nearSea*uLight;
  }else{
-   float vis=dist<95.?mix(shadow(n),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
+   float vis=dist<95.?mix(shadow(n,vMat<-.5&&vMat> -31.5),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
    vec3 sunColor=mix(vec3(1.0,.976,.905),vec3(1.,.785,.63),uDusk);
    vec3 ambience=mix(vec3(.66,.765,.90),vec3(.77,.68,.81),uDusk);
    float hemi=.79+.21*n.y;
@@ -1028,33 +1037,70 @@ function hasPanelDamage(crush){
   return crush&&(crush[0]>0||crush[1]>0||crush[2]>0||crush[3]>0);
 }
 
+// Blend across the intersection of a separate sleeve and the coat in
+// bind space. Both sides use the same ellipsoid over the deltoid. Keep
+// its highlight off the chest print, armpit and ribbed sleeve opening.
+function shoulderBlend(v,pivots,k){
+  const side=v[0]<0?-1:1,hinge=pivots[side<0?12:13];
+  const x=side*v[0]*k,y=(v[1]-hinge[1])*k,z=(v[2]-hinge[2])*k,w=Math.abs(hinge[0])*k;
+  const weight=ease(.48*w,.816*w,x)*ease(-.144,-.038,y)*(1-ease(.086,.143,Math.abs(z)));
+  if(weight<=0)return false;
+  const shape=unit([side*(x-.48*w)/(.52*w+.068)**2,(y+.055)/.0123,z/.0144]);
+  return {weight,shape};
+}
+
 function makePerson(p,detail,mesh=cinematicActorGeometry(p,detail)) {
   const g=builder();
   g.skinned=mesh.skinned;
   if(detail)g.dress=dressSpace(p,mesh);
   // Smooth across the rings of a cheek, sleeve or calf while retaining sharp
   // seams at the jaw, cap, cuffs and pockets. Normals are uploaded once.
-  const adjacent=mesh.vertices.map(()=>[]);
+  const adjacent=mesh.vertices.map(()=>[]),shoulders=[];
   const normals=mesh.faces.map(f=>{
     // A quad's diagonal cross product accounts for both triangles.
     const [a,b,c,d]=f.ids.map(i=>mesh.vertices[i]);
     const normal=unit(cross(sub(c,a),sub(d||a,b)));
-    for(const id of f.ids)adjacent[id].push({normal,color:f.color});
+    for(const id of f.ids)adjacent[id].push({normal,color:f.color,finish:f.finish});
     return normal;
   });
   for(let fi=0;fi<mesh.faces.length;fi++){
     const f=mesh.faces[fi];
     if(p.wheelView&&!visibleFromSeat(f.bone))continue;
     const normal=normals[fi],points=f.ids.map(i=>mesh.vertices[i]);
+    const cloth=g.dress&&!f.finish&&(f.bone===33||f.bone===12||f.bone===13);
     const corners=f.ids.map(id=>{
       const total=[0,0,0];
       for(const other of adjacent[id]){
-        if(other.color!==f.color||dot(other.normal,normal)<(f.bone===32||f.bone>=39?.24:.52))continue;
+        if(f.bone===32&&f.finish===2&&other.finish===2){
+          if(dot(other.normal,normal)<-.24)continue;
+        }else if(other.color!==f.color||dot(other.normal,normal)<(f.bone===32||f.bone>=39?.24:.52))continue;
         for(let k=0;k<3;k++)total[k]+=other.normal[k];
       }
-      return unit(total);
+      const smooth=unit(total);
+      if(g.dress&&f.bone===33&&f.finish===1){
+        // The throat is made of many small panels to follow the collar.
+        // Give the continuous skin one curved shading frame at the seam.
+        const v=mesh.vertices[id],k=g.dress[1],h=v[1]*k-g.dress[2],z=v[2]*k-g.dress[3];
+        const upper=ease(1.449,1.542,h);
+        const neck=unit([v[0]*k*(.56+.49*upper),.058*(1-upper),z-.009+.013*upper]);
+        if(dot(neck,smooth)>-.3)return unit(smooth.map((n,i)=>.105*n+.895*neck[i]));
+      }
+      if(!cloth)return smooth;
+      const blend=shoulders[id]??(shoulders[id]=shoulderBlend(mesh.vertices[id],mesh.pivots,g.dress[1]));
+      if(!blend||dot(blend.shape,smooth)<-.52)return smooth;
+      return unit(smooth.map((n,i)=>n+(blend.shape[i]-n)*blend.weight));
     });
-    const ambient=mesh.occlusion&&f.ids.map(id=>1-.024*(mesh.occlusion[id]||0));
+    const ambient=mesh.occlusion&&f.ids.map(id=>{
+      const shadow=.024*(mesh.occlusion[id]||0);
+      if(g.dress&&f.bone===33&&f.finish===1){
+        // The chin and the wardrobe are baked separately. Restore the
+        // short contact gradient between them in the fitted neck space.
+        const v=mesh.vertices[id],k=g.dress[1],h=v[1]*k-g.dress[2];
+        const chin=ease(1.448,1.547,h)*(1-ease(.031,.111,Math.abs(v[0])*k));
+        return (1-shadow*.43)*(1-.218*chin);
+      }
+      return 1-shadow*(cloth&&shoulders[id]?1-.79*shoulders[id].weight:1);
+    });
     for(let i=1;i+1<points.length;i++)
       g.tri(points[0],points[i],points[i+1],f.color,actorMaterial(f.bone,f.finish),normal,
         [corners[0],corners[i],corners[i+1]],ambient&&[ambient[0],ambient[i],ambient[i+1]]);
@@ -1413,7 +1459,7 @@ export function createRenderer(canvas,buildWorld){
     let motion=poses.get(p);
     if(!motion){
       const near=distance2<22*22&&p.walk;
-      const body=actorGeometry(p,!!near);
+      const body=supportMesh(p,near);
       motion=actorMovement(p,p.flight?.time??frame.time??0,body,near?world.walkHeightAt:null);
       poses.set(p,motion);
     }
@@ -1662,7 +1708,7 @@ export function createRenderer(canvas,buildWorld){
       const motion=localSeat?viewPose(p,f,range2):seatedMotion(p,deckMotion(p,viewPose(p,f,range2),f));
       // Rigid silhouettes in the shadow pass and distant crowds only use
       // the original sixteen matrices. Keep those uploads at 1 KiB.
-      const palette=m.skinned?skinPalette(motion.matrices,skinBuffer):motion.body||motion.matrices.subarray(0,256);
+      const palette=m.skinned?skinPalette(motion.matrices,skinBuffer,motion.expression):motion.body||motion.matrices.subarray(0,256);
       gl.uniformMatrix4fv(u['uJoint[0]'],false,palette);
       const py=actorElevation(p,f.time||0);
       // Indoor floors and raised courts sit above the underlying street.

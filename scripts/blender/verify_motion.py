@@ -11,13 +11,14 @@ from studio import xyz
 from fabric import INFLUENCE, next_joint
 
 
-def market_coverage(scene, rigs):
-    """Check shoe contact, camera composition and the six visible fruit."""
+def shot_coverage(scene, rigs, market):
+    """Check camera composition, support height and any hand inserts."""
     import numpy as np
     parts = [(name, ob, ob['joint']) for name, rig in rigs.items() for ob in rig.children
              if ob.type == 'MESH' and not ob.hide_render and ob.get('joint') in (32, 34, 35)]
     fruit = [ob for ob in scene.objects if ob.name.startswith('Key lime •')]
-    assert len(fruit) == 6
+    assert len(fruit) == (6 if market else 0)
+    surface = 0 if market else scene['plank_height']
     min_edge = 1
     clearance = 0
     sights = 0
@@ -30,7 +31,11 @@ def market_coverage(scene, rigs):
         soles = {}
         for name, src, joint in parts:
             if joint == 32:
-                if shot == 3 or name == 'Mara' and shot in (4, 6) or name == 'Ellis' and shot in (2, 5):
+                if market:
+                    inside = shot != 3 and (shot not in (4, 6) if name == 'Mara' else shot not in (2, 5))
+                else:
+                    inside = shot in (1, 4, 5) if name == 'Mara' else shot in (1, 2, 3, 5)
+                if not inside:
                     continue
             ob = src.evaluated_get(deps)
             points = np.empty(3*len(ob.data.vertices), dtype='f')
@@ -46,21 +51,24 @@ def market_coverage(scene, rigs):
             screen = mat[:, :3] @ pts+mat[:, 3, None]
             u, v = screen[:2]/screen[3]
             edge = .5*(1-max(np.abs(u).max(), np.abs(v).max()))
-            assert edge > .031, (frame, name, joint, edge)
+            assert edge > (.031 if market else .055), (frame, name, joint, edge)
             min_edge = min(min_edge, edge)
         assert soles.keys() == rigs.keys()
         for name, low in soles.items():
-            assert 0 <= low < .001, (frame, name, low)
-            clearance = max(clearance, low)
-        if shot == 3:
+            assert 0 <= low - surface < .001, (frame, name, low)
+            clearance = max(clearance, low - surface)
+        if market and shot == 3:
             origin = cam.matrix_world.translation
             for item in fruit:
                 target = item.matrix_world @ Vector((0, 0, .035))
                 hit = scene.ray_cast(deps, origin, (target-origin).normalized(), distance=1.4)
                 assert hit[4] == item, (frame, item.name)
                 sights += 1
-    assert sights == 28*6
-    print(f'Market | {min_edge:.1%} frame margin, sole gap {clearance*1000:.3f} mm, {sights} fruit rays')
+    assert sights == (28*6 if market else 0)
+    label = 'Market' if market else 'Landing'
+    print(f'{label} | {min_edge:.1%} frame margin, sole gap {clearance*1000:.3f} mm')
+    if market:
+        print('Market |', sights, 'fruit rays')
 
 
 def verify():
@@ -70,6 +78,7 @@ def verify():
     turns = list(scene['wheel_turns']) if kind == 'drivers' else None
     frames = range(1, len(turns)+1) if turns else [1, *range(12, 45)]
     shoots = {
+        'portraits': (24, 264, [1, 38, 85, 147, 214]),
         'basket': (24, 264, [1, 42, 64, 92, 134, 178, 221]),
         'lanes': (30, 270, [1, 31, 68, 98, 143, 182, 212, 246]),
         'hardcourt': (30, 270, [1, 57, 102, 140, 182, 211]),
@@ -113,13 +122,21 @@ def verify():
             if ob.hide_render or ob.type != 'MESH':
                 continue
             layer = ob.data.attributes.get(INFLUENCE)
-            face = ob['joint'] in (37, 38, 47, 48, 49)
+            cheek = kind == 'portraits' and ob['joint'] == 32
+            if kind == 'portraits':
+                assert ob.data.uv_layers.get('Portrait • fitted') and ob.data.attributes.get('Tint')
+                if ob['joint'] in (32, 38):
+                    assert ob.data.shape_keys.key_blocks['Rounded vowel']
+                    assert ob.data.shape_keys.key_blocks['Mouth corners']
+            face = cheek or ob['joint'] in (37, 38, 47, 48, 49)
             if not layer and not face:
                 continue
             if layer:
                 assert ob.modifiers['Game skeleton'].use_deform_preserve_volume, ob.name
             pairs = []
             for v in ob.data.vertices:
+                if cheek and (round(v.co.z,4) >= 1.616 or round(v.co.y,4) <= .05):
+                    continue
                 w = layer.data[v.index].value if layer else 0
                 if not w and not face:
                     continue
@@ -152,8 +169,12 @@ def verify():
                 assert delta < .00015, (frame, ob.name, vertex, index, delta)
                 peak = max(peak, delta)
                 count += 1
+    if kind == 'portraits':
+        shot_coverage(scene, rigs, False)
+        paint = bpy.data.images['Bayline • Portrait paint']
+        assert paint.packed_file and tuple(paint.size) == (1024, 1024)
     if kind == 'basket':
-        market_coverage(scene, rigs)
+        shot_coverage(scene, rigs, True)
         assert prop_count == 2*4*len(frames)
         print(f'{kind} | {prop_count:,} prop samples, peak distance {prop_peak*1000:.5f} mm')
     assert count > 0

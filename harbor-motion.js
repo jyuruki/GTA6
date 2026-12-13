@@ -58,6 +58,7 @@ export function deckMotion(p,pose,frame){
   if(!out||out.matrices.length!==src.length){
     out={matrices:new Float32Array(src.length)};aboard.set(p,out);
   }
+  out.expression=pose.expression;
   const dest=out.matrices;
   for(let i=0;i<src.length;i+=4){
     const x=c*src[i]-s*src[i+2],y=src[i+1],z=s*src[i]+c*src[i+2];

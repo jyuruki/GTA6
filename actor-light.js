@@ -1,4 +1,5 @@
 import {skinShader} from './actor-skin.js';
+import {expressionShader} from './expressions.js';
 
 // Preserve the Blender material group even after changing clothes and
 // recolouring a face. All 27 joints fit in five bits. Use the spare IDs
@@ -24,7 +25,7 @@ export function weightedTag(tag,rigid){
   const group=rigid<-32?(-rigid-64)&~31:0;
   return -16-((32+group+child)<<7)-(code&127);
 }
-export const actorJointShader=`
+export const actorJointShader=`${expressionShader}
   if(aMat< -511.5){
     ${skinShader}
   }else if(aMat<-.5){
@@ -65,8 +66,8 @@ export const portraitLightShader=`
        light+=sunColor*(.086*pow(direct,14.)+.046*edge)*bright;
      }else if(abs(vMat+29.)<.2){
        float strand=1.-smoothstep(.02,.51,abs(reflected.y-.57));
-       light=cool*(.016*fill+.083*strand*fill+.056*edge);
-       light+=sunColor*bright*(.19*pow(direct,9.)+.091*edge);
+       light=cool*(.016*fill+.062*strand*fill+.045*edge);
+       light+=sunColor*bright*(.138*pow(direct,8.)+.073*edge);
      }else if(abs(vMat+30.)<.2){
        light=vec3(.022,.019,.017)+vColor*cool*(.16+.135*fill)*(1.-.7*uLight);
        light+=cool*(.137*pow(skySpec,25.)+.059*edge);

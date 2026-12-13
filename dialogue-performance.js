@@ -9,7 +9,7 @@ function direction(p,scene,u){
   const talking=p.pose==='talk',face=appearanceVariant(p);
   const opening=scene.title==='Spare Keys'&&scene.count===2&&(!scene.direction||scene.direction.beat==='intro');
   const arms=[null,null];
-  let lean=0,tilt=0,nod=0,yaw=0,pitch=0,brow=0;
+  let lean=0,tilt=0,nod=0,yaw=0,pitch=0,brow=0,smile=0;
   function lift(i,power,reach,cross,roll,spread,bend){
     // Shoulder flexion, shoulder rotation and forearm supination are
     // independent, so a hand can turn over without crossing the midline.
@@ -46,6 +46,39 @@ function direction(p,scene,u){
       nod=-.105*beat(u,.715,.806,.836,.971);
       tilt=-.046*club;brow=.36*yes;
     }
+  }else if(scene.title==='Last Light'&&scene.direction?.beat==='intro'){
+    // He frames the old photograph with his hands, then follows the
+    // skyline. She picks up the same line of sight on the next turn.
+    if(scene.speaker==='Jason'){
+      const print=beat(u,.13,.294,.416,.604);
+      const coast=beat(u,.394,.633,.716,.99);
+      if(talking){
+        lift(0,.74*print,.162,.284,.19,.048,1.47);
+        lift(1,.8*print+.96*coast,.181+.27*coast,.38-.461*coast,.61+.386*coast,.07+.12*coast,1.45-.19*coast);
+        yaw=.565*beat(u,.379,.515,.713,.94);
+        pitch=.194*coast-.139*print;tilt=.043*print;lean=.037*print;
+        nod=-.047*print+.044*coast;brow=.52*coast;smile=.37*print-.129*coast;
+      }else{
+        yaw=-.614*beat(u,.527,.682,.789,1);
+        pitch=.138*coast-.078*print;
+        nod=-.04*beat(u,.232,.36,.409,.54);
+        tilt=.057*coast;brow=.236*coast;smile=.329*coast;
+      }
+    }else{
+      const answer=beat(u,.024,.149,.315,.494);
+      const horizon=beat(u,.39,.618,.729,.975);
+      if(talking){
+        lift(0,.912*horizon,.454,-.241,.75,.189,1.467);
+        lift(1,.772*answer,.193,.195,.979,.085,1.32);
+        yaw=-.626*beat(u,.277,.515,.722,.998);
+        pitch=.214*horizon;lean=.048*answer;tilt=-.062*answer;
+        nod=-.074*answer+.036*horizon;brow=.636*answer+.28*horizon;smile=.731*answer+.563*horizon;
+      }else{
+        yaw=.517*beat(u,.506,.676,.841,1);pitch=.116*horizon;
+        tilt=.052*answer;nod=-.062*beat(u,.299,.431,.48,.571);
+        brow=.279*horizon;smile=.623*horizon;
+      }
+    }
   }else{
     // Without authored marks, vary the hand and timing by performer, line
     // and punctuation. A question holds the open palm through the answer.
@@ -64,7 +97,7 @@ function direction(p,scene,u){
       nod=-.077*agree;tilt=.035*thought;brow=.22*close;
     }
   }
-  return {arms,lean,tilt,nod,yaw,pitch,brow};
+  return {arms,lean,tilt,nod,yaw,pitch,brow,smile};
 }
 
 export function directPerformance(p,scene,seconds,duration){

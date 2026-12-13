@@ -375,7 +375,7 @@ export function fitStride(p,mesh,state,stride,index){
     // dip in the pelvis. The loaded leg alone sets the support height.
     const u=(q.cycle-stride.contact)/(1-stride.contact);
     const free=q.contact?ease(q.cycle/stride.contact,.68,.973):1-ease(u,.85,1);
-    if(free&&q.turn==null){
+    if(free&&q.turn==null&&!q.fixedLift){
       const gap=here[1]+stride.center-range-target[1];
       const trail=gap+.011;
       const fold=trail<=-.020?0:trail>=.020?trail:(trail+.020)**2/.080;

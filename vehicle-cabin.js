@@ -95,7 +95,7 @@ export function seatedMotion(actor,pose){
     const [x,y,z]=actor.seatBasis.vector([src[i],src[i+1],src[i+2]]);
     out[i]=x;out[i+1]=y;out[i+2]=z;out[i+3]=src[i+3];
   }
-  return {matrices:out};
+  return {matrices:out,expression:pose.expression};
 }
 const groundCache=new WeakMap();
 export const visibleFromSeat=bone=>bone===12||bone===13||bone===16||bone===17||bone>=39&&bone<=46;

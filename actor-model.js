@@ -1,5 +1,6 @@
 import {rigidTag} from './actor-light.js';
 import {animateFace} from './facial-motion.js';
+import {expression,shapeMouth} from './expressions.js';
 import {attachPhone,phoneFit} from './handset.js';
 import {handFrames,animateHands} from './hand-motion.js';
 import {order,parents,jointIndex,skinPoint,skinChild,blendBody} from './actor-skin.js';
@@ -40,6 +41,14 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 export function actorKey(p,detail=true){
   const identity=castKey(p.lead)?p.lead+'/'+drawingOutfit(p.outfit).id:residentIdentity(p);
   return [identity,p.scale||1,meshPose(p)+(p.ternTicket?'/pass':''),armedPoses.has(p.pose)?p.weapon||'sidearm':'',p.headDestroyed?'headless':'',detail==='mid'?2:detail?1:0].join('/');
+}
+// The sun can request a pose before the colour pass chooses a portrait.
+// Both fitted lead meshes have identical joints and soles. A walking
+// silhouette should never require decoding the close-up hair and face.
+export function supportMesh(p,walking){
+  if(!walking)return actorGeometry(p,false);
+  if(castKey(p.lead))return geometry.get(actorKey(p,true))||actorGeometry(p,'mid');
+  return actorGeometry(p,true);
 }
 export function actorGeometry(p,detail=true,retain=true){
   const key=actorKey(p,detail);
@@ -584,6 +593,7 @@ function finishImpactPose(p,mesh,state,time){
   const r=p.duel?.rig;
   if(r)applyVehicleRagdoll(state.matrices,mesh,r,p.pose==='rise'?1-ramp(p.actionT,0,.75):1);
   const offset=appearanceVariant(p)*.87;
+  state.expression=expression(p,mesh,state);
   animateFace(p,mesh,state.matrices,time,offset,joint);
   animateHands(p,mesh,state,time,offset);
   return state;
@@ -639,6 +649,7 @@ function plantFeet(mesh,m,height,weight=1){
   for(let i=13;i<m.length;i+=16)m[i]+=correction;
 }
 export function articulatePoint(v,m){
+  if(m.expression&&(v[3]===32||v[3]===38))v=shapeMouth(v,m.expression);
   if(v[4]<-32)return skinPoint(v,m.matrices);
   const j=jointIndex[v[3]]*16,a=m.matrices,x=v[0],y=v[1],z=v[2];
   return [a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12],
