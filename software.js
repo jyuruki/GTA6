@@ -49,6 +49,7 @@ import {basketGeometry} from './shopping.js';
 import {cinematicActorGeometry} from './cinematic-props.js';
 import {actorElevation,actorMovement,articulatePoint} from './actor-model.js';
 import {lensLit} from './road-signals.js';
+import {lampPower,lampGlows} from './lamp-grid.js';
 import {createPavementLighting} from './road-lighting.js';
 import {fragments} from './collision-fragments.js';
 import {canvasGrove} from './grove-canvas.js';
@@ -737,6 +738,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   if(!enclosed)world.roadProps?.drawNear(cam.x,cam.z,far,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
   if(!enclosed)visitSkyTraffic(frame.sky,camPos,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat));
+  if(!enclosed)world.shopContacts?.(camPos,shadow);
   if(alley)laneContacts(alley,frame,shadow);
   drawSportScene(frame.sport,(a,b,c,col,mat)=>dynamic([a,b,c],col,mat),p=>{
     brush=p.name==='HouseBall'?finishBall(p):null;
@@ -1078,7 +1080,9 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
   }
   objectCtx.putImageData(objectImage,0,0);ctx.drawImage(objects,0,0);
-  if(light-rain*.42<.94){
+  const streetPower=enclosed?0:lampPower(light,rain);
+  const district=streetPower>0&&world.roadside?.lighting(cam.x,cam.z);
+  if(streetPower>0){
     const car=frame.cars?.find(v=>v.occupied);
     let head=null;
     if(car&&!['boat','plane','seaplane'].includes(car.style)){
@@ -1086,7 +1090,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
       if(left+rightLamp){const co=Math.cos(car.a),si=Math.sin(car.a),offset=(rightLamp-left)*.72;
         head={x:car.x+co*offset,z:car.z+si*offset,sin:si,cos:co,y:heightAt(car.x,car.z),strength:(left+rightLamp)*.5};}
     }
-    pavementLighting(ctx,w,h,lens,cam,forward,right,up,zBuffer,world.roadside?.lightsNear(cam.x,cam.z)||[],Math.max(1-light,rain*.42),head);
+    pavementLighting(ctx,w,h,lens,cam,forward,right,up,zBuffer,district,streetPower,head);
   }
   visitRadiatorSteam(frame.cars,frame.time||0,camPos,(x,y,z,radius,opacity)=>{
    const [side,height,depth]=cameraPoint([x,y,z]);
@@ -1157,6 +1161,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   };
   visitExplosionParticles(frame.sky,camPos,right,up,paintEffect);
   if(!enclosed){
+    lampGlows(district,cam,right,up,streetPower,paintEffect);
     waterfrontLights(world,frame,right,up,light,paintEffect,true);
     visitWeather(frame,forward,right,up,light,paintEffect);
   }

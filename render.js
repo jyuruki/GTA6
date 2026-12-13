@@ -1,3 +1,4 @@
+import {lampPower,lampGlows,streetLighting,lampShader,lampProgram} from './lamp-grid.js';
 import {visitRamp,rampKey,rampMesh} from './apron-models.js';
 import {assembleHarbor,visitInstruments,visitAirSupport} from './harbor-models.js';
 import {craftPose,deckMotion,isWatercraft} from './harbor-motion.js';
@@ -451,10 +452,10 @@ varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vN
 ${waterUniforms}
 uniform vec4 uDials[2];
 uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vColor;
-uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
+uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
-`+coachLightShader+ternShader+resinShader+alleyLighting+portraitPaint+`
+`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+`
 void main(){
  vColor=vCoat;
  if(vCoat.b<-.5)vColor=texture2D(uArtwork,vCoat.xy).rgb;
@@ -661,15 +662,14 @@ void main(){
     float cone=(1.-smoothstep(.85+ahead*.11,1.8+ahead*.29,side))*smoothstep(1.2,2.5,ahead)*(1.-smoothstep(13.,49.,ahead));
     c+=vColor*vec3(.72,.66,.52)*cone*uHead.w*(1.-smoothstep(1.1,3.3,vPos.y-uHeadY));
    }
-   if(uLight-uWeather.y*.42<.94&&dist<112.){
-    float power=0.;
-    for(int i=0;i<4;i++){
-      vec3 d=uStreet[i].xyz-vPos;
-      float radius=clamp(d.y*1.48+2.8,1.,23.);
-      float inside=max(0.,1.-dot(d.xz,d.xz)/(radius*radius));
-      power+=inside*inside*smoothstep(0.,3.,d.y)*(1.-smoothstep(13.,16.,d.y))*uStreet[i].w;
-    }
-    c+=(.15+vColor*.42)*vec3(1.,.88,.66)*min(1.,power)*max(1.-uLight,uWeather.y*.42);
+   if(uDistrict.z>0.&&dist<158.&&vMat> -31.5){
+     float film=0.;
+     if(uWeather.z>.01&&n.y>.7&&(abs(vMat-8.)<.1||abs(vMat-27.)<.1||abs(vMat-32.)<.1)){
+       float patch=texture2D(uSurface,vPos.xz*vec2(.018,.032)).g;
+       float textureMask=texture2D(uSurface,vPos.xz*.19,.63).r;
+       film=uWeather.z*(.32+.68*smoothstep(.30,.66,patch))*(.45+textureMask);
+     }
+     c+=localLights(vPos,n,ray,vColor,dist,film,paint||abs(vMat-2.)<.1?1.:0.);
    }
    if(uCourt.w>.001&&dist<144.){
      vec3 p=vPos-uCourt.xyz;
@@ -812,7 +812,11 @@ void main(){
  float edge=max(0.,1.-dot(vUv,vUv));
  float alpha=vKind>1.5?edge*edge:vKind>.5?edge:sqrt(edge)*(.72-.25*vUv.y);
  vec3 color=vTint.rgb;
- if(vKind< -1.5){
+ if(vKind< -2.5){
+   vec2 q=abs(vUv);
+   float edgeDist=max(q.x,q.y)+.125*min(q.x,q.y);
+   alpha=1.-smoothstep(.36,1.,edgeDist);
+ }else if(vKind< -1.5){
    float u=.5+.5*vUv.x;
    float r=vUv.y/(.106+.894*u);
    alpha=exp(-3.91*r*r)*(1.-u)*(1.-u)*smoothstep(.0,.018,u);
@@ -1149,7 +1153,8 @@ export function createRenderer(canvas,buildWorld){
   const stage=builder(true),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
   const airport=world.venues?.find(v=>v.ramp);
   const allBuffers=[],programs=[],modelCache=new Map();
-  const solid=createProgram(gl,vert,mainFrag),depth=createProgram(gl,vert,depthFrag),sky=createProgram(gl,skyVert,skyFrag);
+  const streetFrag=lampProgram(gl,mainFrag);
+  const solid=createProgram(gl,vert,streetFrag),depth=createProgram(gl,vert,depthFrag),sky=createProgram(gl,skyVert,skyFrag);
   const rainfall=createProgram(gl,weatherVert,weatherFrag);
   programs.push(solid,depth,sky,rainfall);
   // Discard disables early depth rejection on many mobile GPUs. Compile
@@ -1158,7 +1163,7 @@ export function createRenderer(canvas,buildWorld){
   function streetShader(clip){
     if(!clip)return solid;
     if(!cutaway){
-      cutaway=createProgram(gl,vert,'#define CUTAWAY\n'+mainFrag);
+      cutaway=createProgram(gl,vert,'#define CUTAWAY\n'+streetFrag);
       programs.push(cutaway);
     }
     return cutaway;
@@ -1212,7 +1217,7 @@ export function createRenderer(canvas,buildWorld){
   }
   // One allocation for the immutable world. Keep independent visibility
   // bounds and submit only visible ranges, even without WEBGL_multi_draw.
-  const cityBuffer=gl.createBuffer(),streetPositions=new Float32Array(16),spots=new Float32Array(8);
+  const cityBuffer=gl.createBuffer(),streetLamps=streetLighting(gl,world.roadside),spots=new Float32Array(8);
   allBuffers.push(cityBuffer);
   gl.bindBuffer(gl.ARRAY_BUFFER,cityBuffer);
   let bytes=0;
@@ -1504,6 +1509,11 @@ export function createRenderer(canvas,buildWorld){
       drawMesh(shader,movingMesh);
       gl.uniform4f(u.uAnchor,0,0,0,0);
     }
+    if(markers&&!pass.enclosed)world.shopContacts?.(eye,(x,z,w,d,a,opacity,floor,shop)=>{
+      if(pass.room&&pass.room!==shop||!sphereVisible(planes,x,floor,z,w+d))return;
+      const c=Math.cos(a),s=Math.sin(a);
+      effect(x,floor+.019,z,w*c,0,w*s,-d*s,0,d*c,shade,opacity,-3);
+    });
     const cityView=!pass.room&&!pass.enclosed;
     const ridge=markers&&cityView&&world.hiddenFrom?.(f.cam);
     const wall=markers&&cityView&&wallView(f.cam,foliage,pass.aspect);
@@ -1944,12 +1954,9 @@ export function createRenderer(canvas,buildWorld){
 
     matrix(u.uView,relative);gl.uniform3fv(u.uOrigin,eye);matrix(u.uSunMat,sunMatrix);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uSun,sun);gl.uniform1f(u.uDusk,dusk);gl.uniform1f(u.uLight,light);gl.uniform1f(u.uTime,time);
     gl.uniform4f(u.uWeather,cloud,rain,wet,flash);gl.uniform1f(u.uSignalTime,(f.simTime??time)%44);
-    streetPositions.fill(0);
-    if(light-rain*.42<.94)(world.roadside?.lightsNear(cam.x,cam.z)||[]).forEach((p,i)=>{
-      const j=i*4;streetPositions[j]=p.x;streetPositions[j+1]=p.y;streetPositions[j+2]=p.z;streetPositions[j+3]=1;
-    });
     gl.uniform1i(u.uArtwork,0);
-    gl.uniform4fv(u['uStreet[0]'],streetPositions);
+    const streetPower=enclosed?0:lampPower(light,rain);
+    const district=streetLamps.set(u,cam,streetPower);
     installAlley(gl,u,alley,eye,f,pinBuffer);
     const park=parkLight(world.recreationSites,eye,light,rain);
     if(park){
@@ -1984,7 +1991,7 @@ export function createRenderer(canvas,buildWorld){
     const roomCover=f.rooms?.length&&roomWalls(cam,null,aspect,f.rooms);
     const seatView=cam.local&&f.flight?multiply(lens,lookAt(cam.local.eye,cam.local.aim)):null;
     drawObjects(street,planes,f,eye,true,background,
-      {view:relative,seatView,roomCover,enclosed,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,lights:streetPositions,head,headY,room});
+      {view:relative,seatView,roomCover,enclosed,aspect,pixelAngle:2*Math.tan(fov*Math.PI/360)/height,weather:[cloud,rain,wet,flash],sun,light,dusk,fog,sunMatrix,shadows,shadowSize,district,streetPower,head,headY,room});
     for(const a of f.wildlife?.animals||[]){
       if(!a.water||a.airborne||Math.abs(a.x-eye[0])>36||Math.abs(a.z-eye[2])>36)continue;
       const sea=world.waterHeightAt?.(a.x,a.z)??-.62;
@@ -2016,8 +2023,9 @@ export function createRenderer(canvas,buildWorld){
     steam.draw(f.cars,f.time||0,view,right,up,eye,heightAt);
     visitExplosionParticles(f.sky,eye,right,up,effect);
     if(!enclosed){
+      lampGlows(district,cam,right,up,streetPower,effect);
       waterfrontLights(world,f,right,up,light,effect);
-      visitWeather(f,forward,right,up,light,effect);
+      visitWeather(f,forward,right,up,light,effect,true);
     }
     if(effectSize){
       bindProgram(rainfall);matrix(rainfall.u.uView,relative);
@@ -2037,7 +2045,7 @@ export function createRenderer(canvas,buildWorld){
     damagedModels.clear();
     for(const model of modelCache.values())releaseModel(model);
     modelCache.clear();
-    avenue.dispose();quays.dispose();waterLight.destroy();
+    streetLamps.dispose();avenue.dispose();quays.dispose();waterLight.destroy();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
   return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,get portraitPainted(){return portraits.loaded}};

@@ -269,6 +269,22 @@ export function installCityFrontages(world,protectedSite=()=>false,onPlace=()=>{
       return Math.abs(dx*b.c+dz*b.s)<b.w/2&&Math.abs(dz*b.c-dx*b.s)<b.d/2;
     });
   }
+  // The furniture and the plinth share the same transforms, including
+  // walk-in bays on slopes. Keep the contact layer close to the viewer.
+  world.shopContacts=(eye,visit)=>{
+    const [x,y,z]=eye,r=32;
+    for(let i=Math.floor((x-r)/size);i<=Math.floor((x+r)/size);i++)
+      for(let j=Math.floor((z-r)/size);j<=Math.floor((z+r)/size);j++)
+        for(const b of tiles.get(i+','+j)||[]){
+          if(!b.interior||Math.abs(b.baseY-y)>6||Math.abs(b.x-x)>r||Math.abs(b.z-z)>r)continue;
+          for(const f of b.interior.furniture){
+            const p=local(b,f.u,f.v),distance=Math.hypot(p.x-x,p.z-z);
+            if(distance>=22)continue;
+            const strength=Math.min(1,(22-distance)*.14)*(f.kind==='table'?.24:.45);
+            visit(p.x,p.z,.31+f.w*.56,.31+f.d*.56,b.a,strength,b.baseY+.105,b);
+          }
+        }
+  };
   world.frontageInteriors=rooms;
   world.frontageInteriorAt=roomAt;
   world.heightAt=(x,z)=>{

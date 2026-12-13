@@ -1,3 +1,4 @@
+import {lampShader} from './lamp-grid.js';
 // UVs originate on the Blender panels. A window stays attached to the same
 // room at every camera angle, world coordinate and level of detail.
 export const exteriorVertex=`
@@ -56,11 +57,11 @@ varying mediump vec4 vTone;
 varying mediump vec3 vRoom;
 uniform vec3 uEye,uSun,uExteriorPlane;
 uniform float uShadows,uFogDensity,uShadowSize,uLight,uDusk;
-uniform vec4 uStreet[4],uHead;
+uniform vec4 uHead;
 uniform float uHeadY;
 uniform sampler2D uDepth,uSurface;`;
 
-export const facadeLight=`
+export const facadeLight=lampShader+`
 // When a joint becomes narrower than a pixel, integrate the coverage
 // instead of flashing between mortar and paint on successive frames.
 float joint(float p,float gap,float blur){
@@ -194,15 +195,8 @@ void main(){
   }
   c*=.77+.23*smoothstep(-.2,1.34,vPane.w);
   c*=1.-.097*uWeather.z;
+  if(dist<158.&&uDistrict.z>0.)c+=localLights(vWorld,n,ray,vTone.rgb,dist,0.,0.);
   if(dist<99.){
-    float amount=0.;
-    for(int i=0;i<4;i++){
-      vec3 d=uStreet[i].xyz-vWorld;
-      float r=clamp(d.y*1.48+2.8,1.,23.);
-      float inside=max(0.,1.-dot(d.xz,d.xz)/(r*r));
-      amount+=inside*inside*smoothstep(0.,3.,d.y)*(1.-smoothstep(13.,16.,d.y))*uStreet[i].w;
-    }
-    c+=(.15+vTone.rgb*.42)*vec3(1.,.88,.66)*min(1.,amount)*max(1.-uLight,uWeather.y*.42);
     if(uHead.w>.01){
       vec2 d=vWorld.xz-uHead.xy,dir=vec2(sin(uHead.z),-cos(uHead.z));
       float ahead=dot(d,dir),side=abs(dot(d,vec2(-dir.y,dir.x)));

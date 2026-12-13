@@ -1,3 +1,4 @@
+import {bindDistrict,lampProgram} from './lamp-grid.js';
 import {buildingLevel,buildingMesh} from './building-models.js';
 import {exteriorVertex,facadeUniforms,facadeLight} from './facade-light.js';
 
@@ -52,7 +53,7 @@ const layout=['aRoot','aShape','aPaint','aBand'];
 export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVisible,lightCode,shadowCode,depthFrag}){
   const ext=gl.getExtension('ANGLE_instanced_arrays');
   const vertex=ext?exteriorVertex:'#define FACADE_ARRAY\n'+exteriorVertex;
-  const shader=createProgram(gl,vertex,facadeUniforms+lightCode+shadowCode+facadeLight);
+  const shader=createProgram(gl,vertex,lampProgram(gl,facadeUniforms+lightCode+shadowCode+facadeLight));
   const shadow=createProgram(gl,vertex,depthFrag);
   const batches=new Map(),instances=ext?gl.createBuffer():null;
   // From the pavement the upper track surface is never visible. Remove
@@ -145,7 +146,7 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
       gl.uniform1f(u.uLight,pass.light);gl.uniform1f(u.uDusk,pass.dusk);
       gl.uniform1f(u.uFogDensity,pass.fog);
       gl.uniform1f(u.uShadows,pass.shadows?1:0);gl.uniform1f(u.uShadowSize,pass.shadowSize);
-      gl.uniform4fv(u['uStreet[0]'],pass.lights);
+      bindDistrict(gl,u,pass);
       gl.uniform4fv(u.uHead,pass.head);gl.uniform1f(u.uHeadY,pass.headY);
       const clip=frame.cam.streetClip;
       if(clip){

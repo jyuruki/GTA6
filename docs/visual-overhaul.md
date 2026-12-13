@@ -604,3 +604,26 @@ WebGL reuses each mesh and groups instances that share the same finish. Small pa
 In 32 fixed Chromium views of the new street art, grouping instances and paging pavement reduced draws from 2,323 to 1,834. All 2,161,477 submitted triangles and all 12,840,949 framebuffer pixels were preserved. A second set of 32 comparisons with instancing and multi-draw disabled kept all 7,533,330 pixels. These are comparisons of rendering paths with the same art. The new art itself changes the image.
 
 Run `node --test tests/avenue.mjs tests/scenery-buffer.mjs` for surface overlap, signal phase, bounds and indexed buffer reuse. Run `python scripts/city-visibility.py --desktop` on a desktop with Chromium to compare wall culling with an unculled reference. See the [rebuild instructions](../scripts/blender/README.md#ocean-beach-street-furniture) for the Blender file.
+
+## Lighting a block at night
+
+![A gelato counter, a record shop, the SURF marquee and the promenade after dark](late-shop.webp)
+
+Across the state, 4,122 road lamps and 18 promenade lamps cast different pools of light. Each covered stop has two overhead strips. The 2,758 walk-in shops have illuminated signs and four pendants each. The lamps follow the same fitted width and depth as the Blender shade mounts. Each of the 20 beachfront hotel marquees casts a pair of mint reflections onto the pavement. Nearby display stands, tables, counters and shelving have contact shadows.
+
+Previously, entering an 8 m block from opposite ends could select a different set of four lights for the entire view. With time and camera held fixed, this changed 242,368 WebGL pixels in 20 pairs of views and 279,671 in Canvas. The same views now match in both directions. This check concerns lamp selection. Moving clouds, passing cars, illuminated signals and other animated objects still change the image.
+
+The camera carries a 384 m square of world-aligned cells. It moves in 64 m steps, leaving a margin beyond the 158 m light fade. The grid is rebuilt when a lamp falls or the camera leaves the central block. Each cell stores at most 20 lights. The busiest cell measured on the current state map has 16. WebGL samples a single floating point texel per source when available and two ordinary RGBA texels otherwise. Both formats encode the same positions, down to 1/1024 m on the ground. The upload is 720 KiB or 360 KiB respectively. Full daylight skips the upload. Canvas looks up the same cell using the visible surface depth.
+
+The shader costs more in busy night scenes than the old four-light loop. Smaller 8 m cells let the renderer skip more of the lights on adjoining streets. In a separate check of 54 frames, all 17,350,200 pixels matched between the two WebGL formats. Frame times vary with the browser, available graphics hardware and number of nearby lamps.
+
+Run the following checks from the repository root. The Python checks use local Chromium and Playwright.
+
+```sh
+node --test tests/lamp-grid.mjs tests/road-prop-physics.mjs tests/rain-rendering.mjs
+python scripts/lamp-stability.py
+python scripts/lamp-stability.py --canvas
+python scripts/lamp-stability.py --swiftshader
+```
+
+The browser check holds all scene inputs fixed, then moves just the light query one centimetre to either side of a grid boundary. All 11 views must stay identical. The WebGL check repeats the comparison with floating point textures disabled. The Canvas check lets Chromium present frames before reading the pixels.

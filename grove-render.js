@@ -1,3 +1,4 @@
+import {lampShader,bindDistrict,lampProgram} from './lamp-grid.js';
 import {foliageStream,plantMesh,plantStride,plantInstance,plantLevel,leafAtlas} from './grove-models.js';
 
 // Every stem is rooted at the collision position. Branches bend in the same
@@ -90,6 +91,7 @@ void main(){
     float trans=pow(max(0.,dot(ray,uSun)),3.)*(.68+.32*n.y);
     col+=vec3(.091,.087,.025)*trans*visible*uLight*(1.-cloud);
   }
+  if(distance<158.&&uDistrict.z>0.)col+=.728*localLights(vWorld,n,ray,vTone,distance,0.,0.);
   col*=1.-.13*uWeather.z;
   float fog=(1.-exp(-distance*uFogDensity*(1.+.56*uDusk)))*.91;
   fog+=(1.-exp(-distance*.004))*(.09+.24*uDusk)*(1.-cloud)*(1.-fog);
@@ -101,7 +103,7 @@ void main(){
 export function createGrove(gl,{createProgram,bindProgram,volumeVisible,lightCode,shadowCode}){
   const ext=gl.getExtension('ANGLE_instanced_arrays');
   if(gl.getParameter(gl.MAX_VERTEX_ATTRIBS)<6)return null;
-  const shader=createProgram(gl,vertex,cut+color+lightCode+shadowCode+body);
+  const shader=createProgram(gl,vertex,lampProgram(gl,cut+color+lightCode+shadowCode+lampShader+body));
   const shadow=createProgram(gl,vertex,depth);
   const smooth=!!gl.getContextAttributes()?.antialias;
   const atlas=gl.createTexture(),instances=gl.createBuffer();
@@ -185,7 +187,7 @@ export function createGrove(gl,{createProgram,bindProgram,volumeVisible,lightCod
     else{
       gl.uniform3fv(u.uOrigin,eye);gl.uniform3fv(u.uEye,eye);
       gl.uniformMatrix4fv(u.uSunMat,false,pass.sunMatrix);
-      gl.uniform1i(u.uDepth,0);
+      gl.uniform1i(u.uDepth,0);bindDistrict(gl,u,pass);
       gl.uniform4fv(u.uWeather,pass.weather);gl.uniform3fv(u.uSun,pass.sun);
       gl.uniform1f(u.uLight,pass.light);gl.uniform1f(u.uDusk,pass.dusk);
       gl.uniform1f(u.uFogDensity,pass.fog);gl.uniform1f(u.uShadows,pass.shadows?1:0);

@@ -1,3 +1,4 @@
+import {createLampGrid,storeLights} from './lamp-grid.js';
 import {planSignals} from './road-signals.js';
 import {furnish,lightPosition} from './avenue.js';
 import {drawDestination,installDestinationLife} from './destination-life.js';
@@ -158,8 +159,16 @@ export function installRoadside(mesh,world){
       const solid={x:item.x,z:item.z,r,h,baseY:item.y};world.solids.push(solid);occupy(solid,r);
       roadProps.add(item,solid,drawItem[item.kind]);
     }
+    if(item.kind==='shelter'){
+      // Two short line lights under the inner and outer canopy battens.
+      const a=Math.atan2(item.dx,-item.dz),c=Math.cos(a),s=Math.sin(a);
+      for(const w of [-1.17,1.17]){
+        const source={x:item.x-.225*c-w*s,y:item.y+2.293,z:item.z-.225*s+w*c,family:3};
+        add(lightIndex,key(source.x,source.z),source);
+      }
+    }
     if(item.kind==='lamp'||item.kind==='beachLamp'){
-      const source=lightPosition(item);
+      const source=lightPosition(item);source.family=item.kind==='lamp'?4:2;
       lights.push(source);lightMount.set(source,item);add(lightIndex,key(source.x,source.z),source);
     }
   }
@@ -314,14 +323,31 @@ export function installRoadside(mesh,world){
       if(!o.loose)drawItem[o.kind](geometry(builder),o,lod);
     }
   };
+  // Airports, platforms and shops are added to the map after the roads.
+  // Register their luminaires after construction and only on a lit view.
+  let indexed=false;
+  const siteCount=world.siteLights?.length||0;
+  const lighting=createLampGrid((x0,z0,x1,z1,visit)=>{
+    if(!indexed){
+      indexed=true;
+      const register=p=>add(lightIndex,key(p.x,p.z),p);
+      for(const p of world.siteLights?.slice(siteCount)||[])if(!p.court&&!p.alley)register(p);
+      storeLights(world,register);
+    }
+    range(x0,z0,x1,z1,k=>{
+      for(const p of lightIndex.get(k)||[]){
+        if(p.x>=x0&&p.x<=x1&&p.z>=z0&&p.z<=z1&&!lightMount.get(p)?.loose)visit(p);
+      }
+    });
+  },()=>roadProps.revision);
   let prevKey='',lightRevision=-1,near=[];
   function lightsNear(x,z){
-    const k=Math.floor(x/8)+','+Math.floor(z/8);if(k===prevKey&&lightRevision===roadProps.revision)return near;
+    const k=x+','+z;if(k===prevKey&&lightRevision===roadProps.revision)return near;
     prevKey=k;lightRevision=roadProps.revision;near=[];
     range(x-80,z-80,x+80,z+80,t=>{for(const light of lightIndex.get(t)||[]){
-      if(!lightMount.get(light)?.loose&&(light.x-x)**2+(light.z-z)**2<6400)near.push(light);
+      if((!light.family||lightMount.has(light))&&!lightMount.get(light)?.loose&&(light.x-x)**2+(light.z-z)**2<6400)near.push(light);
     }});
     near.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));near.length=Math.min(near.length,4);return near;
   }
-  world.trafficSignals=signals;world.roadside={counts,lights,lightsNear,destinations};return world;
+  world.trafficSignals=signals;world.roadside={counts,lights,lightsNear,lighting,destinations};return world;
 }

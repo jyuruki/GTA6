@@ -373,7 +373,7 @@ Cars now follow queues on distant roads, check for space beyond an intersection 
 
 Traffic collisions can knock down either a pedestrian or your on-foot character. Vehicle speed and impact direction drive an articulated fall. Arms, legs and torso move against the ground, then a conscious character gets up and regains control. [Watch a traffic collision and recovery](docs/vehicle-impact.mp4)
 
-After dark, moonlight reveals curbs, people and parked vehicles between streetlights. Streetlamps light a wider patch of pavement, and working headlights reach farther down the road in both renderers. [Compare Ocean Beach at midnight](docs/night-driving.webp)
+After dark, moonlight reveals curbs, people and parked vehicles between streetlights. Streetlamps light a wider patch of pavement, and working headlights reach farther down the road in both renderers. [Compare Ocean Beach at midnight](docs/night-driving.webp). Visit the shops and the beachfront after sunset to see the [new lighting around signs, shelters and hotel entrances](docs/visual-overhaul.md#lighting-a-block-at-night).
 
 Cars use separate longitudinal and lateral speeds. Grip, steering response and the handbrake affect cornering. Swept collision shapes follow each car’s damaged outline as it moves and rotates near buildings, posts, railings, shorelines and traffic. Tyres retain their own points of contact when a panel folds inside the wheel line. Slopes tilt the car across its four wheels and affect acceleration and coasting. A glancing impact preserves motion along the surface, and the chase camera shortens its distance near obstacles. Vehicle models show suspension movement and brake lights. The WebGL and software renderers share the vehicle geometry.
 

@@ -43,7 +43,7 @@ export function skyFlash(frame){
 export function createWeatherEffects(world,lampBroken,profileFor,nearbyRoofs){
   const ground=world.heightAt||(()=>0);
   let lastTime=null,drift=0;
-  return function visit(frame,forward,right,up,light,emit){
+  return function visit(frame,forward,right,up,light,emit,shadedLamps=false){
     const weather=frame.weather;
     if(!weather||weather.rain<.008&&weather.wetness<.025)return;
     const {cam}=frame,t=frame.simTime??frame.time??0,wet=weather.wetness,rain=weather.rain,wind=weather.wind;
@@ -73,7 +73,14 @@ export function createWeatherEffects(world,lampBroken,profileFor,nearbyRoofs){
     }
     if(wet>.025){
       const strength=.24+.62*(1-light);
-      for(const p of world.roadside?.lightsNear(cam.x,cam.z)||[])reflect(p.x,p.y,p.z,wetLamp,strength,1.2);
+      if(!shadedLamps){
+        const lights=world.roadside?.lighting?.(cam.x,cam.z).lights||world.roadside?.lightsNear(cam.x,cam.z)||[];
+        for(const p of lights){
+          if(p.family===3||p.family===7)continue;
+          const d=Math.hypot(p.x-cam.x,p.z-cam.z);
+          if(d<72)reflect(p.x,p.y,p.z,wetLamp,strength*clamp((72-d)/17,0,1),1.2);
+        }
+      }
       for(const j of world.trafficSignals||[]){
         if(Math.abs(j.x-cam.x)>78||Math.abs(j.z-cam.z)>78)continue;
         for(const arm of j.arms){
