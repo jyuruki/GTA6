@@ -154,7 +154,7 @@ export function playMenu(game,ui,selection){
   if(basket){
     const options=[['home','Teal jersey'],['away','Coral jersey'],[null,'Street clothes']];
     let choice=selection??(game.outfit()==='away'?1:0);
-    const ready=fitPatterns();
+    const ready=fitPatterns('home');
     const play=async mode=>{
       // This match can borrow a jersey. Leaving the park never changes
       // the saved wardrobe. Let the first uniform finish loading before

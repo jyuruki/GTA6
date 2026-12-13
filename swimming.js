@@ -71,6 +71,9 @@ export function advanceSwim(person,world,dt,travel,sprint=false){
   swim.stroke=(swim.stroke+dt*tau*(.516+.192*swim.effort+.192*swim.power)+Math.min(.061,travel)*.382)%tau;
   swim.scull=(swim.scull+dt*3.82)%tau;
   swim.drive=ease(swim.effort);
+  // A short intake while the head rolls clear of the recovering arm.
+  // Close the lips before the mouth reaches the next trough.
+  swim.breath=afloat*swim.drive*ease(Math.cos(swim.stroke-.529),.698,.965);
   swim.sea=water.sea;
   swim.depth=water.depth;
   swim.afloat=afloat;

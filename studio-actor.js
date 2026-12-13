@@ -112,6 +112,10 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
           // supplies a bare shoulder. Keep the fitted forearm and hands
           // under the three long sleeves, but leave off the watch.
           if((bone===12||bone===13)&&style==='all'&&look.top!=='Camp')continue;
+          // The surf cuff owns the complete run from the elbow to
+          // the shared palm loop. Do not pull bare skin through it.
+          if(look.top==='Rash'&&style==='all'&&part.faces[0].slot==='skin'&&
+              (detail||part.vertices.some(v=>v[1]>1)))continue;
           const short=look.top==='Hoops'||look.top==='Camp';
           if(!short&&part.faces[0].slot==='watch')continue;
           if(style!=='all'&&style!==fingers&&!(short&&style==='tee'))continue;

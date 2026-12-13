@@ -74,6 +74,20 @@ and portrait models. Only the two parts on the rigid head travel in
 both sides of each lip. The preview includes packed paint and audio.
 Open a fresh output directory when rerendering an edited source.
 
+### Ocean Beach swimwear
+
+[The swimwear builder](swimwear.py) exports each garment on both bodies at
+two resolutions. The elbow has one shared twelve-point ring and the wrist has
+one ten-point ring. Keep the sleeve ends open. The lower cap of a closed neck
+can show through the collar under refraction. The sole meets the same foot
+support probes as the street shoes.
+
+```sh
+blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/swimwear.py
+npm run release:assets
+node --test tests/wardrobe.mjs tests/skin-weights.mjs tests/swimming.mjs
+```
+
 ### Fitting a custom outfit
 
 [Bayline Tailor](../../art/Bayline-tailor.blend) contains ten dressed rigs.

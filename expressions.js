@@ -2,7 +2,7 @@
 // the jaw rotates so the lip edges, teeth and skin all follow the voice.
 const smooth=x=>x<0?0:x>1?1:x*x*(3-2*x);
 export function expression(p,mesh,state){
-  const round=Math.max(0,Math.min(1,p.lipRound||0));
+  const round=Math.max(0,Math.min(1,p.lipRound??.47*(p.swim?.breath||0)));
   const feeling=p.acting?.smile??p.smile??(p.ovation||0)*.6;
   const smile=Math.max(-1,Math.min(1,feeling))*(1-.5*round);
   if(!round&&!smile)return null;

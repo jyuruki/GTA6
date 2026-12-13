@@ -278,15 +278,23 @@ sole. Boarding steps on transit vehicles have separate authored marks.
 
 ### Fitting room
 
-Choose **Pause → Wardrobe** for 16 complete looks. The four clothing
-categories offer 16 tops, 16 bottoms, 16 pairs of shoes and four eyewear
-settings. You can mix them into 16,384 combinations per lead. The original
+Choose **Pause → Wardrobe** for 18 complete looks. The four clothing
+categories offer 18 tops, 18 bottoms, 18 pairs of shoes and four eyewear
+settings. You can mix them into 23,328 combinations per lead. The original
 six IDs still work in existing saves. **Wear outfit** confirms the change.
 **Back** discards it.
 
-The second collection loads on the first visit or when a saved look needs
-it. Its 58 Blender exports come to 495 KB before compression and about
-150 KB with gzip. The preview keeps one posed model outside the street's
+**Morning tide** and **Breakwater** include a rash vest, leggings and
+reef boots. Each can be worn separately. The surf cuff replaces the hidden
+forearm and shares a ten-point ring with the palm. The original sleeve and
+the wet suit follow the same elbow joint. Clothing never changes automatically
+when a swimmer enters or leaves the water.
+
+The fitting room loads two collections. A saved outfit requests only what it
+needs. The first 58 Blender exports total 495 KB before compression and about
+150 KB with gzip. The 12 swimwear meshes add 98 KB or about 40 KB with gzip.
+A failed request leaves the other set available. **Retry** reloads the missing
+patterns. The preview keeps one posed model outside the street's
 character cache. The fitting room draws into a 2D canvas on selection,
 rotation and resize. It needs no second WebGL context.
 
@@ -300,7 +308,7 @@ same rotation. Jacket panels follow the triangles beneath them, including
 the curved chest pockets. The packed vertex remains 20 bytes.
 
 For a direct comparison, run the [fabric checks](../scripts/blender/README.md#inspecting-the-fabric).
-Here are the measurements for 16 complete looks and 26 characters
+Here are the measurements for the first 16 looks and 26 characters
 with Blender 4.3.2 and Chromium 156 on Linux.
 
 | Comparison | Samples | Largest measured difference |

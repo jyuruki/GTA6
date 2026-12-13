@@ -18,10 +18,14 @@ export const refractSwimmer=`
    vec2 world=relative.xz+uOrigin.xz;
    vec2 ripple=sin(vec2(dot(world,vec2(6.3,-7.7)),dot(world,vec2(9.7,4.7)))+uSwim.y*vec2(2.1,-2.62));
    apparent.xz+=ripple*(.012*d);
-   // Compress depth order into a six-centimetre layer just above the
-   // opaque surface. Keep the actual position for shading and shadows.
-   float y=uSwim.x+.064/(1.+1.55*(uSwim.x+.064-relative.y));
-   gl_Position=uView*vec4(apparent*(y/apparent.y),1.);
+   // Keep clip w and the perspective interpolation of the source.
+   // Blend reciprocal depth with the water plane at a fixed ratio.
+   // Its reciprocal is linear across a triangle in screen space.
+   float cap=height-.064;
+   float keep=(.064/height)*(1.+cap/2.56);
+   float push=-(apparent.y+cap)/cap;
+   gl_Position=uView*vec4(apparent,1.);
+   gl_Position.z+=uView[3].z*(1.-keep)*push;
  }
 `;
 

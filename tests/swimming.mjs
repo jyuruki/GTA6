@@ -273,3 +273,29 @@ test('a deep-water reversal brakes into an arc and never slides backwards',()=>{
     positions.push(p);
   }
 });
+
+test('the mouth opens for air on the high side of the stroke and seals before immersion',()=>{
+  for(const [lead,outfit] of [['Lucia','tide'],['Jason','breaker']]){
+    const p={lead,outfit,x:0,z:0,a:0};
+    const mesh=actorGeometry(p,true);
+    const jaw=[0,1.568,-.13,38];
+    let open=0,deep=0,high=0;
+    for(let i=0;i<720;i++){
+      const fast=i>=360;
+      const w=advanceSwim(p,ocean,1/120,(fast?2.61:1.78)/120,fast);
+      const pose=actorMovement(p,i/120,mesh);
+      const y=articulatePoint(jaw,pose)[1]+actorElevation(p,i/120)-sea;
+      if(y<0){
+        deep++;
+        assert.equal(pose.expression,null);
+      }
+      if(w.breath>0){
+        open++;
+        near(pose.expression[4],.47*w.breath);
+        assert(y>.009);
+        if(w.breath>.96)high++;
+      }
+    }
+    assert(deep>93&&open>120&&open<218&&high>50);
+  }
+});

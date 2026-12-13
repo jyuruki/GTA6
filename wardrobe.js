@@ -1,7 +1,7 @@
 import {actorColor} from './human-appearance.js';
 import {panelShading,studioMesh} from './studio-mesh.js';
 import {actorKey,actorGeometry,actorMovement,articulatePoint} from './actor-model.js';
-import {outfits,outfitFor,changeItem,glasses,clothesBySlot,fitPatterns,patternLibrary} from './clothes.js';
+import {outfits,outfitFor,changeItem,glasses,clothesBySlot,fitPatterns,patternLibrary,patternsReady} from './clothes.js';
 
 // Draw only when the player changes an outfit or rotates the preview. A small
 // CPU depth buffer works with the Canvas fallback and needs no second GL context.
@@ -120,7 +120,7 @@ const choices={looks:outfits,...clothesBySlot,eyes:glasses};
 
 function swatch(person,slot,item){
   const mara=person.lead==='Lucia';
-  if(slot==='eyes'&&patternLibrary){
+  if(slot==='eyes'&&patternLibrary?.MaraRound){
     const c=document.createElement('canvas');
     c.width=260;c.height=102;c.setAttribute('aria-hidden','true');
     if(item.id==='none'){
@@ -209,7 +209,7 @@ export function showWardrobe(row,game,button,back){
 
   function select(){
     const look=outfitFor(person.outfit);
-    const needs=look.patterns&&!patternLibrary;
+    const needs=!patternsReady(look);
     const id=slot==='looks'?look.id:look.parts[slot];
     for(const b of options)b.setAttribute('aria-pressed',String(b.dataset.item===id));
     for(const b of controls)b.setAttribute('aria-pressed',String(b.dataset.slot===slot));
@@ -236,7 +236,7 @@ export function showWardrobe(row,game,button,back){
       });
       b.dataset.item=item.id;
       b.prepend(swatch(person,slot,item));
-      b.disabled=failed&&(slot==='eyes'?item.id!=='none':outfitFor(item.id).patterns);
+      b.disabled=failed&&(slot==='eyes'?item.id!=='none'&&!patternLibrary?.MaraRound:!patternsReady(outfitFor(item.id)));
       return b;
     });
     select();
@@ -277,5 +277,5 @@ export function showWardrobe(row,game,button,back){
     }).observe(canvas);
   }
   populate();
-  if(!patternLibrary)void load();
+  if(!patternsReady())void load();
 }

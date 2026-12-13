@@ -32,7 +32,7 @@ export function facePerformance(p,time,offset){
   const reading=p.pose==='readPass'||p.pose==='read';
   const t=time+offset;
   const phase=(t+offset*.86)%13.67;
-  const blink=Math.max(pulse(phase-.02),pulse(phase-4.64),pulse(phase-7.03),
+  const blink=Math.max((p.swim?.afloat||0)*.232,pulse(phase-.02),pulse(phase-4.64),pulse(phase-7.03),
     pulse(phase-7.354)*.78,pulse(phase-11.91));
   // Short, eased saccades separated by much longer fixations. Keep the
   // speaker looking at their listener, with occasional off-axis glances.
@@ -44,7 +44,7 @@ export function facePerformance(p,time,offset){
   const yaw=(driving?.118*clamp(p.steer||0,1):0)+x*(.017+aside*(attention?.077:.085));
   const pitch=reading?-.077:(.007+.022*aside)*y;
   const level=Number.isFinite(p.lips)?p.lips:speaking?
-    .40+.43*Math.sin(17*t+.67*Math.sin(t*8.9))+.22*Math.sin(t*23.41):0;
+    .40+.43*Math.sin(17*t+.67*Math.sin(t*8.9))+.22*Math.sin(t*23.41):.635*(p.swim?.breath||0);
   const speech=Math.min(1,Math.max(0,level));
   const emphasis=Number.isFinite(p.emphasis)?clamp(p.emphasis,1):
     attention?Math.max(0,Math.sin(t*3.56+.43*Math.sin(1.7*t)))**3:0;
@@ -74,7 +74,7 @@ export function animateFace(p,mesh,m,time,offset,joint){
   // The upper lid settles over the cornea. Tuck it into the brow at rest.
   const open=1-f.blink;
   joint(m,37,32,j[37],0,0,0,0,.0155*scale*open,.016*scale*open**3);
-  const round=Math.min(1,Math.max(0,p.lipRound||0));
+  const round=Math.min(1,Math.max(0,p.lipRound??.47*(p.swim?.breath||0)));
   joint(m,38,32,j[38],-.112*f.speech*(1-.13*round),0,0,0,0,
     -scale*(.0056*f.speech+.0028*round));
 }

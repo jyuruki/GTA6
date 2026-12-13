@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {outfitFor,outfits,glasses,clothesBySlot,changeItem,patternLibrary} from '../clothes.js';
+import {skinTag} from '../actor-skin.js';
 import {studioMesh} from '../studio-mesh.js';
 import {actorGeometry,actorKey,actorMovement,articulatePoint} from '../actor-model.js';
 import {createGame} from '../sim.js';
@@ -10,7 +11,7 @@ import {buildWorld} from '../world.js';
 import {seatedActors} from '../vehicle-cabin.js';
 
 test('each combination has one stable save value, including all classic preset IDs',()=>{
-  assert.equal(outfits.length,16);
+  assert.equal(outfits.length,18);
   const ids=new Set();
   for(const {id:top} of clothesBySlot.top)
     for(const {id:bottom} of clothesBySlot.bottom)
@@ -21,22 +22,24 @@ test('each combination has one stable save value, including all classic preset I
           assert.equal(outfitFor(result.id).id,result.id);
           ids.add(result.id);
         }
-  assert.equal(ids.size,16384);
+  assert.equal(ids.size,23328);
   for(const look of outfits){
     assert(ids.has(look.id));
     let pick='coast';
     for(const [slot,item] of Object.entries(look.parts))pick=changeItem(pick,slot,item).id;
     assert.equal(pick,look.id);
   }
-  assert.equal([...ids].filter(id=>!id.includes('~')).length,16);
+  assert.equal([...ids].filter(id=>!id.includes('~')).length,18);
   for(const bad of ['coast~court~pilot','home~away~home~unknown','home~~~none','__proto__','','~'.repeat(1024),true,{},null])
     assert.equal(outfitFor(bad).id,'coast');
 });
 
 test('the optional collection is compact and has no repeated or collapsed triangles',()=>{
-  assert.equal(Object.keys(patternLibrary).length,58);
+  assert.equal(Object.keys(patternLibrary).length,70);
   const file=readFileSync(new URL('../studio-patterns.js',import.meta.url));
   assert(file.length<500000&&gzipSync(file).length<165000);
+  const water=readFileSync(new URL('../studio-swimwear.js',import.meta.url));
+  assert(water.length<105000&&gzipSync(water).length<43000);
   for(const [key,model] of Object.entries(patternLibrary)){
     const seen=new Set();
     for(const {vertices,faces,weights} of studioMesh(model)){
@@ -133,4 +136,49 @@ test('both custom outfits persist through a switch, car seating, reload and rese
   game=createGame(world);game.start('free');
   assert.equal(game.outfit(),b);game.act('switch');assert.equal(game.outfit(),a);
   game.reset();game.start('free');assert.equal(game.outfit(),'coast');
+});
+
+test('surf gauntlets cover each forearm and join the same ten wrist points as the moving palm',()=>{
+  for(const lead of ['Lucia','Jason'])for(const detail of [true,'mid']){
+    for(const outfit of ['tide','breaker','tide~away~pine~Pilot']){
+      const mesh=actorGeometry({lead,outfit},detail,false);
+      for(let j=0;j<2;j++){
+        const fore=16+j,wrist=39+j,tag=skinTag(fore,wrist,64);
+        const ring=new Set();
+        for(const [id,v] of mesh.vertices.entries())if(v[4]===tag)ring.add(id);
+        assert.equal(ring.size,10);
+        const sides=new Map();
+        for(const f of mesh.faces){
+          if(f.bone===fore)assert.notEqual(f.finish,1);
+          const on=f.ids.filter(v=>ring.has(v));
+          if(on.length!==2)continue;
+          const edge=on.sort((a,b)=>a-b).join('/');
+          if(!sides.has(edge))sides.set(edge,[]);
+          sides.get(edge).push(f.bone);
+        }
+        assert.equal(sides.size,10);
+        for(const bones of sides.values())assert.deepEqual(bones.sort((a,b)=>a-b),[fore,wrist]);
+      }
+    }
+  }
+});
+
+test('a saved suit requests just one bundle and can later mix in other patterns',async t=>{
+  const before=Object.getOwnPropertyDescriptor(globalThis,'document');
+  t.after(()=>{if(before)Object.defineProperty(globalThis,'document',before);else delete globalThis.document});
+  globalThis.document={};
+  const wardrobe=await import('../clothes.js?fitting-room');
+  assert.equal(wardrobe.patternLibrary,null);
+  await wardrobe.fitPatterns('coast');
+  assert.equal(wardrobe.patternLibrary,null);
+  assert.equal(wardrobe.drawingOutfit('tide').id,'coast');
+  assert(await wardrobe.fitPatterns('tide'));
+  assert.equal(wardrobe.drawingOutfit('tide').id,'tide');
+  assert.equal(Object.keys(wardrobe.patternLibrary).length,12);
+  assert(!wardrobe.patternsReady());
+  const look='tide~dock~breaker~Pilot';
+  assert(await wardrobe.fitPatterns(look));
+  assert(wardrobe.patternsReady());
+  assert.equal(wardrobe.drawingOutfit(look).id,look);
+  assert.equal(Object.keys(wardrobe.patternLibrary).length,70);
 });

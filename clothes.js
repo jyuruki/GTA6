@@ -46,7 +46,11 @@ const definitions=[
   ['havana','Sunset supper','Camp','Coral guayabera','c65248 76353c d5765f f0c08c f9edce',
     'Chinos','Sage chinos','667967 576959 5f4334 496457','Slip','Canvas loafers','d4bf93 b9a47f e4d5be 4c6a5f f1e3cb','Shades'],
   ['pine','Salt air','Knit','Alpine roll neck','30554e 1e4441 dba74b ecd6aa e4d1b2',
-    'Track','Fog joggers','939896 d8d5c1 465557 f5d8a3','Trainer','Forest high-tops','436650 2c5149 b8b997 e0a441 fcf0d7','none']
+    'Track','Fog joggers','939896 d8d5c1 465557 f5d8a3','Trainer','Forest high-tops','436650 2c5149 b8b997 e0a441 fcf0d7','none'],
+  ['tide','Morning tide','Rash','Citrus rash vest','133443 121f32 17868b ff963f ffe7bc',
+    'Dive','Lagoon leggings','142839 18586a 101f2e f59853','Reef','Coral reef boots','176871 16283c 1c2830 ff7433 fff6ce','none'],
+  ['breaker','Breakwater','Rash','Vermilion rash vest','942f3d 261e30 e64a35 ffd055 fff1db',
+    'Dive','Reef leggings','262335 572639 1a1c2a ffaf3e','Reef','Sunset reef boots','922638 282438 1b1c25 ffb342 fff3bf','none']
 ];
 
 const tint=(keys,list)=>{
@@ -67,6 +71,7 @@ const items=[
 const pieces=new Map(items.map(p=>[p.id,p]));
 const current=new Map();
 const same=(top,bottom,shoes,eyes)=>top===bottom&&bottom===shoes&&top.frames===eyes;
+const volume=cut=>!cut?0:cut==='Rash'||cut==='Dive'||cut==='Reef'?2:1;
 function assemble(top,bottom,shoes,eyes){
   const matching=same(top,bottom,shoes,eyes);
   const id=matching?top.id:[top.id,bottom.id,shoes.id,eyes].join('~');
@@ -78,6 +83,7 @@ function assemble(top,bottom,shoes,eyes){
     top:custom?layer:null,bottom:bottom.bottom.cut,shoe:shoes.shoes.cut,eyes:eyes==='none'?null:eyes,
     colors:top.top.colors,trousers:bottom.bottom.colors,footwear:shoes.shoes.colors,
     patterns:!!(custom||bottom.bottom.cut||shoes.shoes.cut||eyes!=='none')};
+  result.bundles=volume(result.top)|volume(result.bottom)|volume(result.shoe)|volume(result.eyes);
   if(current.size>=128)current.delete(current.keys().next().value);
   current.set(id,result);
   return result;
@@ -104,36 +110,52 @@ export function changeItem(id,slot,value){
   return outfitFor([p.top,p.bottom,p.shoes,p.eyes].join('~'));
 }
 
+// Saves request just the patterns being worn. The fitting room can
+// browse both collections, even if one download needs a retry.
 export let patternLibrary=null;
-let pending=null,attempts=0;
-function collection(){
-  if(attempts++===0)return import('./studio-patterns.js');
-  // Browsers remember a rejected module URL. Retry the same local asset
-  // with a fresh URL, preserving the build version from the import map.
-  const name='./studio-patterns.js';
-  const url=new URL(import.meta.resolve?.(name)||name,import.meta.url);
-  url.searchParams.set('retry',String(attempts));
+const books=[
+  {mask:1,path:'./studio-patterns.js',open:()=>import('./studio-patterns.js')},
+  {mask:2,path:'./studio-swimwear.js',open:()=>import('./studio-swimwear.js')}
+];
+let loaded=0,tried=0;
+export const patternsReady=look=>((look?.bundles??3)&~loaded)===0;
+
+async function collection(book){
+  if(!book.attempts)return book.open();
+  // A browser remembers a rejected module URL. Keep the version from
+  // the import map while giving the failed request a fresh address.
+  const url=new URL(import.meta.resolve?.(book.path)||book.path,import.meta.url);
+  url.searchParams.set('retry',String(book.attempts));
   return import(url.href);
 }
-export function fitPatterns(){
-  if(patternLibrary)return Promise.resolve(true);
-  if(!pending){
-    pending=collection().then(data=>{
-      patternLibrary=data.default;
-      return true;
-    }).catch(()=>false).finally(()=>{pending=null});
+function request(mask){
+  const jobs=[];
+  for(const book of books){
+    if(!(mask&book.mask)||loaded&book.mask)continue;
+    if(!book.pending){
+      tried|=book.mask;
+      book.pending=collection(book).then(data=>{
+        patternLibrary=Object.assign(patternLibrary||{},data.default);
+        loaded|=book.mask;
+        return true;
+      }).catch(()=>{
+        book.attempts=(book.attempts||0)+1;
+        return false;
+      }).finally(()=>{book.pending=null});
+    }
+    jobs.push(book.pending);
   }
-  return pending;
+  return Promise.all(jobs).then(results=>results.every(Boolean));
 }
 
-// The browser requests the second collection on the first fitting or
-// when a character from an existing save needs it. Use a complete body
-// while it loads. Its distinct key keeps the two GPU cache entries apart.
-let tried=false;
+export function fitPatterns(id){
+  return request(id==null?3:outfitFor(id).bundles);
+}
 export function drawingOutfit(id){
   const look=outfitFor(id);
-  if(!look.patterns||patternLibrary)return look;
-  if(!tried){tried=true;void fitPatterns()}
+  if(patternsReady(look))return look;
+  if(look.bundles&~tried)void request(look.bundles&~tried);
+  // Fallback and finished meshes are distinct GPU cache entries.
   return outfits[0];
 }
 if(typeof document==='undefined'&&!await fitPatterns())throw new Error('Missing clothing collection');
