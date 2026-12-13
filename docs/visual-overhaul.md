@@ -888,3 +888,63 @@ Update the file reference in `paving-light.js` if its digest changes.
 BLENDER_OUT=art blender -b --factory-startup --python scripts/blender/foundry.py
 npm run release:assets
 ```
+
+## Vehicle reflections and moving shadows
+
+Street reflections use one cylindrical map shared by the road vehicles
+in view. The map follows the occupied car or, on foot, the closest car.
+The 512 × 128 RGBA texture holds building profiles, lit windows, palms
+and lamps. Four rows encode distances at three elevations so the same
+window appears at slightly different angles across the door and fender.
+WebGL shades the sky, wet road and clouds separately and filters the
+reflections as they sweep across the paint. Canvas shades rows of the
+map on demand. Both correct panel orientation for banking, slope,
+suspension travel and opening doors.
+
+The map refreshes after 36 cm of motion or when the nearby scenery changes.
+A full WebGL upload is 256 KiB before generating mipmaps. Farther cars
+gradually lose the building detail. Traffic and pedestrians are omitted
+from the reflection map. This approximation can miss individual signs
+or shift a reflection as the centre moves past a wall.
+
+On WebGL the street shadow atlas gains a 256 × 256 tile for the nearest
+or occupied car. Its position follows the car every frame, independently
+of the slower street updates. Turning, steering, opening doors, damage,
+body movement and changes in the sun direction can invalidate that tile.
+Wheel rotation alone keeps the cached silhouette. Widening the atlas
+from 1024 to 1280 adds 1.5 MiB of colour and depth storage. Devices limited
+to 1024 retain the shared street shadow.
+
+### Camera tests
+
+Each row combines 28 frames from each of eight views of a Paloma GT in
+desktop Chromium. The car and camera travel together. The frozen run
+holds the clock and wheel angles still. The rolling run advances them.
+Both include a parked control. A reversal is a green-channel change
+greater than 10 levels that returns within three levels of its starting
+value in the next frame. Counts cover fixed regions, so moving scenery,
+rain, rotating wheels and passing highlights also contribute.
+
+| Renderer | Motion | Comparisons | Reversals at `a6963c4` | With local shadows and reflections |
+| --- | --- | ---: | ---: | ---: |
+| WebGL | Frozen | 8,450,624 | 99,404 | 13,474 |
+| WebGL | Rolling | 8,450,624 | 117,266 | 37,447 |
+| Canvas | Frozen | 10,572,484 | 8,799 | 8,735 |
+| Canvas | Rolling | 10,572,484 | 44,022 | 43,971 |
+
+The test also projects the car into each shot, leaving a one-pixel
+margin at the edges of paint and glass. In the frozen WebGL hood view,
+41,089 of the original 41,935 reversals occurred behind glass. The new
+view had 34 across the crop, zero behind glass and zero on the paint.
+The chase crop fell from 17,654 to 905. Some side views picked up small
+increases on the paint itself. Canvas showed slightly higher mean
+second differences across the whole crop. Stationary repeats matched
+exactly in both renderers, with no map uploads during the parked sample.
+Detailed close views can cost more to draw. The check includes synchronous
+pixel readback, so its timings do not measure gameplay frame rate.
+
+```sh
+node --test tests/motor-reflection.mjs
+python3 scripts/road-stability.py --desktop --reference a6963c4 --frames 28 --vehicles frozen
+python3 scripts/road-stability.py --desktop --reference a6963c4 --frames 28 --vehicles rolling
+```

@@ -263,7 +263,7 @@ export function createGrove(gl,{createProgram,bindProgram,volumeVisible,lightCod
       gl.uniform4fv(u.uWeather,pass.weather);gl.uniform3fv(u.uSun,pass.sun);
       gl.uniform1f(u.uLight,pass.light);gl.uniform1f(u.uDusk,pass.dusk);
       gl.uniform1f(u.uFogDensity,pass.fog);gl.uniform1f(u.uShadows,pass.shadows?1:0);
-      gl.uniform1f(u.uShadowSize,pass.shadowSize);
+      gl.uniform1f(u.uShadowSize,pass.shadowSize);gl.uniform4fv(u.uMoving,pass.moving);
       const clip=frame.cam.streetClip;
       if(clip){
         const x=Math.sin(clip.a),y=-Math.cos(clip.a);

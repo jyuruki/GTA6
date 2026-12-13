@@ -57,7 +57,7 @@ varying mediump vec4 vTone;
 varying mediump vec3 vRoom;
 uniform vec3 uEye,uSun,uExteriorPlane;
 uniform float uShadows,uFogDensity,uShadowSize,uLight,uDusk;
-uniform vec4 uHead;
+uniform vec4 uHead,uVelocity;uniform vec3 uSweep;
 uniform float uHeadY;
 uniform sampler2D uDepth,uSurface;`;
 
@@ -122,7 +122,10 @@ void main(){
   vec3 ray=delta/max(.001,dist);
   vec3 n=normalize(gl_FrontFacing?vNormal:-vNormal);
   float incidence=max(.16,-dot(n,ray));
-  float span=(.00043*dist+.001)/incidence;
+  vec3 drift=uVelocity.xyz+dist*uSweep;
+  drift-=ray*dot(drift,ray);
+  float cone=dist*max(.00043,.37*uVelocity.w)+.001;
+  float span=length(vec2(cone,min(.34,.237*length(drift))))/incidence;
   float kind=vTone.w;
   float sun=max(0.,dot(n,uSun));
   float vis=dist<96.?mix(shadow(n),1.,uWeather.x*.90):1.;

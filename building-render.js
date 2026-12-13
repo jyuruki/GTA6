@@ -140,12 +140,13 @@ export function createBuildings(gl,permanent,{createProgram,bindProgram,volumeVi
     if(pass.depth)gl.uniform3f(u.uOrigin,0,0,0);
     else{
       gl.uniform3fv(u.uOrigin,eye);gl.uniform3fv(u.uEye,eye);
+      gl.uniform4f(u.uVelocity,...pass.motion,pass.pixelAngle);gl.uniform3fv(u.uSweep,pass.sweep);
       gl.uniformMatrix4fv(u.uSunMat,false,pass.sunMatrix);
       gl.uniform1i(u.uDepth,0);gl.uniform1i(u.uSurface,1);
       gl.uniform3fv(u.uSun,pass.sun);gl.uniform4fv(u.uWeather,pass.weather);
       gl.uniform1f(u.uLight,pass.light);gl.uniform1f(u.uDusk,pass.dusk);
       gl.uniform1f(u.uFogDensity,pass.fog);
-      gl.uniform1f(u.uShadows,pass.shadows?1:0);gl.uniform1f(u.uShadowSize,pass.shadowSize);
+      gl.uniform1f(u.uShadows,pass.shadows?1:0);gl.uniform1f(u.uShadowSize,pass.shadowSize);gl.uniform4fv(u.uMoving,pass.moving);
       bindDistrict(gl,u,pass);
       gl.uniform4fv(u.uHead,pass.head);gl.uniform1f(u.uHeadY,pass.headY);
       const clip=frame.cam.streetClip;
