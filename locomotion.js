@@ -397,9 +397,10 @@ export function fitStride(p,mesh,state,stride,index){
     o[1]+=dy;
     const r=span(e,o),lx=(e[0]-o[0])/r,ly=(e[1]-o[1])/r,lz=(e[2]-o[2])/r;
     const along=(r*r+a*a-b*b)/(2*r),normal=Math.sqrt(Math.max(0,a*a-along*along));
-    const outward=side?.053:-.053;
-    const dot=lx*outward-lz;
-    const nx=outward-lx*dot,ny=-ly*dot,nz=-1-lz*dot;
+    const pole=stride.feet[side].bend;
+    const outward=pole?pole[0]:side?.053:-.053,up=pole?pole[1]:0,forward=pole?pole[2]:-1;
+    const dot=lx*outward+ly*up+lz*forward;
+    const nx=outward-lx*dot,ny=up-ly*dot,nz=forward-lz*dot;
     const t=normal/Math.hypot(nx,ny,nz);
     bend[0]=o[0]+along*lx+t*nx;bend[1]=o[1]+along*ly+t*ny;bend[2]=o[2]+along*lz+t*nz;
     align(m,index[10+side]*16,rest[10+side],rest[14+side],o,bend,a);

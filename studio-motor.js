@@ -9,6 +9,9 @@ export function wheelFit(style){
   return style==='suv'||style==='van'?tallFit:style==='sport'||style==='coupe'?sportFit:saloonFit;
 }
 
+// Pull centres are measured in the same Blender space as the door skin.
+export const doorPull=(v,inside)=>collection[roadSpec(v).shell].meta.pulls[inside?1:0];
+
 export function assembleMotor(g,spec,paint,compact=false,driver=false){
   const shell=collection[spec.shell],{belt,roof,mid}=shell.meta;
   const {half,w,r}=wheelFit(spec.style);

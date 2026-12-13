@@ -68,6 +68,12 @@ function blend(x,y,z,u,v,w,q,t){
   const dx=u-x,dy=v-y,dz=w-z;
   return [x+dx*k+(q[1]*dz-q[2]*dy)*r,y+dy*k+(q[2]*dx-q[0]*dz)*r,z+dz*k+(q[0]*dy-q[1]*dx)*r];
 }
+// Keep the wrist rigid through a large change of palm orientation.
+export function turnPalm(x,y,z,a,b,c,t){
+  const q=relative([], [...x,0,...y,0,...z],0,[...a,0,...b,0,...c],0);
+  return [blend(...x,...a,q,t),blend(...y,...b,q,t)];
+}
+
 // Blend rotations first, then attach each child to the new parent joint.
 // Mixing translations independently would shorten the limbs on a turn.
 // The hands and facial joints are solved afterwards in the new frame.

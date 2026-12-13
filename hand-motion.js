@@ -5,7 +5,7 @@ import {phoneCos,phoneSin} from './handset.js';
 import {basketGrip,basketSocket} from './shopping.js';
 import {reader} from './desk-work.js';
 import {caseGrip} from './hotel-luggage.js';
-import {jointIndex} from './actor-skin.js';
+import {jointIndex,turnPalm} from './actor-skin.js';
 
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -93,7 +93,7 @@ function reachHand(mesh,m,side,t,scale,target=lapFrame(mesh,m,side,scale),room=.
   const s=side*2-1,j=mesh.pivots,hand=39+side,fore=16+side,arm=12+side;
   const base=mesh.handFrames[side];
   const shoulder=point(m,33,j[arm]),elbow=point(m,arm,j[fore]),wrist=point(m,fore,j[hand]);
-  const guide=add(mix(wrist,target.wrist,t),[s*.058,.066,-.022],scale*Math.sin(t*Math.PI));
+  const guide=add(mix(wrist,target.wrist,t),target.arc||[s*.058,.066,-.022],scale*Math.sin(t*Math.PI));
   const a=length(sub(j[arm],j[fore])),b=length(sub(j[fore],j[hand]));
   const aim=sub(guide,shoulder),axis=unit(aim);
   const distance=Math.min(a+b-.00004,Math.max(Math.abs(a-b)+.00004,length(aim)));
@@ -101,13 +101,34 @@ function reachHand(mesh,m,side,t,scale,target=lapFrame(mesh,m,side,scale),room=.
   const pole=mix(sub(elbow,shoulder),[s*room,-.372,forward],t);
   const bend=unit(reject(pole,axis)),height=Math.sqrt(Math.max(0,a*a-along*along));
   const hinge=add(add(shoulder,axis,along),bend,height),end=add(shoulder,axis,distance);
-  const y=unit(mix(vector(m,fore,base.y),target.y,t));
-  const x=unit(reject(mix(vector(m,fore,base.x),target.x,t),y));
+  const from=target.fromHand?hand:fore;
+  const initialX=vector(m,from,base.x),initialY=vector(m,from,base.y);
+  let x,y;
+  if(target.arc){
+    [x,y]=turnPalm(initialX,initialY,cross(initialX,initialY),target.x,target.y,cross(target.x,target.y),t);
+  }else{
+    y=unit(mix(initialY,target.y,t));
+    x=unit(reject(mix(initialX,target.x,t),y));
+  }
   // Share pronation across the radius and wrist. Let both elbows leave
   // the torso as the hands travel over the outside of the knees.
   segment(m,arm,j[arm],j[fore],shoulder,hinge,axisX,0);
   segment(m,fore,j[fore],j[hand],hinge,end,target.x,.72*t);
   orient(m,hand,base,{x,y,z:cross(x,y)},j[hand],end);
+}
+
+// Align the curled fingers with the long axis of the door pull. The
+// haunch and the cabin trim are at different heights on every body.
+function doorHand(mesh,m,side,grip,rest,wheel){
+  const {normal,up,point,weight}=grip,s=2*side-1;
+  const lean=.363;
+  const x=normal.map((v,k)=>s*(v*Math.cos(lean)-up[k]*Math.sin(lean)));
+  const y=up.map((v,k)=>v*Math.cos(lean)+normal[k]*Math.sin(lean));
+  const z=cross(x,y),base=mesh.handFrames[side];
+  const delta=sub(mesh.pivots[39+side],gripSocket(mesh,s));
+  const wrist=add(add(add(point,x,dot(delta,base.x)),y,dot(delta,base.y)),z,dot(delta,base.z));
+  reachHand(mesh,m,side,weight,1,{x,y,wrist,fromHand:rest>0||wheel>0,arc:grip.inside?[-s*.059,.003,.039]:[s*.021,.097,.172]},grip.inside?-.051:.092,.165);
+  return (wheel?.992*wheel:rest?.014:.17)*(1-weight)+weight*1.003;
 }
 
 // The cook grips a point along each handle. Measure the target from the
@@ -190,7 +211,7 @@ function phoneHand(p,mesh,m,time,offset){
 // Fit the wrist to the actual tilted rim. The knuckle line is tangent
 // to the circle. Vary the roll of the palm with reach and steering,
 // keeping the thumb above the four fingers at both steering limits.
-function wheelHand(mesh,m,p,side){
+function wheelHand(mesh,m,p,side,release){
   const j=mesh.pivots,arm=12+side,fore=16+side,hand=39+side;
   const s=side?1:-1,base=mesh.handFrames[side],socket=gripSocket(mesh,s);
   const shoulder=point(m,33,j[arm]),goal=steeringTarget(p,s);
@@ -205,6 +226,11 @@ function wheelHand(mesh,m,p,side){
   const x=cross(y,tangent);
   const offset=sub(j[hand],socket);
   const aim=add(add(add(goal,x,dot(offset,base.x)),y,dot(offset,base.y)),tangent,dot(offset,base.z));
+  if(release){
+    const [a,b,c]=p.axes;
+    const rotate=([u,v,w])=>a.map((x,i)=>x*u+b[i]*v+c[i]*w);
+    return reachHand(mesh,m,side,release,1,{x:rotate(x),y:rotate(y),wrist:rotate(aim),arc:[-s*.034,-.018,.052]},.16,.11);
+  }
   const upper=length(sub(j[fore],j[arm])),lower=length(sub(j[hand],j[fore]));
   const delta=sub(aim,shoulder),axis=unit(delta);
   const span=Math.max(Math.abs(upper-lower)+.0001,Math.min(length(delta),upper+lower-.0001));
@@ -384,9 +410,15 @@ export function animateHands(p,mesh,state,time,offset){
     const pulling=pose==='luggage'&&side;
     const trug=p.shopBag&&!side,phone=side&&(p.shopList||pose==='phone');
     let keyCurl=0;
+    const wheel=pose==='unboard'&&p.doorSeat?.rim?(p.doorSide===s?p.doorSeat.near:p.doorSeat.far):0;
     if(p.swim?.afloat)keyCurl=swimHand(p.swim,j,m,side,base);
     else if(pose==='readPass'||p.ternTicket){
       readPass(mesh,m,side,time,offset,p.scale||1,p.ternTicket?p.reading:undefined);keyCurl=.114;
+    }
+    else if(wheel||pose==='unboard'&&p.doorContact?.side===s){
+      if(wheel)wheelHand(mesh,m,p.doorSeat,side,wheel);
+      else if(rest)reachHand(mesh,m,side,rest,p.scale||1);
+      keyCurl=p.doorContact?.side===s?doorHand(mesh,m,side,p.doorContact,rest,wheel):.992*wheel;
     }
     else if(trug)keyCurl=carryBasket(p,mesh,m,time,offset);
     else if(phone)keyCurl=phoneHand(p,mesh,m,time,offset);

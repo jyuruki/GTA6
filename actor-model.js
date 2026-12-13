@@ -9,6 +9,7 @@ import {swimmerHeight} from './swimming.js';
 import {handFrames,animateHands} from './hand-motion.js';
 import {order,parents,jointIndex,skinPoint,skinChild,blendBody} from './actor-skin.js';
 import {fitStride,stridePose} from './locomotion.js';
+import {carSteps} from './door-steps.js';
 import {fitDriver} from './driving-pose.js';
 import {drawingOutfit} from './clothes.js';
 import {castKey,appendCast,limb,portraitPanel,shoePattern} from './studio-actor.js';
@@ -322,7 +323,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const glance=.72*Math.sin(time*.81+offset)+.28*Math.sin(time*1.91+offset);
   const exit=pose==='unboard',ride=pose==='ride',carShot=pose==='driveFire',drive=pose==='drive'||carShot,board=pose==='board',pull=pose==='pull',eject=pose==='eject',rising=pose==='rise',down=pose==='down',collapse=pose==='collapse';
   const fall=collapse?ramp(t,.08,.78):eject?ramp(t,.17,.85):pose==='stumble'?ramp(t,0,1):down?1:rising?1-ramp(t,.13,.94):0;
-  const seatLean=drive&&p.rim?.road ? .071 : .12;
+  const seatLean=drive&&p.rim?.road ? .071 : .12-.049*(p.doorSeat?.rim?p.doorSeat.weight:0);
   const seated=ride?clamp(p.sitProgress??1):drive?1:exit?1-ramp(t,.13,.92):board?ramp(t,.10,.93):eject?1-ramp(t,.05,.68):0;
   const reach=pull?ramp(t,0,.28)*(1-ramp(t,.70,1)):0;
   const tug=pull?ramp(t,.29,.62)*(1-ramp(t,.62,1)):0;
@@ -348,7 +349,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const gait=steps?steps.strength*(.72+.22*steps.jog+.14*steps.run):walking&&!swim?(p.gaitBlend??1)*Math.min(1.38,Math.max(.72,Math.abs(p.speed||2)*.42))*(pose==='carry'?.64:aiming||guard?.55:1):0;
   // With a low seat the knees rise and the shins extend towards the
   // pedals. Counter-rotate the ankle to keep the sole on the cabin floor.
-  const lowSeat=Number.isFinite(p.y)&&p.sitProgress==null?seated*clamp((.359-p.y)/.441):0;
+  const lowSeat=Number.isFinite(p.y)&&p.sitProgress==null?seated*clamp((.359-(p.doorSeat?.height??p.y))/.441):0;
   // Set the pelvis on the seat. A long-legged rider keeps the knee a
   // little higher to keep both shoes above the footwell in a tall cabin.
   const height=mesh.stature||0;
@@ -382,14 +383,15 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   const typing=pose==='counter',working=typing?1-clamp(p.actionT||0):0;
   const joy=clamp(p.ovation||0),loss=clamp(-p.ovation||0);
   const crouched=ready&&steps?(1-clamp(gait))*(pose==='defend'?1:.79):0;
-  const tip=lean+.178*crouched+.169*loss-.143*joy+(typing?.065+.063*working:0)+(settling?.21*Math.sin(seated*Math.PI):0);
+  const doorBend=exit?(p.doorContact?.lean||0)+(p.doorSeat?.duck||0):0;
+  const tip=doorBend+lean+.178*crouched+.169*loss-.143*joy+(typing?.065+.063*working:0)+(settling?.21*Math.sin(seated*Math.PI):0);
   const rootPitch=-leanIn+fall*1.49-run*.13-seated*.025-crouch*.41+.21*startle-reach*.24+tug*.40+.26*flinch-.13*jab-.06*weight+.09*aimPitch;
   joint(m,0,null,j[0],rootPitch,twist+.13*windup-.27*jab,fall*.105+sway+.019*settle+.15*flinch-.13*exitStep*doorSide,
     shift+.016*settle+.063*step,-.071*crouched-.079*step*step-.371*descent+seatFit-.68*fall-.22*crouch-.045*reach-weight+rise+.003*relaxed*breath+impact,0);
   joint(m,33,0,j[33],-tip-(acting?.lean||0)+.008*breath-.041*accent+seatLean*seated-.09*run-.11*reach+.17*tug+.11*recoil-.14*jab+.20*flinch+.16*aimPitch,.50*seatTurn+counter+.105*dance*Math.sin(phase*.65)+.22*tug+.30*windup-.45*jab+.17*exitStep*doorSide,-sway*.55-.034*settle+.09*flinch);
   const focus=p.eyeContact;
   const gaze=pose==='readPass'?.03*glance:typing?-.183*working+.034*glance+.68*(focus?.yaw||0):focus ? .7*focus.yaw+.052*glance : (pose==='watch'?.30:pose==='talk'?.23:.13-.058*seated)*glance;
-  joint(m,32,33,j[32],(acting?.nod||0)-(pose==='readPass'?.38+.052*breath:0)-working*(.272+.074*Math.sin(time*1.471+offset))+(focus?.pitch||0)*.78+.62*lean+.139*crouched+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+((pose==='talk'&&!acting||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
+  joint(m,32,33,j[32],doorBend*.59+(acting?.nod||0)-(pose==='readPass'?.38+.052*breath:0)-working*(.272+.074*Math.sin(time*1.471+offset))+(focus?.pitch||0)*.78+.62*lean+.139*crouched+.021*breath+.13*(steps?run:0)-.087*listening+.04*accent+.08*fall-.06*tug+((pose==='talk'&&!acting||pose==='line')?.047*Math.sin(time*2.3):0)+.09*recoil-.15*load-.09*flinch+.40*aimPitch,
     .25*seatTurn+(steps?-.69*(twist+counter):0)+gaze*(aiming||melee?.12:1)-.11*tug+.19*jab+exitStep*doorSide*.23+(board?-.25*Math.sin(t*Math.PI):0),(acting?.tilt||0)+.023*glance-.07*fall+.012*settle);
   for(let side=0;side<2;side++){
     const sign=side===0?-1:1,cycle=phase+side*Math.PI;
@@ -461,10 +463,8 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
     spread+=sign*(reach*.06+fall*(side?.78:.61)+.24*crouch);
     if(ride||exit&&p.passenger){upper-=.64*seated;elbow-=.35*seated}
     if(exit){
-      const handle=sign===doorSide?p.doorReach||0:0;
-      upper+=exitStep*(sign===doorSide?.68:-.17)+.40*handle;
-      spread+=exitStep*sign*(sign===doorSide?.45:.20)+sign*.58*handle;
-      elbow-=.32*handle;
+      upper+=exitStep*(sign===doorSide?.38:-.25);
+      spread+=exitStep*sign*(sign===doorSide?.311:.166);
     }
     let inward=pose==='luggage'&&side?-.019:0;
     const mark=acting?.arms[side];
@@ -556,6 +556,14 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
     plantFeet(mesh,m,walking?.024:.014,1-ramp(seated,0,.98));
   }
   if(p.swimming)swimPose(p,mesh,state,time,joint,segmentMatrix,articulatePoint);
+  if(exit&&p.doorSeat){
+    const [a,b,c]=p.doorSeat.axes;
+    for(let i=0;i<m.length;i+=4){
+      const x=m[i],y=m[i+1],z=m[i+2];
+      for(let k=0;k<3;k++)m[i+k]=a[k]*x+b[k]*y+c[k]*z;
+    }
+  }
+  if(exit&&p.doorStep)carSteps(p,mesh,state,jointIndex);
   if(p.treads?.weight)fitSteps(p,mesh,state);
   return finishImpactPose(p,mesh,state,time);
 }

@@ -1330,13 +1330,13 @@ export function createGame(world, callbacks={}) {
   function tickBoarding(dt){
     const v=boardingCar,b=v.boarding,wasSeated=b.inSeat,previousAngle=Math.max(b.doorAngle||0,b.rightDoorAngle||0);
     if(b.mode){
-      const done=animatePassage(v,b,footPerson,partner,dt);
+      const done=animatePassage(v,b,footPerson,partner,dt,world);
       if(previousAngle<=.05&&Math.max(b.doorAngle,b.rightDoorAngle)>.05)signal('door-open');
       Object.assign(player,{x:footPerson.x,z:footPerson.z,a:footPerson.a,speed:0});
       if(!done)return;
       delete v.boarding;boardingCar=null;v.braking=false;
       if(b.mode==='exit'){
-        for(const p of [footPerson,partner]){delete p.doorSide;delete p.doorReach;delete p.passenger;delete p.actionT;delete p.y;p.pose=undefined;p.walk=p.speed=0}
+        for(const p of [footPerson,partner]){delete p.doorSide;delete p.doorContact;delete p.doorStep;delete p.doorSeat;delete p.passenger;delete p.actionT;delete p.y;p.pose=undefined;p.walk=p.speed=0}
         resetStride(footPerson);resetStride(partner);mapTimer=0;refreshPeople();signal('exit');notify('On foot · '+displayName(crew),1.4);
       }else{
         sit(v);signal('enter');

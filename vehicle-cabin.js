@@ -1,6 +1,7 @@
 import {createRoadPose} from './surface-pose.js';
+import {actorFloor} from './walk-surfaces.js';
 import {roadSpec} from './motor-catalog.js';
-import {steeringRim,dashboard} from './studio-motor.js';
+import {doorPull,steeringRim,dashboard} from './studio-motor.js';
 
 // Road vehicles use the same local axes as the body mesh. -X is the driver's
 // side and -Z points through the windscreen.
@@ -54,13 +55,13 @@ export function rotateDoor(x,z,d,angle){
 
 // Match the two rotations in the vehicle vertex shader. The first is the
 // suspension about its centre, then the road slope about the contact plane.
-function basis(v,surface,steady=false){
-  const roll=steady?0:-(v.roll||0),pitch=steady?0:v.bodyPitch||0;
+function basis(v,surface,steady=false,weight=1){
+  const roll=steady?0:-(v.roll||0)*weight,pitch=steady?0:(v.bodyPitch||0)*weight;
   const rotate=(bank,pitch)=>{
     const a=Math.cos(bank),b=Math.sin(bank),c=Math.cos(pitch),d=Math.sin(pitch);
     return ([x,y,z])=>[a*x+b*y,c*(a*y-b*x)-d*z,d*(a*y-b*x)+c*z];
   };
-  const car=rotate(roll,pitch),hill=rotate(surface.bank,surface.pitch);
+  const car=rotate(roll,pitch),hill=rotate(surface.bank*weight,surface.pitch*weight);
   const vector=p=>hill(car(p));
   const point=(x,y,z)=>{
     const [u,h,w]=car([x,y-.47,z]);
@@ -69,10 +70,47 @@ function basis(v,surface,steady=false){
   return {point,vector};
 }
 
-export function driverCamera(v,world,frame,orbit=0,aspect=1.7){
+function surfaceAt(v,world){
+  if(!world)return {pitch:0,bank:0,height:0};
   let grade=groundCache.get(world);
   if(!grade){grade=createRoadPose(world);groundCache.set(world,grade)}
-  const ground=grade(v),{point}=basis(v,ground,frame.reducedMotion);
+  return grade(v);
+}
+
+// Start in exactly the same suspended frame as the occupied seat. Fade
+// the rotation into street space as the hips move past the rocker.
+export function seatAnchor(v,p,world,weight,driver){
+  const floor=surfaceAt(v,world),frame=basis(v,floor,false,weight);
+  const {x,z}=streetToLocal(v,p),height=p.y,[a,b,c]=basis(v,floor).point(x,p.y,z);
+  Object.assign(p,localToStreet(v,x+(a-x)*weight,z+(c-z)*weight));
+  const ground=world?.heightAt?.(p.x,p.z)||0;
+  p.y+=(floor.height+(v.y||0)+.012+b-p.y-ground)*weight;
+  const yaw=p.a-v.a,co=Math.cos(yaw),si=Math.sin(yaw);
+  const axes=[[co,0,si],[0,1,0],[-si,0,co]].map(dir=>{
+    const [x,y,z]=frame.vector(dir);
+    return [co*x+si*z,y,co*z-si*x];
+  });
+  return {axes,weight,height,rim:driver&&steeringRim(roadSpec(v),cabinDimensions(v.style).seatY)};
+}
+
+// Apply the hinge, suspension and slope before moving into actor space.
+// The inside and outside grips have opposite palm normals.
+export function doorFrame(v,p,world,side,angle,inside){
+  const [x,h,z]=doorPull(v,inside),d=cabinDimensions(v.style);
+  const [u,w]=rotateDoor(-x,z,d,angle),floor=surfaceAt(v,world);
+  const frame=basis(v,floor),[a,b,c]=frame.point(-side*u,h,w);
+  const origin=streetToLocal(v,p),yaw=v.a-p.a,co=Math.cos(yaw),si=Math.sin(yaw);
+  const local=([x,y,z])=>[co*x-si*z,y,si*x+co*z];
+  const ground=world?.heightAt?actorFloor(p,world.heightAt,world.walkHeightAt):0;
+  const y=floor.height+(v.y||0)+.012-ground-(p.y||0);
+  const sign=inside?-1:1;
+  return {point:local([a-origin.x,b+y,c-origin.z]),inside,side,slope:-side*Math.sin(floor.bank),
+    normal:local(frame.vector([side*sign*Math.cos(angle),0,-sign*Math.sin(angle)])),
+    up:local(frame.vector([0,1,0]))};
+}
+
+export function driverCamera(v,world,frame,orbit=0,aspect=1.7){
+  const ground=surfaceAt(v,world),{point}=basis(v,ground,frame.reducedMotion);
   const {seatX,seatZ,seatY}=cabinDimensions(v.style);
   const y0=ground.height+(v.y||0)+.012;
   function aim(x,h,z){
