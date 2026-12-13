@@ -19,7 +19,7 @@ export function cinematicActorGeometry(actor,detail){
       const offset=vertices.length;
       for(const [x,y,z] of part.vertices)vertices.push([x+hand[0],y+hand[1],z+hand[2],17]);
       for(const {ids,slot} of part.faces){
-        faces.push({ids:ids.map(i=>i+offset),color:source.palette[slot],bone:17});
+        faces.push({ids:ids.map(i=>i+offset),color:source.palette[slot],bone:17,finish:null});
       }
     }
     variants.set(kind,{...body,vertices,faces});

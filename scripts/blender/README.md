@@ -31,6 +31,17 @@ Z up. The renderer uses Y up and a forward direction along negative Z. The cast
 builder exports in bind pose before attaching the preview animation. Both game
 renderers then use the same joint transforms and the same clothes.
 
+### Portrait paint
+
+Run `blender -b -t 2 --python-exit-code 1 -P scripts/blender/complexion.py`
+with FFmpeg and its libwebp encoder available. The script bakes two face
+tiles, hair, stubble and cloth into an image with a content hash in its
+name. The default output is `art/`. Set `COMPLEXION_OUT` to build elsewhere.
+After changing the paint, update the URL in `portrait-texture.js`, rebuild
+the import map with `npm run release:assets` and check both leads with
+`node --test tests/portrait-texture.mjs` and
+`python scripts/coach-stability.py --portraits`.
+
 ### Fitting a custom outfit
 
 [Bayline Tailor](../../art/Bayline-tailor.blend) contains ten dressed rigs.

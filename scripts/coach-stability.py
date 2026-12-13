@@ -29,6 +29,7 @@ CHECK = """async ([road,face]) => {
   const {motorCatalog}=await import('/motor-catalog.js');
   // Keep the road plane level so all chassis motion in the crop is known.
   const r=createRenderer(canvas,road||face?stage=>({...buildStateWorld(stage),heightAt:()=>0,walkHeightAt:()=>0}):buildStateWorld);
+  if(face&&!await r.portraitReady)throw Error('The portrait atlas was unavailable');
   const cases=face?['Lucia','Jason']:road?['Fiore','Mesa']:['rail','bus'];
   const v={x:0,z:0,a:0,kind:'rail',y:54,open:0};
   const pixels=w*h;
@@ -58,6 +59,7 @@ CHECK = """async ([road,face]) => {
       r.draw({cam,day:.929,time:1.998,transit:[v],people:[],cars:[]});
     }
     time+=16.66;
+    if(face&&!r.portraitPainted)throw Error('Portrait texture upload failed');
     if(canvas.width!==width||canvas.height!==height)throw Error("Unexpected drawing buffer size");
     const data=new Uint8Array(pixels*4);
     gl.readPixels(x0,y0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);

@@ -297,6 +297,23 @@ of sky reflection and fill. The extra light fades between 8 and 21 metres.
 The surface group travels with each triangle corner, so the neighbouring
 fabrics at a shared elbow do not inherit each other’s reflectivity.
 
+#### Skin, hair and cloth
+
+[One 124,300-byte WebP](../art/portraits-1fe694dd98a6.webp) contains a
+separate face map for each lead, a three-channel hair and stubble tile
+and a woven fabric tile. A 1024 × 1024 RGBA texture uses 5.33 MiB with
+all mip levels. WebGL projects the paint from the fitted rest mesh before
+moving the joints. It fades between 3.75 and 8.95 metres. A phone, paper
+insert or basket keeps its own materials. Canvas retains the base colours.
+
+A local Chromium comparison at 640 × 416 alternated the two leads over
+four lenses, a daylight sky and a night sky. Both versions submitted
+4,137,458 triangles and 2,439 draws over 96 views. Geometry uploads and
+updates were identical. These counts isolate the texture change. The
+filtered fetch adds shading work and timing varied on the test machine.
+With the image request blocked, 16 views of the two leads matched the
+pre-texture renderer at all 6,564,096 pixels.
+
 To isolate drift from camera travel, run
 `python scripts/coach-stability.py --portraits`. It locks a talking pose
 and a lens 0.524 m away at two times of day, with sunlight diffused by

@@ -11,7 +11,9 @@ for(const [group,list] of [
   [4,'gold metal button dial']
 ])for(const name of list.split(' '))surfaces.set(name,group);
 export const actorFinish=slot=>surfaces.get(slot)||0;
-export const rigidTag=(j,finish)=>finish?-64-finish*32-j:-1-j;
+// An insert on an arm uses the long form of the plain finish. It follows
+// the same joint but does not take the sleeve's weave.
+export const rigidTag=(j,finish)=>finish===null?-64-j:finish?-64-finish*32-j:-1-j;
 
 // Match the dry run in scripts/skin-check.py to the actual position and
 // normal path. A shared vertex can belong to two surfaces, so bake the

@@ -38,6 +38,7 @@ import {samplerMesh} from './marina-sampler.js';
 import {isExposureSet,exposureMesh} from './exposure-scenery.js';
 import {basketGeometry} from './shopping.js';
 import {cinematicActorGeometry} from './cinematic-props.js';
+import {dressSpace,portraitMap,portraitPaint,portraitAtlas} from './portrait-texture.js';
 import {actorJointShader,portraitLightShader,weightedTag} from './actor-light.js';
 import {skinPalette,jointFloats,order as actorJoints} from './actor-skin.js';
 import {actorElevation,actorGeometry,actorKey,actorMovement,actorMaterial,articulatePoint} from './actor-model.js';
@@ -294,7 +295,8 @@ precision highp float;
 attribute vec3 aPos,aNorm,aColor;attribute float aMat;
 uniform mat4 uView,uSunMat;uniform vec4 uModel,uAnchor;uniform float uAnimal;
 uniform vec2 uBreeze;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[${actorJoints.length}];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;uniform vec4 uColumn;
-varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
+varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
+${portraitMap}
 void main(){
  vec3 p=aPos,n=aNorm;float material=aMat;
  bool seatedView=uAnchor.w< -2.5;
@@ -357,6 +359,8 @@ void main(){
  // uAnchor.w is zero for map vertices, negative for moving objects
  // and the car length on transit. Keep offsets small through projection
  // and interpolation. Reconstruct world space for sunlight and fog.
+ vBind=vec4(0.);
+ if(aMat<-.5&&uDoor.x>0.)vBind=portraitUV(aPos,material,aMat,uDoor);
  vScene=p;vNorm=n;vCoat=aColor;vMat=uAnimal!=0.?uAnimal:material;
  if(!uStatic&&aMat>191.5&&aMat<195.5)vCoat=aPos/.108+vec3(0.,0.,2.);
  if(!uStatic&&abs(aMat-197.)<.3){
@@ -425,13 +429,13 @@ float shadow(vec3 n){
 `;
 const mainFrag=`
 precision highp float;
-varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
+varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
 uniform vec4 uDials[2];
 uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vColor;
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uStreet[4],uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
-`+coachLightShader+ternShader+resinShader+alleyLighting+`
+`+coachLightShader+ternShader+resinShader+alleyLighting+portraitPaint+`
 void main(){
  vColor=vCoat;
  if(vCoat.b<-.5)vColor=texture2D(uArtwork,vCoat.xy).rgb;
@@ -441,6 +445,7 @@ void main(){
  #endif
  vec3 n=normalize(gl_FrontFacing?vNorm:-vNorm),deltaEye=uAnchor.w!=0.?vScene+uAnchor.xyz:vPos-uEye;
  float dist=length(deltaEye);vec3 ray=deltaEye/max(.001,dist),c;
+ if(vBind.z>0.&&dist<8.95)vColor=paintActor(vColor,vBind,dist);
  bool poured=vMat>191.5&&vMat<195.5;
  if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,vMat-192.);
  if(vMat>2.5&&vMat<3.5){
@@ -1026,6 +1031,7 @@ function hasPanelDamage(crush){
 function makePerson(p,detail,mesh=cinematicActorGeometry(p,detail)) {
   const g=builder();
   g.skinned=mesh.skinned;
+  if(detail)g.dress=dressSpace(p,mesh);
   // Smooth across the rings of a cheek, sleeve or calf while retaining sharp
   // seams at the jaw, cap, cuffs and pockets. Normals are uploaded once.
   const adjacent=mesh.vertices.map(()=>[]);
@@ -1160,6 +1166,7 @@ export function createRenderer(canvas,buildWorld){
     for(const part of g.map.values()){
       const mesh={buffer:gl.createBuffer(),packed:true,fine:part.fine,count:part.v.length/10,min:part.min,max:part.max,ocean:part.ocean};
       if(g.skinned)mesh.skinned=true;
+      if(g.dress)mesh.dress=g.dress;
       if(g.sortGlass){
         const {vertices,solidCount}=glazingLast(part.v);
         mesh.solidCount=solidCount;
@@ -1225,6 +1232,7 @@ export function createRenderer(canvas,buildWorld){
   const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic')||gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
   const paint=courtTextures(gl,anisotropy,finishes);
   if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(2,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  const portraits=portraitAtlas(gl,anisotropy);
   // The city is permanent. Allow temporary outfits and traffic colours to
   // expire on long trips, retaining the last two seconds even at 60 Hz.
   function cached(key,fn){
@@ -1695,7 +1703,10 @@ export function createRenderer(canvas,buildWorld){
         gl.uniform3f(u.uFlight,p.flight.bank,p.flight.pitch,0);gl.uniform1f(u.uBodyPivot,2.53);
         gl.uniform4f(u.uModel,...p.seatPoint,p.a);
       }else modelPose(p.x,floor+py,p.z,p.a||0);
+      const dress=markers&&m.dress&&range2<100&&portraits.loaded;
+      if(dress)gl.uniform4fv(u.uDoor,m.dress);
       drawMesh(shader,m);
+      if(dress)gl.uniform4f(u.uDoor,0,0,0,0);
       if(p.shopBag){
         const basket=cached('basket:'+p.shopBag.key+Number(detail===true),
           ()=>makePerson(p,detail,basketGeometry(p.shopBag,detail)));
@@ -1876,6 +1887,7 @@ export function createRenderer(canvas,buildWorld){
       head[2]=angle;head[3]=brightness;
     }
     gl.uniform4fv(u.uHead,head);
+    portraits.bind(u);
     gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,coast);gl.uniform1i(u.uCoast,2);gl.uniform4fv(u.uChart,chartUV);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surface);gl.uniform1i(u.uSurface,1);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(u.uDepth,0);gl.uniform1f(u.uShadowSize,shadowSize);gl.uniform1f(u.uShadows,shadows?1:0);
@@ -1926,7 +1938,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    paint.dispose();foliage?.dispose();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    portraits.dispose();paint.dispose();foliage?.dispose();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();
@@ -1934,7 +1946,7 @@ export function createRenderer(canvas,buildWorld){
     modelCache.clear();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
-  return {world,draw,dispose,mode:'WebGL'};
+  return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,get portraitPainted(){return portraits.loaded}};
 }
 
 // Reuse the authored vehicle mesh on browsers without a GPU canvas.
