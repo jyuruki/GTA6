@@ -9,6 +9,7 @@ const cuts={
   'spare-keys':[24,1,58,142,205],
   'last-light':[24,1,38,85,147,214],
   'half-a-dozen':[24,1,42,64,92,134,178,221],
+  'league-night':[30,1,31,68,98,143,182,212,246],
   'last-possession':[30,1,57,102,140,182,211]
 };
 function boxes(bytes,key){
@@ -74,5 +75,36 @@ for(const f of shorts)test(f.title+' has indexed camera cuts, English audio and 
       assert.ok(Math.abs(seconds-f.seconds)<(i===1?.035:1));
       if(i===1)assert.equal(format.readUInt16BE(16),2);
     }
+  }
+});
+
+test('a screening at Palm Lanes keeps the selected ball and starts only on request',async()=>{
+  const {playMenu}=await import('../sport-interface.js');
+  const {covers}=await import('../lane-finish.js');
+  const old=globalThis.document;
+  const buttons=new Map(),films=[],matches=[];
+  const ui={
+    page(){buttons.clear();return {append(){}}},
+    button(row,key,action){
+      const item={style:{setProperty(){}},classList:{add(){}},action};
+      buttons.set(key,item);return item;
+    },
+    closeAll(){},refresh(){},
+    showFilm(id,back){films.push(id);back()},
+    start(...args){matches.push(args)}
+  };
+  try{
+    globalThis.document={createElement:()=>({})};
+    playMenu({sports:{here:()=>({kind:'bowling'}),record:{}}},ui);
+    buttons.get('').action();
+    buttons.get('Watch League Night').action();
+    assert.deepEqual(films,['league-night']);
+    assert.deepEqual(matches,[]);
+    assert.equal(buttons.get('').textContent,covers[1][0]+' ball');
+    buttons.get('Bowl against Sam').action();
+    assert.deepEqual(matches,[['versus',1]]);
+  }finally{
+    if(old===undefined)delete globalThis.document;
+    else globalThis.document=old;
   }
 });

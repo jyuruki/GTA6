@@ -31,7 +31,7 @@ Choose **Free play** on the title or pause menu to start directly at Ocean Beach
 
 Use **Map** to set a waypoint, **Journal → Story** to find your next contact, and **Journal → Jobs** to mark optional work. New story contacts wait for you to arrive on foot and choose **Meet**. **Continue campaign** restores your place, including an unfinished conversation. The **Settings** menu holds sound, camera and touch-look preferences.
 
-Open **Pause → Journal → Short films** in either game mode. Watch the opening of *Spare Keys*, visit Pelican Pier in *Last Light*, catch *Last Possession* at the court or join Mara and Ellis for *Half a Dozen*. Each film starts on request with English captions. Use the video controls for full screen or scrubbing. **Space** pauses, **← / →** moves three seconds, **C** toggles captions and **M** toggles sound. **Esc** returns to the list. Watching a film leaves campaign progress intact.
+Open **Pause → Journal → Short films** in either game mode. Watch the opening of *Spare Keys*, visit Pelican Pier in *Last Light*, catch *Last Possession* at the court, join Mara and Ellis for *Half a Dozen* or watch the final roll of *League Night*. Each film starts on request with English captions. Use the video controls for full screen or scrubbing. **Space** pauses, **← / →** moves three seconds, **C** toggles captions and **M** toggles sound. **Esc** returns to the list. Watching a film leaves campaign progress intact.
 
 ## Story chapters
 
@@ -132,7 +132,7 @@ Tap **Shoot** to fire the starter sidearm and **Reload** to transfer spare ammun
 
 ## Pickup, bowling and the Bayside kitchen
 
-Use **Pause → Journal → Home & recreation** to find the closest game. Basketball at Ocean Beach, Bayside and Gellhorn supports singles, doubles and five-shot practice. Choose a team jersey or play in street clothes. Hold Shoot and release in the green. The overhead board tracks points and the shot clock. In a match, play to 11, win by two and take the ball outside the arc on a change of possession. Palm Lanes has three five-lane halls. Choose a ball, bowl ten frames alone or against Sam, and check the illuminated pin diagram above lane three for your next shot. See the [court controls, scoring and save guide](docs/recreation.md).
+Use **Pause → Journal → Home & recreation** to find the closest game. Basketball at Ocean Beach, Bayside and Gellhorn supports singles, doubles and five-shot practice. Choose a team jersey or play in street clothes. Hold Shoot and release in the green. The overhead board tracks points and the shot clock. In a match, play to 11, win by two and take the ball outside the arc on a change of possession. Palm Lanes has three five-lane halls. **Watch League Night** at any of them and return to the same ball selection. Choose a ball, bowl ten frames alone or against Sam, and check the illuminated pin diagram above lane three for your next shot. See the [court controls, scoring and save guide](docs/recreation.md).
 
 Choose **Watch Half a Dozen** at the Palm Grove fruit stand, at checkout or in **Food & pantry**. Return from the film to pick up your shopping where you left off.
 

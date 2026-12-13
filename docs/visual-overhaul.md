@@ -661,6 +661,17 @@ projects each moving leg into the rigid case's local frame. It uses
 a box around the whole shell, including its rounded edges. The clock
 test also checks the boarding window and the next flight past midnight.
 
+### Palm Lanes
+
+[League Night](../cinema/league-night.mp4) follows a tenth-frame bonus roll
+in the Ocean Beach hall. Ellis has 170 through nine frames and a spare in
+the tenth. His next roll will decide the match. The [Blender scene](../art/Bayline-lanes.blend)
+samples the same bowling simulation used for a match against Sam. The
+eight shots run for 270 frames at 30 fps with stereo sound and
+[English captions](../cinema/league-night.vtt). Open the Journal or
+choose **Watch League Night** at any of the three halls. Returning to
+the counter preserves the selected ball.
+
 ### Palm Grove Market and Harbor Fresh
 
 [Half a Dozen](../cinema/half-a-dozen.mp4) takes Mara and Ellis to the

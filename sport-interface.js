@@ -173,7 +173,7 @@ export function playMenu(game,ui,selection){
     button(row,'Five-shot practice',()=>play('practice'));
     if(showFilm)button(row,'Watch Last Possession',()=>showFilm('last-possession',()=>playMenu(game,ui,choice)));
   }else{
-    let dye=0;
+    let dye=selection??0;
     button(row,'Solo game',()=>start('solo',dye),'strong');
     button(row,'Bowl against Sam',()=>start('versus',dye));
     const ball=button(row,'',()=>{dye=(dye+1)%covers.length;sample()});
@@ -186,6 +186,7 @@ export function playMenu(game,ui,selection){
         'radial-gradient(ellipse at 71% 33%,'+lilac+','+veil+' 25%,'+ink+' 42%,'+dark+' 79%)');
     }
     sample();
+    if(showFilm)button(row,'Watch League Night',()=>showFilm('league-night',()=>playMenu(game,ui,dye)));
   }
   const stats=document.createElement('p');stats.className='playRecord';
   stats.textContent=basket?record.wins+' wins in '+record.games+' games  ·  '+record.threes+' threes':
