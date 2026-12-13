@@ -247,7 +247,7 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   function paintRoad(r,offset,width,y,color){
     const length=r.lengthMetres;
     const painter=grade.get(r)||hills.get(r);
-    const striped=g.roadInk&&color==='#545767'&&r.roadClass!=='local';
+    const striped=g.roadInk&&color==='#545767';
     const [start,end]=striped?paintLimits(r):[0,length];
     const ink=striped?g.roadInk(r,start):color;
     const point=(s,o)=>pavementPoint(r,s,o,y);

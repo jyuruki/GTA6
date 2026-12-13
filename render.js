@@ -6,6 +6,7 @@ import {createSwimWake,foamPatch} from './swim-wake.js';
 import {refractSwimmer,wetSwimmer,drawSwimmer} from './swim-light.js';
 import {strandLight,sandContacts} from './strand-light.js';
 import {stoneAtlas,stoneLight,stoneShader} from './strata-light.js';
+import {foundryURL} from './paving-light.js';
 import {roadInk,inkVertex,inkFragment} from './road-ink.js';
 import {lampPower,lampGlows,streetLighting,lampShader,lampProgram} from './lamp-grid.js';
 import {visitRamp,rampKey,rampMesh} from './apron-models.js';
@@ -229,6 +230,7 @@ export function createWheelAnimation(){
 // Flush municipal hardware is shared by the detailed street mesh and the Canvas ground pass.
 export function addStreetDetails(g,world){
   for(const r of world.roads||[]){
+    if(r.roadClass==='local'&&g.roadInk)continue;
     if(!['urban','beach','port','gellhorn'].includes(r.type))continue;
     const vx=r.x2-r.x1,vz=r.z2-r.z1,length=Math.hypot(vx,vz);
     if(length<22||length>180)continue;
@@ -261,15 +263,15 @@ function builder(tiled=false,scenery=false) {
     // Group fine street furniture separately from large terrain triangles.
     // A distant sign or drain should not pull an entire neighbourhood into
     // the shadow pass, nor should the map draw subpixel details for miles.
-    const striped=tiled&&!!col?.encode;
+    const striped=!!col?.encode,foundry=striped&&col.local;
     const paint=tiled&&!tag&&(col==='#e8e7d9'||col==='#e4b65b'||col==='#c5aa69'||col==='#eee9cf');
     const road=striped||col==='#545767'||col==='#565967'||col==='#a89e84';
     const fine=paint||tiled&&!road&&tag!==36&&tag!==37&&span<3&&Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])<3&&tag<40;
     const sand=tag===202;
     const cell=sand?24:paint?220:scenery?96:fine?80:span>1600?1600:span>180?480:road||tag===36?96:nearTile;
-    const key=oceanBatch??(tiled||scenery?(sand?'bed:':'')+cell+':'+Math.floor((loX+hiX)/(2*cell))+','+Math.floor((loZ+hiZ)/(2*cell)):'model');
+    const key=oceanBatch??(tiled||scenery?(sand?'bed:':foundry?'lid:':'')+cell+':'+Math.floor((loX+hiX)/(2*cell))+','+Math.floor((loZ+hiZ)/(2*cell)):'model');
     let part=map.get(key);
-    if(!part){part={v:[],fine,paint,sand,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ocean:oceanBatch!==null};map.set(key,part);}
+    if(!part){part={v:[],fine,paint,sand,foundry,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ocean:oceanBatch!==null};map.set(key,part);}
     const n=normal||unit(cross(sub(b,a),sub(c,a))), co=striped?null:rgb(col);
     if(tiled||scenery){
       tag=paint?27:surfaceMaterial(col,tag);
@@ -296,7 +298,7 @@ function builder(tiled=false,scenery=false) {
       if(rt)triangle([x,y+h/2,z],s,r,col,tag);if(rb)triangle([x,y-h/2,z],q,p,col,tag);
     }
   }
-  return {map,buildings,roadInk:tiled?roadInk:null,architecture(s){buildings.push(s);},tri:triangle,terrainTri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
+  return {map,buildings,roadInk:tiled||scenery?roadInk:null,architecture(s){buildings.push(s);},tri:triangle,terrainTri:triangle,quad,box,cyl,material(v){material=({water:3,glass:2,metal:1,light:4,default:0})[v]||0;},water(x,y,z,w,d,color='#338f9e'){
     // A state-sized world benefits from larger street chunks to keep GPU calls bounded.
     if(tiled&&Math.max(w,d)>8000)nearTile=320;
     // A single map-sized triangle crosses the near plane at a shallow angle.
@@ -505,7 +507,7 @@ uniform bool uStreetShade;uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sa
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
-`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+inkFragment+stoneShader+cedarShader+`
+`+coachLightShader+ternShader+resinShader+alleyLighting+lampShader+portraitPaint+stoneShader+inkFragment+cedarShader+`
 void main(){
  vColor=vCoat;
  if(vCoat.b<-.5)vColor=texture2D(uArtwork,vCoat.xy).rgb;
@@ -519,6 +521,8 @@ void main(){
    if(vCoat.z>1.5)vColor=pavement(vCoat,dist);
    else if(vCoat.b>vCoat.r+.06)vColor=vec3(76.,78.,84.)/255.;
  }
+ bool sidewalk=abs(vMat-17.)<.1&&vCoat.z>8.5;
+ if(sidewalk)vColor=walkway(vCoat.xy,dist);
  if(vBind.z>0.&&dist<8.95)vColor=paintActor(vColor,vBind,dist);
  bool poured=vMat>191.5&&vMat<195.5;
  bool lowSlope=abs(vMat-36.)<.1&&vPos.y<8.;
@@ -661,7 +665,7 @@ void main(){
     }
     if(coverMat>15.5&&coverMat<16.5)textureVal=(sampleA.g-.5)*.82;
     if(coverMat>8.5&&coverMat<9.5)textureVal=(sampleA.g-.5)*.50+(sampleA.r-.5)*.40;
-    if(coverMat>16.5){
+    if(coverMat>16.5&&!sidewalk){
       vec2 slab=abs(fract(vPos.xz/2.7+.5)-.5)*2.7;
       float seam=(1.-smoothstep(.012,.047,min(slab.x,slab.y)))*(1.-smoothstep(8.,34.,dist));
       textureVal=textureVal*.24-seam*.46;
@@ -673,6 +677,13 @@ void main(){
       float grain=texture2D(uSurface,vPos.xz*.22,.85).r;
       float facing=smoothstep(.12,.58,abs(ray.y));
       c*=1.+(grain-.5)*.29*close*facing;
+      // Filter the fine aggregate before it shrinks below a pixel.
+      if(dist<21.){
+        float focus=streetFilter(dist);
+        float gravel=texture2D(uSurface,vPos.xz*1.551,.21+focus).a-.5;
+        float trace=texture2D(uSurface,vPos.xz*.593,.13+focus).a-.5;
+        c*=1.+(gravel*.62+trace*.25)*(1.-smoothstep(4.,21.,dist))*facing/(1.+1.166*focus);
+      }
     }
     if(coverMat<8.5){
       float sheen=pow(1.-max(0.,dot(n,-ray)),5.)*.072;
@@ -691,6 +702,8 @@ void main(){
     }
    }
    if(onBeach)c=mix(beach,c,blendLand);
+   if(abs(vMat-8.)<.1&&vCoat.z>6.5&&dist<41.)
+     c=ironwork(c,vCoat.xy,n,-ray,skyFill,sunColor*vis*(.12+.66*uLight)*(1.-.87*uWeather.x),dist);
    vec3 lawn=c;
    if(lowSlope)vColor=reliefInk;
    if(abs(vMat-5.)<.1){
@@ -1406,8 +1419,8 @@ export function createRenderer(canvas,buildWorld){
   const streetLamps=streetLighting(gl,world.roadside),spots=new Float32Array(8);
   // Store adjacent blocks together, with the occluding foreground first.
   // This also lets WebGL 1 merge consecutive visible ranges without extensions.
-  const city=[],strand=[];
-  for(const part of stage.map.values())(part.sand?strand:city).push(part);
+  const city=[],strand=[],castings=[];
+  for(const part of stage.map.values())(part.sand?strand:part.foundry?castings:city).push(part);
   for(const part of city)part.order=streetOrder(part);
   city.sort((a,b)=>
     Number(a.ocean)-Number(b.ocean)||Number(b.paint)-Number(a.paint)||Number(b.fine)-Number(a.fine)||
@@ -1418,14 +1431,17 @@ export function createRenderer(canvas,buildWorld){
   // each other's draw lists. Group neighbours for single-draw browsers.
   if(!multi)strand.sort((a,b)=>streetOrder(a)-streetOrder(b));
   const shore=strand.length?districtBuffers(gl,strand,multi,bindMesh):null;
+  if(!multi)castings.sort((a,b)=>streetOrder(a)-streetOrder(b));
+  const roads=castings.length?districtBuffers(gl,castings,multi,bindMesh):null;
   stage.map.clear();
-  const starts=new Int32Array(Math.max(city.length,strand.length)),counts=new Int32Array(starts.length);
+  const starts=new Int32Array(Math.max(city.length,strand.length,castings.length)),counts=new Int32Array(starts.length);
   const wallView=wallVisibility(stage.buildings);
   const blocks=createBuildings(gl,stage.buildings,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode,depthFrag});
   const grove=world.drawSceneryTile?createGrove(gl,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode}):null;
   const pavement=sceneryBuffers(gl,multi,bindMesh);
   const foliage=createSceneryStream(world,(x,z,lod)=>{
     const tile=builder(false,lod===0),trees=[],street=[],rocks=[];
+    tile.roadInk=roadInk;
     tile.talus=p=>rocks.push(placeTalus(p));
     tile.street=p=>street.push(p);
     if(grove)tile.plant=t=>{
@@ -1463,12 +1479,13 @@ export function createRenderer(canvas,buildWorld){
   if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(2,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   const portraits=portraitAtlas(gl,anisotropy);
   let ensemble;
+  const iron=stoneAtlas(gl,anisotropy,roads?foundryURL:null);
   const strata=stoneAtlas(gl,anisotropy,world.ridgeTexture);
   const cedar=stoneAtlas(gl,anisotropy,world.cedarTexture);
   const contacts=sandContacts(gl,world.watch);
   const bounce=streetShade(gl,world);
   const drift=stoneAtlas(gl,anisotropy,world.strand?.texture);
-  const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove?.ready]).then(([rocks])=>rocks);
+  const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove?.ready,iron.ready]).then(([rocks])=>rocks);
   let previousEye,previousForward;
   // The city is permanent. Allow temporary outfits and traffic colours to
   // expire on long trips, retaining the last two seconds even at 60 Hz.
@@ -1744,14 +1761,27 @@ export function createRenderer(canvas,buildWorld){
     }
     if(cityView&&markers)bounce.bind(u,eye);
     districts.draw(shader,starts,counts,visible);
-    if(cityView&&shore){
+    // Each of the specialised charts uses the same sampler. Merge
+    // visible rows first so the texture is bound only when needed.
+    function visibleRuns(parts){
       let runs=0;
-      for(const chunk of strand){
+      for(const chunk of parts){
         if(!boxVisible(planes,chunk)||obscured(chunk))continue;
         const gap=runs?chunk.first-starts[runs-1]-counts[runs-1]:Infinity;
         if(gap<=(multi?0:288))counts[runs-1]+=gap+chunk.count;
         else{starts[runs]=chunk.first;counts[runs++]=chunk.count}
       }
+      return runs;
+    }
+    if(cityView&&roads){
+      const runs=visibleRuns(castings);
+      if(runs){
+        if(markers)iron.bind(u);
+        roads.draw(shader,starts,counts,runs);
+      }
+    }
+    if(cityView&&shore){
+      const runs=visibleRuns(strand);
       if(runs){
         if(markers){bounce.release(u);drift.bind(u);contacts.bind(u)}
         shore.draw(shader,starts,counts,runs);
@@ -2317,7 +2347,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    districts.dispose();shore?.dispose();bounce.dispose();contacts.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();ensemble?.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    districts.dispose();shore?.dispose();roads?.dispose();iron.dispose();bounce.dispose();contacts.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();ensemble?.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();

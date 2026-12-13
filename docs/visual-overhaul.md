@@ -825,3 +825,58 @@ A heel strike now triggers the footstep. The sound follows the ground
 under the planted foot. Sand has a brief shifting scrape. The boards on
 the stations, ferry piers and wetland trail give a hollow knock. Rain
 adds a soft splash. Wading and swimming take over at the waterline.
+
+## Street surfaces and the Bayline foundry
+
+![Bayline water markings, ironwork and jointed pavement in the game](street-foundry.webp)
+
+Look down along the local streets of Port Gellhorn. The circular covers
+change between a sun over the Bayline waves and a blue water seal. The
+gutter has two patterns of grates and two access panels. The editable
+[Blender foundry](../art/Bayline-foundry.blend) holds all six castings
+and the packed relief chart. The game filters their color and slopes
+onto the asphalt. Light moves across the ribs with the sun in WebGL.
+Canvas uses the same chart with a fixed grazing light.
+
+The new local street profiles cover 1,225 road segments, about 104 km.
+Their markings share the road mesh. This removes 46,752 triangles of
+layered ironwork at 974 sites. The 9,353 sidewalk sections share a
+running joint pattern. Motion filtering integrates the road grain and
+narrow curb channels over camera travel. Along raised mountain roads,
+the earth extends 94 mm beneath the gravel to close the view into the
+valley. The pavement tests check 13,658 raised shoulder points.
+
+### Reproducing the street checks
+
+The comparison below used Chromium on the Linux desktop at fixed
+daylight, after all surface art had loaded. Each path tracks ten views
+over 20 frames. The detector counts a pixel when its green value moves
+more than 10 levels then returns to within 3 of the original value.
+A moving edge can also trigger it. The largest WebGL static buffer went
+from 14,231,160 to 12,631,840 bytes. This figure describes a single
+allocation, separate from the smaller buffers and textures.
+
+| Renderer | Samples | Earlier flashes | New flashes | Mean second difference, earlier → new |
+| --- | ---: | ---: | ---: | ---: |
+| WebGL | 14,008,320 | 1,354 | 1,001 | 1.245 → 1.692 |
+| Canvas | 17,636,940 | 857 | 519 | 0.762 → 1.098 |
+
+Each stationary view matched pixel for pixel. The moving tests still
+show variation, particularly at the edges of foliage and streetlights.
+The new grain also increases frame-to-frame differences near the camera.
+On the uphill fork the WebGL flash count fell from 408 to 57. On the
+tree-lined rising road the Canvas count fell from 591 to 301.
+
+```sh
+node --test tests/foundry.mjs tests/state-pavement.mjs tests/road-ink.mjs
+python3 scripts/road-stability.py --desktop --town --reference 17ef7f6 --frames 20
+```
+
+To rebuild the models and their chart, run Blender 4.3 with FFmpeg
+available. The export prints the content-addressed chart filename.
+Update the file reference in `paving-light.js` if its digest changes.
+
+```sh
+BLENDER_OUT=art blender -b --factory-startup --python scripts/blender/foundry.py
+npm run release:assets
+```

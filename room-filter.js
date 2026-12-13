@@ -1,6 +1,10 @@
 // Software room textures use the same half-texel centres as WebGL. Build the
 // smaller levels on demand. A new canvas artwork revision gets its own chain.
 const mask=0x00ff00ff;
+// A filtered leaf is drawn back to front. Near crossings, a half
+// transparent sample must not make the next branch disappear as its
+// footprint changes. Reserve depth writes for almost opaque foliage.
+const solidLeaf=245;
 function mix(a,b,t){
   const s=256-t;
   const rb=(a&mask)*s+(b&mask)*t+0x800080;
@@ -224,7 +228,7 @@ export function textureTriangle(poly,i,w,h,zBuffer,colors){
             const rb=(((dst&mask)*t+0x800080)>>>8)&mask;
             const g=(((dst&0xff00)*t+0x8000)>>>8)&0xff00;
             colors[k]=0xff000000|sample+rb+g;
-            if(a>=128)zBuffer[k]=dep;
+            if(a>=solidLeaf)zBuffer[k]=dep;
             continue;
           }
           const f=(1-a/255)*(dst>>>24),out=a+f;
@@ -232,7 +236,7 @@ export function textureTriangle(poly,i,w,h,zBuffer,colors){
           const g=((sample>>8&255)*255+(dst>>8&255)*f)/out;
           const b=((sample>>16&255)*255+(dst>>16&255)*f)/out;
           colors[k]=Math.round(out)<<24|Math.min(255,b)<<16|Math.min(255,g)<<8|Math.min(255,r);
-          if(a>=128)zBuffer[k]=dep;
+          if(a>=solidLeaf)zBuffer[k]=dep;
           continue;
         }
         if((sample>>>24)<128)continue;

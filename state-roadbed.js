@@ -155,7 +155,10 @@ export function paintRoadShoulders(g,r){
   const {sx,sz,radius}=r.bed;
   const point=(end,off)=>[(end?r.x2:r.x1)+sx*off,-.006,(end?r.z2:r.z1)+sz*off];
   for(const side of [-1,1]){
-    const lo=side*(radius-.1),hi=side*(radius+shoulder);
+    // The pavement ends at radius - .10, 11 mm above the bank.
+    // Tuck the bank just under that edge so an oblique line of sight
+    // never reaches the dark, ungraded valley through a hairline gap.
+    const lo=side*(radius-.194),hi=side*(radius+shoulder);
     const row=[point(0,lo),point(0,hi),point(1,hi),point(1,lo)];
     if(side<0)row.reverse();
     g.paint(row,'#8e886c');

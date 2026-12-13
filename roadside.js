@@ -1,3 +1,4 @@
+import {walkInk} from './road-ink.js';
 import {createLampGrid,storeLights} from './lamp-grid.js';
 import {planSignals} from './road-signals.js';
 import {furnish,lightPosition} from './avenue.js';
@@ -91,9 +92,9 @@ function sidewalkDeck(pt){
 }
 function sidewalk(g,o,lod){
   const pt=sidewalkPoint(o),length=o.length;
-  g.quad(...sidewalkDeck(pt),'#c9c5b6');
+  g.quad(...sidewalkDeck(pt),g.roadInk?walkInk(o):'#c9c5b6');
   g.quad(pt(0,-1.17,-.05),pt(0,-1.17,.16),pt(1,-1.17,.16),pt(1,-1.17,-.05),'#a7a79f');
-  if(lod)return;
+  if(lod||g.roadInk)return;
   for(let d=1.9;d<length;d+=3.8){
     const t=d/length;
     g.quad(pt(t,-1.11,.17),pt(t,1.12,.17),pt(t+.03/length,1.12,.17),pt(t+.03/length,-1.11,.17),'#a9ab9e');

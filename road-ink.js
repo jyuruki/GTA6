@@ -1,11 +1,33 @@
+import {pavementLight} from './paving-light.js';
+
 // A road vertex needs two coordinates in metres instead of a solid colour.
 // Keep the same 20-byte packed format and retain the full normal and XYZ.
 // The three colour bytes hold the low bits. An unused positive material
 // range supplies six more side bits and three more longitudinal bits.
 const base=8192;
+export function coverStation(r){
+  const phase=Math.abs(Math.floor(r.x1*.16+r.z1*.35))%8;
+  return r.lengthMetres*.49+phase-4;
+}
+
+export function walkInk(o){
+  const {x,z,length,dx,dz}=o;
+  // Preserve a common station across adjacent panels. At bends the
+  // joints rotate with the curb. Coordinates stay inside the byte range.
+  const start=x*dx+z*dz-length/2;
+  const along=start-Math.floor(start/27.2)*27.2;
+  return roadInk({x1:x-dx*length/2,z1:z-dz*length/2,x2:x+dx*length/2,
+    z2:z+dz*length/2,roadClass:'walk',lengthMetres:length},-along);
+}
+
 export function roadInk(r,origin=0){
   const n=r.lengthMetres,dx=(r.x2-r.x1)/n,dz=(r.z2-r.z1)/n;
-  const profile=r.roadClass==='ramp'?0:r.roadClass==='freeway'?r.lanes+1:r.lanes;
+  const walk=r.roadClass==='walk',local=r.roadClass==='local';
+  const profile=walk?7:local?(r.streetDistrict?6:5):r.roadClass==='ramp'?0:r.roadClass==='freeway'?r.lanes+1:r.lanes;
+  if(local){
+    const cover=coverStation(r);
+    origin=cover-72*Math.floor(cover/72);
+  }
   const tag=base+profile*512;
   function encode(p){
     const x=p[0]-r.x1,z=p[2]-r.z1;
@@ -14,7 +36,7 @@ export function roadInk(r,origin=0){
     return [(lateral&255)/255,(station&255)/255,((station>>8)&255)/255,
       tag+(lateral>>8)+((station>>16)<<6)];
   }
-  return {encode,dx,dz,r,origin};
+  return {encode,dx,dz,r,origin,local,walk};
 }
 
 export const inkVertex=`
@@ -24,7 +46,7 @@ export const inkVertex=`
    float side=(bytes.x+256.*mod(bits,64.)-8192.)/512.;
    float along=(bytes.y+256.*bytes.z+65536.*mod(floor(bits/64.),8.)-16384.)/128.;
    vCoat=vec3(side,along,2.+floor(bits/512.));
-   vMat=8.;
+   vMat=vCoat.z>8.5?17.:8.;
  }
 `;
 
@@ -36,9 +58,11 @@ float inkBand(float offset,float halfWidth,float pixel){
  float hi=min(halfWidth,offset+.5*pixel);
  return clamp((hi-lo)/pixel,0.,1.);
 }
+${pavementLight}
 vec3 pavement(vec3 uv,float dist){
  vec3 tar=vec3(76.,78.,84.)/255.;
  if(dist>405.)return tar;
+ if(uv.z>6.5)return townLane(uv,dist,tar);
  #ifdef INK_DERIVATIVES
  vec2 pixel=clamp(fwidth(uv.xy),vec2(.008,.02),vec2(4.,20.));
  #else

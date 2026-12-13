@@ -8,7 +8,8 @@ import {sandFace,sandSampler,beachBrush} from './canvas-strand.js';
 import {canvasStrata,reliefAxes} from './canvas-strata.js';
 import {reliefBatches,visibleRelief} from './canvas-terrain.js';
 import {roadInk} from './road-ink.js';
-import {canvasRoad} from './canvas-road.js';
+import {foundryURL} from './paving-light.js';
+import {canvasRoad,ironSampler} from './canvas-road.js';
 import {terrainSampler} from './terrain-sampler.js';
 import {visitRamp,projectRamp} from './apron-models.js';
 import {assembleHarbor,visitInstruments} from './harbor-models.js';
@@ -96,7 +97,8 @@ function makeBuilder(){
  const tiles=new Map(),relief=new Map(),ground=[],shadows=[],banks=[];
  function add(points,col,mat=0,solid=false,landscape=false,normal=null,rock=false,planks=null){
   const ink=col?.encode?col:null;
-  if(ink||col==='#545767'||col==='#565967'){col='#4c4e54';mat=8}
+  if(ink?.walk){col='#b2aa9f';mat=17}
+  else if(ink||col==='#545767'||col==='#565967'){col='#4c4e54';mat=8}
   if(col==='#a89e84')col='#887f6b';
   const n=normal||unit(cross(minus(points[1],points[0]),minus(points[2],points[0]))),cx=points.reduce((v,p)=>v+p[0],0)/points.length,
    cy=points.reduce((v,p)=>v+p[1],0)/points.length,cz=points.reduce((v,p)=>v+p[2],0)/points.length;
@@ -249,10 +251,11 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
  const stage=makeBuilder(),nearbyRoofs=captureRainRoofs(stage),world=buildWorld(stage);addStreetDetails(stage,world);
  const hills=reliefBatches(stage.relief),strata=canvasStrata(world.ridgeTexture);
+ const iron=canvasStrata(world.roads?.some(r=>r.roadClass==='local')?foundryURL:null,undefined,ironSampler);
  const cedar=canvasStrata(world.cedarTexture,undefined,cedarSampler);
  const drift=canvasStrata(world.strand?.texture,undefined,sandSampler);
  const grove=canvasGrove();
- const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove.ready]).then(([rocks])=>rocks);
+ const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove.ready,iron.ready]).then(([rocks])=>rocks);
  const airport=world.venues?.find(v=>v.ramp);
  // Only fit the Blender templates in sight. Keep recently used levels
  // bounded even when a driver travels the whole regional map.
@@ -649,7 +652,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const travel=previousEye?minus(camPos,previousEye):null;
   const roadCamera={cam,w,h,lens,right,up,forward,travel:travel&&dot(travel,travel)<144?travel:null};
   const sight=previousLook?minus(forward,previousLook):null;
-  const flow=roadCamera.travel&&sight&&dot(sight,sight)<.11?
+  roadCamera.sweep=sight&&dot(sight,sight)<.11?sight:null;
+  const flow=roadCamera.travel&&roadCamera.sweep?
     [dot(travel,right),-dot(travel,up),dot(travel,forward),dot(sight,right),-dot(sight,up)]:null;
   previousEye=camPos;previousLook=forward;
   const hillside=meadowBrush(roadCamera,meadow);
@@ -731,7 +735,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
    if(ink&&points3.some(p=>p[2]<240)){
      const bin=clamp(Math.round((.42+.55*nd)*15),0,15);
      const [white,yellow,fill,hatch]=lines.map(id=>shade(id,bin,fog,8));
-     polish=canvasRoad(ink,roadCamera,points[0],n,{white,yellow,fill,hatch});
+     polish=canvasRoad(ink,roadCamera,points[0],n,{white,yellow,fill,hatch,metal:iron.sample,
+       contact:groundShade?streetShade.shade:null,grain:filtered});
    }
    // Roads and hills both sample their material per pixel. Opaque
    // objects hide the road, and the road hides the ground beneath it.
@@ -806,7 +811,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
         return [x+.073*s,y+.042*Math.sin(air*1.62+y)*breeze,z+.039*s];
       });
       emit(points,p.id,p.n,p.mat,d,p.area,p.solid);
-    }else emit(p.points,p.id,p.n,p.mat,d,p.area,p.solid,0,1,null,null,null,false,p.planks);
+    }else emit(p.points,p.id,p.n,p.mat,d,p.area,p.solid,0,1,null,null,p.ink,false,p.planks);
    }
   }
   if(!enclosed)for(const tile of nearbyCells)renderTile(tile);
@@ -1315,5 +1320,5 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const elapsed=timeNow()-now;average=average*.93+elapsed*.07;
   if(++frames%35===0){if(average>33)performanceScale=Math.max(.65,performanceScale-.10);else if(average<18)performanceScale=Math.min(1,performanceScale+.045)}
  }
- return {world,draw,landscapeReady,get grovePainted(){return grove.painted},get driftPainted(){return !!drift.sample},get cedarPainted(){return !!cedar.sample},get ridgePainted(){return !!strata.sample},dispose(){grove.dispose();drift.dispose();cedar.dispose();strata.dispose();cabinCache=null;foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
+ return {world,draw,landscapeReady,get grovePainted(){return grove.painted},get driftPainted(){return !!drift.sample},get cedarPainted(){return !!cedar.sample},get ridgePainted(){return !!strata.sample},dispose(){grove.dispose();iron.dispose();drift.dispose();cedar.dispose();strata.dispose();cabinCache=null;foliage?.dispose();fitted.clear();disposed=true;queue.length=0},mode:'Canvas 3D'};
 }

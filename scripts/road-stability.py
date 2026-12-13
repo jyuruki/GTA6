@@ -15,7 +15,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
-VIEW = r"""async ([canvas,count])=>{
+VIEW = r"""async ([canvas,count,town])=>{
   const {buildStateWorld}=await import('/state-world.js');
   const c=document.createElement('canvas');
   c.style.cssText='width:512px;height:288px';
@@ -34,9 +34,20 @@ VIEW = r"""async ([canvas,count])=>{
   }
   const start=real(),renderer=create(c,buildStateWorld),world=renderer.world;
   const build=real()-start,roads=world.roads;
+  if(town)await renderer.landscapeReady;
   const ctx=canvas?c.getContext('2d'):null;
   const results=[];
-  for(const [id,index,at,height,reach,move] of [
+  // The extra low cameras cover a relief chart, shoulder seam and
+  // expansion joints. Wait for all paint, including the foliage at the
+  // edge of the highway, in both control and candidate captures.
+  const street=town?[
+    ['water',1468,.4619,1.61,3.6,.010,-1.944],
+    ['local',1468,.4462,3.96,10,.016,1.6],
+    ['curb',1468,.499,1.475,8,.013,5.24],
+    ['gutter',1468,.475,2.05,3.8,.004,3.6]
+  ]:[];
+  for(const [id,index,at,height,reach,move,side] of [
+    ...street,
     ['rising',164,.21,1.5,27,.011],
     ['merge',672,.79,11,25,.018],
     ['fork',180,.79,14,25,.016],
@@ -45,7 +56,7 @@ VIEW = r"""async ([canvas,count])=>{
     ['bridge',roads.findIndex(r=>r.deck&&r.roadClass==='highway'&&r.lengthMetres>=130),.24,2.3,32,.018]
   ]){
     const r=roads[index],dx=(r.x2-r.x1)/r.lengthMetres,dz=(r.z2-r.z1)/r.lengthMetres;
-    const o=r.medianWidth/2+r.laneWidth/2-(height>4?2:0);
+    const o=side??(r.medianWidth/2+r.laneWidth/2-(height>4?2:0));
     function p(d){
       const u=r.lengthMetres*at+d,x=r.x1+dx*u-dz*o,z=r.z1+dz*u+dx*o;
       return {x,z,h:world.heightAt(x,z)};
@@ -94,7 +105,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def run(browser,root,port,canvas,count,ref):
+def run(browser,root,port,canvas,count,ref,town=False):
     page=browser.new_page()
     if ref:
         def intercept(route):
@@ -108,7 +119,7 @@ def run(browser,root,port,canvas,count,ref):
             if '/' not in name:
                 page.route('**/'+name,intercept)
     page.goto(f'http://127.0.0.1:{port}/README.md')
-    report=page.evaluate(VIEW,[canvas,count])
+    report=page.evaluate(VIEW,[canvas,count,town])
     page.close()
     print(f"{'Canvas' if canvas else 'WebGL'} {ref or 'working tree'}   "
           f"largest static buffer {report['bytes']:,} bytes, start {report['build']:.0f} ms",flush=True)
@@ -128,6 +139,7 @@ def main():
     parser.add_argument('--reference')
     parser.add_argument('--frames',type=int,default=20)
     parser.add_argument('--path',choices=['canvas','webgl','both'],default='both')
+    parser.add_argument('--town',action='store_true',help='Wait for texture loads and exercise four local road cameras too')
     parser.add_argument('--desktop',action='store_true')
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
@@ -142,7 +154,7 @@ def main():
                     if args.path!=('canvas' if canvas else 'webgl') and args.path!='both':
                         continue
                     def sample(ref):
-                        return run(browser,root,server.server_port,canvas,max(4,args.frames),ref)
+                        return run(browser,root,server.server_port,canvas,max(4,args.frames),ref,args.town)
                     control=sample(args.reference) if args.reference else None
                     result=sample(None)
                     if control and result['reversals']>=control['reversals']:
