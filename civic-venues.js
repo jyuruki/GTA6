@@ -87,8 +87,8 @@ function grocery(k,name,harbor){
   for(let j=0;j<5;j++)g.block(3.52+j*1.34,-7.1,1.24,.92);
   g.block(8.33,-1.68,3.1,.95);
   g.block(-7.13,6.33,1.6,.65);
-  actor(5.519,2.876,harbor?'#518792':'#648674','talk',Math.PI,null,'cashier');
-  actor(8.23,-2.477,'#cd9874');
+  actor(5.519,2.876,harbor?'#518792':'#648674','idle',Math.PI,null,'cashier');
+  actor(8.23,-2.477,'#cd9874','idle',Math.PI,null,'deli');
   node(5.51,5.03,'Check out','The cashier sets your groceries in a paper bag.','groceries','Checkout 01');
   node(-1.91,3.17,'Shop vegetables','Fresh vegetables just in from the farm.',null,'Garden vegetables',{x:-1.95,z:1.98,y:1.18});
   node(2.23,3.21,'Shop pantry','Dry goods and staples.',null,'Pantry aisle',{x:2.25,z:1.98,y:1.18});
@@ -96,9 +96,9 @@ function grocery(k,name,harbor){
   node(-2.78,-5.70,'Shop bakery','The baker wraps a warm roll.','snack','Bakehouse');
   node(5.33,-5.67,'Shop chilled goods','The refrigerator door mists over as you reach for a bottle.','drink','Chiller case');
   node(8.33,-.35,'Shop deli',harbor?'The cook wraps a hot fish sandwich from the harbor delivery.':'The deli cook packs a citrus chicken lunch.','meal','Deli counter');
-  actor(-4.88,-.35,'#c98d6e','idle',0,shelfRoute(-4.88,-.35,2.65,-1,1.1));
-  actor(.06,-.32,'#869ba1','idle',0,shelfRoute(.06,-.32,2.05,1,3.2));
-  actor(3.68,-1.24,'#cb985e','idle',0,shelfRoute(3.68,-1.24,2.07,-1,6.9));
+  actor(-4.88,-.35,'#c98d6e','idle',0,shelfRoute(-4.88,-.35,2.65,-1,1.1,harbor,0));
+  actor(.06,-.32,'#869ba1','idle',0,shelfRoute(.06,-.32,2.05,1,3.2,harbor,1));
+  actor(3.68,-1.24,'#cb985e','idle',0,shelfRoute(3.68,-1.24,2.07,-1,6.9,harbor,2));
   finishMarket(k,harbor,name);
   const departments=['Fruit stand','Garden vegetables','Pantry aisle','Bakehouse','Chiller case','Deli counter','Checkout 01'];
   for(const n of g.nodes)n.department=['fruit','garden','pantry','bakery','fridge','deli','register'][departments.indexOf(n.zone)];

@@ -59,7 +59,14 @@ export function createStreetCast(world,player,courier,clock,marinaBusy,valetPhas
       }
     }
   }
-  function engage(p){if(records.get(p.id)===p)changed.add(p)}
+  function engage(p){
+    if(records.get(p.id)!==p)return;
+    if(p.shopList){
+      delete p.shopList;delete p.shopBag;delete p.eyeContact;
+      delete p.gaitBlend;delete p.footwork;
+    }
+    changed.add(p);
+  }
   function snapshot(){
     return [...changed].filter(p=>p.health<100||p.duel||p.returning)
       .sort((a,b)=>distance(a,player)-distance(b,player)).slice(0,128).map(p=>({

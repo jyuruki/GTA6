@@ -378,6 +378,18 @@ when the texture shrinks. If you move a shelf, update its solid panels in
 `market-floor.js`. The test checks these against the exported timber and
 steel and compares the fast visibility calculation to individual rays.
 
+The [hand basket](basket.py) has a rounded rail, recessed floor, separate
+folding handles and a 21 mm grip. The [phone](handset.py) has its own
+glass, rim, display, lenses and controls. Both models have two detail
+levels. To rebuild the game meshes and run the longer contact checks use
+
+```sh
+blender -b -t 2 --python-exit-code 1 -P scripts/blender/handset.py
+blender -b -t 2 --python-exit-code 1 -P scripts/blender/basket.py
+npm run release:assets
+MARKET_BENCH=1 node --test tests/shopping.mjs tests/market-visit.mjs
+```
+
 [Bayline Market](../../art/Bayline-market.blend) contains all 21 products, 12
 finished dishes, the produce crates, basket, till and kitchen equipment. Each
 plated dish has a separate serving mesh so the kitchen can place the cooked

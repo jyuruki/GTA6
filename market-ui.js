@@ -26,7 +26,7 @@ export function preview(root,name){
 }
 const listNames=ids=>ids.map(id=>catalog[id].name).join(', ');
 const marks=n=>'★'.repeat(n)+'☆'.repeat(3-n);
-export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,markets,notify,sound}){
+export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,markets,notify,sound,paid}){
   const kitchen=game.city.kitchen;
   const {data}=kitchen;
   const balance=()=>'$'+Math.floor(game.cash);
@@ -172,7 +172,7 @@ export function foodPages(game,{page,button,refresh,close,routeHome,routeShop,ma
       pay=select(row,'Pay',()=>{
         const receipt=kitchen.pay(store);
         if(receipt.error){status(receipt.error);return}
-        sound('collect');
+        paid?.(receipt);sound('collect');
         const count=receipt.count;
         const r=sheet('Groceries packed',venue.name+' · '+balance()+' left',close);
         hero(r,'Basket',count+' item'+(count===1?'':'s')+' · $'+receipt.total,'Your ingredients are in the pantry at Bayside.');

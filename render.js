@@ -36,6 +36,7 @@ import {drawWildlife,wildlifeContacts,drawExhibits} from './wildlife-draw.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
 import {isExposureSet,exposureMesh} from './exposure-scenery.js';
+import {basketGeometry} from './shopping.js';
 import {cinematicActorGeometry} from './cinematic-props.js';
 import {actorJointShader,portraitLightShader,weightedTag} from './actor-light.js';
 import {skinPalette,jointFloats,order as actorJoints} from './actor-skin.js';
@@ -1022,8 +1023,8 @@ function hasPanelDamage(crush){
   return crush&&(crush[0]>0||crush[1]>0||crush[2]>0||crush[3]>0);
 }
 
-function makePerson(p,detail) {
-  const g=builder(),mesh=cinematicActorGeometry(p,detail);
+function makePerson(p,detail,mesh=cinematicActorGeometry(p,detail)) {
+  const g=builder();
   g.skinned=mesh.skinned;
   // Smooth across the rings of a cheek, sleeve or calf while retaining sharp
   // seams at the jaw, cap, cuffs and pockets. Normals are uploaded once.
@@ -1695,6 +1696,11 @@ export function createRenderer(canvas,buildWorld){
         gl.uniform4f(u.uModel,...p.seatPoint,p.a);
       }else modelPose(p.x,floor+py,p.z,p.a||0);
       drawMesh(shader,m);
+      if(p.shopBag){
+        const basket=cached('basket:'+p.shopBag.key+Number(detail===true),
+          ()=>makePerson(p,detail,basketGeometry(p.shopBag,detail)));
+        drawMesh(shader,basket);
+      }
     }
     if(!markers){gl.uniform4f(u.uAnchor,0,0,0,0);return}
     illuminate(null);

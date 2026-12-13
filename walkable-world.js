@@ -38,8 +38,8 @@ export function createWalkableWorld(world){
             pose:at.pose||actor.pose,actionT:at.actionT,officer:actor.officer,indoorSite:venue,
             groundY:pose.y+lift-(actor.y||0),roomSection:section,scale:actor.scale,
             x:pose.x,z:pose.z,y:pose.y+lift-(world.heightAt?.(pose.x,pose.z)||0),a:pose.a,
-            walk:at.walk||0,speed:at.speed??(at.walk?1.25:0)});
-          if(actor.pose==='counter')attendVisitor(result.at(-1),player);
+            walk:at.walk||0,speed:at.speed??(at.walk?1.25:0),...at.activity});
+          if(actor.pose==='counter'||actor.role==='cashier'||actor.role==='deli')attendVisitor(result.at(-1),player);
         }
       }
     }

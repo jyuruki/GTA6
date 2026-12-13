@@ -3,6 +3,8 @@ import {campusPlacement,campusPassage} from './world-campus.js';
 import {campusWalk} from './walkable-world.js';
 import {measurePassage} from './campus-passage.js';
 import {geometry,atlas,stateFor,nearest,roomStyle} from './interior.js';
+import {createMarketVisit} from './market-visit.js';
+import {basketFloor,turnClear} from './basket-path.js';
 import {restoreWalkPosition,routeToNode} from './venue-routes.js';
 import {loadCampus} from './venue-campus.js';
 import {viaSection,walkingPace,joggingPace} from './campus-network.js';
@@ -90,7 +92,16 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     }
     return scenes.get(id);
   }
-  const walk=campusWalk(venue,buildSection);
+  let loaded;
+  function shoppingFloor(){
+    if(venue.type!=='grocery')return;
+    const items=game.city.kitchen.data.orders[venue.id]?.items;
+    loaded=items&&Object.keys(items).length?basketFloor(scene):null;
+    if(p&&loaded){
+      const {x,z}=turnClear(loaded,p);p.x=x;p.z=z;
+    }
+  }
+  const walk=campusWalk(venue,id=>loaded||buildSection(id));
   function showSection(place){
     section=byId.get(place.id);placement=place;scene=buildSection(place.id);
     root.dataset.section=place.id;near=null;
@@ -98,7 +109,11 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   function begin(snapshot){
     showSection(campusPlacement(venue,byId.has(snapshot?.section)?snapshot.section:campus.sections[0].id));
     let at;
-    if(snapshot)at=restoreVenuePosition(venue,placement,scene,walk,snapshot);
+    shoppingFloor();
+    if(snapshot){
+      if(loaded&&Number.isFinite(snapshot.x)&&Number.isFinite(snapshot.z))snapshot=turnClear(loaded,snapshot);
+      at=restoreVenuePosition(venue,placement,scene,walk,snapshot);
+    }
     else{
       const feet={...game.player,a:bridge?.arrival?.a??game.player.a};
       at=walk.where(feet,placement);
@@ -128,7 +143,10 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
     const {bounds,obstacles,nodes,gates,walkPaths}=other;return {bounds,obstacles,nodes,gates,walkPaths};
   }
   function setTarget(n,kind){
-    if(!n)return false;const path=routeToNode(scene,p,n);if(path===null)return false;
+    if(!n)return false;
+    shoppingFloor();
+    const path=routeToNode(loaded||scene,p,loaded?turnClear(loaded,n):n);
+    if(path===null)return false;
     target={node:n,kind};scene.marker={...n,y:n.y??1.25};trail=path;next=0;noProgress=0;return true;
   }
   function guide(){
@@ -236,6 +254,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   function update(dt,input){
       if(!alive||plan.visible||arcade||loadingArcade)return;
       const live=placement.toLocal(bridge.body());p.x=live.x;p.z=live.z;
+      shoppingFloor();
       const manual=Math.hypot(input.moveX,input.moveY)>.05;
       if(manual&&(trail||pending||tour.active||trip))takeOver();
       p.a=wrap(input.viewAngle-placement.a);p.pitch=input.pitch;
@@ -281,6 +300,7 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
       const service=nearest(scene,p),gates=scene.gates||[];
       const gate=gates.reduce((best,g)=>dist(g,p)<2.12&&(!best||dist(g,p)<dist(best,p))?g:best,null);
       near=gate&&(!service||dist(p,gate)<dist(p,service))?gate:service;
+      market?.update(p);
       if(simTime>=saveAt){save();saveAt=simTime+8}
   }
   function actionLabel(){
@@ -292,11 +312,14 @@ export async function openVenue(venue,game,onExit,audio,resume=null,bridge=null)
   }
   const remembered=resume?.id===venue.id?resume:null;
   begin(remembered);
+  const market=venue.type==='grocery'?createMarketVisit(venue.id,scene,game,notice):null;
   function onHide(){if(document.hidden)save()}
   window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',onHide);
   window.addEventListener('resize',plan.paint);
   document.getElementById('app').append(root);game.city.visit(venue.id);
   return {update,interact,flightGuide,walkOutside,openPlan:plan.open,interrupt:takeOver,detach:(persist=true)=>close(true,persist),
+    get alternate(){return market?.label},useAlternate(){takeOver();market?.talk()},
+    get call(){return market?.call},paid(bill){market?.paid(bill)},shopper(person){market?.outfit(person)},
     get action(){return actionLabel()},get description(){return target?.node?.label||section.name},
     closePanel(){if(plan.visible)plan.close();if(arcade)arcade();root.hidden=true}};
 }

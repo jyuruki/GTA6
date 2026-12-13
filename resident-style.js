@@ -27,7 +27,7 @@ const uniforms={
   gateAgent:['blazer','wings'],concierge:['blazer'],porter:['blazer'],
   officer:['polo','field'],keeper:['polo','field'],paramedic:['polo','clinic'],
   worker:['polo','utility'],deckhand:['polo','utility'],owner:['polo','apron'],
-  cook:['polo','apron'],dispatcher:['polo','wings'],cashier:['polo','apron'],
+  cook:['polo','apron'],deli:['polo','apron'],dispatcher:['polo','wings'],cashier:['polo','apron'],
   performer:['crew','marina'],athlete:['crew','marina']
 };
 const mix=(a,b,t)=>{
@@ -63,7 +63,7 @@ export function residentStyle(p){
   let cut=hairstyles[face][((seed>>>17)+profile*3)%5];
   if(role==='keeper')cut='Field';
   else if(['officer','deckhand','worker'].includes(role))cut='Ballcap';
-  else if(['cashier','cook'].includes(role)||role==='owner'&&profile<2)cut='Visor';
+  else if(['cashier','cook','deli'].includes(role)||role==='owner'&&profile<2)cut='Visor';
   else if(role==='gateAgent')cut=slim?['Bob','Knot'][profile%2]:['Crop','Fade'][profile%2];
   if(cast)cut=cast.cut;
   const frame=cast?cast.frame:role==='performer'?'Sun':!spec&&((seed>>>9)+profile)%6===1?'Sun':

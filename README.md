@@ -131,7 +131,9 @@ Use **Pause → Journal → Home & recreation** to find the closest game. Basket
 
 Follow the striped awnings to the bakehouse at Palm Grove Market or Harbor Fresh Grocery. Find fresh fruit in the slatted crates below the sailboat mural. Palm Grove discounts fruit, while Harbor Fresh discounts the deli catch. **Browse departments** walks you to a counter.
 
-Track a recipe, pick up ingredients at Palm Grove Market or Harbor Fresh Grocery and check out. Back at Bayside, use the kitchen counter to prepare a meal. Each recipe has three timed actions. Tap the named step or press **Space** when the marker enters the green band. **Assist this step** works at any point. **View** cycles between the cook, the work surface and the opposite side of the counter. Use **Save for later** to pause mid-recipe, then return to the counter to resume. Eat your meal or save it in the fridge. In *One Pot* the crew supplies the ingredients and Cleo can help.
+Face another shopper and select **Ask** with **T**, **Y / Triangle** or the button on screen. Select **Track** to save their suggestion. The six shoppers have different recipes. Ask again for a hint or bring back a full set of ingredients. Walking away dismisses the offer. While you stand still, Mara or Ellis checks the list on a phone.
+
+Your basket shows the actual groceries you pick up. Pay at **Checkout 01** to put them in the pantry. Back at Bayside, use the kitchen counter to prepare a meal. Each recipe has three timed actions. Tap the named step or press **Space** when the marker enters the green band. **Assist this step** works at any point. **View** cycles between the cook, the work surface and the opposite side of the counter. Use **Save for later** to pause mid-recipe, then return to the counter to resume. Eat your meal or save it in the fridge. In *One Pot* the crew supplies the ingredients and Cleo can help.
 
 In the apartment, walk to the stereo on the entrance wall and choose **Play a record**. Interact again to switch from *Night Ferry* to *After Hours* and *Coastal FM*, then **Lift the needle** to stop. The records pause with the game. Leaving the room stops playback.
 
@@ -164,7 +166,7 @@ There are 48 original free-ranging animal species across woodland, marsh, prairi
 | [Palmetto Galleria](https://jyuruki.github.io/GTA6/?place=palmettomall) | Shop the atrium, play Tide Runner at Pulse Arcade, watch Night Ferry at the cinema and browse the stalls in Market Crossing. | 172 m |
 | Vice City Medical Center and Gellhorn Community Hospital | Visit reception, the nurse and the adjoining imaging department. The nurse offers a free health check or $18 treatment when injured. | 73 m each |
 | Vice Beach Police Station and Ambrosia County Station | File a numbered report at the public counter and walk through to the records exchange. | 75 m each |
-| Palm Grove Market and Harbor Fresh Grocery | Browse fresh produce, the bakehouse and the chiller on the way to checkout. A $12 grocery basket holds three servings. | 40 m each |
+| Palm Grove Market and Harbor Fresh Grocery | Browse fresh produce, the bakehouse and the chiller on the way to checkout. Each branch holds up to 15 items in a separate basket. | 40 m each |
 | Corner 24 and The Key Pantry | Pick up snacks, coffee, cold drinks and a counter meal in the neighborhood shop. | 19 m each |
 | [Vice Sporting Arms](https://jyuruki.github.io/GTA6/?place=vicearms) and [Harbor Sporting Arms](https://jyuruki.github.io/GTA6/?place=harborarms) | Walk from the marked frontage into the gun store to purchase ammunition. The campaign uses the same counter at Chuck’s Tackle & Shot in Key Lento. | 13 m each |
 | Gulfstar Service and Overseas Fuel & Bait | Visit the station shop from the pump forecourt. The cashier quotes the refill price before purchase. | 17 m each |

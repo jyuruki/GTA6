@@ -1,6 +1,8 @@
 // The hand and two rows of knuckles follow a local frame. Measure it in
 // the fitted mesh so a talking or seated actor can use the same gesture.
 import {gripSocket,steeringTarget} from './driving-pose.js';
+import {phoneCos,phoneSin} from './handset.js';
+import {basketGrip,basketSocket} from './shopping.js';
 import {reader} from './desk-work.js';
 import {caseGrip} from './hotel-luggage.js';
 import {jointIndex} from './actor-skin.js';
@@ -117,6 +119,72 @@ function kitchenHand(mesh,m,side,handle){
   const wrist=add(add(add(goal,x,dot(offset,base.x)),y,dot(offset,base.y)),z,dot(offset,base.z));
   reachHand(mesh,m,side,1,1,{x,y,wrist},.174,.104);
   return curl;
+}
+
+// The basket hangs from the long handle, which is parallel to the
+// knuckles. A heavier shop shortens the arm swing. Gravity keeps the
+// bottom under the grip when the shoulder rotates on a foot plant.
+function carryBasket(p,mesh,m,time,offset){
+  const base=mesh.handFrames[0],j=mesh.pivots;
+  const speed=Math.abs(p.speed||0),stride=smooth(speed/1.28);
+  const weight=p.shopBag.load.count/15,phase=p.walk||0;
+  const travel=stride*Math.sin(phase-.57)*(1-.48*weight);
+  const run=smooth((speed-1.88)/4.1);
+  const rest=(1-stride)*Math.sin(time*1.63+offset);
+  const root=point(m,33,j[12]);
+  const angle=.016*rest-.077*travel;
+  const z=[0,Math.sin(angle),Math.cos(angle)];
+  const y=unit(reject([.135+.018*rest,1,0],z)),x=cross(y,z);
+  const goal=[-.219-.254*(p.scale||1),root[1]-.422-.021*weight+.053*run+.009*rest,
+    -.085+.109*travel-.014*rest];
+  const socket=basketSocket(mesh,p.scale);
+  const diff=sub(j[39],socket);
+  const wrist=add(add(add(goal,x,dot(diff,base.x)),y,dot(diff,base.y)),z,dot(diff,base.z));
+  reachHand(mesh,m,0,1,1,{x,y,wrist},.23,.273);
+  const long=unit(vector(m,39,base.z));
+  const vertical=unit(reject([-.014-.017*stride,1,0],long));
+  orient(m,36,{x:axisX,y:[0,1,0],z:[0,0,1]},
+    {x:long,y:vertical,z:cross(long,vertical)},basketGrip,point(m,39,socket));
+  return .823;
+}
+
+// Rotate the same handset from the side of the leg to reading height.
+// On a call the reference frame is the head. Leaning towards a speaker
+// moves their hand as well as the screen resting against their ear.
+function phoneHand(p,mesh,m,time,offset){
+  const scale=p.scale||1,wave=Math.sin(time*1.76+offset);
+  const j=mesh.pivots,view=p.shopList;
+  let x,y,z,goal;
+  if(view){
+    const f=view.read;
+    const tilt=.064+.626*f+.033*wave;
+    const angle=.292+1.088*f;
+    const roll=.132+1.424*f;
+    const s=Math.sin(angle),c=Math.cos(angle);
+    const right=[s,0,c],normal=[-c*Math.cos(tilt),Math.sin(tilt),s*Math.cos(tilt)];
+    const up=cross(normal,right);
+    x=normal.map(v=>-v);
+    y=add(right.map(v=>v*Math.sin(roll)),up,Math.cos(roll));
+    z=cross(x,y);
+    const travel=Math.sin((p.walk||0)-.29)*smooth((p.speed||0)/1.12);
+    const floor=point(m,33,j[13])[1];
+    goal=[(.342-.189*f+.044*Math.sin(f*Math.PI))*scale,
+      floor+(-.532+.381*f+.012*wave+.028*travel*travel)*scale,
+      (-.113-.286*f-.129*Math.sin(f*Math.PI)-.154*travel+.011*wave)*scale];
+  }else{
+    const a=1.013+.023*wave;
+    x=vector(m,32,axisX);
+    y=vector(m,32,[0,-Math.sin(a),Math.cos(a)]);
+    z=cross(x,y);
+    goal=point(m,32,add(j[32],[mesh.ear,.039+.002*wave,-.055],scale));
+  }
+  const {phoneGrip}=mesh;
+  const across=x.map((v,i)=>phoneCos*v-phoneSin*y[i]);
+  y=y.map((v,i)=>phoneSin*x[i]+phoneCos*v);
+  x=across;
+  const wrist=add(add(add(goal,x,-scale*phoneGrip[0]),y,-scale*phoneGrip[1]),z,-scale*phoneGrip[2]);
+  reachHand(mesh,m,1,1,scale,{x,y,wrist},view?.163:.119,view?.19:-.299);
+  return .29;
 }
 
 // Fit the wrist to the actual tilted rim. The knuckle line is tangent
@@ -297,10 +365,13 @@ export function animateHands(p,mesh,state,time,offset){
     const expressive=side&&(pose==='talk'&&!p.acting||pose==='wave');
     const gesture=expressive?Math.sin(time*(pose==='wave'?6.8:4.1)+offset):0;
     const pulling=pose==='luggage'&&side;
+    const trug=p.shopBag&&!side,phone=side&&(p.shopList||pose==='phone');
     let keyCurl=0;
     if(pose==='readPass'||p.ternTicket){
       readPass(mesh,m,side,time,offset,p.scale||1,p.ternTicket?p.reading:undefined);keyCurl=.114;
     }
+    else if(trug)keyCurl=carryBasket(p,mesh,m,time,offset);
+    else if(phone)keyCurl=phoneHand(p,mesh,m,time,offset);
     else if(p.cooking?.[side])keyCurl=kitchenHand(mesh,m,side,p.cooking[side]);
     else if(p.delivery)keyCurl=bowlingGrip(p,mesh,state,side);
     else if(p.basket)keyCurl=courtGrip(p,mesh,m,side);
@@ -328,7 +399,7 @@ export function animateHands(p,mesh,state,time,offset){
     const curl=keyCurl||(pulling?1.19:mesh.closedHand?1.28:rest*.014+acting*(1-rest)*(expressive?.085+.071*gesture:
       (.202+.075*breath)*(1-.91*extension)+run*(.551+.080*Math.sin(p.walk||0))));
     hinge(m,41+side,hand,j[41+side],base.z,-s*curl);
-    hinge(m,43+side,41+side,j[43+side],base.z,-s*curl*1.14);
-    hinge(m,45+side,hand,j[45+side],base.y,s*(p.delivery&&side?.224*(1-smooth((t-.75)/.181)):expressive&&acting?-.125+.08*gesture:curl*.34-.524*rest-.146*extension));
+    hinge(m,43+side,41+side,j[43+side],base.z,-s*(trug?.864:phone?.735:curl*1.14));
+    hinge(m,45+side,hand,j[45+side],base.y,s*(trug?1.035:phone?-.035+.065*(p.shopList?.read||0)*Math.sin(phase*3.13):p.delivery&&side?.224*(1-smooth((t-.75)/.181)):expressive&&acting?-.125+.08*gesture:curl*.34-.524*rest-.146*extension));
   }
 }

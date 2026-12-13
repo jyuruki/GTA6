@@ -9,6 +9,8 @@ import {cornerJournal,drawCornerMeter} from './corner-ui.js';
 import {neighborScene,neighborJournal,stageNeighbor} from './neighborhood-ui.js';
 import {setFlightFrame} from './flight-art.js';
 import {openFlights,flightCamera,updateFlight,flightViews} from './flight-board.js';
+import {marketCamera} from './market-camera.js';
+import {strideSnapshot} from './locomotion.js';
 import {foodPages} from './market-ui.js';
 import {playMenu,bindSportControls} from './sport-interface.js';
 import {announcement} from './transit-cues.js';
@@ -838,7 +840,7 @@ function markKitchen(){
  if(wasInside&&game.interior?.id!=='apartment')indoorHUD?.walkOutside();
 }
 function food(){
- return foodPages(game,{page,button,refresh,close:closeAll,sound:gameEvent,notify:info,
+ return foodPages(game,{page,button,refresh,close:closeAll,sound:gameEvent,notify:info,paid:bill=>indoorHUD?.paid?.(bill),
    markets:(world.venues||[]).filter(v=>v.type==='grocery').sort((a,b)=>dist(game.player,a.door)-dist(game.player,b.door)),
    routeHome:markKitchen,routeShop(s){closeAll();pinVenue(s);routeAt=0;refresh();info('Shopping · '+s.name)}});
 }
@@ -1327,7 +1329,7 @@ function refresh(){
  visible('rideHud',play&&!!journey);
  if(play&&journey){
    visible('hud',false);visible('episodeResult',false);
-   setText('rideAnnouncement',game.transit.active?announcement(journey)?.text||'':game.airline.announcement?.cue.caption||'');
+   setText('rideAnnouncement',game.transit.active?announcement(journey)?.text||'':indoorHUD?.call?.cue.caption||game.airline.announcement?.cue.caption||'');
    if(game.airline.active){updateFlight(journey,flightView,setText,$('rideBar'));return}
    setText('rideSkip','Skip ride');
    setText('rideView',rideViews[(rideView+1)%rideViews.length]);
@@ -1443,7 +1445,7 @@ function refresh(){
  hud.classList.toggle('boarding',game.boarding);
  setText('keyboard',controllerMode?(controllerType==='playstation'?'Create / Share  Map     Options  Pause     ↑  Quick actions':'View  Map     Menu  Pause     ↑  Quick actions'):
    playing?'WASD Move   E '+(event.label||'Interact')+'   Shift Run   Esc Pause':foot?'WASD Move   C Walk   E Interact   Q Melee   Z Weapon   G Guard   F Shoot   R Reload'+(game.canSurrender?'   H Surrender':''):'WASD Drive   E Interact   F Horn   X Shoot   V Switch   M Map');
- setText('airCaption',game.airline.announcement?.cue.caption||'');
+ setText('airCaption',indoorHUD?.call?.cue.caption||game.airline.announcement?.cue.caption||'');
  setText('toast',performance.now()<localNoticeUntil?localNotice:game.toast||'');
  const target=playing?null:custom||game.target;if(routeAt<=clock){path=travelPath(target);routeAt=clock+(foot&&hike&&target===hikeGoal() ? .14 : .55)}
  setText('navStep',cue?'':game.interior?.legacy?indoorHUD?.guide||'':game.autoDriving&&game.autoDriveStatus?game.autoDriveStatus:target?navigation():'');
@@ -1598,7 +1600,7 @@ function drawFrame(now){
   if(!overlay||overlay==='photo'||hudTime<=0){
    const people=game.streetActors().concat(gear.people);
    const staff=audio.flightMouth;
-   if(staff&&!sc&&game.interior?.id==='airport'){
+   if(staff&&!sc&&(game.interior?.id==='airport'||indoorHUD?.call)){
      const k=people.findIndex(p=>p.id===staff.id);
      if(k>=0)people[k]={...people[k],speaking:true,lips:staff.open,lipRound:staff.round,emphasis:staff.stress};
    }
@@ -1606,7 +1608,10 @@ function drawFrame(now){
      const i=people.findIndex(p=>p.lead===game.protagonist);
      if(i>=0){
        const p=people[i],carry=gear.equipped!=='sidearm'&&!p.carryParcel&&!p.swimming&&(!p.pose||p.pose==='idle'||p.pose==='walk');
-       people[i]={...p,weapon:gear.equipped,pose:carry?'carryArms':p.pose};
+       // The renderer gets a copy. Preserve the simulation's planted
+       // contacts, including surface slopes and direction of travel.
+       people[i]={...p,footwork:p.footwork??strideSnapshot(p),weapon:gear.equipped,pose:carry?'carryArms':p.pose};
+       indoorHUD?.shopper?.(people[i]);
      }
    }
    const goal=meetingGoal()||venueDoorGoal()||pin||hikeGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
@@ -1635,6 +1640,8 @@ function drawFrame(now){
    frame.rooms=walkableWorld.visible(game,clock);
    if(game.interior){
      const here=frame.rooms.find(r=>(r.site.id||r.site)===game.interior.id&&(r.place.id||'entry')===game.interior.section);
+     const call=indoorHUD?.call;
+     if(call&&!sc&&!overlay)marketCamera(call,frame,world,{drag,aspect:innerWidth/innerHeight,lead:game.protagonist});
      const mark=here&&(game.interior.legacy?(indoorHUD?.marker||here.scene.nodes[0]):here.scene.marker);
      frame.target=mark&&Math.hypot(mark.x-game.interior.x,mark.z-game.interior.z)>1.8?{...here.place.toWorld({...mark,y:0}),indoor:true}:null;
    }
@@ -1675,7 +1682,7 @@ function drawFrame(now){
   }
   if(sc?.direction&&!overlay&&sceneClock>=sceneDuration)advance();
   drawCornerMeter(game,$,!!overlay);
-  radioUpdate();audio.update(game,input.throttle,coast,flightView);
+  radioUpdate();audio.update(game,input.throttle,coast,flightView,indoorHUD?.call);
   hudTime-=dt;if(hudTime<=0){refresh();hudTime=.12}
  }else if(game)audio.update({status:'ready',player:{speed:0}},0);
  nextFrame(drawFrame)

@@ -106,3 +106,21 @@ python scripts/speech/audit.py scripts/speech/coast-air.mjs flight-takes.js
 npm run release:assets
 node --test tests/flight-calls.mjs tests/airline.mjs tests/airport.mjs
 ```
+
+## Palm Grove and Harbor Fresh
+
+The [market script](../../market-lines.js) contains 54 replies for six
+shoppers, two deli cooks and two cashiers. Mara and Ellis have four lines
+for *Half a Dozen*. The same stock voice blends used around town read
+these parts. In the store, the game fetches a speaker's bank when they
+first speak with sound on. The prompt, captions and recipe choices are
+available with sound off. A shopper who offers a suggestion can give an
+ingredient hint or react when the player has everything.
+
+```bash
+python scripts/speech/render.py scripts/speech/market.mjs market-takes.js \
+  --models /tmp/ld-weights --cache /tmp/ld-lines --threads 2
+python scripts/speech/audit.py scripts/speech/market.mjs market-takes.js
+npm run release:assets
+node --test tests/market-visit.mjs
+```

@@ -17,6 +17,22 @@ export function stridePhase(phase,distance,speed){
   return r===0?tau:r;
 }
 
+// Turn around the midpoint between the ankles. The shoe on the turning
+// side steps first, then the other catches up. A planted toe keeps its
+// world orientation while the pelvis travels through the turn.
+export function turnInPlace(phase,angle,t){
+  const turn=ease(t);
+  const feet=[-1,1].map(sign=>{
+    const u=ease(2*t-(sign*angle>0?0:1));
+    const yaw=(u-turn)*angle;
+    const lift=.046*Math.sin(Math.PI*u);
+    return {turn:yaw,lift,yaw,pitch:0,strength:1,contact:lift<1e-6,
+      cycle:lift<1e-6?.1:.8,side:0,z:0,oa:0,ox:0,oz:0};
+  });
+  return {phase,feet,contact:.6,center:0,direction:0,twist:-angle*.12*Math.sin(Math.PI*t),
+    weight:-Math.sign(angle)*.026*Math.sin(t*tau),strength:0,rise:0,jog:0,run:0};
+}
+
 function cycle(out,phase,speed,strength){
   const v=clamp(Math.abs(speed),0,8.5);
   const jog=ease(v,2.18,3.68),run=ease(v,3.25,8);
@@ -320,6 +336,10 @@ export function fitStride(p,mesh,state,stride,index){
     const here=leg.hip,target=leg.ankle;
     for(let j=0;j<3;j++)here[j]=m[j]*hip[0]+m[j+4]*hip[1]+m[j+8]*hip[2]+m[j+12];
     let x=q.side*scale-sa*q.z+q.ox,z=foot[2]+ca*q.z+q.oz;
+    if(q.turn!=null){
+      x=foot[0]*Math.cos(q.turn)-foot[2]*Math.sin(q.turn);
+      z=foot[0]*Math.sin(q.turn)+foot[2]*Math.cos(q.turn);
+    }
     let yaw=q.yaw+clamp(direction*.66,-.51,.51)+q.oa;
     x=mix(foot[0],x,weight);z=mix(foot[2],z,weight);yaw*=weight;
     const pitch=q.pitch*weight,k=128+96*pitch,i=Math.floor(k);
@@ -355,11 +375,11 @@ export function fitStride(p,mesh,state,stride,index){
     // dip in the pelvis. The loaded leg alone sets the support height.
     const u=(q.cycle-stride.contact)/(1-stride.contact);
     const free=q.contact?ease(q.cycle/stride.contact,.68,.973):1-ease(u,.85,1);
-    if(free){
+    if(free&&q.turn==null){
       const gap=here[1]+stride.center-range-target[1];
       const trail=gap+.011;
       const fold=trail<=-.020?0:trail>=.020?trail:(trail+.020)**2/.080;
-      target[1]+=mix(Math.max(0,gap),fold,ease(u,0,.066))*free;
+      target[1]+=mix(Math.max(0,gap),fold,ease(u,0,.066))*free*(p.shopList?weight:1);
     }
     ceiling=Math.min(ceiling,target[1]-here[1]+range);
     for(let j=0;j<3;j++)m[h+12+j]=target[j]-m[h+j]*foot[0]-m[h+4+j]*foot[1]-m[h+8+j]*foot[2];

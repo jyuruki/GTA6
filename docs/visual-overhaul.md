@@ -496,3 +496,34 @@ times in the same sweep. Thin trim below the lamp and the ends of a metal
 rail had caused repeat flashes. The new lamp uses a continuous profile
 and the rail curves down into the counter. This check covers slow lateral
 moves in the stores. Oblique views in other rooms can still show aliasing.
+
+#### Shopping, phone calls and the list
+
+Each basket has its own rigid grip attached to the character’s left hand.
+Both renderers draw the order separately from the body. The game reuses
+the mesh until the contents change. Loose produce never supports another item. Each product keeps its position and
+bounds when the camera changes distance. The right hand can hold a
+phone while the left carries groceries. Its grip follows the width of
+the hand. For calls the game checks the character’s hair and accessories
+when placing the earpiece.
+
+Run `MARKET_BENCH=1 node --test tests/shopping.mjs` for the long sweep.
+In 10,000 seeded full baskets all 150,000 packages fit without intersecting.
+9,827 baskets used the original product sizes. Very bulky orders such as
+15 loaves use uniformly smaller props to fit. The smallest scale in this
+test was 83.87%. Over 10,800 poses the nearest basket corner or rail was
+11.89 mm outside the leg collision volume. Across 13,806 route samples
+the fastest planted contact moved 0.152 mm/s. These are simulated contact
+points. Loose clothing and another customer can still touch a basket.
+
+A loaded basket needs extra space at corners. The floor guide routes the
+player around fixtures and out through the double doors. It found a route
+from 2,564 sampled positions. Adding the first item beside a shelf or
+restoring an older save can move the player to the nearest open position.
+The longest correction found was 4.37 m in a closed gap behind the cases.
+
+The close camera appears only when a player asks a shopper about food.
+It checks the view of both faces and yields when the player moves or
+turns the camera. Reduced motion keeps the normal view. The offer stays
+on screen while the player reads it. Only **Track** changes the saved
+recipe. The list and pantry persist independently of the conversation.

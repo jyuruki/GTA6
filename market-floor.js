@@ -1,3 +1,5 @@
+import {shopLoad} from './shopping.js';
+import {stridePhase,turnInPlace} from './locomotion.js';
 import daylight from './studio-grovesun.js';
 import market from './studio-mercado.js';
 import {placeFitting} from './room-fittings.js';
@@ -118,19 +120,54 @@ export function finishMarket(k,harbor,name){
   for(const x of [-9.82,9.74])g.block(x,6.96,.58,.58);
 }
 
-// A shopper crosses an aisle, slows to a stop, inspects a shelf and turns
-// before returning. Walking distance drives the leg cycle, including stops.
-export function shelfRoute(x,z,range,side,phase){
-  const walkTime=range*2/1.2,cycle=walkTime+4.1;
-  const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+// Integrate the stride while accelerating so the heel does not jump
+// when the shopper changes pace. The same route can be sampled at any
+// clock time when a room streams back into view.
+const ramp=.69,pause=4.71,rotate=.88;
+const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+export function shelfRoute(x,z,range,side,phase,harbor=false,index=0){
+  const orders=harbor?[
+    {tortilla:2,lime:3,snapper:1,onion:1},{pasta:1,shrimp:1,garlic:2,beans:1},
+    {cheese:1,eggs:1,bread:1,orange:3}
+  ]:[
+    {avocado:3,bread:1,eggs:1,orange:1},{chicken:1,beans:2,rice:1,pepper:1},
+    {bread:1,yogurt:1,milk:2,orange:2}
+  ];
+  let bag;
+  const pace=[1.14,1.28,1.05][index],distance=2*range;
+  const walkTime=distance/pace+ramp,cycle=walkTime+pause;
+  const steps=[0],n=48;
+  for(let i=1;i<=n;i++){
+    const v=pace*ease((i-.5)/n);
+    steps.push(stridePhase(steps.at(-1),v*ramp/n,v));
+  }
+  function advance(t){
+    if(t>=ramp)return stridePhase(steps[n],(t-ramp)*pace,pace);
+    const a=t*n/ramp,k=Math.floor(a);
+    return steps[k]+(a-k)*(steps[k+1]-steps[k]);
+  }
+  const lock=advance(walkTime-ramp)+steps[n];
   return t=>{
     const time=t+phase,i=Math.floor(time/cycle),q=time-i*cycle,dir=i%2?-1:1;
-    const across=ease(q/walkTime);
-    const looking=ease((q-walkTime+.57)/.97),away=ease((q-walkTime-3.48)/.61);
-    const facing=side*Math.PI*.5+dir*side*Math.PI*.5*(1-looking-away);
-    const browsing=q>walkTime;
-    return {x,z:z+dir*range*(2*across-1),a:facing,
-      pose:browsing?(q-walkTime>1.42?'phone':'watch'):'walk',
-      walk:browsing?0:(i+across)*2*range*3.1};
+    const rest=q-walkTime,end=q>walkTime/2;
+    const tau=Math.max(0,end?-rest:q),u=Math.min(1,tau/ramp);
+    const d=pace*(tau>=ramp?tau-ramp/2:ramp*u*u*u*(1-.5*u));
+    const speed=pace*ease(u),gaitBlend=ease(speed/.91);
+    const step=(i*lock+(end?lock-advance(tau):advance(tau))+phase)%(2*Math.PI);
+    const walk=step||2*Math.PI;
+    const over=rest/rotate,back=(rest-pause)/rotate+1;
+    const angle=-dir*side*Math.PI*.5;
+    const facing=side*(1+dir)*Math.PI*.5+angle*(ease(over)+ease(back));
+    const footwork=over>0&&over<1?turnInPlace(walk,angle,over):
+      back>0&&back<1?turnInPlace(walk,angle,back):null;
+    const read=ease((rest-1.15)/.97)*(1-ease((rest-2.72)/.87));
+    const list=ease((rest-1.46)/.64)*(1-ease((rest-2.71)/.58));
+    const glance=ease((rest+.71)/.83)*(1-ease((rest-3.55)/1.09));
+    const yaw=.38*list+glance*(1-list)*(.53*Math.sin(rest*2.41+phase)-.61*angle*(1-ease(over)));
+    const pitch=-.71*list-glance*(1-list)*(.19+.17*Math.sin(rest*1.59+phase));
+    bag??=shopLoad({},harbor?'gellhornmarket':'palmmarket',orders[index]);
+    return {x,z:z+dir*((end?distance-d:d)-range),a:facing,
+      pose:rest>0?(rest>1.42?'phone':'watch'):'walk',walk,speed,
+      activity:{footwork,gaitBlend,shopBag:bag,shopList:{read},eyeContact:{yaw,pitch,distance:1.2-.73*list}}};
   };
 }

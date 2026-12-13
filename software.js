@@ -41,6 +41,7 @@ import {createStormPanorama} from './storm-sky.js';
 import {suitcaseMesh} from './hotel-luggage.js';
 import {samplerMesh} from './marina-sampler.js';
 import {isExposureSet,exposureMesh} from './exposure-scenery.js';
+import {basketGeometry} from './shopping.js';
 import {cinematicActorGeometry} from './cinematic-props.js';
 import {actorElevation,actorMovement,articulatePoint} from './actor-model.js';
 import {lensLit} from './road-signals.js';
@@ -901,7 +902,6 @@ export function createSoftwareRenderer(canvas,buildWorld){
     if(localSeat)return [x+p.seatPoint[0],h+p.seatPoint[1],z+p.seatPoint[2]];
     return [p.x+x*co-z*si,y+h,p.z+x*si+z*co];
    };
-   const transformed=mesh.vertices.map(worldPoint);
    const eye=localSeat?local.eye:camPos;
    const cabin=localSeat?cabinOrigin:p.flight?ternRig(p.flight):coachOf(p);
    if(range<30&&!p.swimming&&p.seatFloor===undefined)shadow(p.x+.07,p.z+.05,.31,.41,a,.27,p.groundY??(y>heightAt(p.x,p.z)&&!p.y?y:undefined));
@@ -916,13 +916,18 @@ export function createSoftwareRenderer(canvas,buildWorld){
    }
    coach=cabin;
    if(range<29&&p.blood?.marks?.length)visitActorInjuries(p,mesh,worldPoint,(a,b,c,col)=>dynamic([a,b,c],col));
-   for(const f of mesh.faces){
-    if(p.wheelView&&!visibleFromSeat(f.bone))continue;
-    const points=f.ids.map(i=>transformed[i]);
-    const normal=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
-    if(normal[0]*(eye[0]-points[0][0])+normal[1]*(eye[1]-points[0][1])+normal[2]*(eye[2]-points[0][2])<=0)continue;
-    emit(points,colorIndex(actorColor(mesh,f)),normal,0,c[2],1,false);
+   function piece(body){
+     const transformed=body.vertices.map(worldPoint);
+     for(const f of body.faces){
+      if(p.wheelView&&!visibleFromSeat(f.bone))continue;
+      const points=f.ids.map(i=>transformed[i]);
+      const normal=unit(cross(minus(points[1],points[0]),minus(points[2],points[0])));
+      if(normal[0]*(eye[0]-points[0][0])+normal[1]*(eye[1]-points[0][1])+normal[2]*(eye[2]-points[0][2])<=0)continue;
+      emit(points,colorIndex(actorColor(body,f)),normal,0,c[2],1,false);
+     }
    }
+   piece(mesh);
+   if(p.shopBag)piece(basketGeometry(p.shopBag,detail));
    coach=null;
   }
   for(const [p,item] of [[frame.target,false],...(frame.items||[]).map(p=>[p,true])]){

@@ -230,13 +230,13 @@ export function createSound(){
  const notes=[[0,4,7,11,9,7,4,2,0,7,12,14,11,7,4,2],[0,0,7,3,0,10,7,5,0,3,7,12,10,7,3,5],[0,7,10,14,12,10,7,3,5,12,15,19,15,12,10,7]];
  return {unlock,effect,speak,stopVoice,records,get voiceClock(){return voiceClock()},get voiceShape(){return mouth()},get flightMouth(){return flightAudio?.mouth()},get voiceLevel(){return mouth()?.open??null},wilderness,venueSound(kind,beat){if(ac?.state==='running'&&!mute&&!document.hidden)venueAmbience(kind,beat,ac.currentTime+.012,tone,noise)},pauseWeather(){records.update(false,false);weatherAudio?.pause();field?.stop();transitAudio?.release();flightAudio?.release()},get ready(){return ac?.state==='running'&&!mute},get station(){return stations[radio]},get muted(){return mute},toggle(){unlock();mute=!mute;if(mute){records.update(false,false);stopVoice();weatherAudio?.pause();transitAudio?.release();flightAudio?.release()}if(master)master.gain.setTargetAtTime(mute?0:.42,ac.currentTime,.04);try{localStorage.setItem('ld-muted',+mute)}catch{}},
  cycle(){unlock();radio=(radio+1)%4;step=0;next=0;try{localStorage.setItem('ld-radio',radio)}catch{}},horn(){unlock();if(!ac)return;tone(255,ac.currentTime,.22,.13,'sawtooth');tone(321,ac.currentTime,.25,.085,'triangle')},
- update(game,throttle,region,flightView=0){
+ update(game,throttle,region,flightView=0,localSpeech=null){
  if(records.side)records.update(!document.hidden&&(game.status==='play'||game.status==='scene'),
    !mute&&ac?.state==='running',!!(voice||voiceLoading));
  if(!ac||ac.state!=='running')return;const now=ac.currentTime,driving=!!game.vehicle&&game.status==='play'&&!document.hidden,flight=!!game.airline?.active&&game.status==='play'&&!document.hidden;
  const riding=game.transit?.active;
  const audible=!mute&&!document.hidden&&game.status==='play';
- flightAudio.update(audible&&!voice&&!voiceLoading?game.airline?.announcement:null,
+ flightAudio.update(audible&&!voice&&!voiceLoading?localSpeech||game.airline?.announcement:null,
    audible&&flight?game.airline.journey:null,flightView===1||flightView===2||flightView===4);
  transitAudio.update(!mute&&!document.hidden&&game.status==='play'&&riding?game.transit.journey:null);
  field.update(!mute&&!document.hidden&&game.status==='play'?game.recording:null);

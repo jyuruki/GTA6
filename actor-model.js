@@ -1,5 +1,6 @@
 import {rigidTag} from './actor-light.js';
 import {animateFace} from './facial-motion.js';
+import {attachPhone,phoneFit} from './handset.js';
 import {handFrames,animateHands} from './hand-motion.js';
 import {order,parents,jointIndex,skinPoint,skinChild,blendBody} from './actor-skin.js';
 import {fitStride,stridePose} from './locomotion.js';
@@ -30,6 +31,7 @@ function meshPose(p){
   // The walk, standing and seated ride use the same rest mesh. Only the
   // joint matrices change. Switching between them need not upload a body.
   const pose=poseOf(p);
+  if(p.shopList)return 'phone';
   return pose==='walk'||pose==='watch'||pose==='counter'?'idle':pose;
 }
 const add=(a,b)=>a.map((n,i)=>n+b[i]);
@@ -102,8 +104,6 @@ export function actorGeometry(p,detail=true,retain=true){
       elbow=[.284,shoulderY-.275,-.035];hand=[.226,shoulderY-.509,-.165];
     }else if(pose==='dance'){
       elbow=[s*.36,shoulderY-.12,depth-.05];hand=[s*.43,shoulderY+(s>0?.18:-.02),depth-.18];
-    }else if(pose==='phone'&&s>0){
-      elbow=[.352,shoulderY-.160,depth-.064];hand=[.152,shoulderY+.124,depth-.043];
     }else if(pose==='wave'&&s>0){
       elbow=[.366,shoulderY+.074,depth-.04];hand=[.378,shoulderY+.341,depth-.088];
     }else if(pose==='luggage'&&s>0){
@@ -140,7 +140,6 @@ export function actorGeometry(p,detail=true,retain=true){
         if(detail)box(x,y-.139,z-.064,.023,.036,.011,'#748084',gun);
       }
     }
-    if(s>0&&pose==='phone'){box(hand[0]-.016,hand[1]+.021,hand[2]-.017,.02,.138,.076,'#242d37',fore)}
     if(s<0&&pose==='fish'){tube(hand,add(hand,[.12,.94,-1.36]),.018,.007,'#75513a',fore);tube(add(hand,[.12,.94,-1.36]),add(hand,[.11,-.17,-1.64]),.004,.004,'#c3cfb9',fore,3)}
   }
   if(pose==='carryCase'){
@@ -155,7 +154,7 @@ export function actorGeometry(p,detail=true,retain=true){
     points.forEach((v,i)=>tube(v,points[(i+1)%points.length],.009,.009,'#d5bb86',0,3));
   }
   const occlusion=[];
-  appendCast({p,key:studio,costume,detail,pose,base,depth,pivots,hands,vertices,faces,occlusion});
+  const ear=appendCast({p,key:studio,costume,detail,pose,base,depth,pivots,hands,vertices,faces,occlusion});
   if(costume){
     const fit=(v,bone)=>fitResident(v,bone,base,costume.build);
     const elbow=pivots[17].slice();
@@ -200,7 +199,10 @@ export function actorGeometry(p,detail=true,retain=true){
   // also stretches the thigh along the actor's vertical scale.
   const contactDepth=(studio?.1165:.11895)-(slim?.002:0)+
     (costume?.build[0]||0)*(pose==='sit'?.084:.003)+.021*((costume?.build[1]||1)-1);
-  const result={vertices,faces,contactDepth,roadGrip:pose==='roadGrip',closedHand:pose==='fists',handFrames:handFrames(pivots),skinned:vertices.some(v=>v[4]<-32),headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
+  const frames=handFrames(pivots);
+  const phoneGrip=pose==='phone'?phoneFit({pivots},p.scale):null;
+  if(phoneGrip)attachPhone({vertices,faces,pivots,handFrames:frames,occlusion,phoneGrip},detail,p.scale);
+  const result={vertices,faces,phoneGrip,ear,contactDepth,roadGrip:pose==='roadGrip',closedHand:pose==='fists',handFrames:frames,skinned:pose==='phone'||vertices.some(v=>v[4]<-32),headZ,pivots,soles,key,hands,support,stature,occlusion:occlusion.length?Uint8Array.from(occlusion):null};
   if(!retain)return result;
   if(geometry.size>=128)geometry.delete(geometry.keys().next().value);
   geometry.set(key,result);
@@ -242,7 +244,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
     motions.set(p,state);
   }
   state.planted=false;
-  let pose=poseOf(p),t=clamp(p.actionT||0);
+  let pose=p.shopList?'idle':poseOf(p),t=clamp(p.actionT||0);
   if(p.fallen>0&&!actionPoses.has(pose)){
     if(!state.lastFallen||p.fallen>state.lastFallen)state.fallStart=p.fallen;
     const elapsed=state.fallStart-p.fallen;
@@ -404,7 +406,6 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
       spread=.143+.008*beat;
     }
     if(pose==='readPass'){upper=.09;elbow=.35;spread=sign*.16}
-    if(pose==='phone'&&side){elbow+=.075*Math.sin(time*1.5);spread+=.028*glance}
     if(pose==='sit'){upper+=.07*Math.sin(time*.92+side);elbow+=.09*Math.sin(time*.83+side*.4)}
     if(pose==='percussion'){
       const pulse=.5-.5*Math.cos((p.beat||0)+side*Math.PI);

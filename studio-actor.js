@@ -1,3 +1,4 @@
+import {earWidth} from './handset.js';
 import {actorFinish} from './actor-light.js';
 import {skinTag,fitBlend,parents,jointIndex} from './actor-skin.js';
 import company from './studio-company.js';
@@ -48,6 +49,13 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
   // Use the full portrait for the pivot at every distance. A change of
   // detail should never change the axes of the underlying motion.
   const portrait=key?cast[key]:company[costume.face]||residents[costume.face];
+  let ear;
+  if(pose==='phone'){
+    const cut=costume&&residents[costume.cut];
+    const {width,height}=portrait.meta||{};
+    const widthAtEar=Math.max(earWidth(portrait),cut?earWidth(cut,width,height):0);
+    ear=Math.max(.096,widthAtEar+.0058);
+  }
   const [ex,ey,ez]=portrait.meta?.iris||[.031,1.638,-.107];
   pivots[47]=change[32]([-ex,ey,ez]);
   pivots[48]=change[32]([ex,ey,ez]);
@@ -142,7 +150,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
         if(cut)apply(patternLibrary[key+cut+(detail?'':'Lo')],null,false,true);
       }
     }
-    return;
+    return ear;
   }
   const head=company[costume.face+suffix]||residents[costume.face+suffix];
   apply(head);
@@ -152,4 +160,5 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
   const fit=([x,y,z])=>[x*width,1.518+(y-1.518)*height,z];
   apply(residents[costume.cut+suffix],fit);
   if(detail&&costume.frame)apply(residents[costume.frame+suffix],fit);
+  return ear;
 }
