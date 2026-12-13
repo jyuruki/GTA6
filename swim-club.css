@@ -1,0 +1,88 @@
+.swimClock,.swimStart{
+  pointer-events:none;position:absolute;z-index:3;
+  color:#fff5dd;font-variant-numeric:tabular-nums;
+}
+.swimClock{
+  top:max(var(--pad),env(safe-area-inset-top));
+  left:max(var(--pad),env(safe-area-inset-left));
+  background:linear-gradient(105deg,#101c2bef,#132539e6);
+  border-radius:10px;width:258px;padding:13px 15px 10px;
+  box-shadow:0 3px 22px #1616313b,0 0 0 1px #fff3;
+}
+.swimClock small,.swimTimes small{
+  display:block;font:700 10px/1.4 ui-monospace,monospace;
+  letter-spacing:.065em;text-transform:uppercase;
+}
+.swimHead,.swimTarget{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.swimHead small{color:#7ff8dd}
+.swimHead>div+div{text-align:right}
+.swimHead b{display:block;font:700 16px/27px ui-monospace,monospace}
+.swimHead strong{font-size:25px;letter-spacing:-.025em;line-height:1.16}
+.swimReserve{height:4px;border-radius:2px;background:#effaff24;margin:7px 0;overflow:hidden}
+.swimReserve i{display:block;width:100%;height:100%;background:#81f6d5;transform-origin:left}
+.swimClock.spent .swimReserve i{background:#ff8a72}
+.swimClock.spent .swimHead>div+div small,.swimClock.missed .swimTarget{color:#ffac7c}
+.swimTarget{font-weight:650;font-size:13px;min-height:22px}
+.swimTarget small{font-size:12px}
+.swimTarget b{line-height:1;color:#ffc075;font-size:20px}
+.swimTarget span{flex:1}
+.swimDelta{font-size:12px;color:#d4e5ed;letter-spacing:.015em;margin-top:4px}
+.swimClock svg{
+  display:block;position:absolute;top:calc(100% + 9px);left:0;
+  width:162px;border-radius:8px;background:#0b2035bc;
+  box-shadow:inset 0 0 0 1px #fff3;
+}
+.swimStart{
+  top:34%;left:50%;transform:translate(-50%,-50%) skewX(-9deg);
+  font-size:clamp(55px,11vmin,116px);font-weight:900;
+  text-shadow:0 3px #168d8b,0 7px #15253d,0 11px 23px #14253e7d;
+}
+.swimMeet :is(.status,#miniBtn,#venueRadarMode,#fieldCamera,#objectiveBox,#speedo,#mapBtn,#aux,#navStep,#hudAutoDrive,#talk,#airCaption,#cornerMeter,#cueBoard,#episodeResult){display:none!important}
+#hud.swimMeet #context{
+  left:50%;right:auto;transform:translateX(-50%);bottom:max(var(--pad),env(safe-area-inset-bottom));
+}
+@media (pointer:fine) and (min-width:850px){
+  #hud.swimMeet #context{bottom:calc(var(--pad) + 26px)}
+}
+.swimMeet #action{background:#131f33c9;min-height:39px}
+.swimListing,.swimTimes,.swimRecord,.swimOutcome,.swimSplits{grid-column:1/-1}
+.swimRecord,.swimOutcome{margin:4px 0 6px;color:#e9dfd7;font-size:13px;line-height:1.5}
+.swimOutcome{color:var(--aqua);font-size:15px;font-weight:700}
+.swimTimes{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:6px 0 0;font-variant-numeric:tabular-nums}
+.swimTimes div{background:#ffffff0e;padding:8px 10px;border-top:2px solid}
+.swimTimes div:first-child{border-color:#ffc275}
+.swimTimes div:nth-child(2){border-color:#baccdc}
+.swimTimes div:last-child{border-color:#cd8e67}
+.swimTimes .earned{background:#73ffe01f;color:#86efd8}
+.swimTimes small{margin-bottom:3px}
+.swimSplits{font-size:13px;margin:6px 0}
+.swimSplits summary{padding:8px 0;color:#ffcf8b;cursor:pointer}
+.swimSplits table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+.swimSplits tr{border-bottom:1px solid #fff2}
+.swimSplits td,.swimSplits th{padding:5px 0}
+.swimSplits :is(td,th):first-child{text-align:left}
+@media (max-width:650px),(max-height:520px){
+  .swimClock{width:219px;padding:10px}
+  .swimHead strong{font-size:22px}
+  .swimClock small{font-size:9px}
+  .swimDelta{font-size:11px}
+  .swimTarget{font-size:12px}
+  .swimTarget small{font-size:11px}
+  .swimClock svg{width:127px}
+  .swimMeet .hudtop{gap:4px}
+}
+@media (max-width:436px){
+  .swimMeet .hudtop{flex-direction:column-reverse}
+  .swimMeet #action{padding:0 9px;font-size:11px}
+  .swimTimes div{padding:7px}
+}
+@media (max-width:375px){
+  #hud.swimMeet #context{bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 107px)}
+}
+@media (max-height:450px){
+  .swimClock svg{left:calc(100% + 6px);top:0;width:122px}
+  .swimStart{top:46%}
+}
+@media (max-height:450px) and (max-width:552px){
+  .swimClock svg{display:none}
+}

@@ -145,6 +145,20 @@ Look for sea grapes on the high dunes, bright pink railroad vines in the sand an
 
 ![Walking through sea oats and wildflowers on the Ocean Beach dunes at different times of day](docs/dune-gardens.webp)
 
+### Ocean Watch swim club
+
+Choose **Pause → Journal → Home & recreation → Ocean Beach · Swim club**. Mark a course and park on the boulevard. Follow the sand path to the [lifeguard station](art/Bayline-watch.blend) or the two striped flags. Enter a time trial or race the other lead. Borrow a swim kit for this event or keep your current outfit.
+
+| Course | Distance | Route |
+| --- | ---: | --- |
+| The Shallows | 52 m | Out to a red pair and back |
+| The Elbow | 104 m | Two turns and a diagonal return |
+| South Circuit | 209 m | Eleven timed crossings, including the flags |
+
+Hold forward to follow the course. Use the stick or movement keys to steer, or turn the guide off in **Swim options**. Pass between the orange buoys and change direction at red. If you miss a pair, come back through it from either side. Hold **Sprint**, **Shift** or **LB / L1** to kick harder. Release sprint before the bar empties to recover while swimming. The clock stops when you cross the flags on shore.
+
+Each lead keeps a separate best time and splits for each course. A reload during a swim gives you a three-second countdown before the clock resumes. Leaving the event returns any borrowed kit.
+
 ## Wilderness and hiking
 
 ![The seven tree species, ferns, palmettos, grasses, wetland flowers and cypress knees in the Blender studio](docs/arboretum.webp)

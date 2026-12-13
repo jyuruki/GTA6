@@ -112,6 +112,23 @@ export function createSound(){
  }
  function effect(name){
   if(!ac||ac.state!=='running')return;const t=ac.currentTime;
+  if(name.startsWith('swim-')){
+    if(mute||document.hidden)return;
+    const chime=(hz,delay=.0,volume=.047)=>{
+      tone(hz,t+delay,.243,volume);
+      tone(hz*2.009,t+delay,.114,volume*.226);
+    };
+    if(['swim-one','swim-two','swim-three'].includes(name))tone(523.25,t,.11,.047);
+    if(name==='swim-go'){chime(1046.5);chime(1318.51,.086)}
+    if(name==='swim-gate')chime(659.255,0,.039);
+    if(name==='swim-turn'){chime(659.255);chime(880,.105)}
+    if(name==='swim-return'){chime(493.88);chime(329.62,.128)}
+    if(name==='swim-rest'){chime(246.94,0,.034);chime(196,.133,.034)}
+    if(name==='swim-finish'){
+      for(const [i,hz] of [523.25,659.25,783.99,1046.5].entries())chime(hz,.12*i);
+    }
+    return;
+  }
   if(name.startsWith('cook-')){
     if(mute||document.hidden)return;
     // Short tails stop naturally on a cut. No looping stove or timer

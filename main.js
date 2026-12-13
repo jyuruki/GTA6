@@ -34,6 +34,7 @@ import {openKeeper} from './keeper-view.js';
 import {createStormWatch} from './storm-watch.js';
 import {stageCrewConversation} from './crew-conversation.js';
 import {buildStateWorld as buildWorld} from './state-world.js';
+import {swimPages,swimDisplay} from './swim-club-ui.js';
 import {shoreFrame,swimView} from './swimming.js';
 import {createCameraClip,walkView} from './camera.js';
 import {createRenderer} from './render.js';
@@ -146,6 +147,7 @@ function stickMove(e){if(e.pointerId!==stickPointer)return;const b=stick.getBoun
 stick.onpointerdown=e=>{if(stickPointer!==null)return;e.preventDefault();stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e)};stick.onpointermove=stickMove;stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId!==stickPointer)return;stickPointer=null;joyX=joyY=0;stick.firstElementChild.style.transform=''};
 let drag=null,combatFocus=null,combatView=null,meleePartner=null,framePartnerUntil=0,meleeFraming=0;
 const hud=$('hud');
+const drawMeet=swimDisplay(hud);
 hud.addEventListener('pointerdown',e=>{
  if(e.target!==hud||drag)return;
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};
@@ -191,9 +193,9 @@ function stopShort(){shortPlayer?.dispose();shortPlayer=null}
 function playShort(film,back){
  shortPlayer=screenShort(film,{page,button,back,muted:audio.muted,refresh});
 }
-function closeAll(){keeperView?.dispose();keeperView=null;stopShort();leaveStove();backPage=null;if(overlay==='photo')watch?.cancelView();overlay='';returnTo='';unpause();clearInput();refresh()}
+function closeAll(){if(game?.swimClub.current?.result)game.swimClub.leave();keeperView?.dispose();keeperView=null;stopShort();leaveStove();backPage=null;if(overlay==='photo')watch?.cancelView();overlay='';returnTo='';unpause();clearInput();refresh()}
 function openMenu(){if(!active||game.status==='scene')return;doorApproach=null;audio.stopVoice();pauseAction();overlay='menu';menu();refresh()}
-function openMap(){if(!active||game.status==='scene')return;returnTo=overlay==='menu'?'menu':'';if(game.interior)maps.focusPlayer(game.player);
+function openMap(){if(game?.swimClub.active){openMenu();return}if(!active||game.status==='scene')return;returnTo=overlay==='menu'?'menu':'';if(game.interior)maps.focusPlayer(game.player);
  pauseAction();togglePlaces(false);overlay='atlas';refresh();mapPaint()}
 function closeMap(){if(returnTo==='menu'){returnTo='';overlay='menu';menu();refresh()}else closeAll()}
 $('atlasFloor').onclick=()=>indoorHUD?.openPlan?.();
@@ -258,6 +260,18 @@ function gameEvent(name){
    clearInput();cam=null;journalMarker=null;clearWaypoint();orbit=orbitPitch=0;
    const site=game.encounters.current.site;
    yaw=Math.atan2(site.dx,-site.dz);localNoticeUntil=0;return;
+ }
+ if(name==='open-swim'||name==='swim-result'){
+   pauseAction();
+   if(game.swimClub.active)swimUI().options();else swimUI().lobby();
+   return;
+ }
+ if(name==='swim-start'){
+   journalMarker=null;clearWaypoint();localNoticeUntil=0;doorApproach=null;
+   clearInput();orbit=orbitPitch=0;yaw=game.player.a;cam=null;return;
+ }
+ if(name==='swim-exit'){
+   clearInput();routeAt=0;drawMeet(game,yaw+orbit);refresh();return;
  }
  if(name==='open-sport'){
    pauseAction();playMenu(game,{page,button,closeAll,refresh,
@@ -442,6 +456,10 @@ function travelPath(target){
  if(game.autoDriving)return game.autoDriveRoute;
  if(!target)return [];
  if(target===pin&&pin?.place?.island&&!game.vehicle)return game.keeper.trail(pin.place.island);
+ if(target===pin&&pin.place?.swim&&!game.vehicle){
+   const beach=game.swimClub.routeTo(pin.place.swim,pin);
+   if(beach)return beach;
+ }
  if(target===pin&&pin.place?.walkUp&&!game.vehicle&&dist(game.player,pin.place)<(pin.place.ferry?355:90))return game.walkRouteTo(pin.place);
  if(target===game.courier.target){return game.vehicle?game.waypointRoute(target.road):dist(game.player,target)<80?game.walkRouteTo(target):game.roadRoute(game.player,target)}
  if(!pin&&game.fieldJobs.active){
@@ -481,7 +499,7 @@ function navigation(){if(path.length<2)return '';const p=game.player;const total
    const ahead=dist(p,path[1])<4&&path.find((q,i)=>i>1&&dist(p,q)>3.5);
    return walkingDirection(p,ahead?[p,ahead]:path,yaw+orbit)+'  ·  '+range;
  }
- if(pin?.place?.island&&!game.vehicle){
+ if(!game.vehicle&&(pin?.place?.island||pin?.place?.swim&&dist(path.at(-1),pin.place)<1)){
    const guide=path.find((q,i)=>i>0&&dist(p,q)>1.55)||path.at(-1);
    return walkingDirection(p,[p,guide],yaw+orbit)+'  ·  '+range;
  }
@@ -731,9 +749,9 @@ async function goInside(kind,objective,resume=null){
  finally{if(enteringRoom===request)enteringRoom=null;refresh()}
 }
 function fieldJobAction(){const label=game.fieldJobs.label;return !gear.active&&!garage&&label===game.actionLabel?label:''}
-function interact(){if(game.boarding||game.surrendering||enteringRoom)return;if(indoorHUD){indoorHUD.interact();refresh();return}if(nearJournalMarker()){meetContact();return}
+function interact(){if(game.swimClub.active){game.act('interact');return}if(game.boarding||game.surrendering||enteringRoom)return;if(indoorHUD){indoorHUD.interact();refresh();return}if(nearJournalMarker()){meetContact();return}
  if(game.encounters.label&&game.actionLabel===game.encounters.label){game.act('interact');refresh();return}
- if(game.actionLabel==='Trail guide'||game.actionLabel==='Coast Air'||game.actionLabel==='Transit'||game.sports.label&&!game.recreation.active){game.act('interact');return}
+ if(game.actionLabel==='Swim club'||game.actionLabel==='Trail guide'||game.actionLabel==='Coast Air'||game.actionLabel==='Transit'||game.sports.label&&!game.recreation.active){game.act('interact');return}
  if(fieldJobAction()){journalMarker=null;clearWaypoint();game.act('interact');routeAt=0;refresh();return}
  if(game.canMeetStory&&!gear.active&&!garage){journalMarker=null;clearWaypoint();game.act('mission');refresh();return}
  const interior=visiting();if(game.courier.active&&game.actionLabel===game.courier.label){game.act('interact');routeAt=0}else if(garageEligible())shop();else if(interior)approachRoom(...interior);else if(!game.actionLabel&&game.nearbyPerson())game.talk();else game.act('interact');refresh()}
@@ -941,11 +959,22 @@ function keyGuide(back=recreationMenu){
  if(book.complete&&legacyDoor(world,'apartment'))button(row,'Route to the Bayside stereo',markKitchen);
  finishPage(row,back);
 }
+function swimUI(){
+ return swimPages(game,{page,button,refresh,back:recreationMenu,closeAll,
+   route(s){
+     const road=world.strand.crossing(s.path,0);
+     choosePin(road,{...s.start,id:'swim-'+s.id,name:s.name,swim:s.id,walkUp:true});
+     routeAt=0;closeAll();indoorHUD?.walkOutside();
+     info('Ocean Watch 0'+s.number+' · Follow the beach path to the start flags.');
+   }
+ });
+}
 function recreationMenu(){
  const r=page('Home & recreation','Walk up to an activity and use the action button. No equipment purchase needed.',journal);
  if(legacyDoor(world,'apartment'))button(r,'Bayside safehouse · sleep, cook, records',markKitchen);
  button(r,'Food & pantry',()=>food().inventory(recreationMenu));
  if(world.lantern)button(r,'Lantern Key · ferry & lighthouse',()=>keyGuide());
+ if(game.swimClub.stations.length)button(r,'Ocean Beach · Swim club',()=>swimUI().guide());
  if(game.hiking.trails.length)button(r,'Trail guide',()=>hikes());
  for(const site of game.recreation?.sites||[]){
    const kind={basketball:'Basketball',bowling:'Bowling',fishing:'Catch & release fishing',workout:'Outdoor workout'}[site.kind];
@@ -1021,6 +1050,7 @@ function cityBag(){
  finishPage(row,journal);
 }
 function menu(){
+ if(game.swimClub.active){swimUI().options();return}
  stopShort();leaveStove();
  overlay='menu';backPage=null;$('menu').dataset.page='pause';const row=$('menuItems');row.replaceChildren();
  setText('menuTitle',game.status==='failed'?'Checkpoint':'Paused');setText('menuStatus',game.status==='failed'?game.toast:game.district+' · '+displayName(game.protagonist));
@@ -1290,6 +1320,11 @@ window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){tit
  if(shortPlayer){if(k==='escape')goBack();else shortPlayer.key(k);return}
  if(overlay==='cutting'){cuttingRoom.key(e,k);return}
  if(overlay==='sub'&&k===' '&&$('menu').dataset.page==='stove'){$('menu').querySelector('[data-cook]')?.click();return}
+ if(game.swimClub.active&&!overlay){
+   if(k==='escape')goBack();
+   if(k==='e')interact();
+   return;
+ }
  if(game.sports.active&&!overlay){
    if(k==='escape')goBack();else sportControls.key(k,true);
    return;
@@ -1376,6 +1411,15 @@ function pollController(now,dt){
  if(controllerUI.update(pad,dt,screen)||screen||!active||game.status!=='play')return;
  if(pad.pressed('menu')){openMenu();return}
  if(game.sports.active){controllerFrame=pad;sportControls.controller(pad);return}
+ if(game.swimClub.active){
+   if(pad.pressed('south'))interact();
+   else{
+     if(Math.hypot(pad.moveX,pad.moveY)<.07)controllerSprint=false;
+     else if(pad.pressed('ls'))controllerSprint=true;
+     controllerFrame=pad;
+   }
+   return;
+ }
  if(game.airline.active||game.transit.active){
    if(pad.pressed('south'))$('rideSkip').click();
    if(pad.pressed('north'))$('rideView').click();
@@ -1408,6 +1452,7 @@ function pollController(now,dt){
 function refresh(){
  if(!game)return;const scenic=active&&!overlay&&game.status==='scene',play=active&&!overlay&&game.status==='play';
  visible('scene',scenic);visible('hud',play);visible('menu',!!overlay&&!['atlas','floorplan','arcade','photo','journal','directory','weapon','cutting','keeper'].includes(overlay));visible('cityDirectory',overlay==='directory');visible('watchJournal',overlay==='journal');visible('viewfinder',overlay==='photo');visible('atlas',overlay==='atlas');
+ drawMeet(game,yaw+orbit);
  visible('sportHud',play&&game.sports.active);
  if(play&&game.sports.active){
    visible('hud',false);visible('episodeResult',false);visible('rideHud',false);
@@ -1447,6 +1492,13 @@ function refresh(){
  }
  if(overlay==='photo')watch?.updateControls();
  if(overlay||!play)return;
+ if(game.swimClub.active){
+   hud.classList.add('onfoot');hud.classList.remove('boarding','street-event');
+   visible('action',true);visible('footActions',false);visible('driveShoot',false);
+   setText('action',game.swimClub.label);setText('run','Sprint');setText('toast','');
+   setText('keyboard',controllerMode?'Left stick  Swim    LB / L1  Sprint    Menu  Pause':'WASD Swim   Shift Sprint   E Swim options');
+   return;
+ }
  const cue=game.storyCue;
  visible('cueBoard',!!cue);
  if(cue){
@@ -1484,6 +1536,10 @@ function refresh(){
  if(game.autoDriving)setText('missionTitle','AUTO-DRIVE');
  else if(pin&&!calMeeting()&&!game.missionActive&&!game.sideActive&&!garage&&!gear.active)setText('missionTitle','WAYPOINT');
  visible('hudAutoDrive',!!(roadDestination()||game.autoDriving)&&(game.canAutoDrive||game.autoDriving));
+ if(pin?.place?.swim&&!game.vehicle&&path.length&&dist(path.at(-1),pin.place)<1){
+   setText('missionTitle',pin.name.toUpperCase());
+   message='Follow the beach path to the start flags.';
+ }
  setText('hudAutoDrive',game.autoDriving?'Stop auto-drive':'Auto-drive');
  $('hudAutoDrive').classList.toggle('engaged',game.autoDriving);
  if(following){setText('missionTitle','STORM WATCH · '+watch.count+'/3');message=watch.tracked.hint}
@@ -1571,9 +1627,10 @@ function camera(dt,scene){
  if(!cam&&!game.interior)yaw=p.a;
  // On foot the stick follows the view. Feeding the walking heading back into
  // the camera turns it again when the player lets go of the stick.
- if(isCar||game.hiking.guide)yaw+=dir(yaw,p.a)*damp;
+ const followSwim=game.swimClub.current?.assist;
+ if(isCar||game.hiking.guide||followSwim)yaw+=dir(yaw,p.a)*damp;
  // Keep the inspection angle while parked. Ease back into chase view as the car pulls away.
- if(orbitGrace>0)orbitGrace-=dt;else if((isCar||game.hiking.guide)&&!drag&&v>.6){
+ if(orbitGrace>0)orbitGrace-=dt;else if((isCar||game.hiking.guide||followSwim)&&!drag&&v>.6){
    const moving=clamp((v-.6)/2,0,1);
    orbit-=dir(0,orbit)*(1-Math.exp(-dt*2.6*moving));orbitPitch*=Math.exp(-dt*2*moving);
  }
@@ -1678,6 +1735,8 @@ function drawFrame(now){
     const before={x:game.player.x,z:game.player.z};
     if(game.sports.active){
       game.update(dt,sportControls.input(keys,controllerFrame));sportControls.draw();
+    }else if(game.swimClub.active){
+      game.update(dt,input);drawMeet(game,yaw+orbit);
     }else if(game.airline.active||game.transit.active)game.update(dt,{});
     else if(indoorHUD){indoorHUD.update(dt,input);game.update(dt,{})}
     else if(!enteringRoom){game.update(dt,steerToDoor(input,dt));if(!game.boarding)crossedEntrance(before)}
@@ -1730,7 +1789,9 @@ function drawFrame(now){
    frame.airUnits=game.policeAir;frame.sky=game.sky;
    frame.transit=game.transit.nearby(frame.cam);
    frame.ferries=world.islandLine?.nearby(frame.cam,game.transit.now);
-   if(game.sports.active){
+   if(game.swimClub.active){
+     frame.target=null;frame.items=[];
+   }else if(game.sports.active){
      const sport=game.sports.current.view(innerWidth/innerHeight);
      frame.cam=sport.cam;frame.sport=sport;
      frame.people=frame.people.filter(p=>!p.lead).concat(sport.actors);
@@ -1804,7 +1865,7 @@ function drawFrame(now){
 }
 function applySharedDestination(){
  const url=new URL(location.href),query=url.searchParams;
- if(!query.size||game.airline.active||game.transit.active||game.sports.active)return;
+ if(!query.size||game.airline.active||game.transit.active||game.sports.active||game.swimClub.active)return;
  const destination=query.get('place'),job=query.get('job'),photo=query.get('activity')==='stormwatch';
  const localOffer=game.fieldJobs.offers.find(offer=>offer.id===job);
  const trail=world.trails?.find(t=>t.id===query.get('trail'));
