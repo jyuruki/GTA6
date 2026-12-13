@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {actorGeometry,actorMovement,articulatePoint} from '../actor-model.js';
 import {gripSocket} from '../driving-pose.js';
+import {createGame} from '../sim.js';
 import {motorCatalog,roadSpec} from '../motor-catalog.js';
 import {animatePassage,beginPassage} from '../vehicle-boarding.js';
 import {localToStreet} from '../vehicle-cabin.js';
@@ -19,7 +20,7 @@ test('both leads hold each moving door pull on level and banked roads',()=>{
       const p={lead},state=beginPassage(car,'exit',p,null,()=>true);
       state.primary.side=state.primary.seatSide=side;
       for(const t of [.20,.27,.33,1.66,1.73,1.80]){
-        state.elapsed=t;animatePassage(car,state,p,null,0,world);
+        state.elapsed=t*1.48/2.03;animatePassage(car,state,p,null,0,world);
         const mesh=actorGeometry(p,true),motion=actorMovement(p,4+t,mesh);
         const grip=articulatePoint([...gripSocket(mesh,side),side<0?39:40],motion);
         assert.equal(p.doorContact.weight,1);
@@ -38,7 +39,7 @@ test('the planted shoe stays fixed as the body turns and neither sole sinks thro
     state.primary.side=state.primary.seatSide=side;
     const anchors=new Map();
     for(let i=10;i<200;i+=2){
-      state.elapsed=i/100;animatePassage(v,state,p,null,0,world);
+      state.elapsed=i/100*1.48/2.03;animatePassage(v,state,p,null,0,world);
       const mesh=actorGeometry(p,true),motion=actorMovement(p,2+state.elapsed,mesh);
       for(const bone of [34,35]){
         const shoe=mesh.soles.filter(v=>v[3]===bone);
@@ -78,4 +79,22 @@ test('both occupants take turns through a shared door and return to separate sea
     assert.ok(done);
   }
   assert.ok(p.x<0&&q.x>0);
+});
+
+test('oncoming traffic slows before the crew steps out into its lane',()=>{
+  const world={spawn:{x:0,z:0,a:0},bounds:{minX:-140,maxX:140,minZ:-140,maxZ:140},
+    roads:[{x1:0,z1:-120,x2:0,z2:120,w:12}],places:[],blocks:[],ground:()=>'land'};
+  const game=createGame(world);
+  try{
+    game.start('free');
+    const car=game.cars.find(c=>c.driver==='traffic'&&c.x<0&&c.z<0&&c.z>-35);
+    assert.ok(car);
+    const speed=car.speed;
+    game.act('interact');
+    assert.ok(game.boarding);
+    for(let i=0;i<23;i++)game.update(.1);
+    assert.ok(!game.boarding&&!game.vehicle);
+    assert.ok(car.speed<speed*.6);
+    assert.ok(car.z<game.player.z-4);
+  }finally{game.destroy()}
 });

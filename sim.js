@@ -1214,6 +1214,20 @@ export function createGame(world, callbacks={}) {
       const gap=Math.max(0,ahead-8.86),pace=Math.max(0,same*bus.speed);
       wanted=Math.min(wanted,Math.sqrt(pace*pace+11*gap),pace+.72*gap);
     }
+    // Approach the outer edge of an opening door as a temporary stop.
+    // Waiting for the occupant to step into the lane leaves too little
+    // braking distance on a fast street. Include the passenger side too.
+    if(local&&boardingCar?.boarding?.mode){
+      const {primary,passenger}=boardingCar.boarding;
+      for(const plan of [primary,passenger]){
+        if(!plan)continue;
+        const edge=localToStreet(boardingCar,plan.side*2.04,.16);
+        const dx=edge.x-v.x,dz=edge.z-v.z,ahead=dx*fx+dz*fz;
+        if(ahead<=0||ahead>42||Math.abs(-dx*fz+dz*fx)>1.86)continue;
+        const gap=Math.max(0,ahead-4.75);
+        wanted=Math.min(wanted,Math.sqrt(9*gap),gap);
+      }
+    }
     if(near&&!activeCar&&!building&&!airline.active&&!transit.active){
       const dx=player.x-v.x,dz=player.z-v.z,ahead=dx*fx+dz*fz,side=Math.abs(-dx*fz+dz*fx);
       if(ahead>=0&&ahead<12&&side<1.6)wanted=Math.min(wanted,Math.max(0,ahead-3)*1.45);
@@ -1337,6 +1351,11 @@ export function createGame(world, callbacks={}) {
       delete v.boarding;boardingCar=null;v.braking=false;
       if(b.mode==='exit'){
         for(const p of [footPerson,partner]){delete p.doorSide;delete p.doorContact;delete p.doorStep;delete p.doorSeat;delete p.passenger;delete p.actionT;delete p.y;p.pose=undefined;p.walk=p.speed=0}
+        // Restore the street heading immediately for navigation. Let the
+        // shoulders finish turning away from the door after letting go.
+        player.a=v.a+b.primary.side*.53;
+        footPerson.exitTurn=turn(footPerson.a-player.a);
+        footPerson.exitTime=s.time;
         resetStride(footPerson);resetStride(partner);mapTimer=0;refreshPeople();signal('exit');notify('On foot · '+displayName(crew),1.4);
       }else{
         sit(v);signal('enter');
@@ -1888,6 +1907,11 @@ export function createGame(world, callbacks={}) {
     footPerson.strideAngle=aiming&&player.speed>.1?turn(travelYaw-attack.a):0;
     footPerson.groundY=building?player.worldY:undefined;
     footPerson.x=player.x;footPerson.z=player.z;footPerson.a=player.a;
+    if(footPerson.exitTurn!=null){
+      const t=clamp((s.time-footPerson.exitTime)/.36,0,1);
+      if(t>=1||building||player.speed>.2){delete footPerson.exitTurn;delete footPerson.exitTime}
+      else footPerson.a+=footPerson.exitTurn*(1-t*t*(3-2*t));
+    }
     footPerson.y=building?(player.worldY||0)-(world.heightAt?.(player.x,player.z)||0):0;
     footPerson.swimming=!building&&isWater(player);
     if(footPerson.swimming)advanceSwim(footPerson,world,dt,travelled,sprint);

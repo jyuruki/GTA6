@@ -94,12 +94,13 @@ export function doorPassage(v,actor,progress,side=-1,seatSide=side){
   place(actor,v,x,z,seatY*(1-ease(range(t,.36,.89))),side*(1.18*swing-.65*step),'unboard',t);
   actor.doorSide=side;actor.passenger=seatSide===1;
 }
-const passageTime=2.03,crossingTime=.52;
+// Keep the existing gameplay window while sampling the authored motion.
+const passageTime=2.03,crossingTime=.52,doorDuration=1.48;
 export function beginPassage(v,mode,person,companion,clear){
   const {seatZ}=cabinDimensions(v.style);
   function plan(actor,seatSide){
     for(const side of [seatSide,-seatSide]){
-      const outside={x:1.69*side,z:.335};
+      const outside={x:1.82*side,z:seatZ+.28};
       const swing=[{x:1.39*side,z:seatZ+.22},outside,{x:1.98*side,z:seatZ+.19}];
       if(!clearRoute(v,swing,clear)||!clear(localToStreet(v,side*1.90,seatZ-.50)))continue;
       const approach=mode==='enter'?approachRoute(v,actor,outside,clear):null;
@@ -115,8 +116,8 @@ export function beginPassage(v,mode,person,companion,clear){
     // far seat first, so the actors cross the bench one at a time.
     const near=driver.side===driver.seatSide?driver:passenger;
     const far=near===driver?passenger:driver;
-    if(mode==='exit')far.delay=passageTime+.16;
-    else near.delay=far.approach+passageTime+.16;
+    if(mode==='exit')far.delay=doorDuration+.16;
+    else near.delay=far.approach+doorDuration+.16;
   }
   return {mode,primary:driver,passenger,elapsed:0,doorAngle:0,rightDoorAngle:0,
     start:{x:person.x,z:person.z,a:person.a}};
@@ -138,7 +139,7 @@ export function animatePassage(v,state,actor,partner,dt,world){
       if(!clock)p.speed=0;
       return false;
     }
-    const t=state.elapsed-plan.delay-approach;
+    const t=(state.elapsed-plan.delay-approach)*passageTime/doorDuration;
     const {side,seatSide}=plan,cross=side===seatSide?0:crossingTime;
     const phase=exiting?t-cross:passageTime-t,turn=range(phase,.142,1.454);
     const seat=cross?mix(seatSide,side,ease(range(phase,-cross,0))):side;
@@ -157,8 +158,8 @@ export function animatePassage(v,state,actor,partner,dt,world){
       const tall=dimensions.seatY>.2;
       const through=ease(range(phase,.39,.663))*(1-ease(range(phase,.831,1.095)));
       const {x,z}=localToStreet(v,
-        mix(local.x,side*(2.045-.485*swing+.13*rest),out),
-        mix(local.z-(dimensions.seatY<0?.103:.042)*through,(tall?.575:.515)-(.227+(tall?.06:0))*swing+.047*rest,arc));
+        mix(local.x,side*(2.045-.485*swing+.26*rest),out),
+        mix(local.z-(dimensions.seatY<0?.103:.042)*through,(tall?.575:.515)-(.227+(tall?.06:0))*swing+(dimensions.seatZ-.008)*rest,arc));
       p.x=x;p.z=z;
       p.a=mix(p.a,v.a-side*(.61+.96*ease(range(phase,1.241,1.746))-.506*rest),ease(range(phase,.86,1.448)));
     }
@@ -184,7 +185,7 @@ export function animatePassage(v,state,actor,partner,dt,world){
     // Stand clear of the second occupant if the opposite door is blocked.
     if(exiting&&state.passenger?.side===state.primary.side&&plan.delay===0&&t>passageTime){
       const clear=ease(range(t,passageTime,passageTime+.46));
-      Object.assign(p,localToStreet(v,plan.side*(1.69+.13*clear),.335+.83*clear));
+      Object.assign(p,localToStreet(v,plan.side*1.82,dimensions.seatZ+.28+1.04*clear));
     }
     return t>=passageTime+cross;
   }
