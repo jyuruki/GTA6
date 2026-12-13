@@ -340,7 +340,11 @@
 .vehicleStage{grid-template-rows:1fr auto}
 .turntable{display:grid;place-items:center;position:relative;border-radius:12px;overflow:hidden;background:linear-gradient(#687987,#d4c7b6 63%,#bba994 63%,#857972)}
 .turntable:before{content:'';position:absolute;top:58%;width:80%;height:32%;background:radial-gradient(ellipse,#2c2530a1,transparent 68%)}
-.turntable canvas{position:relative;display:block;width:100%;touch-action:none;cursor:grab}
+.turntable canvas{position:relative;display:block;aspect-ratio:72 / 43;width:100%;touch-action:none;cursor:grab}
+.turntable canvas:active{cursor:grabbing}
+.turntable canvas:focus-visible{outline:3px solid var(--aqua);outline-offset:-3px;border-radius:12px}
+.menuitems .turntable .axle,.menuitems .turntable .spin.browseAxles{position:absolute;left:8px;bottom:8px;top:auto;width:auto;right:auto;min-height:34px;padding:6px 11px;border-radius:20px;border:1px solid #ffffff4d;font-size:12px;text-align:center;background:#0f1826df;color:white}
+.menuitems .turntable .spin.browseAxles{left:auto;right:8px}
 .menuitems .turntable .spin{position:absolute;right:8px;top:8px;border-radius:50%;padding:0;font-size:22px;min-height:36px;width:36px;text-align:center;background:#111625ab}
 .familyTabs,.paintChips,.modelLine{display:flex;gap:4px;align-items:center;justify-content:space-between}
 .menuitems .familyTabs button{flex:1;min-width:0;font-size:13px;text-align:center;padding:6px 3px;min-height:39px}
@@ -355,7 +359,7 @@
 .leaseDetails .lookBack{background:transparent;border:none}
 @media(max-width:609px) and (min-height:521px){
   #menu[data-page=rental] .menuitems{grid-template-columns:1fr;gap:10px}
-  .turntable canvas{width:auto;max-width:100%;max-height:26vh}
+  .turntable{width:min(100%,43.535vh);place-self:center}
   .leaseDetails{gap:7px}
 }
 @media(max-height:520px){
@@ -366,7 +370,8 @@
   #menu[data-page=rental] .menuStatus{display:inline;margin-left:12px}
   #menu[data-page=rental] .menuitems{grid-template-columns:50% 1fr;gap:12px}
   .leaseDetails,.vehicleStage{gap:6px}
-  .turntable canvas{max-height:49vh;object-fit:contain}
+  .turntable{width:min(100%,84vh);place-self:center}
+  .menuitems .turntable .axle,.menuitems .turntable .spin.browseAxles{bottom:5px;min-height:30px;padding:4px 9px;font-size:11px}
   .menuitems .familyTabs button{font-size:11px;min-height:32px}
   .menuitems .leaseDetails .lookBack{min-height:28px;padding:2px}
 }

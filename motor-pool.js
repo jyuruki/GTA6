@@ -1,63 +1,59 @@
 import {motorCatalog,availableColors} from './motor-catalog.js';
-import {drawPreview} from './wardrobe.js';
+import {displayCar,studioCanvas,studioPhotos} from './motor-studio.js';
 import {loadWheels,wheelKit} from './wheel-detail.js';
-import {fitWheels} from './canvas-wheels.js';
-import {assembleMotor,wheelFit} from './studio-motor.js';
 
 const families=[['sport','Sport'],['coupe','Coupe'],['sedan','Sedan'],['suv','SUV'],['van','Van']];
 const element=(parent,tag,name)=>{
   const el=document.createElement(tag);el.className=name;parent.append(el);return el;
 };
 
-function displayCar(spec,paint){
-  const vertices=[],faces=[],indices=new Map();
-  const id=pt=>{
-    if(indices.has(pt))return indices.get(pt);
-    const index=vertices.length;vertices.push(pt);indices.set(pt,index);return index;
-  };
-  const palette=new Map();
-  function panel(a,b,c,color,material,n,normals){
-    if(material===38||material===39)color='#547489';
-    if(!palette.has(color)){
-      const v=parseInt(color.slice(1),16);
-      palette.set(color,[v>>16,v>>8&255,v&255]);
-    }
-    const slot=material===24?4:material===1||material===34?3:0;
-    const ambient=material===23&&palette.get(color)[0]>70?.62:1;
-    faces.push({ids:[id(a),id(b),id(c)],color,slot,base:palette.get(color),normals,
-      ambient:[ambient,ambient,ambient]});
-  }
-  assembleMotor({tri(...args){
-    if(!wheelKit||args[4]!==23&&args[4]!==24)panel(...args);
-  }},spec,paint,true);
-  if(wheelKit)fitWheels(wheelFit(spec.style),spec.rim,[0,0],(a,b,c,color,mat,n,corners,turn,sign)=>{
-    const order=sign<0?[0,2,1]:[0,1,2];
-    panel(a,b,c,color,mat,n,order.map(i=>turn(corners[i])));
-  });
-  return {vertices,faces};
-}
-
 export function showMotorPool(row,game,button,back,accept){
   const stage=element(row,'div','vehicleStage'),info=element(row,'div','leaseDetails');
   const view=element(stage,'div','turntable'),canvas=element(view,'canvas','motorView');
-  canvas.width=720;canvas.height=430;
+  canvas.width=864;canvas.height=516;
+  const render=studioCanvas(canvas);
+  let inspect=0,axleAngle=1.17,photos;
   let selected=motorCatalog.find(v=>v.name===game.vehicle?.model)||motorCatalog[0];
   let color=availableColors.find(c=>c[1]===game.vehicle?.color)||availableColors[0],angle=1.09,pending=0,drag=null,mesh=null;
   function paint(){
     pending=0;
-    if(!mesh)mesh=displayCar(selected,color[1]);
-    const lift=selected.style==='van'?1.08:selected.style==='suv'?.966:.74;
-    drawPreview(canvas,mesh.vertices,mesh.faces,angle,canvas.width/5.91,canvas.height*.50+lift*117,.266);
+    if(!canvas.isConnected)return;
+    if(!mesh)mesh=displayCar(selected,color[1],inspect);
+    render(mesh,inspect?axleAngle:angle,inspect,photos,!!drag);
   }
   function request(){if(!pending)pending=requestAnimationFrame(paint)}
-  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,angle}};
+  function orient(value){
+    if(inspect)axleAngle=Math.max(.7,Math.min(2.49,value));
+    else angle=value;
+    request();
+  }
+  canvas.tabIndex=0;
+  canvas.setAttribute('role','img');
+  canvas.onkeydown=e=>{
+    const direction=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
+    if(!direction&&e.key!=='Home')return;
+    e.preventDefault();e.stopPropagation();
+    if(direction)orient(inspect?axleAngle+direction*.16:angle+direction*Math.PI/12);
+    else orient(inspect?inspect<0?1.17:1.95:1.09);
+  };
+  canvas.onpointerdown=e=>{
+    if(drag||e.button!==0)return;
+    canvas.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,angle:inspect?axleAngle:angle};
+  };
   canvas.onpointermove=e=>{
     if(drag?.id!==e.pointerId)return;
-    angle=drag.angle+(drag.x-e.clientX)*Math.PI*1.8/canvas.clientWidth;request();
+    const d=(drag.x-e.clientX)*Math.PI/canvas.clientWidth;
+    orient(drag.angle+d*(inspect?.69:1.8));
   };
-  canvas.onlostpointercapture=()=>{drag=null};
-  const spin=button(view,'↻',()=>{angle+=Math.PI/2;request()},'spin');
-  spin.setAttribute('aria-label','Rotate car');
+  canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;request()}};
+  const inspectButton=button(view,'Wheels',()=>{
+    inspect=inspect?0:-1;axleAngle=1.17;refresh();
+  },'axle');
+  const spin=button(view,'↻',()=>{
+    if(!inspect){angle+=Math.PI/2;request();return}
+    inspect=-inspect;axleAngle=inspect<0?1.17:1.95;refresh();
+  },'spin');
   const tabs=element(stage,'div','familyTabs');
   const switches=families.map(([style,label])=>button(tabs,label,()=>{
     selected=motorCatalog.find(v=>v.style===style);refresh();
@@ -91,7 +87,13 @@ export function showMotorPool(row,game,button,back,accept){
     const group=motorCatalog.filter(v=>v.style===selected.style);
     const [speed,power]=selected.handling;
     stats.textContent=(group.indexOf(selected)+1)+' / '+group.length+'  ·  '+Math.round(speed*2.237)+' mph  ·  '+power.toFixed(1)+' m/s²';
-    canvas.setAttribute('aria-label',color[0]+' '+selected.name+' · drag to spin');
+    const detail=inspect<0?'front':inspect>0?'rear':'';
+    inspectButton.textContent=inspect?'Whole car':'Wheels';
+    inspectButton.setAttribute('aria-label',inspect?'Show whole car':'Inspect wheels');
+    spin.classList.toggle('browseAxles',!!inspect);
+    spin.textContent=inspect?inspect<0?'Rear':'Front':'↻';
+    spin.setAttribute('aria-label',inspect?inspect<0?'Inspect rear wheel':'Inspect front wheel':'Rotate car');
+    canvas.setAttribute('aria-label',color[0]+' '+selected.name+(inspect?' · '+detail+' '+selected.rim+' wheel':'')+' · drag or press left or right to rotate, Home to reset');
     switches.forEach((b,i)=>b.setAttribute('aria-pressed',families[i][0]===selected.style?'true':'false'));
     paints.forEach((b,i)=>b.setAttribute('aria-pressed',availableColors[i]===color?'true':'false'));
     const issue=game.rentalIssue(),fee=game.rentalCost(selected.name);
@@ -100,6 +102,7 @@ export function showMotorPool(row,game,button,back,accept){
     take.textContent=fee?'Rent for $'+fee:'Take delivery';
   }
   refresh();
+  studioPhotos().then(images=>{if(canvas.isConnected){photos=images;request()}});
   if(!wheelKit)loadWheels().then(loaded=>{
     if(loaded&&canvas.isConnected){mesh=null;request()}
   });

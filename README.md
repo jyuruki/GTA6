@@ -416,7 +416,9 @@ Leonida has more than 3,900 collision-enabled street-front buildings, including 
 
 Pedestrians, venue visitors and vehicle occupants share an articulated human model. Up close, the models have shaped jaws and noses, layered hair, cuffs, hands and clothing folds. Their appearance follows their identity across a change of pose. [View the character models](docs/human-models.webp). Watch the different arm and knee movements as someone walks, sprints, swims or rises from the ground. Through a road car’s windows you can see the driver at the wheel and your companion in the passenger seat when they ride with you.
 
-**Pause → Car rental** offers 48 models in five classes, including the open Fiore and Duval, the Fronda sports cars, the Calusa wagon, the Mesa 4×4 and the Cabana camper. Drag the preview to rotate it, choose the paint and take delivery beside a road. Free Play waives the fee.
+**Pause → Car rental** offers 48 models in five classes, including the open Fiore and Duval, the Fronda sports cars, the Calusa wagon, the Mesa 4×4 and the Cabana camper. Choose the paint and take delivery beside a road. Free Play waives the fee.
+
+In the [Bayline Motor House showroom](art/Bayline-showroom.blend), drag the car around the turntable. Choose **Wheels** to inspect the front axle, then **Rear** to see the other wheel. **Whole car** returns to your previous angle. You can also focus the preview with Tab, turn with **←** and **→** and reset with **Home**.
 
 Walk around a parked car to see the Five, Petal, Turbine and Split wheel patterns. The calipers follow the steering while the rims and vented discs spin. See the [animated Blender inspection stand](art/Bayline-wheelshop.blend).
 

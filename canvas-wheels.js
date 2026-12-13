@@ -3,8 +3,9 @@ import {UPRIGHT,wheelUnit,wheelExposure,wheelKit} from './wheel-detail.js';
 // One copy of each road wheel, shared by all body colours and axle sizes.
 // The hub and rotor can turn freely in the fixed caliper.
 const patterns=new Map();
-function roadWheel(rim){
-  if(patterns.has(rim))return patterns.get(rim);
+function mountedWheel(rim,level){
+  const key=rim+level;
+  if(patterns.has(key))return patterns.get(key);
   const spin={positions:[],faces:[]},fixed={positions:[],faces:[]};
   const ids=new Map();
   function id(part,p){
@@ -14,9 +15,9 @@ function roadWheel(rim){
   wheelUnit({tri(a,b,c,color,mat,n,corners){
     const part=mat===UPRIGHT?fixed:spin;
     part.faces.push({a:id(part,a),b:id(part,b),c:id(part,c),color,mat,n,corners});
-  }},rim,1);
+  }},rim,level);
   const value={spin,fixed};
-  patterns.set(rim,value);
+  patterns.set(key,value);
   return value;
 }
 
@@ -26,8 +27,8 @@ const apply=(u,h,z,[x,y,w])=>[
 ];
 const identity=[1,0,0,0,1,0,0,0,1];
 
-export function fitWheels(fit,rim,wheel,visit,basis=identity,origin=[0,0,0],visible=null){
-  const {r,w,half}=fit,{spin,fixed}=roadWheel(rim);
+export function fitWheels(fit,rim,wheel,visit,basis=identity,origin=[0,0,0],visible=null,level=1){
+  const {r,w,half}=fit,{spin,fixed}=mountedWheel(rim,level);
   const side=basis.slice(0,3),up=basis.slice(3,6),back=basis.slice(6,9);
   const ct=Math.cos(wheel[1]),st=Math.sin(wheel[1]),cs=Math.cos(wheel[0]),sn=Math.sin(wheel[0]);
   const turned=rotate(side,back,ct,st),trail=rotate(back,side,ct,-st);

@@ -1223,3 +1223,38 @@ coverage mask. It measures the metal visible over a turn at 192 radii
 and records both edges of each blade in a repeating angular section.
 To add another split pattern, check the measured coverage against the
 recorded intervals. The shader accepts up to two branches per section.
+
+## Bayline Motor House
+
+Open [Bayline-showroom.blend](../../art/Bayline-showroom.blend) and
+play frames 1–240. The Berlinetta turns once in ten seconds. The 58 mm
+**Catalogue** camera looks over the brass edge of the platform.
+**Forged lip** frames the left front wheel at frame 1. **Reflection**
+sits just under a metre above the floor.
+
+The set uses the Novanta from the motor library, the Petal wheel and
+upright from Wheel Works, and two palms from the botany collection.
+Rebuild those libraries first if their models changed. To rebuild only
+the room and its WebP images, run the following from the repository root
+with Blender 4.3 and FFmpeg with libwebp.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b --factory-startup --python-exit-code 1 -P scripts/blender/showroom.py
+BLENDER_OUT="$PWD/art" blender -b art/Bayline-showroom.blend -t 4 --python-exit-code 1 -P scripts/blender/print_showroom.py
+node --test tests/motor-studio.mjs
+```
+
+The second command hides the car while it photographs the 1440 × 860
+stage and the 1024 × 512 reflection panorama. It reveals the opposite
+wall and flags only to the reflection camera. For the release images
+use the official build with OpenImageDenoise. The exporter increases
+the sample count if that denoiser is unavailable. For a quick check,
+set `STUDIO_PROOF=1` for the second command and direct `BLENDER_OUT`
+to a temporary directory. The print script also runs under Python
+with Blender's bpy package.
+
+The hash in each WebP filename is the first 12 digits of the image's
+SHA-256. If either changes, update the two URLs at the top of
+`motor-studio.js` before running the test. Check the new images in
+the selector and remove superseded WebPs. Run `npm run release:assets`
+to refresh the import map.

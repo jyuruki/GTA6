@@ -1000,3 +1000,51 @@ These tests include intended motion. In an earlier isolated WebGL
 close-up, culling and detail selection reduced the instrumented
 triangle count from 59,676 to 35,150. The profiler counts ordinary
 draw calls, excluding extensions such as multi-draw.
+
+## Bayline Motor House
+
+The rental page shares the car, cabin and wheel meshes with the drive.
+A fixed perspective lens matches the 58 mm camera in the [Blender
+showroom](../art/Bayline-showroom.blend). An opaque depth pass shades the
+seats and exterior first. The nearest visible pane then mixes the image
+behind it with a tinted reflection. Four contact patches stay under the
+axles as the car rotates. The wheel view centres the chosen hub and draws
+the inspection mesh only at that corner.
+
+The two WebP photographs weigh 226,036 bytes together. They are requested
+when the player opens Car rental. Losing either file leaves the independent
+lights, paint, shadow, controls and delivery working. The renderer prepares
+the empty set at two scales and converts the panorama to a 256² octahedral
+map once. Four neighbouring samples give a continuous reflection across
+flat panels. A soft shoulder preserves the contours in Glacier paint.
+Only an input or an arriving asset schedules a frame. Dragging draws
+432 × 258 pixels and releasing restores 864 × 516. The selector needs no
+additional WebGL context.
+
+To check sparkle, I tracked 480 points on the Courier 250's left cargo
+panel for 84 views, starting at 2.48 radians and turning 0.0039 radians
+per frame. A reversal had to change sign with both steps above two
+luminance levels, using channel weights 0.3, 0.6 and 0.1. There were
+39,360 comparisons at each scale. The test used the same filtered
+panorama, paint, lighting and mesh on both passes.
+
+| Measurement | Nearest texel | Four samples |
+| --- | ---: | ---: |
+| Reversals, drag | 5,140 | 85 |
+| Reversals, released | 5,273 | 92 |
+| Changes above eight levels, drag | 724 | 68 |
+| Changes above eight levels, released | 709 | 52 |
+| Median CPU time per drag frame, Node | 9.57 ms | 10.54 ms |
+| Median CPU time per full frame, Node | 30.41 ms | 34.09 ms |
+
+These measurements cover one flat panel in the rental menu. Small changes
+remain as the room moves across the van. Timing depends on the host
+and includes the whole car. The measurements exclude decoding and DOM work.
+
+`node --test tests/motor-studio.mjs` checks every distinct rental body and
+trim at 48 angles. It also checks glass occlusion, repainting, wheel
+alignment, continuous reflection samples, fallback rendering and the asset
+hashes. In Chromium, test **Pause → Car rental** at desktop size and in
+both phone orientations. Drag in each view, press Home, change model and
+paint, then take delivery. Repeat with the two WebP requests and the
+optional wheel module blocked.
