@@ -143,14 +143,18 @@ Open **Map → Places → Trailheads**, select a hike and follow the road waypoi
 
 **Journal → Home & recreation → Trail guide** shows the six elevation profiles and each character’s trail passport. At a trail, use **Trail guide** to follow the path to the lookout or back to the road. Move to take control. A full hike from the road earns a stamp, a moving time and three field notes. Partial progress survives a reload. At the deck, choose **Photograph lookout** to pan and zoom from the mounted viewer. Review the picture under **Journal → Photo album**.
 
-| Hike | One-way distance | On the ground |
-| --- | ---: | --- |
-| [Mount Kalaga Summit Trail](https://jyuruki.github.io/GTA6/?trail=kalaga-summit) | 3.7 km | Follow switchbacks through pine forest and exposed rock to the lookout at about 808 m elevation. |
-| [Sawtooth Ridge Trail](https://jyuruki.github.io/GTA6/?trail=sawtooth-ridge) | 2.4 km | Climb past pine and scrub to the ridge crest. |
-| Red Bluff Spiral Trail | 2.05 km | Follow the orange blazes around the hill for 390 m of climbing. |
-| [Cedar Crown Trail](https://jyuruki.github.io/GTA6/?trail=cedar-falls) | 1.3 km | Walk a shorter summit route through woodland. |
-| [Grassrivers Slough Boardwalk](https://jyuruki.github.io/GTA6/?trail=grassriver-walk) | 880 m | Cross a wetland on a raised plank walkway with rails and a viewing deck. |
-| [Abismo Key Hammock Walk](https://jyuruki.github.io/GTA6/?trail=keys-hammock) | 570 m | Follow the low coastal trail through the Keys. |
+Search for **hiking** at a Breeze stop, or choose **Breeze to…** on the trail’s passport page. At the timber shelter, face the printed map. The arrow next to **START** points along the curb towards the trail. **Transit → Trail guide → Guide to lookout** will walk you around the post and onto the path. Any movement input takes control back.
+
+| Hike | Breeze | One-way distance | On the ground |
+| --- | --- | ---: | --- |
+| [Mount Kalaga Summit Trail](https://jyuruki.github.io/GTA6/?trail=kalaga-summit) | B199 | 3.7 km | Follow switchbacks through pine forest and exposed rock to the lookout at about 808 m elevation. |
+| [Sawtooth Ridge Trail](https://jyuruki.github.io/GTA6/?trail=sawtooth-ridge) | B200 | 2.4 km | Climb past pine and scrub to the ridge crest. |
+| Red Bluff Spiral Trail | B204 | 2.05 km | Follow the orange blazes around the hill for 390 m of climbing. |
+| [Cedar Crown Trail](https://jyuruki.github.io/GTA6/?trail=cedar-falls) | B201 | 1.3 km | Walk a shorter summit route through woodland. |
+| [Grassrivers Slough Boardwalk](https://jyuruki.github.io/GTA6/?trail=grassriver-walk) | B202 | 880 m | Cross a wetland on a raised plank walkway with rails and a viewing deck. |
+| [Abismo Key Hammock Walk](https://jyuruki.github.io/GTA6/?trail=keys-hammock) | B203 | 570 m | Follow the low coastal trail through the Keys. |
+
+![Breeze shelters along the trails, a printed route map and an evening departure](docs/waystation.webp)
 
 There are 48 original free-ranging animal species across woodland, marsh, prairie, coast and open water. Look for grazing deer in the park, wading spoonbills in Grassrivers and dolphins off the Keys. Animals browse, rest, flee, fly or surface according to species. Move slowly to watch them up close. Nearby animals use detailed articulated geometry in both the WebGL and software renderers. The mountains, elevations and walking trails are original to this recreation. [See the 48 models](docs/wildlife-models.jpg) · [See deer at the Kalaga trailhead](docs/kalaga-trailhead.webp)
 
@@ -207,7 +211,7 @@ Use **V** or the upper controller button to cycle through chase, cab, aisle and 
 
 ![Breeze on Ocean Drive, the boarding tread, the aisle and the passenger seats](docs/breeze.webp)
 
-Find a **B** code on a shelter map, or use **Pause → Transit → All stops → Find a Breeze stop**. The shuttle connects 198 local stops to one another and to the 12 bus and rail stations. The two waterfront shelters link to the Island Line piers on foot.
+Find a **B** code on a shelter map, or use **Pause → Transit → All stops → Find a Breeze stop**. The shuttle connects 204 local stops to one another and to the 12 bus and rail stations. The two waterfront shelters link to the Island Line piers on foot.
 
 Walk to the curb and choose **Transit → Find a destination**. At a main station use **Breeze shuttle**. Search by name, stop code, or an activity such as basketball, bowling or grocery shopping. The ticket shows the next pickup, departure, arrival, road distance and fare before purchase. A plus sign after the arrival clock counts additional days. Nearby stops may offer a shorter walk.
 

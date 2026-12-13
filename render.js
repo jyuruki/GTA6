@@ -1646,7 +1646,7 @@ export function createRenderer(canvas,buildWorld){
       if(!sphereVisible(planes,p.x,p.y,p.z,p.radius||1.23))continue;
       const m=cached('departure:'+p.key,()=>{
         const g=builder();
-        signFaces(p,g.quad);
+        signFaces(p,g.quad,g.tri);
         return g;
       });
       illuminate(coachOf(p));

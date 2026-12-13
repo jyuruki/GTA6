@@ -1,3 +1,4 @@
+import {terrainSampler} from './terrain-sampler.js';
 import {visitRamp,projectRamp} from './apron-models.js';
 import {assembleHarbor,visitInstruments} from './harbor-models.js';
 import {craftPose,craftPoint,deckMotion,isWatercraft} from './harbor-motion.js';
@@ -315,6 +316,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
  const cloudLayer=docCanvas(768,144),cloudCtx=cloudLayer.getContext('2d');
  const cloudImage=cloudCtx.createImageData(cloudLayer.width,cloudLayer.height);
  const texture=materialTile.data;
+ const {sampleTile,reliefTone}=terrainSampler(materialTile);
  for(let y=0;y<144;y++)for(let x=0;x<768;x++){
   const u=x/768,alt=y/144;
   const fetch=(dx,dy,channel)=>texture[(((Math.floor(dy)&127)*128+(Math.floor(dx)&127))*4)+channel]/255;
@@ -427,15 +429,6 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(!lowRes||lowRes.width!==gw||lowRes.height!==gh){shot.width=gw;shot.height=gh;lowRes=groundCtx.createImageData(gw,gh);packed=new Uint32Array(lowRes.data.buffer)}
   const minRow=clamp(Math.floor(horizonY*gh/h),0,gh),scalePer=2*xlim/gw,sharp=materials.length;
   const waterTime=frame.reducedMotion?0:(frame.time||0)*128;
-  // Sample the repeating tile continuously on both sides of its seam.
-  function sampleTile(x,z,channel,tile=materialTile.data){
-    const u=Math.floor(x),v=Math.floor(z),fx=x-u,fz=z-v;
-    const left=(u&127)*4+channel,right=((u+1)&127)*4+channel;
-    const top=(v&127)*512,bottom=((v+1)&127)*512;
-    const a=tile[top+left]*(1-fx)+tile[top+right]*fx;
-    const b=tile[bottom+left]*(1-fx)+tile[bottom+right]*fx;
-    return a*(1-fz)+b*fz;
-  }
   const localReach=98/Math.sqrt(1+xlim*xlim);
   const spotlights=(frame.airUnits||[]).map(u=>u.beam).filter(b=>b&&Math.hypot(b.x-cam.x,b.z-cam.z)<160);
   const blastLight=explosionLights(frame.sky,camPos);
@@ -632,7 +625,16 @@ export function createSoftwareRenderer(canvas,buildWorld){
     return;
    }
    const alpha=glassMaterial(mat)?.36:opacity;
-   (alpha<1?glazing:queue).push({xy,iz,depth:depth/points3.length+depthBias,color,alpha,polish:mat>=192&&mat<196?brush:null,coverage:carCoverage,earth:(mat===36||mat===37)&&cz<110});
+   // The texture footprint expands at grazing angles. On a triangle
+   // at depth d the projected cosine is plane distance / d. Check the
+   // closest vertex so a large triangle never swaps detail at its centre.
+   let earth=0;
+   if((mat===36||mat===37)&&points3.some(p=>p[2]<140)){
+     const a=points[0];
+     const plane=Math.abs((a[0]-cam.x)*n[0]+(a[1]-cam.y)*n[1]+(a[2]-cam.z)*n[2]);
+     earth=1/(lens*Math.max(.01,plane));
+   }
+   (alpha<1?glazing:queue).push({xy,iz,depth:depth/points3.length+depthBias,color,alpha,polish:mat>=192&&mat<196?brush:null,coverage:carCoverage,earth});
   }
   // Project roads and their paint at screen resolution. Stripes are thinner than a texel.
   const cellX=Math.floor(cam.x/CELL),cellZ=Math.floor(cam.z/CELL),span=cam.spyglass?28:8,currentCell=cellX+','+cellZ+','+span;
@@ -1038,9 +1040,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
       for(let j=yy*w+xx0;j<stop;j++,dep+=step,rx+=du,rz+=dv){
         if(dep<=zBuffer[j])continue;
         const d=1/dep,wx=cam.x+rx*d,wz=cam.z+rz*d;
-        const fine=4*((Math.floor(wz*7)&127)*128+(Math.floor(wx*7)&127));
-        const patch=4*((Math.floor(wz*.90)&127)*128+(Math.floor(wx*.90)&127));
-        const tone=1+(tile[fine]-128)*.0011*Math.max(0,1-d/100)+(tile[patch+1]-128)*.0008;
+        const tone=reliefTone(wx,wz,d,Math.max(d/lens,d*d*earth));
         zBuffer[j]=dep;colorBuffer[j]=0xff000000|Math.min(255,blue*tone)<<16|Math.min(255,green*tone)<<8|Math.min(255,red*tone);
       }
     }else{

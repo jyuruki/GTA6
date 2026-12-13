@@ -48,19 +48,23 @@ export const fieldNotes={
 const limit=(n,max)=>Number.isFinite(n)?Math.max(0,Math.min(max,n)):0;
 const fresh=()=>({furthest:0,elapsed:0,visits:0,best:0,notes:0});
 export function createHiking(world,state,ctx){
-  const trails=world.trails||[],byId=new Map(trails.map(t=>[t.id,t]));
+  const trails=world.trails||[];
   let records={},guide=null,stuck=0;
   const who=()=>state.protagonist;
   const record=t=>((records[who()]??={})[t.id]??=fresh());
   const available=()=>trails.length&&ctx.available();
   const near=(margin=1.35)=>available()?world.trailProgress(state.player.x,state.player.z,margin):null;
+  function atShelter(t){
+    return available()&&ctx.shuttle?.()?.trail===t;
+  }
   function stop(){
     guide=null;stuck=0;
   }
   function begin(t,back=false){
     const pos=near();
-    if(!pos||pos.trail!==t||(back?pos.meters<1:pos.meters>=t.length-1))return false;
-    guide={key:who(),trail:t,back};stuck=0;
+    const approach=!back&&!pos&&atShelter(t)?ctx.shuttle().access.corners.slice(1):null;
+    if(!approach&&(!pos||pos.trail!==t||(back?pos.meters<1:pos.meters>=t.length-1)))return false;
+    guide={key:who(),trail:t,back,approach};stuck=0;
     return true;
   }
   function controls(dt,input){
@@ -70,6 +74,20 @@ export function createHiking(world,state,ctx){
       stop();return input;
     }
     const at=near(),to=back?trail.trailhead:trail.lookout;
+    if(guide.approach){
+      if(!available()||Math.hypot(trail.trailhead.x-p.x,trail.trailhead.z-p.z)>8){stop();return input}
+      let start;
+      while((start=guide.approach[0])&&Math.hypot(start.x-p.x,start.z-p.z)<.48){
+        guide.approach.shift();
+      }
+      if(start){
+        // Take normal, cancellable walking steps from the shuttle. The
+        // unmarked approach cannot increment the trail's passport.
+        const a=Math.atan2(start.x-p.x,p.z-start.z);
+        return {...input,moveX:0,moveY:2.36/5.7,viewAngle:a,sprint:false};
+      }
+      guide.approach=null;
+    }
     if(!at||at.trail!==trail){stop();return input}
     if(Math.hypot(p.x-to.x,p.z-to.z)<.46||!back&&at.deck){
       if(back)ctx.notify('Trailhead · '+trail.name,3);
@@ -88,7 +106,7 @@ export function createHiking(world,state,ctx){
       stuck=state.player.speed<.2?stuck+dt:0;
       if(stuck>1.3){stop();ctx.notify('Path blocked · walk around to resume the guide.',3)}
     }
-    if(state.player.speed<.03)return;
+    if(state.player.speed<.03||guide?.approach)return;
     const pos=near(.85);
     if(!pos)return;
     const {trail,meters}=pos;
@@ -130,7 +148,7 @@ export function createHiking(world,state,ctx){
       }
     }
   }
-  return {trails,near,begin,record,controls,step,restore,stop,
+  return {trails,near,begin,atShelter,record,controls,step,restore,stop,
     snapshot:()=>records,
     get guide(){return guide&&who()===guide.key?guide:null},
     get label(){return near()?'Trail guide':''}

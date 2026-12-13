@@ -227,11 +227,11 @@ function pinTransit(stop){
    keyPin('landing');
  }else choosePin(stop.road,place);
 }
-function transitMenu(id){
- transitBoard(game,{page,button,refresh,menu,free:freePlaySlot,
+function transitMenu(id,destination,back=menu){
+ transitBoard(game,{page,button,refresh,menu:back,free:freePlaySlot,trailGuide:hikes,
    route(stop){pinTransit(stop);closeAll();info('Walk to the signed entrance at '+stop.name)},
    start(){rideView=0;cam=null;journalMarker=null;clearWaypoint();closeAll()}
- },id);
+ },id,destination);
 }
 $('ridePause').onclick=openMenu;
 $('rideView').onclick=()=>{if(game.airline.active)flightView=(flightView+1)%flightViews.length;else rideView=(rideView+1)%rideViews.length;refresh()};
@@ -299,6 +299,10 @@ function gameEvent(name){
  if(name==='open-transit'){pauseAction();transitMenu();return}
  if(name==='transit-arrived'||name==='flight-arrived'){
    clearInput();cam=null;yaw=game.player.a;orbit=orbitPitch=0;routeAt=0;
+   if(name==='transit-arrived'&&game.transit.last?.trail){
+     clearWaypoint();hike=game.transit.last.trail;
+     info('Trailhead · '+hike.name+' · Open Transit for the trail guide');
+   }
    audio.effect('checkpoint');refresh();return;
  }
  if(name==='switch-away'&&game){
@@ -446,7 +450,14 @@ function travelPath(target){
  if(game.storyTrail&&!game.vehicle&&target===game.target)return remainingTrail(game.storyTrail.points,game.player);
  if(game.missionActive&&!game.vehicle&&target===game.target&&dist(game.player,target)<60)return game.walkRouteTo(target);
  if(target===journalMarker&&!game.vehicle)return [game.player,target];
- if(hike&&target===hikeGoal())return game.vehicle?[game.player,hike.trailhead]:remainingTrail(hike.points,game.player,descending);
+ if(hike&&target===hikeGoal()){
+   if(game.vehicle)return [game.player,hike.trailhead];
+   const approach=game.hiking.guide?.approach;
+   if(approach)return [game.player,...approach,...hike.points.slice(1)];
+   const stop=game.transit.here();
+   const walk=stop?.trail===hike&&!descending?stop.access.corners.slice(0,-1):[];
+   return remainingTrail(walk.length?walk.concat(hike.points):hike.points,game.player,descending);
+ }
  if(target===venueDoorGoal())return game.walkRouteTo(target);
  if(target===photoGoal()){if(target.id&&game.canAutoDrive)return game.waypointRoute(target);return photoWalkRoute(world,watch.tracked,game.player,game.vehicle,game.cars)||[game.player,target]}
  if(!pin){
@@ -890,12 +901,13 @@ function food(){
    markets:(world.venues||[]).filter(v=>v.type==='grocery').sort((a,b)=>dist(game.player,a.door)-dist(game.player,b.door)),
    routeHome:markKitchen,routeShop(s){closeAll();pinVenue(s);routeAt=0;refresh();info('Shopping · '+s.name)}});
 }
-function hikes(initial){
- trailGuide(game,{page,button,finishPage,shoot:watch&&!fallback?t=>watch.lookout(t):null,back:initial?closeAll:recreationMenu,close:closeAll,
+function hikes(initial,back=initial?closeAll:recreationMenu){
+ trailGuide(game,{page,button,finishPage,shoot:watch&&!fallback?t=>watch.lookout(t):null,back,close:closeAll,
+   shuttle:(from,stop,back)=>transitMenu(from.id,stop,back),
    mark(t,mode){
      choosePin(t.road,world.places.find(p=>p.id===t.id));descending=mode==='back';
      if(mode&&mode!=='manual'&&game.hiking.begin(t,descending)){
-       orbit=orbitPitch=0;info('Guide on · Move to take control.');
+       clearWaypoint(true);orbit=orbitPitch=0;info('Guide on · Move to take control.');
      }
      routeAt=0;closeAll();
      if(!mode){indoorHUD?.walkOutside();info('Trailhead · '+t.name)}

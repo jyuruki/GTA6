@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import library from '../studio-avenue.js';
+import avenue from '../studio-avenue.js';
+import park from '../studio-waystation.js';
 import {studioMesh} from '../studio-mesh.js';
 import {furnish,lightPosition,streetMesh,visitStreet,projectStreet} from '../avenue.js';
 import {cycleSeconds,lensLit,lensMaterial,signalState} from '../road-signals.js';
 import {register} from './coplanar.js';
 
+const library={...avenue,...park};
+
 test('all three layers of each exported model have non-overlapping faces after quantization',()=>{
-  assert.equal(Object.keys(library).length,13);
+  assert.equal(Object.keys(library).length,14);
   for(const [key,model] of Object.entries(library)){
     const planes=new Map(),levels=new Set();let contacts=0;
     for(const {vertices,faces,occlusion,bone} of studioMesh(model)){
@@ -36,7 +39,7 @@ function places(kind,values={}){
 const mast={head:{x:4292,y:6.4,z:-2870},arm:{group:0,offset:28}};
 test('caster and wall bounds include hardware and all shade panels, even on long signal spans',()=>{
   const street=['lamp','beachLamp','bench','bin','parasol','shelter','tree','guide','bend'].flatMap(kind=>places(kind));
-  street.push(...places('lamp',{h:8.8}),...places('signal',mast));
+  street.push(...places('shelter',{trail:'sawtooth-ridge'}),...places('lamp',{h:8.8}),...places('signal',mast));
   assert.deepEqual(new Set(street.map(p=>p.model.name)),new Set(Object.keys(library)));
   for(const {model:m} of street)for(const p of studioMesh(m.model)){
     for(const [x,y,z] of p.vertices){
@@ -87,5 +90,19 @@ test('the bulb and light source turn together and culled or fallen fixtures neve
     visitStreet(stream,{},eye,()=>true,paint);
     visitStreet(stream,{},eye,()=>true,paint,'sun');
     assert.equal(faces,stable);
+  }
+});
+
+test('the Canvas ground plane hides the plinth below sea level and leaves the mountain apron intact',()=>{
+  for(const y of [.015,.051,128.5]){
+    const [p]=places('shelter',{trail:'keys-hammock',y});
+    const cells=[{street:[p]}],eye=[p.x-3,y+1,p.z];
+    let low=Infinity,n=0;
+    projectStreet(cells,{},eye,()=>true,pts=>{
+      for(const [,h] of pts)low=Math.min(low,h);
+      n++;
+    });
+    assert.ok(n>2500);
+    assert.ok(Math.abs(low-Math.max(0,y-1.2225))<1e-6);
   }
 });

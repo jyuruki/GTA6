@@ -79,8 +79,12 @@ export function trailGuide(game,ui,initial){
     add(text,'b',r.visits?'Stamped  ·  '+r.visits+' completed':'Trail passport');
     add(text,'small',r.visits?'Best moving time  '+time(r.best):'From the road  ·  '+metres(r.furthest)+' walked');
     row.append(profile(t,pos,r));
-    if(!pos)button(row,'Map trailhead',()=>mark(t),'strong trailWidth');
-    else{
+    const stop=game.transit?.table.breeze.local.find(p=>p.trail===t);
+    if(!pos){
+      if(guiding)button(row,'Stop guide',()=>{h.stop();close()},'strong trailWidth');
+      else if(h.atShelter(t))button(row,'Guide to lookout',()=>mark(t,'out'),'strong trailWidth');
+      else button(row,'Map trailhead',()=>mark(t),'strong trailWidth');
+    }else{
       if(ui.shoot&&Math.hypot(game.player.x-t.lookout.x,game.player.z-t.lookout.z)<=5.3)
         button(row,'Photograph lookout',()=>ui.shoot(t),'strong trailWidth');
       const guide=back=>()=>mark(t,back?'back':'out');
@@ -91,6 +95,13 @@ export function trailGuide(game,ui,initial){
       if(pos.meters>Math.max(16,r.furthest+4.5)&&r.furthest<t.length){
         add(row,'div','Resume at '+metres(r.furthest)+' from the start to earn this stamp.','trailHelp');
       }else add(row,'div','Move to take control. Hold sprint for a faster pace.','trailHelp');
+    }
+    if(stop&&ui.shuttle&&!guiding){
+      const from=game.transit.here()||game.transit.nearest();
+      if(from&&!from.ferry){
+        const label=from===stop?'Breeze stop '+stop.code:'Breeze to '+stop.code;
+        button(row,label,()=>ui.shuttle(from,stop,()=>detail(t)),'trailRoute trailWidth');
+      }
     }
     const notes=add(row,'div','','trailNotes');
     add(notes,'b','Field notes   ·   '+r.notes+' / 3');

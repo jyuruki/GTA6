@@ -281,10 +281,10 @@ export function breezeQueue(list,network,eye,time){
     const n=Math.floor(((time+seed*19)%1440)/91);
     const count=hourOf(time)<5?(seed%4===0?1:0):[1,0,2,1,1,2][(seed+n)%6];
     for(let i=0;i<count;i++){
-      const u=.184,z=[-.79,-.116,.63,1.28][(seed+i*2)%4];
+      const u=s.trail?.137:.184,z=s.trail?[.216,.91][(seed+i)%2]:[-.79,-.116,.63,1.28][(seed+i*2)%4];
       list.push({x:s.x-u*s.dz-z*s.dx,z:s.z+u*s.dx-z*s.dz,a:p.a-quarter,
-        id:'shelter/'+p.code+'/'+i,color:colors[(seed+i*3)%colors.length],seatFloor:s.y+.171,
-        y:-.055,sitProgress:1,pose:'ride',walk:0,speed:0});
+        id:'shelter/'+p.code+'/'+i,color:colors[(seed+i*3)%colors.length],seatFloor:s.y+(s.trail?.0825:.171),
+        y:s.trail?-.029:-.055,sitProgress:1,pose:'ride',walk:0,speed:0});
     }
   }
 }

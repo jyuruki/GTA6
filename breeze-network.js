@@ -1,3 +1,4 @@
+import {trailChart} from './trail-chart.js';
 import {roadPlanner} from './breeze-path.js';
 
 // Public codes are short enough to read from across the street. Store the
@@ -12,9 +13,27 @@ function termsFor(place){
   if(words.includes('palm lanes'))tags.push('bowling sport');
   if(words.includes('palm grove market')||words.includes('key pantry'))tags.push('grocery groceries shop store cooking food');
   if(words.includes('airport')||words.includes('air station'))tags.push('terminal flight airline coast air tsa');
-  if(words.includes('pier')||words.includes('landing'))tags.push('ferry island line');
+  if(words.includes('pelican pier')||words.includes('palm court'))tags.push('ferry island line');
   if(words.includes('trail')||words.includes('kalaga')||words.includes('bluff'))tags.push('mount mountain hiking trail');
   return [words,...tags].join(' ');
+}
+// The direct line to the footpath can cut across the raised deck.
+// Pass the end post at curb level, rounding the turn onto the tread.
+// Use these points for guidance, the ticket's walking distance and the
+// direction passengers face when they get out.
+function walkIn({x,z,dx,dz,trail}){
+  const tip=trail.trailhead,along=(tip.x-x)*dx+(tip.z-z)*dz,out=(tip.z-z)*dx-(tip.x-x)*dz;
+  const corners=[{x,z}];
+  if(out>.284){
+    const cut=Math.min(.96,Math.abs(along)-2.74,Math.abs(out)*.61);
+    const end=along-Math.sign(along)*cut;
+    const u=Math.sign(out)*cut;
+    corners.push({x:x+end*dx,z:z+end*dz},{x:x+along*dx-u*dz,z:z+along*dz+u*dx});
+  }
+  corners.push(tip);
+  let length=0;
+  for(let i=1;i<corners.length;i++)length+=gap(corners[i-1],corners[i]);
+  return {corners,length};
 }
 const interval=15,dwell=10;
 export function breezeNetwork(world,graph,stops,buildLeg){
@@ -23,16 +42,19 @@ export function breezeNetwork(world,graph,stops,buildLeg){
     const id='breeze/'+Math.round(p.x*10)+'/'+Math.round(p.z*10);
     const code='B'+String(i+1).padStart(3,'0');
     const street=world.roads[p.edge]?.streetName;
+    const trail=p.trail&&world.trails.find(t=>t.id===p.trail);
     const quay=p.quay&&piers.find(q=>q.id===p.quay);
     let district=null;
     for(const q of sites)if(!district||gap(p,q)<gap(p,district))district=q;
     const area=quay?.name||tidy(district?.name||street||'Bayline');
-    const name=code+' · '+(quay?.name||street||area);
-    return {id,code,area,name,street,quay:p.quay,shelter:p,local:true,
+    const name=code+' · '+(trail?.name||quay?.name||street||area);
+    const stop={id,code,area,name,street,trail,quay:p.quay,shelter:p,local:true,
       x:p.x+1.4*p.dz,z:p.z-1.4*p.dx,dx:p.dx,dz:p.dz,a:Math.atan2(p.dx,-p.dz),road:p.road};
+    if(trail)stop.access=walkIn(stop);
+    return stop;
   });
   const hubs=stops.concat(local);
-  const index=new Map(hubs.map((p,i)=>[p.id,{p,i,hints:[],words:key([p.name,p.area,p.street,p.quay?'ferry pier':'',p.rail?'rail train':''].join(' '))}]));
+  const index=new Map(hubs.map((p,i)=>[p.id,{p,i,hints:[],words:key([p.name,p.area,p.street,p.quay?'ferry pier island line':'',p.trail?'hike trail hiking walk '+p.trail.biome:'',p.rail?'rail train':''].join(' '))}]));
   // Index the nearest stop for each destination. Searching for a venue
   // still works when its closest stop is named after a cross street.
   for(const site of sites){
@@ -85,5 +107,11 @@ export function breezeNetwork(world,graph,stops,buildLeg){
     const start=pickup(from,now),leave=start+dwell,arrival=start+service.length;
     return {stop:b,arrival,price:service.fare,rides:[{from:a,to:b,service,start,i:0,j:1,leave,arrival}]};
   }
-  return {hubs,local,interval,dwell,pickup,plan,find};
+  const maps=new WeakMap();
+  function chart(p){
+    if(!p.trail)return null;
+    if(!maps.has(p))maps.set(p,trailChart(world,p));
+    return maps.get(p);
+  }
+  return {hubs,local,interval,dwell,pickup,plan,find,chart};
 }

@@ -26,7 +26,16 @@ function glyphs(key,generate){
 
 // Draw the same pixels on the vehicle display, street sign and Canvas
 // fallback. Only the model transform changes as an approaching bus moves.
-export function signFaces(sign,quad){
+export function signFaces(sign,quad,tri){
+  if(sign.chart){
+    for(const [points,col] of sign.chart.faces){
+      const [a,b,c,d]=points;
+      if(d)quad(a,b,c,d,col,4);
+      else if(tri)tri(a,b,c,col,4);
+      else quad(a,b,b.map((q,i)=>(q+c[i])*.5),c,col,4);
+    }
+    return;
+  }
   if(sign.key.startsWith('breeze/')){
     quad([-.237,-.092,-.006],[.394,-.092,-.006],[.394,.092,-.006],[-.237,.092,-.006],'#14334a',0);
   }
@@ -36,7 +45,8 @@ export function projectSign(sign,draw){
   const c=Math.cos(sign.a),s=Math.sin(sign.a);
   const cabin=coachOf(sign);
   const at=([x,y,z])=>coachSurface(cabin,[sign.x+x*c-z*s,sign.y+y,sign.z+x*s+z*c]);
-  signFaces(sign,(a,b,c,d,col,mat)=>draw([at(a),at(b),at(c),at(d)],col,mat));
+  signFaces(sign,(a,b,c,d,col,mat)=>draw([at(a),at(b),at(c),at(d)],col,mat),
+    (a,b,c,col,mat)=>draw([at(a),at(b),at(c)],col,mat));
 }
 export function transitDisplays(transit,eye,units){
   const signs=[],time=transit.now;
@@ -46,6 +56,7 @@ export function transitDisplays(transit,eye,units){
     const sign={x,y,z,a,key,rects:glyphs(key,generate)};
     if(key.startsWith('quay/'))sign.radius=2.29;
     signs.push(unit?placeInCoach(sign,unit):sign);
+    return sign;
   }
   for(const p of transit.table.ports||[]){
     if(Math.abs(eye.z-p.z)>48||Math.abs(eye.x-p.x)>305)continue;
@@ -72,7 +83,14 @@ export function transitDisplays(transit,eye,units){
   }
   for(const p of transit.table.breeze?.local||[]){
     if(Math.abs(eye.x-p.x)>17||Math.abs(eye.z-p.z)>17)continue;
-    const s=p.shelter,sign=coachPoint({...s,a:p.a},.503,-1.59);
+    const s=p.shelter;
+    if(p.trail){
+      const q=coachPoint({...s,a:p.a},.168,-.716);
+      const sheet=add(q.x,s.y+1.408,q.z,p.a+Math.PI/2,'trail/'+p.code,()=>{},13);
+      if(sheet)sheet.chart=transit.table.breeze.chart(p);
+      continue;
+    }
+    const sign=coachPoint({...s,a:p.a},.503,-1.59);
     add(sign.x,s.y+1.929,sign.z,p.a+Math.PI/2,'breeze/'+p.code,rects=>{
       layout(rects,'BREEZE',.0089,0,-.189,0,mint);
       layout(rects,p.code,.00917,1,.362,0,white);

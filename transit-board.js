@@ -17,11 +17,14 @@ function element(row,tag,text,cls){
   return el;
 }
 
-export function transitBoard(game,{page,button,refresh,menu,free,route,start},id){
+const trailInfo=trail=>walk(trail.length)+' trail · '+Math.round(trail.ascent)+' m climb';
+
+export function transitBoard(game,ui,id,destination){
+  const {page,button,refresh,menu,free,route,start,trailGuide}=ui;
   const t=game.transit,{table}=t;
   const stop=table.lookup.get(id)||t.here()||t.nearest();
   if(!stop)return;
-  const again=()=>transitBoard(game,{page,button,refresh,menu,free,route,start},stop.id);
+  const again=()=>transitBoard(game,ui,stop.id);
   const open=(title,status,back)=>{
     const row=page(title,status,back);
     const sheet=row.closest('.sheet');
@@ -55,11 +58,11 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
       const n=Math.min(choices.length,limit);
       note.textContent=n?n+' of '+choices.length+' stops   /   Nearest first':'No stops found. Try another name.';
       for(const {p,hint,gap} of choices.slice(append?results.children.length:0,n)){
-        const via=p.quay?'Island Line ferry':p.rail?'Rail & bus':p.local?p.street?p.area:'Breeze':'Bus';
-        const description=hint?hint.name+' · '+walk(hint.distance)+' from stop':via+' · '+walk(gap)+' away';
+        const via=p.trail?trailInfo(p.trail):p.quay?'Island Line ferry':p.rail?'Rail & bus':p.local?p.street?p.area:'Breeze':'Bus';
+        const description=hint&&!p.trail?hint.name+' · '+walk(hint.distance)+' from stop':via+' · '+walk(gap)+' away';
         link(results,p.name,description,()=>{
           if(!book){
-            transitBoard(game,{page,button,refresh,menu,free,route,start},p.id);return;
+            transitBoard(game,ui,p.id);return;
           }
           const trip=network.plan(stop.id,p.id,t.now);
           if(!trip){note.textContent='This stop has no direct service.';return}
@@ -82,7 +85,7 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
     if(table.breeze.local.length)button(row,'Find a Breeze stop',()=>browse(false),'breezeButton');
     for(const p of [...table.stations].sort((a,b)=>distance(a,game.player)-distance(b,game.player))){
       link(row,p.name,walk(distance(p,game.player))+'  ·  '+(p.ferry?'Ferry':p.rail?'Rail':'Bus'),
-        ()=>transitBoard(game,{page,button,refresh,menu,free,route,start},p.id));
+        ()=>transitBoard(game,ui,p.id));
     }
     button(row,'Back',again,'menuBack');refresh();
   }
@@ -91,8 +94,7 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
       button(row,title,()=>route(stop),css);return;
     }
     const ports=table.ports.filter(p=>p.road).sort((a,b)=>distance(a,game.player)-distance(b,game.player));
-    button(row,'Ferry via '+ports[0].name,()=>transitBoard(game,
-      {page,button,refresh,menu,free,route,start},ports[0].id),css);
+    button(row,'Ferry via '+ports[0].name,()=>transitBoard(game,ui,ports[0].id),css);
   }
   function details(trip,back=again,hint){
     const {stop:to,rides,arrival,price}=trip;
@@ -119,7 +121,8 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
         element(line,'small',end?'Arrive':j===r.i?'Depart':'Via');
       }
     }
-    if(hint)element(card,'p',walk(hint.distance)+' from this stop to '+hint.name+'.','lastLeg');
+    if(to.trail)element(card,'p',trailInfo(to.trail)+' · '+walk(to.access.length)+' to the start.','lastLeg');
+    else if(hint)element(card,'p',walk(hint.distance)+' from this stop to '+hint.name+'.','lastLeg');
     const reason=t.issue(stop.id,to.id);
     element(row,'div',reason||(shuttle?
       'Pickup every 15 minutes. Waiting is skipped. You can watch the ride or skip ahead at any time.':
@@ -137,6 +140,10 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
     },'strong');
     button(row,'Back',back);
     refresh();
+  }
+  if(destination){
+    const trip=table.breeze.plan(stop.id,destination.id,t.now);
+    if(trip){details(trip,menu);return}
   }
   const row=open(stop.name,'TRANSIT   /   '+transitClock(t.now)+'   /   '+walk(distance(game.player,stop))+' away',menu);
   const card=element(row,'div','','departurePanel');
@@ -159,6 +166,10 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
   if(table.breeze.local.length&&!stop.ferry){
     button(row,stop.local?'Find a destination':'Breeze shuttle',()=>browse(true),'breezeButton');
   }
+  if(stop.trail&&trailGuide){
+    link(row,'Trail guide',trailInfo(stop.trail)+' · '+walk(stop.access.length)+' from stop',
+      ()=>trailGuide(stop.trail,again));
+  }
   button(row,'All stops',selectStop);
   directions(row,'Route here',t.issue(stop.id)?'strong':'');
   if(stop.ferry)element(row,'div',stop.offshore?'Return to either mainland pier at no charge.':
@@ -166,7 +177,7 @@ export function transitBoard(game,{page,button,refresh,menu,free,route,start},id
   const transfer=stop.ferry?table.breeze.local.find(p=>p.quay===stop.id):table.lookup.get(stop.quay);
   if(transfer){
     link(row,transfer.ferry?'Island Line ferry':'Breeze shuttle',transfer.name+' · '+walk(distance(stop,transfer))+' away',
-      ()=>transitBoard(game,{page,button,refresh,menu,free,route,start},transfer.id));
+      ()=>transitBoard(game,ui,transfer.id));
   }
   if(stop.local){
     element(row,'div','Choose a rail or bus connection','boardDivider');

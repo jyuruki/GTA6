@@ -7,12 +7,13 @@ import {buildStateWorld} from '../state-world.js';
 import {createCollisionWorld} from '../physics.js';
 import {progressSaveKey} from '../save-slots.js';
 import {minutesPerSecond,servicePosition} from '../transit.js';
-import {breezeBoarding,coachPoint} from '../transit-cabin.js';
+import {breezeBoarding,coachPoint,breezeQueue} from '../transit-cabin.js';
 import {breezeCalls,breezeBank} from '../breeze-cues.js';
 import {breezeLayout,breezeGroups} from '../breeze-model.js';
 import {suspension} from '../breeze-suspension.js';
 import {coachSurface,coachRig,coachOf} from '../coach-light.js';
-import {transitDisplays} from '../transit-signs.js';
+import waystation from '../studio-waystation.js';
+import {transitDisplays,projectSign} from '../transit-signs.js';
 import {announcement} from '../transit-cues.js';
 import {rideCamera} from '../transit-board.js';
 import audio from '../breeze-takes.js';
@@ -31,7 +32,7 @@ const sample=(s,t)=>servicePosition(s,500,500+t);
 
 test('every Breeze stop has a clear curb, an aligned door and a working return journey',()=>{
   assert.equal(new Set(n.local.map(p=>p.code)).size,n.local.length);
-  assert.ok(n.local.length>=198);
+  assert.ok(n.local.length>=204);
   for(const [i,a] of n.hubs.entries()){
     const b=n.hubs[(i+33)%n.hubs.length];
     assert.equal(table.lookup.get(a.id),a);
@@ -119,7 +120,7 @@ test('the Ocean Drive turnaround stays on asphalt with bounded steering, speed a
 });
 
 test('both leads step on the extended tread, clear the sill and settle before the doors close',()=>{
-  for(const a of ['airport','B030','B031','B108','B113','B198'].map(get)){
+  for(const a of ['airport','B030','B031','B108','B113','B198','B199','B200','B201','B202','B203','B204'].map(get)){
     const service=n.plan(a.id,get('B006').id,480).rides[0].service;
     const v=sample(service,2);
     for(const lead of ['Lucia','Jason'])for(const exit of [false,true]){
@@ -242,5 +243,111 @@ test('the tilting cabin has one rigid basis, and all four wheels follow the grad
       const [x,y,z]=coachSurface(cabin,[expected.x,v.y+1.783,expected.z]);
       close(eye.x,x);close(eye.y,y);close(eye.z,z);
     }
+  }
+});
+
+test('six shelter charts follow the surveyed trails and point towards the correct side of the case',()=>{
+  const routes=n.find(null,'hiking');
+  assert.equal(routes.length,6);
+  const {chart:[x,y,z],floor,places}=waystation.Waystation.meta;
+  for(const t of world.trails){
+    const p=routes.find(q=>q.p.trail===t)?.p;
+    assert.ok(p&&p.trail&&p.local);
+    assert.equal(n.find(null,t.name)[0].p,p);
+    assert.ok(gap(p,t.trailhead)<5);
+    const s=p.shelter,chart=n.chart(p);
+    assert.equal(n.chart(p),chart,'one survey per map');
+    assert.equal(world.trailAt(s.x,s.z,2.3),null,'clear of trail');
+    const o=coachPoint({...s,a:p.a},x,z);
+    const sign=transitDisplays(game.transit,{...p,y:s.y+1.6},[]).find(q=>q.key==='trail/'+p.code);
+    assert.ok(sign&&sign.chart===chart);
+    close(s.y+y,sign.y);close(o.x,sign.x);close(o.z,sign.z);
+    const tip=t.trailhead;
+    assert.ok(chart.direction*((tip.x-p.x)*Math.cos(sign.a)+(tip.z-p.z)*Math.sin(sign.a))>2);
+    for(const [point,[u,v]] of [[tip,chart.line[0]],[t.lookout,chart.line.at(-1)]]){
+      close(chart.x0+u/chart.scale,point.x);
+      close(chart.z0-v/chart.scale,point.z);
+    }
+    const bottom=[];
+    let count=0;
+    projectSign(sign,(vertices,col,material)=>{
+      assert.equal(material,4);
+      assert.match(col,/^#[a-f0-9]{6}$/);
+      const [[a,b],[d,e],[g,h]]=vertices.map(([X,Y,Z])=>{
+        const u=(X-o.x)*Math.cos(sign.a)+(Z-o.z)*Math.sin(sign.a);
+        const v=Y-sign.y;
+        assert.ok(Math.abs(u)<.472&&Math.abs(v)<.661,p.name);
+        if(v<-.54&&v>-.63)bottom.push(u);
+        return [u,v];
+      });
+      assert.ok((d-a)*(h-b)>(e-b)*(g-a),p.name+' reversed ink');
+      count++;
+    });
+    assert.equal(count,chart.faces.length);
+    assert.ok(count>800&&count<2200,p.code+' has '+count+' faces');
+    // Two gutters separate length, ascent and the Start arrow.
+    assert.ok(bottom.length>200);
+    assert.ok(!bottom.some(u=>u>-.2&&u<-.17||u>.115&&u<.131));
+    const {corners,length}=p.access;
+    assert.equal(corners.at(-1),tip);
+    assert.ok(length>=gap(p,tip)&&length<6.4);
+    for(let j=1;j<corners.length;j++)for(let i=0;i<=32;i++){
+      const a=corners[j-1],b=corners[j];
+      const q={x:a.x+(b.x-a.x)*i/32,z:a.z+(b.z-a.z)*i/32};
+      assert.ok(!collision.hitAtHeight(q,.456,world.walkHeightAt(q.x,q.z)+1),p.name);
+    }
+    let group;
+    for(let clock=350;clock<1400;clock+=44){
+      group=[];breezeQueue(group,n,p,clock);
+      if(group.length===2)break;
+    }
+    assert.equal(group.length,2);
+    for(const v of group){
+      close(v.seatFloor,s.y+floor);
+      const z=-(v.x-s.x)*p.dx-(v.z-s.z)*p.dz;
+      assert.ok(places.some(n=>Math.abs(n-z)<1e-5));
+    }
+    close(gap(...group),places[1]-places[0]);
+  }
+});
+
+test('both the shuttle and trail guide work on the walk from every shelter, with manual takeover',t=>{
+  const old=globalThis.localStorage,home=get('B198');
+  const slot={v:3,x:home.x,z:home.z,a:0,day:.45,cash:250,health:100};
+  globalThis.localStorage={getItem:k=>k===progressSaveKey?JSON.stringify(slot):null,setItem(){},removeItem(){}};
+  const sim=createGame(world);
+  t.after(()=>{sim.destroy(true);globalThis.localStorage=old});
+  sim.start('free');
+  const {transit,hiking}=sim;
+  for(const trail of world.trails){
+    const to=transit.table.breeze.local.find(p=>p.trail===trail);
+    assert.ok(!transit.buy(transit.here().id,to.id).error);
+    assert.ok(!hiking.atShelter(trail)&&!hiking.begin(trail));
+    transit.skip();
+    assert.equal(transit.last,to);
+    assert.equal(transit.here(),to);
+    assert.ok(hiking.atShelter(trail));
+    assert.ok(!hiking.begin(trail,true));
+    assert.ok(hiking.begin(trail));
+    sim.update(.12,{moveX:.7});
+    assert.equal(hiking.guide,null);
+    assert.ok(hiking.begin(trail));
+    for(let i=0;i<91;i++)sim.update(.11,{});
+    assert.equal(hiking.guide?.trail.id,trail.id,to.name);
+    assert.ok(hiking.record(trail).furthest>9,to.name);
+    assert.equal(hiking.record(trail).visits,0);
+    hiking.stop();
+    assert.ok(hiking.begin(trail,true));
+    for(let i=0;i<155&&hiking.guide;i++)sim.update(.12,{});
+    assert.equal(hiking.guide,null);
+    assert.ok(gap(sim.player,trail.trailhead)<.61,to.name);
+    // Cover a real manual walk back to the departure point.
+    for(const q of to.access.corners.slice(0,-1).reverse()){
+      for(let i=0;i<34&&gap(sim.player,q)>.33;i++){
+        const a=Math.atan2(q.x-sim.player.x,sim.player.z-q.z);
+        sim.update(.07,{moveY:.68,viewAngle:a});
+      }
+    }
+    assert.equal(transit.here(),to);
   }
 });

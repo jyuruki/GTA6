@@ -710,7 +710,9 @@ export function createGame(world, callbacks={}) {
         const p={x:stop.x+n*stop.dx,z:stop.z+n*stop.dz};
         if(safe(p,.37)&&!insideVehicle(p,.4)){exit=p;break}
       }
-      setPlayer(exit,a);makePartner();district=placeAt(exit);nearestRoad=graph.nearestEdge(exit);
+      const start=stop.access?.corners[1];
+      setPlayer(exit,start?Math.atan2(start.x-exit.x,exit.z-start.z):a);
+      makePartner();district=placeAt(exit);nearestRoad=graph.nearestEdge(exit);
       if(step()?.mode==='passage'&&step().to===stop.id)completeStep();
       refreshPeople();refreshContext();notify('Arrived · '+stop.name,3);signal('transit-arrived');save();
     }
@@ -738,7 +740,7 @@ export function createGame(world, callbacks={}) {
       !boardingCar&&!footPerson?.duel?.rig&&callbacks.storyAvailable?.()!==false
   });
   const hiking=createHiking(world,s,{
-    save,notify,sound:signal,
+    save,notify,sound:signal,shuttle:transit.here,
     available:()=>!activeCar&&!building&&!boardingCar&&!missionOn&&!side&&!recreation.active&&!sports.active&&!airline.active&&!transit.active&&
       !fieldJobs.active&&!courier.active&&!marina.active&&!valet.active&&!heatMeter&&!s.surrendering&&!footPerson?.duel?.rig&&callbacks.storyAvailable?.()!==false
   });

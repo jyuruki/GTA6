@@ -1,5 +1,6 @@
 import {fitFixture,projectFixture} from './fixture-model.js';
 import library from './studio-avenue.js';
+import shelters from './studio-waystation.js';
 import {studioMesh,panelShading} from './studio-mesh.js';
 import {lensMaterial} from './road-signals.js';
 import {placementBatch} from './placement-batch.js';
@@ -11,19 +12,20 @@ const specs={
   Esplanade:[1.37,2.95,3.48,269,58,18], SeaGrape:[1.09,.45,1.21,131,52,12],
   Receptacle:[.35,.5,.69,108,24,9], RootGuard:[1.04,.175,1.08,114,29,10],
   Palmetto:[1.985,1.43,2.53,329,66,16], CoastStop:[3.48,1.58,3.77,278,79,24],
+  Waystation:[2.24,1.2,3.01,289,83,27],
   ExitBoard:[6.61,4.46,8.2,592,124,26], Reflector:[.70,1.37,1.59,218,36,11],
   SignalColumn:[.43,3.034,3.114,354,43,15], SignalHead:[.647,.09,1.247,354,61,26],
   SignalSpan:[0,5.51,0,354,81,21]
 };
 const materials={
   gold:1,brass:1,copper:1,metal:1,bronze:1,bright:1,enamel:1,steel:1,
-  glass:2,window:2,shadeglass:2,mirror:2,lens:29,light:29,reflector:30,sign:30,exit:30
+  glass:2,glasscell:2,window:2,shadeglass:2,mirror:2,lens:29,light:29,reflector:30,sign:30,exit:30
 };
 const lens={red:0,yellow:1,green:2};
 const definitions=new Map();
 function definition(key){
   if(definitions.has(key))return definitions.get(key);
-  const [name,variant]=key.split('/'),model=library[name];
+  const [name,variant]=key.split('/'),model=library[name]||shelters[name];
   let [width,y,r,reach,middle,near]=specs[name],scale=1;
   if(name==='SignalSpan'){
     width=+variant/1000+.02;r=Math.hypot(width,.53);
@@ -50,13 +52,15 @@ function place(g,o,key,lod,p=o){
     g.street({model,item:o,x:p.x,y:p.y,z:p.z,a});
     return;
   }
-  drawStreetObject(g,key,lod?1:2,p.x,p.y,p.z,a);
+  // A non-instanced distant terrain tile only needs the roof and posts.
+  const detail=lod?(key==='Waystation'?0:1):2;
+  drawStreetObject(g,key,detail,p.x,p.y,p.z,a);
 }
 export function furnish(g,o,lod){
   switch(o.kind){
     case 'lamp':return place(g,o,o.h>8?'Broadway':'Local',lod);
     case 'beachLamp':return place(g,o,'Esplanade',lod);
-    case 'shelter':return place(g,o,'CoastStop',lod);
+    case 'shelter':return place(g,o,o.trail?'Waystation':'CoastStop',lod);
     case 'bin':return place(g,o,'Receptacle',lod);
     case 'bench':return place(g,o,'SeaGrape',lod);
     case 'tree':return place(g,o,'RootGuard',lod);
@@ -161,7 +165,16 @@ export function projectStreet(stream,frame,eye,visible,draw,projectPoint){
       if(!item){
         const c=Math.cos(a),s=Math.sin(a);
         const world=part.vertices.map(([u,h,w])=>[x+u*c-w*s,y+h,z+u*s+w*c]);
-        item=fitFixture(world,part.faces);
+        // The Canvas ground plane is painted before the object depth
+        // buffer. End the vertical concrete plinth at that plane and
+        // discard buried vents on flat ground. On the hills the relief
+        // mesh itself masks the buried portion of each foundation.
+        let faces=part.faces;
+        if(key==='Waystation'&&y<1.223){
+          faces=faces.filter(f=>f.ids.some(i=>world[i][1]>0));
+          for(const q of world)q[1]=Math.max(0,q[1]);
+        }
+        item=fitFixture(world,faces);
         cache.set(part,item);
       }
       projectFixture(item,draw,projectPoint);

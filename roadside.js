@@ -162,8 +162,9 @@ export function installRoadside(mesh,world){
     if(item.kind==='shelter'){
       // Two short line lights under the inner and outer canopy battens.
       const a=Math.atan2(item.dx,-item.dz),c=Math.cos(a),s=Math.sin(a);
-      for(const w of [-1.17,1.17]){
-        const source={x:item.x-.225*c-w*s,y:item.y+2.293,z:item.z-.225*s+w*c,family:3};
+      const [u,y,span]=item.trail?[-.309,2.358,.807]:[-.225,2.293,1.17];
+      for(const w of [-span,span]){
+        const source={x:item.x+u*c-w*s,y:item.y+y,z:item.z+u*s+w*c,family:3};
         add(lightIndex,key(source.x,source.z),source);
       }
     }
@@ -310,6 +311,32 @@ export function installRoadside(mesh,world){
       const z=road.z+off;
       if(shelter(x,z,0,-1,road.x,z,edge,p.id))break;
     }
+  }
+  // Distances along the approach from the trail crossing. These surveyed
+  // verges give the boarding door a straight run and keep the walk on
+  // the same side as the trail. Leave the original street codes intact.
+  const laybys={'kalaga-summit':8,'sawtooth-ridge':20,'cedar-falls':0,
+    'grassriver-walk':3,'keys-hammock':-5,'red-bluff':-4};
+  for(const {id,road,trailhead} of world.trails||[]){
+    if(!Object.hasOwn(laybys,id))continue;
+    const edge=world.roads.findIndex(r=>roadDistance(road.x,road.z,r)<.04);
+    if(edge===-1)continue;
+    const r=world.roads[edge],ux=(r.x2-r.x1)/r.lengthMetres,uz=(r.z2-r.z1)/r.lengthMetres;
+    const along=(road.x-r.x1)*ux+(road.z-r.z1)*uz+laybys[id];
+    const side=Math.sign((trailhead.z-road.z)*ux-(trailhead.x-road.x)*uz);
+    const dx=ux*side,dz=uz*side,rx=r.x1+along*ux,rz=r.z1+along*uz;
+    const x=rx-dz*(r.w/2+3.33),z=rz+dx*(r.w/2+3.33);
+    if(!fits(x,z,2.8))continue;
+    // Level the timber deck. The lower plinth is buried on the uphill side.
+    let y=height(x,z);
+    for(const l of [-1.62,0,1.62])for(const u of [-.81,0,.81]){
+      y=Math.max(y,height(x+l*dx-u*dz,z+l*dz+u*dx));
+    }
+    const item={kind:'shelter',x,z,dx,dz,trail:id};
+    place(item,0,0,y+.015);
+    shelters.push({...item,edge,road:{x:rx,z:rz}});
+    const base={x,z,w:1.53,d:3.26,h:4.3,a:Math.atan2(dx,-dz),baseY:item.y-1.27};
+    world.solids.push(base);occupy(base,2.23);
   }
   const destinations=installDestinationLife(world,{roadDistance,fits,
     roadsNear(x,z){

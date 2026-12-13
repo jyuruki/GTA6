@@ -8,6 +8,7 @@ export function breezeCalls(stop){
   const welcome='Welcome aboard. This is the Breeze shuttle to '+name+'.';
   let arrive;
   if(stop.quay)arrive=name+'. Follow the boardwalk to the Island Line ferry.';
+  else if(stop.trail)arrive=name+'. The trail starts on this side of the road.';
   else if(stop.local)arrive='Stop '+stop.code+'. '+name+'.';
   else if(stop.rail)arrive=name+'. Change here for Bayline rail.';
   else arrive=name+'. The local buses stop here.';

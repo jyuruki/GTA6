@@ -846,3 +846,19 @@ node --test tests/breeze-model.mjs tests/breeze.mjs
 The Blender scene and three runtime meshes use metres. Local +X faces the boarding curb and −Z points forwards. The export includes the passenger and pilot positions, steering shaft, front display, door travel, tread and both axles. The script checks both shell variants across steering, rolling and door motions before baking contact shading.
 
 The renderer keeps the body, seats, people and glass on one pitched and banked frame. The wheel rotations and the amount of tread extension are functions of distance and timetable time, so a resumed trip has the same pose in either renderer.
+
+## Timber trail stops
+
+Open [Bayline Waystation](../../art/Bayline-waystation.blend) to inspect the cedar slats, box of folded guides, downpipes, solar roof, enamel flag and sunset print. In **Print rack** enable one of the six sheet collections, including its render toggle. Mount Kalaga is visible by default.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/waystation.py
+npm run release:assets
+node --test tests/avenue.mjs tests/breeze.mjs tests/hiking.mjs
+```
+
+The builder calls Node to sample the current terrain and the same six centre lines that carry the player. Each north-up sheet is an editable ink mesh. The runtime recreates it on first approach from `trail-chart.js` so a changed route updates the sign, distance, scale and climbing profile together. The map and the displayed bank below the deck are excluded from the shared structure export. A metre of buried concrete lets the timber floor stay level.
+
+Local −X faces the street. Project the trailhead along the curb to set the printed arrow and the route around the end post. Check both directions on foot before moving a stop. Position changes affect the location key used by saved trips. If the names or codes change, also regenerate the Breeze announcements.
+
+For a moving Canvas test run `python scripts/terrain-stability.py` with Chromium and Python Playwright installed. It checks four fixed mountain views, then compares the filtered surface with nearest-neighbour sampling on the same camera sweep. The historical lookup referenced a missing variable. The comparison supplies a valid texture to both methods.
