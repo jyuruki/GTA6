@@ -26,6 +26,8 @@ Choose **Free play** on the title or pause menu to start directly at Ocean Beach
 
 Use **Map** to set a waypoint, **Journal → Story** to find your next contact, and **Journal → Jobs** to mark optional work. New story contacts wait for you to arrive on foot and choose **Meet**. **Continue campaign** restores your place, including an unfinished conversation. The **Settings** menu holds sound, camera and touch-look preferences.
 
+Open **Pause → Journal → Short films** for the animated opening of *Spare Keys* in either game mode. The film starts on request, with English captions. Use the video controls for full screen or scrubbing. **Space** pauses, **← / →** moves three seconds, **C** toggles captions and **M** toggles sound. **Esc** returns to the list. Watching a film leaves campaign progress intact.
+
 ## Story chapters
 
 ![Birdie, Alma, Rosa and Inez on Ocean Beach Boulevard](docs/company.webp)

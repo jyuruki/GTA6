@@ -103,3 +103,65 @@
   .printTransport{padding-top:4px;padding-bottom:max(7px,env(safe-area-inset-bottom))}
   .printStatus{margin-bottom:6px}
 }
+
+/* Short films use the paused game's navigation and a seekable local print. */
+#menu[data-page=screenings] .sheet{width:min(682px,100%)}
+#menu[data-page=screenings] .menuitems{grid-template-columns:1fr;gap:10px}
+#menu .screening{
+  display:grid;grid-template-columns:40% 1fr;gap:16px;align-items:center;
+  background:#312f40;overflow:hidden;padding:0;color:#fff2da;border-radius:10px
+}
+#menu .screening:hover{background:#3d3b50}
+.screening img{display:block;width:100%;height:100%;object-fit:cover;aspect-ratio:16/9}
+.screening .bill{padding:12px 16px 12px 0;display:grid;gap:6px}
+.screening small{color:var(--aqua);font:700 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
+.screening b{font-size:24px;letter-spacing:-.045em}
+.screening .bill span{font-size:14px;color:#e2d7da;font-weight:400;line-height:1.38}
+#menu[data-page=screening]{background:#090811ee}
+#menu[data-page=screening] .sheet{
+  position:relative;width:min(100%,1152px,max(400px,calc((100dvh - 187px)*16/9 + 26px)));
+  background:#161721;border-color:#ffffff26;padding:12px
+}
+#menu[data-page=screening] .sheetTop{position:absolute;top:7px;right:9px}
+#menu[data-page=screening] h2{margin:2px 48px 13px 5px;line-height:1.16;font-size:26px;letter-spacing:-.04em}
+#menu[data-page=screening] .kicker{display:none}
+#menu[data-page=screening] .menuitems{grid-template-columns:minmax(0,1fr)}
+.shortStage{position:relative;background:black;overflow:hidden;aspect-ratio:16/9;border-radius:6px}
+.shortStage video{width:100%;height:100%;display:block;touch-action:manipulation}
+.shortLoading{
+  position:absolute;top:12px;left:12px;background:#0b0b18dd;
+  padding:6px 12px;border-radius:5px;font-size:14px;pointer-events:none
+}
+.shortControls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#menu .shortControls button{flex:1;text-align:center;min-height:39px;padding:8px;font-size:14px;white-space:nowrap}
+#menu .shortControls button[aria-pressed=true]{color:var(--aqua);border-color:#7beddd90}
+#menu .shortControls .filmBack{background:none;margin-left:auto}
+.shortScript{padding:8px;font-size:15px;line-height:1.36;white-space:pre-wrap}
+@media(max-width:540px){
+  #menu[data-page=screenings] .sheet{padding:14px}
+  #menu .screening{gap:10px;grid-template-columns:38% 1fr}
+  .screening .bill{padding:9px 8px 9px 0}
+  .screening .bill span{font-size:12px}
+  .screening b{font-size:20px}
+  .screening small{font-size:10px;letter-spacing:0}
+  #menu .shortControls button{font-size:13px;padding:6px 4px}
+  #menu[data-page=screening] .sheet{padding:8px}
+}
+@media(orientation:landscape) and (max-height:510px){
+  #menu[data-page=screening]{padding-block:4px}
+  #menu[data-page=screening] .sheet{padding:6px;width:min(100%,calc((100dvh - 109px)*16/9 + 12px))}
+  #menu[data-page=screening] h2{font-size:19px;margin:4px 42px 9px 4px}
+  #menu[data-page=screening] .sheetTop{top:1px;right:4px}
+  #menu[data-page=screening] .iconbtn{width:36px;height:36px;min-height:0}
+  #menu .shortControls button{font-size:12px;padding:5px 2px;min-height:35px}
+}
+
+#menu .shortStill{max-height:29dvh;width:100%;aspect-ratio:auto}
+#menu .shortStill video{height:29dvh;object-fit:cover;opacity:.72}
+.shortStill .shortLoading{top:auto;bottom:8px;max-width:calc(100% - 24px)}
+#menu .shortStill + .shortControls{order:2}
+#menu .shortScript{margin:0 auto;text-align:center;color:var(--cream)}
+.shortStage video::cue{font-family:system-ui,sans-serif;background-color:#080918c9}
+@media(max-width:540px),(max-height:470px){
+  .shortStage video:not(:fullscreen)::cue{font-size:14px}
+}
