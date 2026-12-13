@@ -1,3 +1,4 @@
+import {carryGlass,glassKit,loadGlass} from './glazing.js';
 import {roadSpec} from './motor-catalog.js';
 import collection from './studio-motors.js';
 import {studioMesh,panelShading} from './studio-mesh.js';
@@ -30,7 +31,10 @@ export function assembleMotor(g,spec,paint,compact=false,driver=false){
       }
     }
   };
-  if(spec.equipment)emit(collection[spec.equipment+(compact==='far'?'Lo':'')]);
+  if(spec.equipment==='sunrise'||spec.equipment==='glazier'){
+    if(glassKit)carryGlass(g,spec.equipment==='sunrise',compact==='far');
+    else void loadGlass();
+  }else if(spec.equipment)emit(collection[spec.equipment+(compact==='far'?'Lo':'')]);
   if(compact==='far'){emit(collection[spec.shell+'Lo']);return g}
   emit(shell);
   if(driver&&!compact)for(const [name,x,y,z] of shell.meta.mounts)emit(collection[name],x,y,z);

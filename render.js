@@ -32,6 +32,7 @@ import {packetMesh,fleetDetail,ferryMechanisms,packetWake,waterSamples} from './
 import {signFaces} from './transit-signs.js';
 import {coachLightShader,coachRig,coachOf,coachSurface,coachVector,upright} from './coach-light.js';
 import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
+import {glassVersion,mountedGlass,windowDetail,RIGID_LOAD} from './glazing.js';
 import {assembleMotor,steeringColumn} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {sceneryBuffers} from './scenery-buffer.js';
@@ -1043,7 +1044,7 @@ function damageVehicleMesh(mesh,style,crush){
 
   for(let i=0;i<raw.length;i+=30){
     let mat=raw[i+9];
-    if(mat===23||mat===24)continue;
+    if(mat===23||mat===24||mat===RIGID_LOAD)continue;
     const x=(raw[i]+raw[i+10]+raw[i+20])/3,z=(raw[i+2]+raw[i+12]+raw[i+22])/3;
     const y=(raw[i+1]+raw[i+11]+raw[i+21])/3;
     const nx=Math.abs(raw[i+3]),nz=Math.abs(raw[i+5]);
@@ -1531,7 +1532,8 @@ export function createRenderer(canvas,buildWorld){
   }
   const farVehicles=new WeakSet();
   function vehicleModel(v,range,driver){
-    const key='v:'+v.style+v.color+(v.livery||'')+'/'+(v.model||'')+(driver?'/driver':'');
+    const loading=glassVersion(v);
+    const key='v:'+loading+v.style+v.color+(v.livery||'')+'/'+(v.model||'')+(driver?'/driver':'');
     const d=vehicleDamageProfile(v);
     const damage=hasPanelDamage(d)&&!['boat','plane','seaplane'].includes(v.style);
     const spec=!isWatercraft(v.style)&&roadSpec(v);
@@ -1545,7 +1547,7 @@ export function createRenderer(canvas,buildWorld){
     }
     if(spec&&!damage&&!v.occupied&&!v.boarding&&range>(farVehicles.has(v)?45:52)){
       farVehicles.add(v);
-      const lod=cached('distance:'+spec.shell+(spec.equipment||'')+(spec.paint||v.color),()=>assembleMotor(builder(),spec,v.color,'far'));
+      const lod=cached('distance:'+loading+spec.shell+(spec.equipment||'')+(spec.paint||v.color),()=>assembleMotor(builder(),spec,v.color,'far'));
       lod.solidCount=lod.count;lod.distant=true;
       return lod;
     }
@@ -1746,6 +1748,16 @@ export function createRenderer(canvas,buildWorld){
     }
     gl.uniform4f(u.uModel,0,0,0,0);
     animalBatch.draw(shader,eye);
+    const pane=f.sunriseWindow;
+    if(cityView&&pane&&sphereVisible(planes,pane.x,pane.y+.984,pane.z,1.6)){
+      const level=windowDetail(pane,eye);
+      if(level){
+        const mesh=cached('shop:glazing:'+level,()=>mountedGlass(builder(),level===1));
+        modelPose(pane.x,pane.y,pane.z,pane.a);
+        drawMesh(shader,mesh);
+        gl.uniform4f(u.uModel,0,0,0,0);
+      }
+    }
     if(airport&&cityView)visitRamp(airport,eye,f,
       (x,y,z,r)=>sphereVisible(planes,x,y,z,r),false,(part,level,angle)=>{
         if(markers&&level&&part.contact){

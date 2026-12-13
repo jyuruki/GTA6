@@ -28,7 +28,7 @@ def unit(v):
     return v/max(1.e-10,v.length)
 
 
-def sunrise(model,low):
+def sunrise(model,low,bezel=False):
     part=model.part('Frame • bronze and walnut')
     # The window faces -Z in the game. Work in the glazier's elevation,
     # with the sun above the water and positive U to the viewer's right.
@@ -47,14 +47,23 @@ def sunrise(model,low):
     frame(.04,.013,.035,'bronze')
     frame(.075,.018,.021,'brass')
     if not low:
+        def stud(x,h,hue):
+            # Retain the workshop film's recessed fasteners in its source.
+            # For road and exterior shots six sides meet at a raised crown.
+            if not bezel:
+                part.oval(v(x,h,.03),(.007,.007,.006),hue,6,3)
+                return
+            ring=[v(x+.008*cos(i*pi/3),h+.008*sin(i*pi/3),.0425) for i in range(6)]
+            for i,point in enumerate(ring):
+                part.face([ring[i-1],point,v(x,h,.05)],hue,(0,0,-1))
         for s in (-1,1):
             for i in range(17):
                 x=(WIDTH/2-.057)*s
                 h=.147+i*(HEIGHT-.294)/16
-                part.oval(v(x,h,.03),(.007,.007,.006),'foil' if not i%4 else 'brass',6,3)
+                stud(x,h,'foil' if not i%4 else 'brass')
             for i in range(21):
                 x=(WIDTH-.288)*(i/20-.5)
-                part.oval(v(x,HEIGHT/2+s*(HEIGHT/2-.057),.03),(.007,.007,.006),'foil' if not i%5 else 'brass',6,3)
+                stud(x,HEIGHT/2+s*(HEIGHT/2-.057),'foil' if not i%5 else 'brass')
     part.build()
     glass=model.part('Opalescent light • colours of dawn')
     count=0

@@ -12,6 +12,11 @@ Watch people talk near Ocean Beach, drive at sunset, or walk into the Palm Court
 
 Open **Pause → Wardrobe** to fit Mara or Ellis. Pick a complete look, or mix the top, bottoms, shoes and glasses. Drag the preview to turn, use **Detail** to inspect the fabric, then choose **Wear outfit**. Each lead keeps a separate selection in the current save.
 
+In **Sugar Glass**, board Rosa’s green glazing truck at Port Gellhorn. Pass
+the Starlet Motel, protect the window on the drive and stop at the marker
+in Ambrosia. After delivery, **Story → Visit Rosa’s window in Ambrosia**
+guides you back to see it from either side of the shop.
+
 ## World and gameplay overhaul
 
 The new overhaul adds steadier two-handed weapon animations, larger zoo and Oceanarium campuses, walk-in street shops, coordinated police searches, layered explosions, and off-camera cleanup. Open **Pause → Journal → Home & recreation** for basketball, fishing, workouts and the Bayside safehouse.

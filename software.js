@@ -34,6 +34,7 @@ import {projectPacket} from './island-fleet.js';
 import {projectSign} from './transit-signs.js';
 import {coachRig,coachOf,coachFill,coachSurface} from './coach-light.js';
 import {projectTransit,serviceDetail} from './transit-art.js';
+import {glassVersion,projectWindow,windowDetail,RIGID_LOAD} from './glazing.js';
 import {assembleMotor,steeringColumn,turnSteeringWheel} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
@@ -229,7 +230,7 @@ function distantVehicle(car,crush){
  const faces=[];
  const mesh={tri:(a,b,c,col,mat)=>{
   let pts=[a,b,c];
-  if(crush&&mat!==23&&mat!==24){
+  if(crush&&mat!==23&&mat!==24&&mat!==RIGID_LOAD){
    if((mat===4||mat===19||mat===31)&&Math.abs(a[2])>1.8&&lampBroken(crush,a[0],a[2])){
     mat=0;col='#34363c';
    }
@@ -335,7 +336,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   return {faces,vertices};
  }
  function vehicleModel(car,detailed,driver=false){
-  const key=car.style+car.color+(car.livery||'')+'/'+(car.model||'');
+  const key=glassVersion(car)+car.style+car.color+(car.livery||'')+'/'+(car.model||'');
   const crush=car.crush?.some(v=>v>0)&&!['boat','plane','seaplane'].includes(car.style)?vehicleDamageProfile(car):null;
   let entry;
   if(crush){
@@ -910,6 +911,14 @@ export function createSoftwareRenderer(canvas,buildWorld){
     const grain=c[2]<104&&timberFrame(pts,uv);
     emit(pts,colorIndex(col),n,mat,c[2],2,false,0,1,null,null,null,false,grain);
   }:null);
+  const pane=frame.sunriseWindow;
+  if(!enclosed&&pane){
+   const [x,y,d]=cameraPoint([pane.x,pane.y+.984,pane.z]);
+   if(d>-1.6&&d<far+1.6&&Math.abs(x)<Math.max(d,0)*xlim+3&&Math.abs(y)<Math.max(d,0)*ylim+2.5){
+    const level=windowDetail(pane,camPos);
+    if(level)projectWindow(pane,level,dynamic);
+   }
+  }
   for(const sign of frame.departures||[])projectSign(sign,dynamic);
   for(const v of frame.ferries||[]){
    const pc=cameraPoint([v.x,2.5,v.z]);

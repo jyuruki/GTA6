@@ -31,6 +31,25 @@ Z up. The renderer uses Y up and a forward direction along negative Z. The cast
 builder exports in bind pose before attaching the preview animation. Both game
 renderers then use the same joint transforms and the same clothes.
 
+### Rosa’s glazing truck
+
+[Bayline Glazier](../../art/Bayline-glazier.blend) contains the glazed Relay cab,
+the diagonal stay, a pair of webbing straps and the 193-piece window from
+*Sugar Glass*. The same part appears on the Mercado storefront in Ambrosia.
+The panel is 2.472 × 1.968 m. Its rack turns it across the bed and tips it
+back 4.07 degrees. The frame reaches 3.25 m above the road.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/glazier.py
+npm run release:assets
+node --test tests/glazier.mjs tests/unified-story.mjs tests/story.mjs
+```
+
+The loaded bed adds 4,529 triangles near the player and 913 at distance.
+The spare mounting frame stays on the cab after unloading. Cab and wheel
+geometry comes from the motor collection. Only the bed, frame and glass
+enter the on-demand pack. Set `CARRIER_ONLY=1` to rebuild just the module.
+
 ### Portrait paint
 
 Run `blender -b -t 2 --python-exit-code 1 -P scripts/blender/complexion.py`

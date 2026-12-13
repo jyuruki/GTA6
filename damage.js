@@ -47,7 +47,7 @@ export function damageVehicle(vehicle, speed, nx, nz, previousSpeed = 0, point) 
 
 export function restoreVehicleDamage(vehicle, snapshot) {
   if(typeof snapshot?.parkingBayId==='string')vehicle.parkingBayId=snapshot.parkingBayId;else delete vehicle.parkingBayId;
-  if(['ambulance','parcel','swat'].includes(snapshot?.livery))vehicle.livery=snapshot.livery;else delete vehicle.livery;
+  if(['ambulance','parcel','swat','sunrise','glazier'].includes(snapshot?.livery))vehicle.livery=snapshot.livery;else delete vehicle.livery;
   vehicle.destroyed=!!snapshot?.destroyed;
   vehicle.damaged = vehicle.destroyed?1:Math.max(0, Math.min(.99, Number(snapshot?.damage) || 0));
   vehicle.deadDriver=snapshot?.deadDriver?.incapacitated?{...snapshot.deadDriver,health:0,incapacitated:true}:null;

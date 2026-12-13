@@ -69,6 +69,8 @@ export function seriesFor(style,seed=0){
 // Livery is a body and trim option. Keep it separate from carSpec, which
 // only accepts saved, rentable models with a matching handling class.
 const service={
+  sunrise:{style:'van',shell:'Relay',rim:'Five',equipment:'sunrise'},
+  glazier:{style:'van',shell:'Relay',rim:'Five',equipment:'glazier'},
   taxi:{style:'sedan',shell:'Palm',rim:'Five',equipment:'taxi',paint:'#f7b338'},
   police:{style:'sedan',shell:'Ocean',rim:'Five',equipment:'patrol',paint:'#25374a'},
   ambulance:{style:'van',shell:'Relay',rim:'Five',equipment:'ambulance',paint:'#eee9db'},

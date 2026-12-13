@@ -12,7 +12,7 @@ function driveTo(p){s.vehicle.x=p.x;s.vehicle.z=p.z;s.vehicle.speed=0;s.player.x
 function footTo(p){s.player.x=p.x;s.player.z=p.z;tick();}
 const go=()=>{
   skip();const st=s.objective;
-  if(st.includes('Get out, walk to the marked van')){
+  if(st.includes('Get out, walk to the marked van')||s.target?.livery==='sunrise'){
     if(s.vehicle){s.vehicle.speed=0;s.act('interact');finishVehicleTransition(s);}
     footTo(s.target);s.act('interact');finishVehicleTransition(s);
   }else if(s.missionActive&&(/on foot|[Gg]et out|[Ww]alk into|Pick up the captain/.test(st))){

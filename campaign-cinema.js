@@ -143,12 +143,51 @@ function handAt(actor,time){
   return {x:actor.x+c*x-s*z,z:actor.z+s*x+c*z,y};
 }
 
+// Rosa signs off in front of the customer's actual window. The two
+// leads are behind the camera. Stage the glassmaker on the apron and
+// leave the shop entrance open to passers-by after the cut.
+function revealSunrise(frame,pane,world,time){
+  const set={origin:pane,nx:Math.sin(pane.a),nz:-Math.cos(pane.a)};
+  const pos=local(set,1.265,.717);
+  const floor=world.walkHeightAt?.(pos.x,pos.z)??world.heightAt?.(pos.x,pos.z)??0;
+  const y=floor-(world.heightAt?.(pos.x,pos.z)||0);
+  const portrait=typeof innerWidth==='number'&&innerHeight>innerWidth;
+  const dolly=frame.reducedMotion?0:ease(time/2.61);
+  const viewer=local(set,-1.128,3.661),a=facing(pos,viewer)+.094;
+  const rosa={...storyContactActor({...pos,a,name:'Rosa',color:wardrobe.Rosa}),
+    ...pos,y,a,cinemaName:'Rosa',pose:'talk',walk:0,eyeContact:{yaw:-.094,pitch:.021,distance:3.8}};
+  const insert=time>=2.62;
+  let focus,eye,ty,fov;
+  if(!insert){
+    focus=local(set,portrait?1.116:.905,.62);
+    eye=local(set,.181+dolly*.151,2.592-.159*dolly);
+    ty=floor+eyeHeight(rosa)-(portrait?.21:.117);
+    fov=portrait?42:29;
+  }else{
+    const shift=frame.reducedMotion?0:ease((time-2.62)/2.6);
+    focus=local(set,portrait?.241:-.047,0);
+    // Fit the entire brass border above the subtitle safe area.
+    const aspect=typeof innerHeight==='number'?innerWidth/innerHeight:16/9;
+    const reach=portrait?Math.max(4.54,2.941/aspect):5.364;
+    eye=local(set,(portrait?.047:-.884)+.651*shift,reach+.407*(1-shift));
+    ty=pane.y+(portrait?.828:.646);
+    fov=portrait?61:40;
+  }
+  frame.cam={...eye,y:floor+1.611,tx:focus.x,ty,tz:focus.z,fov,optics:fov<32};
+  frame.people=frame.people.filter(p=>!leads.includes(p.lead)&&distance(p,pane)>5.75).concat(rosa);
+  frame.cars=frame.cars.filter(v=>distance(v,pane)>6.8);
+  frame.target=null;frame.items=[];frame.sunriseWindow=pane;
+  return true;
+}
+
 export function createCampaignCinema(world,clip){
   let last=null;
   function stage(frame,scene,game,elapsed){
     const direction=scene?.direction;
     if(!direction){last=null;return false}
     const episode=direction.episode||scene.title,beat=direction.beat||'meeting';
+    if(episode==='Sugar Glass'&&beat==='outro'&&game.sunriseWindow)
+      return revealSunrise(frame,game.sunriseWindow,world,elapsed);
     const phone=episode==='Night Freight'&&beat==='intro';
     const caller=phone&&scene.speaker==='Rafe';
     const destination=caller?'beach':direction.cutaway;

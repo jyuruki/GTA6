@@ -1,3 +1,4 @@
+import {glassTruck} from './glazing.js';
 import {leaveStove} from './stove-view.js';
 import {filmList,screenShort,shorts} from './short-films.js';
 import {createCuttingRoom} from './cutting-room.js';
@@ -1236,6 +1237,11 @@ function showLog(){
      if(ep.completed&&game.lastStoryResult?.title===ep.title&&game.lastStoryResult.outcome)state.textContent+=' · '+game.lastStoryResult.outcome;
      el.append(state);row.append(el);
      if(ep.title==='Last Light')preview(ep.title);
+     if(ep.id==='sugarglass'&&game.sunriseWindow)button(row,'Visit Rosa’s window in Ambrosia',()=>{
+       const site=game.sunriseWindow;
+       choosePin(site.road,{...site,id:'rosa-window',walkUp:true});
+       closeAll();info('Rosa’s sunrise window · Ambrosia');
+     });
    }
    const locked=entries.length-known.length;
    if(locked){
@@ -1659,6 +1665,10 @@ function camera(dt,scene){
  let a=yaw+orbit,back=isCar?(camMode===2?12:7.7)+Math.min(v*.07,2.7):5.1,height=isCar?(camMode===2?7.4:3.3):2.5,lead=isCar?4.2:1.1,ty=isCar?1.0:1.2;
  if(scene){const i=game.scene?.index||1;a=p.a+(i%2?-.97:2.32)+Math.sin(sceneClock*.25)*.15;back=(isCar?6.6:3.6)+Math.min(1.4,sceneClock*.08);height=i%2?2.2:1.65;lead=0;ty=isCar?.9:1.1}
  else if(camMode===1&&isCar){back=-1.26;lead=13;height=1.42;ty=1.15;a=p.a+orbit}
+ if(!scene&&camMode!==1&&glassTruck(game.vehicle)){
+   // Sightline over the 3.26 m rack, even when the short boom is used.
+   height+=camMode===2?1.25:2.35;back+=1.1;lead+=2.4;ty+=.5;
+ }
  if(plane&&!scene&&camMode!==1){back+=6;height+=3;lead+=5}
  if(wet){back=wet.back;lead=wet.lead}
  const forward={x:Math.sin(a),z:-Math.cos(a)},side={x:Math.cos(a),z:Math.sin(a)};
@@ -1799,6 +1809,7 @@ function drawFrame(now){
      }
    }
    const goal=meetingGoal()||venueDoorGoal()||pin||hikeGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:activityView?activityView.camera(dt):overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
+   frame.sunriseWindow=game.sunriseWindow;
    frame.airUnits=game.policeAir;frame.sky=game.sky;
    frame.transit=game.transit.nearby(frame.cam);
    frame.ferries=world.islandLine?.nearby(frame.cam,game.transit.now);

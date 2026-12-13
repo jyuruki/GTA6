@@ -72,7 +72,16 @@ test('one Leonida campaign opens inside its surveyed venues, unlocks free play, 
       const stage=game.stageIndex,ep=game.missionIndex;
       if(game.status==='scene')skip();
       const foot=title==='Dead Air'&&stage<2||title==='High Water'&&stage===3||title==='Last Light'&&(stage===0||stage===3);
-      if(foot){
+      if(title==='Sugar Glass'&&stage===0){
+        const loaded=game.target;
+        assert.equal(loaded.livery,'sunrise');
+        assert.ok(spatial.canPlace(loaded,game.cars,'land'));
+        assert.equal(game.sunriseWindow,null);
+        board(loaded);assert.equal(game.cargo,100);
+        reload();assert.equal(game.vehicle.livery,'sunrise');
+        out();assert.equal(game.target.livery,'sunrise');assert.match(game.objective,/Return to/);
+        board(game.target);
+      }else if(foot){
         if(game.vehicle){drive(game.target.road||game.target);out()}
         if(game.storyTrail){assert.equal(game.target,game.storyTrail.lookout);assert.ok(game.storyTrail.length>100)}
         assert.ok(!spatial.hit(game.target,.29),'reachable '+title+' objective '+stage);
@@ -85,6 +94,12 @@ test('one Leonida campaign opens inside its surveyed venues, unlocks free play, 
         drive(game.target);
       }
       assert.ok(game.stageIndex!==stage||game.missionIndex!==ep,title+' advanced at stage '+stage);
+    }
+    if(title==='Sugar Glass'){
+      assert.equal(game.vehicle.livery,'glazier');
+      assert.ok(gap(game.sunriseWindow.road,game.vehicle)<3);
+      reload();assert.equal(game.vehicle.livery,'glazier');
+      assert.ok(gap(game.sunriseWindow.road,game.vehicle)<3);
     }
     skip();assert.equal(game.missionActive,false);
   }
