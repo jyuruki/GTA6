@@ -24,7 +24,10 @@ void main(){
   vec2 r=aPlacement.xy;
   vec3 p=aPoint;
   mat2 yaw=mat2(r.x,r.y,-r.y,r.x);
-  p.xz=yaw*p.xz*aPlacement.z;
+  bool slope=aPlacement.z<0.;
+  vec2 plane=slope?aPlacement.zw+vec2(2.,0.):vec2(0.);
+  p.xz=yaw*p.xz*(slope?1.:aPlacement.z);
+  p.y+=dot(plane,p.xz);
   float gust=sin(dot(aRoot.xz,vec2(.31,.44))+uBreeze.x+.49*p.y);
   float leaf=sin(dot(p.xz,vec2(1.6,.44))+uBreeze.x*2.12);
   p.xz+=vec2(.071,.036)*aFace.w*(gust+.28*leaf)*uBreeze.y;
@@ -32,12 +35,12 @@ void main(){
   p=p*aRoot.w+aRoot.xyz;
   vWorld=p;
   vNormal=aFace.xyz;
-  vNormal.xz=yaw*vNormal.xz;
+  vNormal.xz=yaw*vNormal.xz-vNormal.y*plane;
   vUV=vec3(aUv,aTint.w);
   float cell=floor(255.*aTint.w+.5);
   float radius=cell>=128.&&cell<192.?.0625:.125;
   vCell=vec3(vec2(mod(cell,8.),mod(floor(cell*.125),8.))*.125+radius,radius);
-  vTone=aTint.xyz*aPlacement.w;
+  vTone=aTint.xyz*(slope?.974+.18*r.x*r.y:aPlacement.w);
   vShadow=uSunMat*vec4(p,1.);
   vec4 clip=uView*vec4(p-uOrigin,1.);
   gl_Position=clip;
@@ -128,7 +131,12 @@ void main(){
     // single pixel averages several overlapping leaf tips.
     col*=vec3(.99,.936,1.055)*(.644+.458*sampleLeaf.r);
     vec3 wood=vec3(.34,.253,.155)*(.64+.73*sampleLeaf.b);
-    if(vUV.z<.5)wood=mix(vec3(.921,.494,.182),vec3(1.,.86,.563),sampleLeaf.b);
+    if(vUV.z<.5){
+      // Oats in row three ripen from russet to straw. In the final
+      // row the same accent channel carries brighter flower heads.
+      if(vCell.y<.75)wood=mix(vec3(.464,.302,.192),vec3(.916,.761,.441),sampleLeaf.b)*(.7+.39*vTone.g);
+      else wood=mix(vec3(.921,.494,.182),vec3(1.,.86,.563),sampleLeaf.b);
+    }
     col=mix(col,wood,clamp(sampleLeaf.g,0.,1.));
     light=(light+.36)/1.63;
   }else if(vUV.z>.005&&distance<52.){

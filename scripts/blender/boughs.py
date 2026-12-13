@@ -501,8 +501,8 @@ def leaf_paint(mat,img,key):
     tint.inputs[1].default_value=mat.diffuse_color
     links.new(split.outputs[0],tint.inputs[2])
     ink=node('MixRGB',-519,114)
-    ink.inputs[1].default_value=linear('#b04619' if key in ('bloom','oats') else '#49331d')
-    ink.inputs[2].default_value=linear('#ffdf8a' if key in ('bloom','oats') else '#ba8755')
+    ink.inputs[1].default_value=linear('#b04619' if key=='bloom' else '#80532a' if key=='oats' else '#49331d')
+    ink.inputs[2].default_value=linear('#ffdf8a' if key=='bloom' else '#e5c671' if key=='oats' else '#ba8755')
     links.new(split.outputs[2],ink.inputs[0])
     pigment=node('MixRGB',-249,350)
     links.new(split.outputs[1],pigment.inputs[0])

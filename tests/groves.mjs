@@ -29,8 +29,8 @@ test('leaf and tree cutouts have transparent edges and sufficient interior cover
   for(const [i,slot] of masks.entries())assert(counts[i]>1150&&counts[i]<10000,slot);
 });
 
-test('the 13 Blender plant forms keep smaller batches at every distance and valid indexed faces',()=>{
-  assert.equal(groveSpecies.length,13);
+test('the 17 Blender plant forms keep smaller batches at every distance and valid indexed faces',()=>{
+  assert.equal(groveSpecies.length,17);
   let bytes=0;
   for(const name of groveSpecies){
     let last=Infinity;

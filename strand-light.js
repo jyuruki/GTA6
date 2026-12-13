@@ -1,3 +1,31 @@
+import {duneField} from './strand.js';
+
+// Shaded sand uses no portrait textures. Borrow that sampler for the
+// short beach pass to stay inside the WebGL 1 limit of eight units.
+export function sandContacts(gl){
+  let texture;
+  return {
+    bind(u){
+      gl.activeTexture(gl.TEXTURE4);
+      if(!texture){
+        texture=gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D,texture);
+        const limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+        const {width,height,map}=duneField(Math.min(2,limit/1024));
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,width,height,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,map);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      }else gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.uniform1i(u.uPaint,4);
+      gl.activeTexture(gl.TEXTURE0);
+    },
+    dispose(){if(texture)gl.deleteTexture(texture);texture=null}
+  };
+}
+
 // The surface terminates in the same water pass as open sea. At a
 // grazing angle the last depth units of sand and water can coincide.
 // Blend to the identical sea colour before the two planes meet.
@@ -39,7 +67,10 @@ export const strandLight=`
      sand=mix(sand,sand*vec3(.641,.66,.655),ebb);
      vec3 bent=normalize(n+vec3(sheet.g,0.,sheet.b)*(.27+.52*spread-.34*ebb));
      float sunFace=max(0.,dot(bent,uSun))*(1.-uWeather.x*.87);
-     float shadowing=1.-.23*oats;
+     vec2 mark=(vPos.xz-vec2(5640.,-128.)+.052*sheet.gb+.123*beds.rg)/vec2(128.,1024.);
+     float contact=texture2D(uPaint,mark,.098+bias*.29).r;
+     float shadowing=(1.-.19*oats)*(1.-contact*.537);
+     sand*=mix(vec3(1.),vec3(.806,.88,.668),contact);
      c=sand*shadowing*(skyFill*.91+sunColor*sunFace*vis*(.13+.57*uLight));
      c+=vec3(.014,.021,.033)*(1.-uLight);
      if(ebb>0.){

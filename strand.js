@@ -32,7 +32,7 @@ export function shoreCover(x,z){
   if(shoreZone(x,z))return x<=waterline(z)?'sand':'water';
 }
 
-export function shoreHeight(x,z){
+export function shoreHeight(x,z,sample){
   if(!shoreZone(x,z)||x>waterline(z))return;
   const j=row(z),v=(z-top)/step-j;
   let low=0,high=width-2;
@@ -46,6 +46,13 @@ export function shoreHeight(x,z){
   const diagonal=xAt(a)*(1-v)+xAt(c)*v;
   const height=yAt(a)*(1-v)+yAt(c)*v;
   const slope=x<diagonal?(yAt(c)-yAt(b))/(xAt(c)-xAt(b)):(yAt(d)-yAt(a))/(xAt(d)-xAt(a));
+  if(sample){
+    const s=x<diagonal?b:a,e=x<diagonal?c:d;
+    const f=(x-diagonal)/(xAt(e)-xAt(s));
+    const tint=k=>(data[a*8+k]*(1-v)+data[c*8+k]*v+f*(data[e*8+k]-data[s*8+k]))/255;
+    sample.oats=tint(5);
+    sample.lane=tint(7);
+  }
   return height+slope*(x-diagonal);
 }
 
@@ -126,3 +133,126 @@ export function crossing(index,u){
 
 export const strand={top,bottom,texture:new URL('./art/'+profile.texture,import.meta.url).href,
   crossings:profile.walks,crossing,waterline,promenade,height:shoreHeight,contains:shoreZone};
+
+// Follow the sea oats layer painted on the Blender sand mesh. A colony
+// can spill across the seam, but only the tile holding a root draws it.
+const tau=2*Math.PI;
+function seed(n,m){
+  let z=Math.imul(n+11937,0x1f123bb5)^Math.imul(m-4029,0x6c8e9cf5);
+  return ()=>{
+    z=z+0x6d2b79f5|0;
+    let t=Math.imul(z^z>>>15,1|z);
+    t^=t+Math.imul(t^t>>>7,61|t);
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+
+function ground(x,z,u,site,rand,kind){
+  const y=shoreHeight(x,z,site);
+  if(y==null||y<.127||site.oats<.131||site.lane>.652)return;
+  const size=kind==='grape'?1.44+rand()*1.233:kind==='vine'?1.03+rand()*.875:
+             kind==='oats'?1.143+rand()*.954:1.05+rand()*.846;
+  const reach=size*(kind==='vine'?.923:.43);
+  // Keep the whole spread clear, including both bends of the walking lane.
+  for(let i=0;i<profile.walks.length;i++){
+    const [side,slope]=profile.walks[i];
+    if(Math.abs(side-z)>35)continue;
+    const limit=slope===0?9.985:6.027;
+    if(Math.abs(z-crossing(i,u).z)<limit+size*1.32)return;
+  }
+  const a=rand()*tau;
+  // Fit the tangent across the entire root plate. A slope taken from just
+  // one triangle can lift the outer stems well clear of the next triangle.
+  const x0=shoreHeight(x-reach,z),x1=shoreHeight(x+reach,z);
+  const z0=shoreHeight(x,z-reach),z1=shoreHeight(x,z+reach);
+  const dx=(x1-x0)/(.00001+2*reach),dz=(z1-z0)/(.00001+2*reach);
+  const spread=Math.max(Math.abs(x0+x1-2*y),Math.abs(z0+z1-2*y));
+  if(spread>size*(kind==='vine'?.04:.118))return;
+  const buried=.006+Math.max(0,2*y-x0-x1,2*y-z0-z1)*.45;
+  return {x,z,y,size,a,kind,dx,dz,buried};
+}
+
+let dunePlants;
+function colonies(){
+  if(dunePlants)return dunePlants;
+  const plants=[],site={},buckets=new Map();
+  // One shared spacing grid for the whole shore, independent of which
+  // camera or tile requested it first. Reject coincident seed heads.
+  function accept(p){
+    const x=Math.floor(p.x),z=Math.floor(p.z);
+    for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){
+      const other=buckets.get(i*2048+j);
+      if(!other)continue;
+      for(const q of other){
+        const gap=.164*(q.size+p.size);
+        if((p.x-q.x)**2+(p.z-q.z)**2<gap*gap)return;
+      }
+    }
+    const key=x*2048+z;
+    if(!buckets.has(key))buckets.set(key,[]);
+    buckets.get(key).push(p);plants.push(p);
+  }
+  const step=7.7;
+  for(let row=1;row<=116;row++){
+    for(let col=1;col<=9;col++){
+      const rand=seed(row,col);
+      const base=top+(row+rand())*step,dist=(col+rand())*step;
+      const mid=promenade(base)+dist;
+      if(!shoreHeight(mid,base,site)||site.oats<.238||rand()>site.oats*1.117+.09)continue;
+      const type=rand(),dune=dist<47;
+      const main=type<(dune?.214:.042)?'grape':type<.298?'vine':type<.421?'firewheel':'oats';
+      const a=rand()*tau,count=3+Math.floor(site.oats*5.09+rand()*2);
+      for(let k=0;k<count;k++){
+        const t=a+k*2.4+rand()*.47,r=k===0?0:Math.sqrt(k)*(.968+rand()*.838);
+        const x=mid+r*Math.cos(t),z=base+1.39*r*Math.sin(t);
+        const u=x-promenade(z),h=rand();
+        const kind=k===0||h<.614?main:h<.793?'oats':h<.892?'vine':'firewheel';
+        const sub=seed(row*41+k,614-col);
+        if(u<14.2||u>79)continue;
+        const plant=ground(x,z,u,site,sub,kind);
+        if(plant)accept(plant);
+      }
+    }
+  }
+  return dunePlants=plants;
+}
+
+export function duneTile(i,j,size){
+  const x0=i*size,x1=x0+size,z0=j*size,z1=z0+size;
+  if(x1<origin+45||x0>origin+174||z1<top||z0>bottom)return [];
+  return colonies().filter(t=>t.x>=x0&&t.x<x1&&t.z>=z0&&t.z<z1);
+}
+
+// Ground contact belongs to the sand, so it follows the same moving
+// camera and depth as the slope. One byte per texel covers the full run.
+let full;
+export function duneField(scale=2){
+  if(scale===2&&full)return full;
+  const width=128*scale,height=1024*scale,map=new Uint8Array(width*height);
+  for(const p of colonies()){
+    const x=(p.x-5640)*scale-.5,z=(p.z+128)*scale-.5;
+    const spread=p.kind==='grape'?1.118:p.kind==='vine'?.907:p.kind==='oats'?.882:.664;
+    const weight=p.kind==='vine'?.569:p.kind==='grape'?1.:.838;
+    const radius=Math.max(1.6,p.size*spread*scale),rr=1/(radius*radius);
+    for(let j=Math.ceil(z-radius);j<=z+radius;j++){
+      for(let i=Math.ceil(x-radius);i<=x+radius;i++){
+        const falloff=1-((x-i)**2+(z-j)**2)*rr;
+        if(falloff<=0)continue;
+        const k=j*width+i;
+        map[k]+=Math.round((255-map[k])*weight*falloff**2.63);
+      }
+    }
+  }
+  const field={map,width,height};
+  if(scale===2)full=field;
+  return field;
+}
+
+export function duneShade(x,z){
+  if(x<5641||x>5767||z<top||z>bottom)return 0;
+  const {map,width}=full||duneField();
+  const u=2*(x-5640)-.5,v=2*(z+128)-.5;
+  const i=u|0,j=v|0,h=u-i,k=i+j*width,b=k+width;
+  const a0=map[k]+h*(map[k+1]-map[k]),a1=map[b]+h*(map[b+1]-map[b]);
+  return (a0+(a1-a0)*(v-j))/255;
+}

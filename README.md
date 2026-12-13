@@ -139,9 +139,11 @@ In the apartment, walk to the stereo on the entrance wall and choose **Play a re
 
 ## Ocean Beach
 
-Follow any of eight passages between the dunes. The paved one leads to Palm Court Landing and the Island Line ferry. At the water, the [beach](art/Bayline-strand.blend) slopes into a wet, reflective strip. Foam runs up the sand and breaks into bubbles as the water retreats.
+Look for sea grapes on the high dunes, bright pink railroad vines in the sand and blanketflowers among the sea oats. Follow any of eight passages between the dunes. The paved one leads to Palm Court Landing and the Island Line ferry. At the water, the [beach](art/Bayline-strand.blend) slopes into a wet, reflective strip. Foam runs up the sand and breaks into bubbles as the water retreats.
 
 ![Ocean Beach from the coast, the waterline and the air before and after the rebuild](docs/shore.webp)
+
+![Walking through sea oats and wildflowers on the Ocean Beach dunes at different times of day](docs/dune-gardens.webp)
 
 ## Wilderness and hiking
 

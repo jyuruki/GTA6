@@ -587,13 +587,20 @@ node --test tests/hiking.mjs tests/hike-navigation.mjs tests/wilderness-terrain.
 
 ## Botany
 
-[Bayline Botany](../../art/Bayline-botany.blend) includes seven trees, six
+[Bayline Botany](../../art/Bayline-botany.blend) includes seven trees, ten
 understory patches, two packed textures, a camera and studio lights. Play
 the timeline to see ten seconds of wind at 30 fps. Select a tree, open
 **Object Data → Shape Keys** and adjust the two sway and two flutter curves.
 The action is shared across the collection. The knees stay fixed. Press F12
 to render a frame. Expand a collection in the Outliner to see all three
 levels of detail for a tree or both levels for a ground patch.
+
+The front row contains sea oats, sea grape, railroad vine and blanketflower.
+The last three use a **Petal tint** color attribute to soften adjacent
+shades on fruit, petals and leaves. In **Bayline Strand**, choose the
+**Sea oats** attribute to inspect the target dune coverage. The placement
+code in [strand.js](../../strand.js) samples this map and avoids the
+public approaches.
 
 The 2048 × 2048 leaf atlas includes curved fronds, grass, flowering stems
 and 256 × 256 tree profiles cut from near branches. A 512 × 512 texture
@@ -608,7 +615,7 @@ also write a studio render named `arboretum.png` to the output directory.
 BLENDER_OUT="$PWD/art" blender -b -t 4 --python-exit-code 1 -P scripts/blender/botany.py
 blender -b -t 3 art/Bayline-botany.blend --python-exit-code 1 -P scripts/blender/check_breeze.py
 npm run release:assets
-node --test tests/groves.mjs tests/hiking.mjs
+node --test tests/groves.mjs tests/hiking.mjs tests/strand.mjs
 ```
 
 The software renderer samples reduced versions of the same atlas. WebGL

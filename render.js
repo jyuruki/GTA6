@@ -1,7 +1,7 @@
 import {cedarShader,cedarVertex} from './cedar-light.js';
 import {districtBuffers} from './district-buffer.js';
 import {bankLight} from './bank-light.js';
-import {strandLight} from './strand-light.js';
+import {strandLight,sandContacts} from './strand-light.js';
 import {stoneAtlas,stoneLight,stoneShader} from './strata-light.js';
 import {roadInk,inkVertex,inkFragment} from './road-ink.js';
 import {lampPower,lampGlows,streetLighting,lampShader,lampProgram} from './lamp-grid.js';
@@ -1432,6 +1432,7 @@ export function createRenderer(canvas,buildWorld){
   const portraits=portraitAtlas(gl,anisotropy);
   const strata=stoneAtlas(gl,anisotropy,world.ridgeTexture);
   const cedar=stoneAtlas(gl,anisotropy,world.cedarTexture);
+  const contacts=sandContacts(gl);
   const drift=stoneAtlas(gl,anisotropy,world.strand?.texture);
   const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove?.ready]).then(([rocks])=>rocks);
   let previousEye,previousForward;
@@ -1716,8 +1717,9 @@ export function createRenderer(canvas,buildWorld){
         else{starts[runs]=chunk.first;counts[runs++]=chunk.count}
       }
       if(runs){
-        if(markers)drift.bind(u);
+        if(markers){drift.bind(u);contacts.bind(u)}
         shore.draw(shader,starts,counts,runs);
+        if(markers){portraits.bind(u);gl.activeTexture(gl.TEXTURE0)}
       }
     }
     if(cityView&&markers)cedar.bind(u);
@@ -2244,7 +2246,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    districts.dispose();shore?.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    districts.dispose();shore?.dispose();contacts.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();

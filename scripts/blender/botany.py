@@ -1,4 +1,4 @@
-"""Bayline arboretum. Seven original canopy forms and six understory groups."""
+"""Bayline arboretum. Seven original canopy forms and ten understory groups."""
 import math
 import os
 import sys
@@ -382,6 +382,214 @@ def understory(key,i):
     return m
 
 
+# Dune plants share the existing leaf atlas. The morning glory and
+# blanketflower corollas keep their silhouettes when viewed edge-on.
+SAND=dict(oats='#9caa55',oatPale='#bbc26a',oatReed='#7b9544',vine='#6d9841',
+          inkLeaf='#447142',shoot='#819e53',runner='#897432',young='#889b2e',
+          rib='#abc05c',leaf='#668535',leafShade='#557731',berry='#703f59',
+          ripe='#65314f',rose='#ed569a',candy='#ff92bb',crease='#d33780',
+          wine='#8b2263',pollen='#ffdc88',flame='#e65322',ray='#ffbf39',
+          rust='#a3361d',chocolate='#6f3117',nectar='#ff9830')
+
+
+def sea_oats(p,full):
+    # Long arcs of heavy seed heads and a second row of greener young
+    # leaves. Keep the outer two arches for the distant silhouette.
+    for i in range(6 if full else 3):
+        a=.14+i*2.397
+        origin=out(a)*(.123+.239*sin(a*1.55)**2)-UP*.193
+        outer=.52+.26*cos(a*2.12)
+        rise=2.31-.473*cos(a*1.33)**2
+        def path(t):
+            return out(a)*(outer*t*t)+UP*(rise*t+.29*t*(1.-t))+V((-.127*t*t,0,0))
+        side=out(a+1.57)
+        tint=['oats','oatPale','oatReed'][i%3]
+        if full:
+            bow(p,'oats',origin,path,side,1.568,3,0,.133*cos(a),tint)
+        else:
+            card(p,origin,origin+path(1),1.789,side,'oats')
+
+
+def sea_grape(p,full):
+    # Leathery round leaves on woody, salt-pruned forks. A few pendulous
+    # clusters sit below the outermost leaves.
+    for i in range(11 if full else 5):
+        a=i*2.399
+        axis=out(a)
+        side=out(a+1.57)
+        start=axis*.135-UP*.157
+        wide=1.21+.42*sin(a*1.67)
+        high=1.91-.773*sin(a*1.67)-.4
+        def path(t):
+            return axis*(wide*t**1.59)+UP*(high*t+.937*t*(1.-t))
+        if not full:
+            card(p,start,start+path(1),1.89,side,'vine')
+            continue
+        bow(p,'vine',start,path,side,1.324,3,.128,.319*sin(a*1.7),['vine','inkLeaf','shoot'][i%3])
+        if i>4:
+            continue
+        crotch=start+path(.31)
+        end=start+path(.605)
+        limb(p,[start,crotch,end],[.038,.025,.012],'runner',3)
+        if i%2==0:
+            root=crotch.lerp(end,.89)
+            limb(p,[root,root-UP*.287],.009,'stem',3)
+            for j in range(5):
+                center=root+out(j*2.4)*(.046-.005*j)-UP*(.072+.039*j)
+                size=.059-.004*j
+                p.oval(center,(size,size*1.07,size),'berry' if j<3 else 'ripe',4,2)
+
+
+def bloom_frame(a,lean):
+    cross=out(a+math.pi*.5)
+    up=(UP+out(a)*lean).normalized()
+    return up,cross,up.cross(cross)
+
+
+def trumpet(p,base,angle,scale,full):
+    up,u,v=bloom_frame(angle,.65+.265*sin(angle*5))
+    def ring(n,height,radius,ripple=0.):
+        return [base+scale*(up*(height+ripple*cos(5*k*TAU/n))+
+                (u*cos(k*TAU/n)+v*sin(k*TAU/n))*radius) for k in range(n)]
+    if not full:
+        p.loft([ring(5,0,.018),ring(5,.16,.139)],'rose',False)
+        return
+    rings=[ring(20,0,.02),ring(20,.107,.045),ring(20,.158,.093),
+           ring(20,.17,.152,.011)]
+    def tint(j,i):
+        if j==0:
+            return 'wine'
+        if j==1:
+            return 'rose' if i%4 else 'crease'
+        return 'candy' if i%4 else 'rose'
+    p.loft(rings,tint,False)
+    p.pipe([base,base+up*(.105*scale)],.009*scale,'pollen',3,True)
+
+
+def railroad_vine(p,full):
+    # A trailing stem with notched leaves, rooted at several nodes.
+    for j in range(4):
+        a=j*2.398+.32
+        axis=out(a)
+        side=out(a+math.pi*.5)
+        nodes=[axis*(i*.379)+UP*(.054-.03*cos(i*2.31+a))+side*(.12*sin(2*i+a)) for i in range(6)]
+        nodes[0]=V((0,.043,0))
+        if not full:
+            card(p,nodes[0]-UP*.08,nodes[-1]+UP*.163,1.154,side,'vine')
+            if j!=2:
+                trumpet(p,nodes[3]+UP*.07,a,1.3,False)
+            continue
+        limb(p,nodes,[.024,.019,.017,.016,.013,.007],'runner',3)
+        if not j:
+            limb(p,[nodes[0]-UP*.207,nodes[0]],.024,'leaf',3)
+        for i in (2,4):
+            limb(p,[nodes[i]-UP*.184,nodes[i]],.013,'runner',3)
+        for i in range(1,6):
+            start=nodes[i]
+            sign=1 if i%2 else -1
+            outwards=(side*sign+axis*(.317+.394*sin(i*3.421))+.423*UP).normalized()
+            across=UP.cross(outwards)
+            size=.346+.103*cos(i*.99+j)
+            tip=start+outwards*size
+            mid=start+outwards*(.51*size)+UP*.042
+            for s in (-1,1):
+                rim=mid+across*(s*.495*size)-UP*.047
+                lobe=tip+across*(s*.275*size)+outwards*.033-UP*.026
+                notch=tip-outwards*.056
+                l=start+across*(s*.288*size)+outwards*.03
+                p.face([start,l,rim,mid],'leaf' if s==1 else 'leafShade',UP)
+                petiole=mid.lerp(tip,.524)+UP*.024
+                tip_side=petiole+across*(s*.476*size)-UP*.048
+                p.face([mid,rim,tip_side,petiole],'young' if (i+j)%3==1 else 'leaf',UP)
+                p.face([petiole,tip_side,lobe,notch],'young',UP)
+            if i==3 and j!=2:
+                bloom=start+UP*.132+side*.054
+                limb(p,[start,bloom],.012,'rib',3)
+                trumpet(p,bloom,a,1+.171*sin(a),True)
+
+
+def blanketflowers(p,full):
+    # A ragged golden rim surrounds a red band and cinnamon disc.
+    for j in range(5 if full else 3):
+        a=.434+j*2.4
+        axis,side=out(a),out(a+math.pi*.5)
+        foot=axis*.19-UP*.16
+        eye=axis*(.883-.374*sin(a*2.11))+UP*(.91+.286*cos(a*.832))
+        mid=foot.lerp(eye,.541)+UP*.039
+        if full:
+            limb(p,[foot,mid,eye],[.021,.015,.01],'leafShade',3)
+            card(p,foot,mid+axis*.312,1.183,side,'spray')
+            start=foot.lerp(mid,.392)
+            card(p,start,mid+UP*.298-axis*.22,.761,side,'branch')
+        else:
+            card(p,foot,eye,1.172,side,'spray')
+        up,u,v=bloom_frame(a,.47+.14*cos(a*2.2))
+        def lip(k,rise,radius):
+            return eye+up*rise+(u*cos(k)+v*sin(k))*radius
+        if not full:
+            p.loft([[lip(i*TAU/5,h,r) for i in range(5)] for h,r in [(0,.02),(.047,.167)]],'ray',False)
+            continue
+        for k in range(11):
+            t=k*TAU/11
+            ridge=.044+.025*sin(k*2.72+a)
+            left,right=lip(t-.272,ridge,.106),lip(t+.272,ridge,.106)
+            p.face([lip(t-.31,.008,.027),left,right,lip(t+.31,.008,.027)],
+                   'flame' if k%3 else 'rust',up)
+            p.face([left,lip(t-.215,ridge+.011,.153),lip(t+.215,ridge+.011,.153),right],'ray',up)
+        p.oval(eye+up*.033,(.06,.064,.06),'chocolate' if j%2 else 'nectar',5,3)
+
+
+def glaze(obj,model):
+    # Average dyed faces at shared corners. This softens the fold where
+    # the red eye of a blanketflower meets its golden outer band.
+    mesh=obj.data
+    if 'silk' not in model.meta:
+        return
+    mats=set(model.meta['silk'])
+    tones=[V((0.,0.,0.)) for _ in mesh.vertices]
+    count=[0 for _ in mesh.vertices]
+    targets=set()
+    for poly in mesh.polygons:
+        j=poly.material_index
+        slot=mesh.materials[j].name.split(' / ',1)[1]
+        if slot not in mats:
+            continue
+        targets.add(j)
+        poly.use_smooth=True
+        rgb=model.palette[slot]
+        dye=V([int(rgb[a:a+2],16) for a in (1,3,5)])
+        for i in poly.vertices:
+            tones[i]+=dye
+            count[i]+=1
+    field=mesh.color_attributes.new(name='Petal tint',type='BYTE_COLOR',domain='POINT')
+    for i,c in enumerate(count):
+        if c:
+            field.data[i].color_srgb=(*tuple(tones[i]/(c*255)),1.)
+    for j in targets:
+        nodes=mesh.materials[j].node_tree.nodes
+        if 'Petal tint' in nodes:
+            continue
+        colour=nodes.new('ShaderNodeVertexColor')
+        colour.name=colour.label=colour.layer_name='Petal tint'
+        colour.location=(-482,260)
+        bsdf=nodes.get('Principled BSDF')
+        bsdf.inputs['Roughness'].default_value=.51
+        mesh.materials[j].node_tree.links.new(colour.outputs['Color'],bsdf.inputs['Base Color'])
+
+
+def dune_bed(key,i,shape):
+    m=Model(key+'Bed',(-12.73+i*8.63,0,12.53+.581*cos(2*i)),{**COLORS,**SAND})
+    m.meta={'height':2,'width':4,'tint':SAND[['oats','vine','rose','flame'][i]]}
+    if key!='oats':
+        m.meta['silk']=['berry','ripe','rose','crease','candy','wine','flame','ray','nectar',
+                        'rust','chocolate','young','leafShade','leaf','runner']
+    for lod in range(2):
+        p=m.part('Coastal detail' if not lod else 'Crest silhouette',lod)
+        shape(p,not lod)
+        p.build()
+    return m
+
+
 def bend_weight(key,y,t,bed):
     """Match the signed-byte vertex weights in grove-models.js."""
     h=max(0,y/(2 if bed else 10))
@@ -462,7 +670,7 @@ def studio():
     scene.cycles.use_denoising=False
     scene.cycles.transparent_max_bounces=36
     scene.render.resolution_x=2160
-    scene.render.resolution_y=770
+    scene.render.resolution_y=854
     scene.render.resolution_percentage=100
     scene.world=bpy.data.worlds.new('Clear morning')
     scene.world.color=(.73,.813,.94)
@@ -481,7 +689,7 @@ def studio():
     floor.hide_set(True)
     bpy.ops.object.camera_add(location=(0,-55,22))
     camera=bpy.context.object
-    camera.rotation_euler=(V((0,0,4.42))-camera.location).to_track_quat('-Z','Y').to_euler()
+    camera.rotation_euler=(V((0,0,3.412))-camera.location).to_track_quat('-Z','Y').to_euler()
     camera.data.type='ORTHO'
     camera.data.ortho_scale=54.49
     scene.camera=camera
@@ -494,6 +702,8 @@ if __name__=='__main__':
     models=[tree(k,i) for i,k in enumerate(TREES)]
     models.extend(understory(k,i) for i,k in enumerate(['fern','fan','grass','reed','bloom']))
     models.append(cypress_roots())
+    coastal_plants=[('oats',sea_oats),('grape',sea_grape),('vine',railroad_vine),('firewheel',blanketflowers)]
+    models.extend(dune_bed(k,i,fn) for i,(k,fn) in enumerate(coastal_plants))
     export(models,'studio-botany.js',precision=1000)
     preview(models)
     for m in models:
@@ -501,6 +711,7 @@ if __name__=='__main__':
             ob.hide_viewport=ob.hide_render=ob['joint']!=0
             for face in ob.data.polygons:
                 face.use_smooth=False
+            glaze(ob,m)
     packed(rind.paint(models))
     studio()
     breeze(models)

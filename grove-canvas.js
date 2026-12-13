@@ -55,14 +55,14 @@ function cards(){
       const x0=k%4*size,y0=(k>>2)*size;
       const data=new Uint32Array(size*size);
       const bright=tone/32;
-      const flower=face.key==='bloom'||face.key==='oats';
+      const flower=face.key==='bloom',oats=face.key==='oats';
       for(let y=0;y<size;y++){
         let u=(x0+(y0+y)*width)*4;
         for(let x=0;x<size;x++,u+=4){
           const a=atlas[u+3];
           if(!a)continue;
           const accent=atlas[u+1]>127;
-          const c=accent?(flower?(atlas[u+2]<99?0xc16625:0xffd983):0x765533):rgb;
+          const c=accent?(flower?(atlas[u+2]<99?0xc16625:0xffd983):oats?0xb89046:0x765533):rgb;
           const f=bright*(face.key==='coast'||face.key==='inland'?1:.778+.26*y/size)*(accent?.64+.61*atlas[u+2]/255:.596+.619*atlas[u]/255);
           const weight=a/255;
           data[y*size+x]=a<<24|(clamp((c&255)*f)*weight<<16)|
@@ -144,12 +144,14 @@ export function canvasGrove(){
       const [dx,dy,d]=cameraPoint([x,y+(bed?.74:5)*s,z]);
       if(d+r<near||d-r>(bed?53:far+68)||Math.abs(dx)>d*xlim+r*(1+xlim)||Math.abs(dy)>d*ylim+r*(1+ylim))continue;
       const dist=Math.hypot(x-cam.x,y-cam.y,z-cam.z);
-      const lod=bed?(dist<19?0:1):dist<48?1:2;
+      const lod=bed?(dist<(plant.detail?plant.detail*.712:19)?0:1):dist<48?1:2;
       const mesh=branches(name,lod);
       const gust=Math.sin(.31*x+.44*z+time*1.34)*wind;
       const vertices=mesh.vertices.map(([u,v,t],i)=>{
         const sway=mesh.flex[i]*.061*gust;
-        return [x+s*((c*u-q*t)*b+sway),y+s*v,z+s*((q*u+c*t)*b+sway*.45)];
+        const a=c*u-q*t,l=q*u+c*t;
+        if(b<0)return [x+s*(a+sway),y+s*(v+a*(2+b)+l*root[7]),z+s*(l+sway*.45)];
+        return [x+s*(a*b+sway),y+s*v,z+s*(l*b+sway*.45)];
       });
       for(const face of mesh.faces){
         const p=face.ids.map(i=>vertices[i]);

@@ -3,7 +3,7 @@ import {rockFile} from './studio-escarpment.js';
 import {pavementPoint,joinPavement} from './road-joints.js';
 import {installTownLots} from './town-lots.js';
 import {walkwayIndex} from './walk-surfaces.js';
-import {drawStrand,shoreCover,shoreHeight,strandLayer,strand} from './strand.js';
+import {drawStrand,duneTile,shoreCover,shoreHeight,strandLayer,strand} from './strand.js';
 import {coastIndex,drawBank} from './coastline.js';
 import {visibleSurfaces} from './terrain-surfaces.js';
 import {layRunway} from './runway-art.js';
@@ -598,6 +598,7 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   const drawSceneryTile=(mesh,i,j,lod)=>{
     scenery.drawSceneryTile(mesh,i,j,lod);
     wilderness.draw(mesh,i,j,lod);
+    if(!lod&&mesh.plant)for(const root of duneTile(i,j,scenery.sceneryTileSize))mesh.plant(root);
     for(const t of planted.get(i+','+j)||[]){
       if(t.kind!=='palm')scenery.crown(mesh,t,lod);
       else if(!mesh.plant?.(t)){

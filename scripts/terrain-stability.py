@@ -29,7 +29,14 @@ VIEW = """async ([count,gpu,wood,talus,beach,bank,meadow,foliage])=>{
   const results=[];
   // Walk across rather than toward each branch. Both captures use
   // identical geometry, lighting, masks and depth settings.
-  const views=foliage?[
+  const views=foliage==='dunes'?[
+      ['sea grape',0,5705.07489,126.63251,[-3.39081,-1.8294,2.3327,2.00434,47],.037],
+      ['railroad vine',0,5701.16739,645.39052,[-1.57131,-1.35373,2.24062,1.26101,47],.021],
+      ['blanketflower',0,5669.71594,744.50571,[-.85817,1.90215,1.92685,1.69581,47],.024],
+      ['sea oats',0,5699.54585,623.86142,[-.53191,2.26452,2.15536,1.89782,47],.023],
+      ['high crest',0,5668.296,656,[5,-8,1.90333,1.19833,56],.064],
+      ['facing the sea',0,5671.296,656,[18,9,2.30333,1.62,52],.068]]:
+              foliage?[
       ['mountain pine',0,532.1374,-5878.0716,[-17.2538,-15.4719,43.2164,44.4919,49],.057],
       ['live oak',0,758.7305,-5568.2948,[-2.2105,-5.8941,41.7061,42.3795,51],.039],
       ['coconut palm',0,5637.1424,578.0859,[-1.3467,-3.591,6.9925,7.4028,51],.036],
@@ -252,6 +259,7 @@ def main():
     parser.add_argument('--desktop',action='store_true')
     parser.add_argument('--no-derivatives',action='store_true',help='Test WebGL without fragment derivatives')
     route=parser.add_mutually_exclusive_group()
+    route.add_argument('--dunes',action='store_true',help='Walk past four dune plants and two crests')
     route.add_argument('--foliage',action='store_true',help='Cross six moving views of trees and ground cover')
     route.add_argument('--meadow',action='store_true',help='Jog across a lake shore and three foothills')
     route.add_argument('--bank',action='store_true',help='Track along exposed shore and canal banks')
@@ -267,7 +275,7 @@ def main():
             with sync_playwright() as pw:
                 flags=['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl'] if args.desktop else ['--enable-unsafe-swiftshader']
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=not args.desktop,args=flags)
-                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus,args.beach,args.bank,args.meadow,args.foliage,args.no_derivatives)
+                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus,args.beach,args.bank,args.meadow,'dunes' if args.dunes else args.foliage,args.no_derivatives)
                 browser.close()
         finally:
             server.shutdown()

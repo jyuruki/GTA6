@@ -3,6 +3,7 @@ import {masks,samples} from './studio-foliage.js';
 import {studioMesh} from './studio-mesh.js';
 
 const names={pine:'fir',hardwood:'oak',mangrove:'mangrove',cypress:'swamp',sabal:'sabal',palm:'palm',
+  oats:'oatsBed',grape:'grapeBed',vine:'vineBed',firewheel:'firewheelBed',
   grass:'grassBed',knees:'kneeBed',heath:'grassBed',reed:'reedBed',fern:'fernBed',flowers:'bloomBed',palmetto:'fanBed'};
 export const groveSpecies=Object.keys(library);
 export function groveName(t){
@@ -109,11 +110,39 @@ export function barkCharts(name,lod){
   return data;
 }
 
+// Shared colour and direction across adjoining petals and fruit. The
+// Blender preview bakes the same faces into its Petal tint attribute.
+function blossomSurface(model,vertices,faces,out){
+  if(!model.meta.silk)return;
+  const slots=new Set(model.meta.silk),smooth=new Map();
+  for(const f of faces){
+    if(!slots.has(f.slot))continue;
+    const rgb=parseInt(model.palette[f.slot].slice(1),16);
+    const [a,b,c,d]=f.ids.map(i=>vertices[i]);
+    const n=unit(cross(diff(c,a),diff(d||c,b)));
+    const points=f.ids.map(i=>{
+      let corner=smooth.get(i);
+      if(!corner){corner={axis:[0,0,0],tone:[0,0,0,0]};smooth.set(i,corner)}
+      const {axis,tone}=corner;
+      for(let k=0;k<3;k++)axis[k]+=n[k];
+      tone[0]+=rgb>>16;tone[1]+=rgb>>8&255;tone[2]+=rgb&255;tone[3]++;
+      return corner;
+    });
+    out.set(f,{tag:0,corners:points.map(c=>c.axis),tint:points.map(c=>c.tone)});
+  }
+  for(const {axis} of smooth.values()){
+    const norm=Math.hypot(...axis);
+    if(norm<.0001)axis.splice(0,3,0,1,0);
+    else for(let i=0;i<3;i++)axis[i]/=norm;
+  }
+}
+
 export function plantMesh(name,lod){
   const model=library[name],plant=model.meta.height===2;
   const group=studioMesh(model).find(p=>p.bone===lod);
   if(!group)return null;
   const {faces,vertices}=group,grain=barkCharts(name,lod);
+  blossomSurface(model,vertices,faces,grain);
   let corners=0,count=0;
   for(const {ids} of faces){corners+=ids.length;count+=3*(ids.length-2)}
   const data=new ArrayBuffer(corners*plantStride),indices=new Uint16Array(count);
@@ -159,7 +188,7 @@ export function plantMesh(name,lod){
         const [u,v]=chart[j];
         uv[o/2+10]=Math.round((index%4+u)*65535/4);
         uv[o/2+11]=Math.round(((index>>2)+v)*65535/4);
-      }else if(wood){
+      }else if(wood?.tag){
         // The trunk fits one turn in U and up to eight repeats in V.
         const [u,v]=wood.uv[j];
         uv[o/2+10]=Math.round(u*65535/2);
@@ -200,13 +229,21 @@ export function plantInstance(t){
   const breadth=bed?1:.94+.115*Math.sin(angle*5);
   const light=.974+.09*Math.cos((t.variant||0)*1.205+angle*3.96);
   const root=new Float32Array([t.x,(bed?t.y:t.baseY)-(t.buried||0),t.z,scale,co,si,breadth,light]);
-  return {root,name,bed,radius:scale*(bed?2.6:8.6),level:-1};
+  // Dune plants use the two spare fields for a local ground plane.
+  // The negative marker preserves the 32-byte instancing format.
+  let detail=0;
+  if(bed&&t.dx!=null&&t.dz!=null){
+    root[6]=t.dx-2;root[7]=t.dz;
+    detail=name==='oatsBed'?17:name==='grapeBed'?14:9;
+  }
+  return {root,name,bed,detail,radius:scale*(bed?2.6:8.6),level:-1};
 }
 export function plantLevel(q,d){
   let level=q.level;
   // Ground-cover triangles disappear well before the last canopy proxy.
   if(q.bed){
     if(d>(level===1?104:92))level=2;
+    else if(q.detail)level=d<q.detail*(level===0?1.24:1)?0:1;
     else level=d<(level===0?39:32)?0:1;
   }else{
     const factor=Math.min(1.33,Math.max(.69,q.root[3]*.66));

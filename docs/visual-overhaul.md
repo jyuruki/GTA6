@@ -124,7 +124,7 @@ python3 scripts/visual-benchmark.py --view red-bluff --stationary
 The [Blender collection](../art/Bayline-botany.blend) has curved palm fronds,
 folded fans, flower stems, tapered cypress knees and wrapped bark. A shared
 action moves the plants in the studio. A frame-by-frame check of the wind
-against the browser's displacement formula covered 3,615,900 vertex positions
+against the browser's displacement formula covered 4,086,900 vertex positions
 over 300 frames. The largest difference was 0.002 mm. The anchors stayed fixed.
 
 WebGL draws solid leaf centers first, then sorts translucent tips and samples
@@ -153,6 +153,35 @@ python3 scripts/terrain-stability.py --foliage --desktop --webgl
 python3 scripts/terrain-stability.py --foliage --desktop --webgl --no-derivatives
 python3 scripts/terrain-stability.py --foliage --desktop
 python3 scripts/terrain-stability.py --foliage --webgl
+```
+
+## Ocean Beach plantings
+
+![Sea grapes, sea oats, railroad vines and blanketflowers on Ocean Beach](dune-gardens.webp)
+
+Each dune colony starts from the painted **Sea oats** field on the Blender
+sand mesh. The game interpolates that field on the same triangles used for
+foot placement. The 1,946 plants share four models. The game bends the
+base along the local grade and applies wind on top. The 17 shared plant
+models together use 488,574 bytes for their vertices and indices. A single
+channel of contact shading covers the full beach. It uses about 683 KiB
+including mipmaps at full size and borrows texture unit four during the
+sand pass. There is no additional sheet of geometry above the sand.
+
+The spacing and contact tests check every root and both levels of detail.
+The six moving cameras below use the same reversal metric as the trees.
+The comparison toggles only the camera-motion filter on the plants. Both
+runs keep the sand filter active. All six stationary pairs matched exactly.
+
+| Chromium renderer | Pixel triplets per run | Reversals off | Reversals on |
+| --- | ---: | ---: | ---: |
+| Desktop WebGL | 9,699,840 | 192,272 | 111,918 |
+| Canvas | 12,188,928 | 261,346 | 127,179 |
+
+```sh
+node --test tests/strand.mjs tests/groves.mjs
+python3 scripts/terrain-stability.py --dunes --webgl --desktop
+python3 scripts/terrain-stability.py --dunes --desktop
 ```
 
 ## Street cast

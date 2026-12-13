@@ -1,3 +1,4 @@
+import {duneShade} from './strand.js';
 import {terrainSampler} from './terrain-sampler.js';
 
 export function sandSampler(data,size=512){
@@ -46,7 +47,7 @@ export function beachBrush({cam,w,h,forward,right,up,lens,travel},face,earth,rea
     const i=(wx-x)*ix+(wz-z)*iz,j=(wx-x)*jx+(wz-z)*jz;
     const span=Math.max(.017,sweep*2.4,d/lens,d*d*scale);
     const coverage=1-smooth((d-22)/82);
-    let tone=1;
+    let tone=1-.521*duneShade(wx,wz)*(1-smooth((span-1)/3.5));
     if(coverage>0&&read){
       const p=read((wx-5700)/5.6,(wz-390)/5.6,0,span/5.6);
       tone+=(p-.532)*.73*coverage;

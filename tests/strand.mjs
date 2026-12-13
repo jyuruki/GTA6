@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildStateWorld,stateTerrainCell} from '../state-world.js';
 import {createCollisionWorld} from '../physics.js';
-import {drawStrand,waterline,promenade,shoreCover,shoreHeight,strand} from '../strand.js';
+import {plantInstance,plantLevel,plantMesh} from '../grove-models.js';
+import {sandContacts} from '../strand-light.js';
+import {duneTile,duneField,duneShade,drawStrand,waterline,promenade,shoreCover,shoreHeight,strand} from '../strand.js';
 import {sandSampler,sandFace,beachBrush} from '../canvas-strand.js';
 
 const near=(a,b,tolerance=1e-8)=>assert(Math.abs(a-b)<tolerance,a+' vs '+b);
@@ -136,4 +138,115 @@ test('Canvas projects colour from the original triangle and fades at sea level',
   assert.equal(daylight(70,50,1)>>>16&255,240);
   assert.equal(brush(-.62)(50,50,1)>>>24,0);
   assert.equal(brush(-.31)(50,50,1)>>>24,255);
+});
+
+function dunes(size){
+  const plants=[];
+  for(let i=Math.floor(5630/size);i<=Math.floor(5790/size);i++){
+    for(let j=Math.floor(top/size);j<=Math.floor(bottom/size);j++){
+      for(const p of duneTile(i,j,size)){
+        assert.equal(Math.floor(p.x/size),i);
+        assert.equal(Math.floor(p.z/size),j);
+        plants.push(p);
+      }
+    }
+  }
+  return plants.sort((a,b)=>a.z-b.z||a.x-b.x);
+}
+
+test('colonies follow the painted sand triangles and respect eight winding approaches',()=>{
+  const allocations=dunes(192);
+  assert.deepEqual(dunes(61),allocations);
+  assert.equal(allocations.length,1946);
+  assert.deepEqual([...new Set(allocations.map(p=>p.kind))].sort(),['firewheel','grape','oats','vine']);
+  for(let k=0;k<allocations.length;k++){
+    const p=allocations[k],u=p.x-promenade(p.z),site={};
+    near(p.y,shoreHeight(p.x,p.z,site));
+    assert(site.oats>=.131&&site.lane<.653&&p.y>.12);
+    for(const i of strand.crossings.keys()){
+      const reach=2.6*p.size*.47;
+      for(const s of [-1,-.5,0,.5,1]){
+        const {z}=strand.crossing(i,u+reach*s);
+        assert(Math.abs(z-p.z)>reach+(i===5?8:5));
+      }
+    }
+    for(let m=k-1;m>=0;m--){
+      const q=allocations[m];
+      if(p.z-q.z>=1)break;
+      assert(Math.hypot(p.x-q.x,p.z-q.z)>=.164*(q.size+p.size));
+    }
+  }
+  // Confirm that the public stream actually submits each root at its
+  // surveyed elevation and never keeps duplicate distant copies.
+  const world=getWorld(),set=new Set(allocations),seen=new Set();
+  const sample={...mesh,material(){},street(){},talus(){},plant(p){
+    if(set.has(p)){assert(!seen.has(p));seen.add(p)}
+    return true;
+  }};
+  for(let j=-1;j<=4;j++){
+    world.drawSceneryTile(sample,29,j,0);
+    world.drawSceneryTile(sample,29,j,1);
+  }
+  assert.equal(seen.size,allocations.length);
+});
+
+test('both coastal meshes use the sand gradient and stay inside the renderer bounds',()=>{
+  const meshes=new Map();
+  let vertices=0;
+  for(const p of dunes(192)){
+    const item=plantInstance(p);
+    const [x,y,z,s,c,q,k,m]=item.root;
+    near(k+2,p.dx,1.3e-7);near(m,p.dz,1.3e-7);
+    const t=item.detail;
+    assert.deepEqual([t-.1,t+.84,1.26*t,t+.1,t-.1].map(d=>plantLevel(item,d)),[0,0,1,1,0]);
+    for(const lod of [0,1]){
+      const key=item.name+lod;
+      if(!meshes.has(key))meshes.set(key,plantMesh(item.name,lod));
+      const data=meshes.get(key).vertices;
+      let minimum=Infinity;
+      for(let off=0;off<data.length;off+=24){
+        const [a,b,d]=new Float32Array(data.buffer,off,3);
+        const dx=s*(a*c-d*q),dz=s*(a*q+d*c);
+        const lift=b*s+(k+2)*dx+m*dz;
+        assert(dx*dx+dz*dz+(lift-.81*s)**2<=item.radius**2);
+        const h=y+lift-shoreHeight(x+dx,z+dz);
+        minimum=Math.min(minimum,h);
+        if(!lod&&b<0)assert(h<=0,p.kind+' detached stem');
+        vertices++;
+      }
+      assert(minimum<.006,p.kind+' hovering on LOD '+lod);
+    }
+  }
+  assert(vertices>530000);
+});
+
+test('the contact field fades to zero outside the dunes and stays clear on every crossing',()=>{
+  const {map,width,height}=duneField();
+  assert.deepEqual([width,height,map.byteLength],[256,2048,524288]);
+  for(const p of dunes(192))assert(duneShade(p.x,p.z)>.16);
+  for(const i of strand.crossings.keys()){
+    for(let u=0;u<147;u+=.25){
+      const {x,z}=strand.crossing(i,u);
+      for(let t=-4;t<=4;t+=.5)assert.equal(duneShade(x,z+t),0);
+    }
+  }
+  for(let i=0;i<width;i++)assert.equal(map[i]+map[map.length-1-i],0);
+  for(let j=0;j<height;j++)assert.equal(map[j*width]+map[(j+1)*width-1],0);
+});
+
+test('sand contact textures reuse the portrait slot and respect the WebGL texture limit',()=>{
+  for(const side of [512,1024,2048,4096]){
+    const bound=[],uploads=[],released=[];
+    const gl={TEXTURE4:4,TEXTURE0:0,createTexture:()=>({}),getParameter:()=>side,
+      activeTexture:i=>bound.push(i),texImage2D:(a,b,c,w,h)=>uploads.push([w,h]),
+      generateMipmap(){},bindTexture(){},texParameteri(){},uniform1i:(u,k)=>assert.equal(k,4),
+      deleteTexture:t=>released.push(t)};
+    const t=sandContacts(gl);
+    assert.deepEqual(uploads,[]);
+    t.bind({});t.bind({});t.dispose();t.dispose();
+    const max=Math.min(side,2048);
+    assert.deepEqual(uploads,[[max/8,max]]);
+    assert.deepEqual(bound,[4,0,4,0]);
+    assert.equal(released.length,1);
+  }
 });
