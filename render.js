@@ -1,3 +1,4 @@
+import {districtBuffers} from './district-buffer.js';
 import {stoneAtlas,stoneLight,stoneShader} from './strata-light.js';
 import {roadInk,inkVertex,inkFragment} from './road-ink.js';
 import {lampPower,lampGlows,streetLighting,lampShader,lampProgram} from './lamp-grid.js';
@@ -27,7 +28,7 @@ import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
 import {assembleMotor,steeringColumn} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {sceneryBuffers} from './scenery-buffer.js';
-import {indexMesh,packMesh,stabilizeShadow,uploadBlocks,streetOrder} from './mesh-buffer.js';
+import {indexMesh,packMesh,stabilizeShadow,streetOrder} from './mesh-buffer.js';
 import {cornerMesh} from './corner-art.js';
 import {visitRecreationProp} from './recreation-art.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
@@ -1274,14 +1275,7 @@ export function createRenderer(canvas,buildWorld){
     }
     g.map.clear();return result;
   }
-  // One allocation for the immutable world. Keep independent visibility
-  // bounds and submit only visible ranges, even without WEBGL_multi_draw.
-  const cityBuffer=gl.createBuffer(),streetLamps=streetLighting(gl,world.roadside),spots=new Float32Array(8);
-  allBuffers.push(cityBuffer);
-  gl.bindBuffer(gl.ARRAY_BUFFER,cityBuffer);
-  let bytes=0;
-  for(const part of stage.map.values())bytes+=part.v.length*2;
-  gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.STATIC_DRAW);
+  const streetLamps=streetLighting(gl,world.roadside),spots=new Float32Array(8);
   // Store adjacent blocks together, with the occluding foreground first.
   // This also lets WebGL 1 merge consecutive visible ranges without extensions.
   const city=[...stage.map.values()];
@@ -1289,9 +1283,9 @@ export function createRenderer(canvas,buildWorld){
   city.sort((a,b)=>
     Number(a.ocean)-Number(b.ocean)||Number(b.paint)-Number(a.paint)||Number(b.fine)-Number(a.fine)||
     a.order-b.order);
-  uploadBlocks(city,(offset,bytes)=>gl.bufferSubData(gl.ARRAY_BUFFER,offset,bytes));
-  stage.map.clear();
   const multi=gl.getExtension('WEBGL_multi_draw');
+  const districts=districtBuffers(gl,city,multi,bindMesh);
+  stage.map.clear();
   const starts=new Int32Array(city.length),counts=new Int32Array(city.length);
   const wallView=wallVisibility(stage.buildings);
   const blocks=createBuildings(gl,stage.buildings,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode,depthFrag});
@@ -1385,13 +1379,13 @@ export function createRenderer(canvas,buildWorld){
   const waterLight=createWaterLight(gl,{createProgram,bindProgram,drawMesh});
   const roomMeshes=createRoomMeshes(gl,createProgram,bindProgram),roomWalls=wallVisibility([]);
   function matrix(u,v){if(u)gl.uniformMatrix4fv(u,false,v);}
-  function bindMesh(shader,m){
+  function bindMesh(shader,m,base=0){
     gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);
     const stride=m.packed?20:40;
-    if(shader.a.aPos!==undefined)gl.vertexAttribPointer(shader.a.aPos,3,gl.FLOAT,false,stride,0);
-    if(shader.a.aNorm!==undefined)gl.vertexAttribPointer(shader.a.aNorm,3,m.packed?gl.BYTE:gl.FLOAT,!!m.packed,stride,12);
-    if(shader.a.aColor!==undefined)gl.vertexAttribPointer(shader.a.aColor,3,m.packed?gl.UNSIGNED_BYTE:gl.FLOAT,!!m.packed,stride,m.packed?15:24);
-    if(shader.a.aMat!==undefined)gl.vertexAttribPointer(shader.a.aMat,1,m.packed?gl.SHORT:gl.FLOAT,false,stride,m.packed?18:36);
+    if(shader.a.aPos!==undefined)gl.vertexAttribPointer(shader.a.aPos,3,gl.FLOAT,false,stride,base);
+    if(shader.a.aNorm!==undefined)gl.vertexAttribPointer(shader.a.aNorm,3,m.packed?gl.BYTE:gl.FLOAT,!!m.packed,stride,base+12);
+    if(shader.a.aColor!==undefined)gl.vertexAttribPointer(shader.a.aColor,3,m.packed?gl.UNSIGNED_BYTE:gl.FLOAT,!!m.packed,stride,base+(m.packed?15:24));
+    if(shader.a.aMat!==undefined)gl.vertexAttribPointer(shader.a.aMat,1,m.packed?gl.SHORT:gl.FLOAT,false,stride,base+(m.packed?18:36));
   }
   function drawMesh(shader,m,first=0,count=m.count){
     bindMesh(shader,m);
@@ -1604,11 +1598,7 @@ export function createRenderer(canvas,buildWorld){
       }
       contiguous=true;
     }
-    if(visible){
-      bindMesh(shader,{buffer:cityBuffer,packed:true});
-      if(multi)multi.multiDrawArraysWEBGL(gl.TRIANGLES,starts,0,counts,0,visible);
-      else for(let i=0;i<visible;i++)gl.drawArrays(gl.TRIANGLES,starts[i],counts[i]);
-    }
+    districts.draw(shader,starts,counts,visible);
     if(cityView)pavement.draw(shader,foliage,chunk=>boxVisible(planes,chunk)&&!obscured(chunk));
     if(!pass.enclosed&&blocks.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     if(cityView&&grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
@@ -2122,7 +2112,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    strata.dispose();portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    districts.dispose();strata.dispose();portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();

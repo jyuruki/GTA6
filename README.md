@@ -433,6 +433,8 @@ Use `python3 scripts/road-stability.py` for six road scenes in both renderers. T
 
 Run `node --test tests/visual-quality.mjs` for the shared rig, packed meshes, shadow grid, scenery streaming, room lighting, seated poses, wildlife and palm geometry. After editing client modules, run `npm run release:assets` to refresh the import map in `index.html`.
 
+Run `python3 scripts/city-visibility.py --districts` to check GPU memory use against the same geometry stored as unindexed triangles. The 60 cameras visit streets, shop entrances, interiors and rooftops. The test compares each full frame by SHA-256 and checks that the same number of triangles reaches the GPU at a lower initial buffer cost. The portrait pass disables instancing, multi-draw and 32-bit indices. Use `node --test tests/district-buffer.mjs` to check vertex and material bytes at page boundaries without a browser.
+
 The optional street benchmark needs Python 3, the Python Playwright package and Chromium. It starts a temporary local server for the checkout being measured. It does not load a player save.
 
 ```sh

@@ -25,7 +25,7 @@ s_port-52-d-view beach-105-e-corner town-51-e-car downtown-96-e-bridge downtown-
 downtown-172-e-edge s_port-110-n-back s_deco-349-d-edge airfield-143-s-bridge town-11-s-back
 """.split()
 
-RUN = """async ([shots,portrait,antialias,capture])=>{
+RUN = """async ([shots,portrait,antialias,capture,districts])=>{
   const {createRenderer}=await import('/render.js');
   const {buildStateWorld}=await import('/state-world.js');
   const [width,height]=portrait?[360,628]:[800,450];
@@ -35,7 +35,8 @@ RUN = """async ([shots,portrait,antialias,capture])=>{
   const gl=c.getContext('webgl',{alpha:false,preserveDrawingBuffer:true,antialias});
   if(!gl)throw Error('Missing WebGL 1');
   const get=gl.getExtension.bind(gl);
-  if(portrait)gl.getExtension=key=>key==='ANGLE_instanced_arrays'?null:get(key);
+  if(portrait)gl.getExtension=key=>key==='ANGLE_instanced_arrays'||
+    districts&&(key==='OES_element_index_uint'||key==='WEBGL_multi_draw')?null:get(key);
   let tris=0,calls=0,bytes=0;
   function count(vertices){calls++;tris+=vertices/3}
   function observe(obj,key,fn){
@@ -61,6 +62,8 @@ RUN = """async ([shots,portrait,antialias,capture])=>{
   let time=0;
   performance.now=()=>time;
   const renderer=createRenderer(c,buildStateWorld),world=renderer.world;
+  const initial=bytes;
+  await Promise.all([renderer.landscapeReady,renderer.portraitReady]);
   const blocks=world.blocks.filter(b=>b.district),stores=world.frontageInteriors;
   function camera(shot){
     const [id,num,light,view]=shot.split('-'),shop=id.startsWith('s_');
@@ -116,8 +119,26 @@ RUN = """async ([shots,portrait,antialias,capture])=>{
       hashes.push(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels))).join(','));
       triangles+=tris;submissions+=calls;
     }
-    return {triangles,submissions,bytes,hashes,antialias:gl.getContextAttributes().antialias};
+    return {triangles,submissions,initial,bytes,hashes,antialias:gl.getContextAttributes().antialias};
   }finally{renderer.dispose();delete performance.now}
+}"""
+
+
+# Compare the same logical ranges with indexing disabled. Use the same
+# partitions, merge rules, visibility tests, packed data and shader code.
+ARRAYS = """import {uploadBlocks} from './mesh-buffer.js';
+export function districtBuffers(gl,blocks,multi,bind){
+  const buffer=gl.createBuffer(),mesh={buffer,packed:true};
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,blocks.reduce((n,q)=>n+q.v.length*2,0),gl.STATIC_DRAW);
+  uploadBlocks(blocks,(at,data)=>gl.bufferSubData(gl.ARRAY_BUFFER,at,data));
+  function draw(shader,starts,counts,n){
+    if(!n)return;
+    bind(shader,mesh);
+    if(multi)multi.multiDrawArraysWEBGL(gl.TRIANGLES,starts,0,counts,0,n);
+    else for(let i=0;i<n;i++)gl.drawArrays(gl.TRIANGLES,starts[i],counts[i]);
+  }
+  return {draw,dispose(){gl.deleteBuffer(buffer)}};
 }"""
 
 
@@ -128,11 +149,14 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 def measure(page, url, portrait, enabled, args):
     page.route("**/favicon.ico", lambda r: r.fulfill(status=204))
-    if not enabled:
+    if args.districts and not enabled:
+        page.route("**/district-buffer.js", lambda r: r.fulfill(
+            body=ARRAYS, content_type="text/javascript"))
+    elif not enabled:
         page.route("**/wall-visibility.js", lambda r: r.fulfill(
             body="export const wallVisibility=()=>()=>null", content_type="text/javascript"))
     page.goto(url)
-    return page.evaluate(RUN, [SHOTS, portrait, not args.single_sample, bool(args.capture)])
+    return page.evaluate(RUN, [SHOTS, portrait, not args.single_sample, bool(args.capture), args.districts])
 
 
 def compare(browser, url, portrait, args):
@@ -150,7 +174,12 @@ def compare(browser, url, portrait, args):
                 for page, label in zip(pages, ("before", "after")):
                     image = page.evaluate("name=>window.captures[name]", shot)
                     (folder / f"{shot}-{label}.png").write_bytes(base64.b64decode(image.split(",")[1]))
-        if after["triangles"] >= before["triangles"]:
+        if args.districts:
+            if after["triangles"] != before["triangles"]:
+                raise SystemExit("The submitted triangles changed")
+            if after["initial"] >= before["initial"]:
+                raise SystemExit("No static buffer savings")
+        elif after["triangles"] >= before["triangles"]:
             raise SystemExit("No geometry saved")
         return len(diff)
     finally:
@@ -164,6 +193,8 @@ def main():
     driver.add_argument("--desktop", action="store_true", help="Use OpenGL through ANGLE (default with DISPLAY)")
     driver.add_argument("--swiftshader", action="store_true", help="Use software Vulkan (default without DISPLAY)")
     cli.add_argument("--single-sample", action="store_true", help="Disable multisample antialiasing")
+    cli.add_argument("--districts", action="store_true",
+                     help="Compare indexed city buffers with plain arrays, including short indices in portrait")
     cli.add_argument("--capture", type=pathlib.Path, help="Save both PNGs for each changed view")
     args = cli.parse_args()
     if not args.desktop and not args.swiftshader:

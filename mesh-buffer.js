@@ -48,6 +48,21 @@ export function stabilizeShadow(matrix,size){
   return matrix;
 }
 
+// Slots store record + 1. Hash collisions are resolved with bitwise
+// equality of position, light normal, paint and the signed material tag.
+function vertexBucket(words,i,vertices,slots,mask){
+  let hash=words[i];
+  for(let j=1;j<5;j++)hash=Math.imul(hash^words[i+j],0x01000193);
+  let bucket=(hash^(hash>>>16))&mask;
+  while(slots[bucket]){
+    const j=(slots[bucket]-1)*5;
+    if(vertices[j]===words[i]&&vertices[j+1]===words[i+1]&&vertices[j+2]===words[i+2]&&
+      vertices[j+3]===words[i+3]&&vertices[j+4]===words[i+4])break;
+    bucket=(bucket+1)&mask;
+  }
+  return bucket;
+}
+
 // Intern complete packed records. Equal positions on a seam may still have
 // different normals, material IDs or colours. Preserve the original triangle
 // order so a mesh's opaque/glass ranges retain exactly the same offsets.
@@ -61,15 +76,7 @@ export function indexMesh(packed){
   let unique=0;
   for(let index=0;index<count;index++){
     const i=index*5;
-    let hash=words[i];
-    for(let j=1;j<5;j++)hash=Math.imul(hash^words[i+j],0x01000193);
-    let bucket=(hash^(hash>>>16))&mask;
-    while(slots[bucket]){
-      const j=(slots[bucket]-1)*5;
-      if(words[j]===words[i]&&words[j+1]===words[i+1]&&words[j+2]===words[i+2]&&
-        words[j+3]===words[i+3]&&words[j+4]===words[i+4])break;
-      bucket=(bucket+1)&mask;
-    }
+    const bucket=vertexBucket(words,i,words,slots,mask);
     if(!slots[bucket]){slots[bucket]=index+1;unique++}
     indices[index]=slots[bucket]-1;
   }
@@ -102,4 +109,43 @@ export function streetOrder({min,max}){
     }
   }
   return key;
+}
+
+// Keep the hash table small even on a large map. Fill pages with complete
+// triangles and carry the dictionary across block and upload boundaries.
+// Wide indices use absolute addresses so the entire city fits in one draw
+// list. Short indices start over at zero for each page.
+export function indexBlocks(blocks,wide){
+  let count=0;
+  for(const block of blocks)count+=block.v.length/10;
+  const indices=wide?new Uint32Array(count):new Uint16Array(count);
+  const capacity=Math.min(65535,count),slots=new Uint16Array(131072);
+  const pages=[];
+  let vertices=new Uint32Array(capacity*5);
+  let first=0,base=0,used=0,out=0;
+  function flush(){
+    pages.push({vertices:vertices.subarray(0,used*5),first,end:out,base});
+    first=out;base+=used;used=0;
+  }
+  uploadBlocks(blocks,(offset,bytes)=>{
+    const words=new Uint32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4);
+    for(let tri=0;tri<words.length;tri+=15){
+      if(used>65532){
+        flush();slots.fill(0);
+        vertices=new Uint32Array(capacity*5);
+      }
+      for(let i=tri;i<tri+15;i+=5){
+        const key=vertexBucket(words,i,vertices,slots,slots.length-1);
+        if(!slots[key]){
+          const j=used*5;
+          vertices[j]=words[i];vertices[j+1]=words[i+1];vertices[j+2]=words[i+2];
+          vertices[j+3]=words[i+3];vertices[j+4]=words[i+4];
+          slots[key]=++used;
+        }
+        indices[out++]=(wide?base:0)+slots[key]-1;
+      }
+    }
+  });
+  if(out>first)flush();
+  return {pages,indices,bytes:base*20};
 }
