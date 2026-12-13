@@ -58,6 +58,8 @@ CHECK = """async views=>{
   count(ext,'drawArraysInstancedANGLE',a=>a[2]*a[3]);
   count(gl.getExtension('WEBGL_multi_draw'),'multiDrawArraysWEBGL',
     a=>a[3].slice(a[4],a[4]+a[5]).reduce((s,t)=>s+t,0));
+  count(gl.getExtension('WEBGL_multi_draw'),'multiDrawElementsWEBGL',
+    a=>a[1].slice(a[2],a[2]+a[6]).reduce((s,t)=>s+t,0));
   performance.now=()=>tick;
   const r=createRenderer(c,buildStateWorld);
   await (await import('/clothes.js')).fitPatterns();await r.portraitReady;

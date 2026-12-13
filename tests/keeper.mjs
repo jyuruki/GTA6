@@ -287,7 +287,7 @@ test('grouped quays submit the same transforms as the individual path, then rele
         recorded.push(key(m.name,m.level,regular));nDraw++;
       }
     });
-    const shader={a:{aPierModel:4},u:{uModel:{}}};
+    const shader={a:{aObjectPose:4},u:{uModel:{}}};
     let saved=0;
     for(const [i,p] of locals.entries())for(const mode of ['colour','sun','mirror'])for(const minute of [-7,3.55,11.5,21.5,130.5]){
       const eye=[p.x+.61,i===1?16.01:2.76,p.z-.712],expected=[];

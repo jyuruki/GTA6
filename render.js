@@ -14,6 +14,7 @@ import {drawSportGuides,equipment} from './sport-art.js';
 import {alleyLighting,installAlley} from './lane-light.js';
 import {resinShader} from './lane-finish.js';
 import {visitLanes,laneKey,laneMesh,laneLight,hallEnclosed} from './bowling-alley.js';
+import {streetMesh,streetBatch} from './avenue.js';
 import {quayBatch} from './quay-batch.js';
 import {visitQuays,quayMesh,waterfrontLights} from './quay-art.js';
 import {packetMesh,fleetDetail,ferryMechanisms,packetWake,waterSamples} from './island-fleet.js';
@@ -22,6 +23,7 @@ import {coachLightShader,coachRig,coachOf} from './coach-light.js';
 import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
 import {assembleMotor,steeringColumn} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
+import {sceneryBuffers} from './scenery-buffer.js';
 import {indexMesh,packMesh,stabilizeShadow,uploadBlocks} from './mesh-buffer.js';
 import {cornerMesh} from './corner-art.js';
 import {visitRecreationProp} from './recreation-art.js';
@@ -298,7 +300,7 @@ function builder(tiled=false,scenery=false) {
 
 const vert=`
 precision highp float;
-attribute vec3 aPos,aNorm,aColor;attribute float aMat;attribute vec4 aPierModel;
+attribute vec3 aPos,aNorm,aColor;attribute float aMat;attribute vec4 aObjectPose;
 uniform mat4 uView,uSunMat;uniform vec4 uModel,uAnchor;uniform float uAnimal;
 uniform vec2 uBreeze;uniform bool uStatic;uniform vec3 uOrigin;uniform float uBodyPivot;uniform mat4 uJoint[${actorJoints.length}];uniform vec3 uFlight;uniform vec2 uSlope;uniform vec4 uWheel;uniform vec4 uDoor;uniform vec4 uColumn;
 varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
@@ -359,7 +361,7 @@ void main(){
    mat2 rake=mat2(cos(uSlope.y),sin(uSlope.y),-sin(uSlope.y),cos(uSlope.y));
    p.xy=bank*p.xy;p.yz=rake*p.yz;n.xy=bank*n.xy;n.yz=rake*n.yz;
   }
-  vec4 pose=uModel+aPierModel;
+  vec4 pose=uModel+aObjectPose;
   mat2 spin=mat2(cos(pose.w),sin(pose.w),-sin(pose.w),cos(pose.w));
   p.xz=spin*p.xz;n.xz=spin*n.xz;if(!seatedView)p+=pose.xyz;
  }
@@ -1229,16 +1231,18 @@ export function createRenderer(canvas,buildWorld){
   const wallView=wallVisibility(stage.buildings);
   const blocks=createBuildings(gl,stage.buildings,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode,depthFrag});
   const grove=world.drawSceneryTile?createGrove(gl,{createProgram,bindProgram,volumeVisible:sphereVisible,lightCode,shadowCode}):null;
+  const pavement=sceneryBuffers(gl,multi,bindMesh);
   const foliage=createSceneryStream(world,(x,z,lod)=>{
-    const tile=builder(false,lod===0),trees=[];
+    const tile=builder(false,lod===0),trees=[],street=[];
+    tile.street=p=>street.push(p);
     if(grove)tile.plant=t=>{
       const plant=grove.place(t);
       if(plant)trees.push(plant);
       return !!plant;
     };
     world.drawSceneryTile(tile,x,z,lod);
-    return {chunks:upload(tile,true),trees,buildings:tile.buildings};
-  },({chunks})=>{for(const m of chunks)releaseModel(m)},4);
+    return {chunks:pavement.upload(tile),trees,street,buildings:tile.buildings};
+  },({chunks})=>pavement.release(chunks),4);
   const roadPose=createRoadPose(world),heightAt=world.heightAt||(()=>0);
   const wheelPose=createWheelAnimation(),trails=createVehicleTrails(world.heightAt),trailBuffer=gl.createBuffer(),trailVertices=new Float32Array((132*2+waterSamples*4)*6*10);
   allBuffers.push(trailBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,trailBuffer);
@@ -1301,10 +1305,13 @@ export function createRenderer(canvas,buildWorld){
     for(const i of prevA)gl.disableVertexAttribArray(i);
     prevA=Object.values(program.a);gl.useProgram(program.p);
     for(const i of prevA){
-      if(i===program.a.aPierModel)gl.vertexAttrib4f(i,0,0,0,0);
+      if(i===program.a.aObjectPose)gl.vertexAttrib4f(i,0,0,0,0);
       else gl.enableVertexAttribArray(i);
     }
   }
+  const avenue=streetBatch(gl,foliage,{bind:bindMesh,draw:drawMesh,
+    get:(key,level)=>cached('street:'+key+'/'+level,()=>streetMesh(builder(),key,level))
+  });
   const quays=quayBatch(gl,world,{bind:bindMesh,draw:drawMesh,
     get:(name,level)=>cached('quay:'+name+level,()=>quayMesh(builder(),name,level))
   });
@@ -1521,11 +1528,14 @@ export function createRenderer(canvas,buildWorld){
       if(multi)multi.multiDrawArraysWEBGL(gl.TRIANGLES,starts,0,counts,0,visible);
       else for(let i=0;i<visible;i++)gl.drawArrays(gl.TRIANGLES,starts[i],counts[i]);
     }
-    if(cityView)foliage?.forEach(({chunks})=>{for(const chunk of chunks)if(boxVisible(planes,chunk)&&!obscured(chunk))drawMesh(shader,chunk);});
+    if(cityView)pavement.draw(shader,foliage,chunk=>boxVisible(planes,chunk)&&!obscured(chunk));
     if(!pass.enclosed&&blocks.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     if(cityView&&grove?.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     gl.uniform1i(u.uStatic,0);
     dynamicOrigin();
+    if(cityView)avenue.submit(shader,f,eye,(x,y,z,r,w)=>sphereVisible(planes,x,y,z,r)&&
+      (!hidden||!hidden(x-w,z-w,x+w,z+w,y+r,y-r)),markers?'colour':'sun');
+    gl.uniform4f(u.uModel,0,0,0,0);
     animalBatch.draw(shader,eye);
     if(airport&&cityView)visitRamp(airport,eye,f,
       (x,y,z,r)=>sphereVisible(planes,x,y,z,r),false,(part,level,angle)=>{
@@ -1869,7 +1879,7 @@ export function createRenderer(canvas,buildWorld){
     const size=Math.min(dpr,scale*Math.sqrt(1440000/Math.max(1,rect.width*rect.height)));
     const width=Math.max(1,Math.round(rect.width*size)),height=Math.max(1,Math.round(rect.height*size));
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-    foliage?.update(f.cam.x,f.cam.z);
+    foliage?.update(f.cam.x,f.cam.z);pavement.trim();
     const {cam}=f,eye=[cam.x,cam.y,cam.z],target=[cam.tx,cam.ty,cam.tz],forward=unit(sub(target,eye));
     const right=cameraRight(forward,cam.viewHeading,cam.roll),up=cross(right,forward);
     const fov=clamp(cam.fov||61,cam.spyglass?1.3:cam.optics?20:32,100),aspect=width/height;
@@ -2021,13 +2031,13 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    portraits.dispose();paint.dispose();foliage?.dispose();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    portraits.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();
     for(const model of modelCache.values())releaseModel(model);
     modelCache.clear();
-    quays.dispose();waterLight.destroy();
+    avenue.dispose();quays.dispose();waterLight.destroy();
     allBuffers.forEach(b=>gl.deleteBuffer(b));programs.forEach(p=>gl.deleteProgram(p.p));gl.deleteTexture(surface);gl.deleteTexture(coast);gl.deleteTexture(tex);gl.deleteRenderbuffer(rb);gl.deleteFramebuffer(fb);
   }
   return {world,draw,dispose,mode:'WebGL',portraitReady:portraits.ready,get portraitPainted(){return portraits.loaded}};

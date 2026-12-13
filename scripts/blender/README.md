@@ -818,3 +818,17 @@ node --test tests/arcade.mjs tests/frontage-interiors.mjs tests/city-frontages.m
 The shop floor sits 105 mm above its datum. The base extends 1.26 m below it on the downhill side. The opening is 2.10 m wide and the walls are 240 mm thick. Adjust the window spans between the door jambs and corner posts when changing a lot's dimensions. Keep `portalAxis` in `building-models.js` and the vertex shader in `facade-light.js` in sync. The shell meets the linked upper storeys at 5.18 m.
 
 The same plan drives collision and display placement. Both triangles of each pavement panel and stair tread register with pedestrian support. On hillside streets, the outer edge follows the road shoulder. The renderer can omit exterior buildings in a closed view only while the complete shop is loaded. Looking out of the doorway or a display window retains the street.
+
+## Ocean Beach street furniture
+
+Open [Bayline Avenue](../../art/Bayline-avenue.blend) to inspect the promenade, bus stop, signal arm and road lamps at pavement level. Switch to Material Preview to see the signal clock. The green, amber and red lenses follow the game's 44-second cycle at 24 fps. The display block is a Blender plinth. The game mounts each object on the existing ground.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/avenue.py
+npm run release:assets
+node --test tests/avenue.mjs tests/scenery-buffer.mjs tests/road-prop-physics.mjs
+```
+
+The exporter writes 13 models to `studio-avenue.js`. Local X points away from traffic and local +Z faces the approach. Keep feet at Y = 0 in game coordinates. Keep the light position on the underside of the shade. The renderer and the simulation read the same local bulb position. On a fallen lamp the physics mesh takes over, and the bulb and its pool go dark.
+
+The three additive layers are structure, trim and hardware. Model the full silhouette in the first layer, including the signal lenses. A detail layer can add rivets or shutters but covering an existing face at the same depth will cause flicker. The geometry test compares coplanar triangles after export, including across layers. Bring the bounds in `avenue.js` up to date if an edit extends a model beyond its original silhouette.

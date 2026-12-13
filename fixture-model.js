@@ -3,6 +3,21 @@
 // installation, except on a moving part such as a sliding door or net.
 import {studioMesh} from './studio-mesh.js';
 
+export function fitFixture(points,polygons){
+  return {points,polygons:polygons.map(({ids,color,mat})=>({ids,color,mat,
+    vertices:ids.map(i=>points[i])}))};
+}
+
+// The same corner can belong to several faces. Project it once per view,
+// and keep world-space normals and palette indices on the fitting.
+export function projectFixture(item,draw,projectPoint){
+  const view=projectPoint&&item.points.map(projectPoint);
+  for(const face of item.polygons){
+    const {ids,vertices,color,mat}=face;
+    draw(vertices,color,mat,view&&ids.map(i=>view[i]),face);
+  }
+}
+
 export function fixtureKit(library,tints,finish,geometry=studioMesh){
   const detail=new Map(),mounted=new WeakMap();
   const key=(part,level)=>part.model+'|'+part.dye+'|'+level;
@@ -46,20 +61,13 @@ export function fixtureKit(library,tints,finish,geometry=studioMesh){
         const [x,y,z]=deform?deform(v):v;
         return [part.x+c*x-s*z,part.y+y,part.z+s*x+c*z];
       });
-      return {points,polygons:polygons.map(({ids,color,mat})=>({ids,color,mat,
-        vertices:ids.map(i=>points[i])}))};
+      return fitFixture(points,polygons);
     });
     if(fixed)mounted.set(part,{items,level,angle});
     return items;
   }
   function project(part,level,angle,draw,projectPoint,deform){
-    for(const {points,polygons} of fit(part,level,angle,deform)){
-      const view=projectPoint&&points.map(projectPoint);
-      for(const face of polygons){
-        const {ids,vertices,color,mat}=face;
-        draw(vertices,color,mat,view&&ids.map(i=>view[i]),face);
-      }
-    }
+    for(const item of fit(part,level,angle,deform))projectFixture(item,draw,projectPoint);
   }
   return {key,mesh,project};
 }

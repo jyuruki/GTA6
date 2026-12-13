@@ -592,3 +592,15 @@ It checks the view of both faces and yields when the player moves or
 turns the camera. Reduced motion keeps the normal view. The offer stays
 on screen while the player reads it. Only **Track** changes the saved
 recipe. The list and pantry persist independently of the conversation.
+
+## Street lighting hardware and shelters
+
+![A shelter with a network diagram, a green signal, a stitched umbrella and a lamp shade](avenue.webp)
+
+[Bayline Avenue](../art/Bayline-avenue.blend) supplies the bus stops, bins, poles, canopies, benches, grates and traffic hardware. The signal head follows the simulation clock. Street names and exit numbers still come from the road network. The model silhouettes remain in the base mesh. Trim and close hardware stream in separately. The traffic signal, for example, keeps all three lenses when a moving camera crosses a detail boundary.
+
+WebGL reuses each mesh and groups instances that share the same finish. Small pavement sections occupy indexed pages, with independent bounds for wall and camera culling. The driver can combine draws on the same page without reordering the source triangles. WebGL devices without multi-draw use the same ranges individually. The Canvas path caches fixed world coordinates until the surrounding tile leaves the stream.
+
+In 32 fixed Chromium views of the new street art, grouping instances and paging pavement reduced draws from 2,323 to 1,834. All 2,161,477 submitted triangles and all 12,840,949 framebuffer pixels were preserved. A second set of 32 comparisons with instancing and multi-draw disabled kept all 7,533,330 pixels. These are comparisons of rendering paths with the same art. The new art itself changes the image.
+
+Run `node --test tests/avenue.mjs tests/scenery-buffer.mjs` for surface overlap, signal phase, bounds and indexed buffer reuse. Run `python scripts/city-visibility.py --desktop` on a desktop with Chromium to compare wall culling with an unculled reference. See the [rebuild instructions](../scripts/blender/README.md#ocean-beach-street-furniture) for the Blender file.

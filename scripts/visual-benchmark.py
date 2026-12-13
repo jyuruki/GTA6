@@ -73,6 +73,12 @@ MEASURE = """async ([disableMultiDraw,stationary,view,disableInstances,capture])
   }
   const multi = gl.getExtension('WEBGL_multi_draw');
   if (multi) {
+    const indexed = multi.multiDrawElementsWEBGL.bind(multi);
+    multi.multiDrawElementsWEBGL = (mode,counts,c,type,offsets,o,n) => {
+      calls++;
+      for(let i=0;i<n;i++) triangles += counts[c+i]/3;
+      indexed(mode,counts,c,type,offsets,o,n);
+    };
     const submit = multi.multiDrawArraysWEBGL.bind(multi);
     multi.multiDrawArraysWEBGL = (mode,starts,s,counts,c,n) => {
       calls++;

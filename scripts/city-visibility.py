@@ -49,6 +49,11 @@ RUN = """async ([shots,portrait,antialias,capture])=>{
   const inst=gl.getExtension('ANGLE_instanced_arrays');
   if(!portrait&&!inst)throw Error('This comparison needs ANGLE_instanced_arrays');
   observe(inst,'drawElementsInstancedANGLE',(_,n,type,i,amount)=>count(n*amount));
+  observe(inst,'drawArraysInstancedANGLE',(_,start,n,amount)=>count(n*amount));
+  observe(get('WEBGL_multi_draw'),'multiDrawElementsWEBGL',(_,n,j,type,offset,i,amount)=>{
+    calls++;
+    for(let k=0;k<amount;k++)tris+=n[j+k]/3;
+  });
   observe(get('WEBGL_multi_draw'),'multiDrawArraysWEBGL',(_,start,i,n,j,amount)=>{
     calls++;
     for(let k=0;k<amount;k++)tris+=n[j+k]/3;

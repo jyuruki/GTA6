@@ -15,6 +15,7 @@ import {alleyFill,laneContacts} from './lane-light.js';
 import {visitLanes,projectLane,laneLight,hallEnclosed} from './bowling-alley.js';
 import {finishes,parkLight,parkExposure,visitCourts,projectCourt} from './court-models.js';
 import {drawSportScene} from './sport-art.js';
+import {projectStreet} from './avenue.js';
 import {projectQuays,waterfrontLights} from './quay-art.js';
 import {projectPacket} from './island-fleet.js';
 import {projectSign} from './transit-signs.js';
@@ -223,14 +224,15 @@ export function createSoftwareRenderer(canvas,buildWorld){
   return cells;
  }
  const foliage=createSceneryStream(world,(x,z,lod)=>{
-  const tile=makeBuilder(),trees=[];
+  const tile=makeBuilder(),trees=[],street=[];
+  tile.street=p=>street.push(p);
   tile.plant=t=>{
     const item=grove.plant(t);
     if(item)trees.push(item);
     return !!item;
   };
   world.drawSceneryTile(tile,x,z,lod);
-  return {cells:tile.tiles,trees};
+  return {cells:tile.tiles,trees,street};
  },()=>{},2);
  const atlas=groundTexture(stage,world),pavementLighting=createPavementLighting();
  const coast=world.coastMask?coastField(world.coastMask,world.bounds,1024):null;
@@ -757,6 +759,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     const n=face.normal??=unit(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0])));
     emit(pts,face.dye??=colorIndex(col),n,mat,a[2],2,false,0,1,clip?null:screen,panel);
   }
+  if(!enclosed)projectStreet(foliage,frame,camPos,visible,fixtureFace,clip?null:cameraPoint);
   if(airport)visitRamp(airport,camPos,frame,visible,true,
     (part,level,angle)=>{
       if(level&&part.contact)shadow(part.x,part.z,...part.contact,angle,.34,part.y);

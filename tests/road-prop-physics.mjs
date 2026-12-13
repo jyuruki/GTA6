@@ -57,7 +57,12 @@ test('actual statewide lamp tiles drop the upright mesh and cached light pool wi
   const lights=world.roadside.lightsNear(pole.x,pole.z),lamp=lights.find(l=>Math.abs(l.y-(pole.y+pole.h+.04))<.01&&Math.hypot(l.x-pole.x,l.z-pole.z)<4);
   assert.ok(lamp,'real roadside lamp projects a light pool');
   function draw(x,z,lod){
-    let upright=0;world.drawSceneryTile({...mesh,cyl(cx,cy,cz){if(cx===pole.x&&cz===pole.z)upright++}},x,z,lod);
+    let upright=0;
+    world.drawSceneryTile({...mesh,street(p){
+      if(p.item!==pole)return;
+      assert.equal(p.x,pole.x);assert.equal(p.z,pole.z);
+      assert.ok(['Broadway','Local'].includes(p.model.key));upright++;
+    }},x,z,lod);
     return upright;
   }
   let removed=0;

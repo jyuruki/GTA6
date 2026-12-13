@@ -441,10 +441,11 @@ export function buildStateWorld(geometry) {
     }
     if(i%2===0){
       const sun=beachPoint(z+4,39+i%4*3);if(!sun)continue;
-      const {x,z:sz}=sun;if(quays?.reserved(x,sz,2))continue;solids.push({x,z:sz,r:.075,h:2.62});
-      g.cyl(x,1.28,sz,.06,.05,2.56,'#aea18a',5);
-      const top=[x,2.75,sz],shade=i%4===0?'#ed9b84':'#7bb8b0';
-      for(let k=0;k<8;k++){const a=k*Math.PI/4,b=(k+1)*Math.PI/4;g.tri(top,[x+1.92*Math.cos(b),2.1,sz+1.92*Math.sin(b)],[x+1.92*Math.cos(a),2.1,sz+1.92*Math.sin(a)],k%2?shade:'#f4dcc2');}
+      const {x,z:sz,a}=sun;
+      if(quays?.reserved(x,sz,2))continue;
+      const solid={x,z:sz,r:.075,h:2.62};
+      solids.push(solid);
+      beachFurniture.push({item:{kind:'parasol',x,z:sz,a,mint:i%4!==0},solid});
     }
   }
   const scales=places.find(p=>p.id==='canescales');
