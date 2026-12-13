@@ -1,3 +1,4 @@
+import {streetShade,streetFalloff,axleShade} from './street-shade.js';
 import {cedarShader,cedarVertex} from './cedar-light.js';
 import {districtBuffers} from './district-buffer.js';
 import {bankLight} from './bank-light.js';
@@ -33,7 +34,7 @@ import {signFaces} from './transit-signs.js';
 import {coachLightShader,coachRig,coachOf,coachSurface,coachVector,upright} from './coach-light.js';
 import {visitTransitGroups,transitMesh,serviceDetail} from './transit-art.js';
 import {glassVersion,mountedGlass,windowDetail,RIGID_LOAD} from './glazing.js';
-import {assembleMotor,steeringColumn} from './studio-motor.js';
+import {assembleMotor,steeringColumn,wheelFit} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {sceneryBuffers} from './scenery-buffer.js';
 import {indexMesh,packMesh,stabilizeShadow,streetOrder} from './mesh-buffer.js';
@@ -209,8 +210,8 @@ export function createWheelAnimation(){
   return (v,time)=>{
     let state=vehicles.get(v);
     if(!state){
-      const tall=v.style==='suv'||v.style==='van',sport=v.style==='sport'||v.style==='coupe';
-      state={time,a:v.a||0,pose:[0,0,tall?2.47:sport?2.31:2.365,tall?.452:.397]};
+      const {half,r}=wheelFit(v.style);
+      state={time,a:v.a||0,pose:[0,0,half,r+.022]};
       vehicles.set(v,state);
     }
     const dt=time-state.time;
@@ -500,7 +501,7 @@ precision highp float;
 varying highp vec4 vBind;varying highp vec3 vScene,vCoat;varying mediump vec3 vNorm;varying mediump float vMat;varying highp vec4 vShadow;
 ${waterUniforms}
 uniform vec4 uDials[2];uniform vec2 uSwim;
-uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vColor;
+uniform bool uStreetShade;uniform vec4 uCourt;uniform vec2 uCourtAxis;uniform sampler2D uArtwork;vec3 vColor;
 uniform vec3 uEye,uSun,uExteriorPlane;uniform vec4 uHead,uSearch[2],uBlast[2];uniform float uSignalTime;uniform float uHazards,uDispatch;uniform float uLight,uDusk,uTime,uShadowSize,uShadows,uBrake,uHeadY,uFogDensity;uniform sampler2D uDepth,uSurface,uCoast;uniform vec4 uChart;
 `+lightCode+`
 `+shadowCode+`
@@ -813,6 +814,7 @@ void main(){
      c*=(1.+(stucco-.5)*.21*(1.-smoothstep(12.,70.,dist)));
    }
    if(vMat>18.5&&vMat<19.5)c=mix(vColor*.76,vColor*1.53,.32+.68*uBrake)+vec3(.18,.013,.005)*(1.-uLight+.5*uDusk);
+   ${streetFalloff}
    if(uHead.w>.01&&dist<100.){
     vec2 d=vPos.xz-uHead.xy,dir=vec2(sin(uHead.z),-cos(uHead.z));
     float ahead=dot(d,dir),side=abs(dot(d,vec2(-dir.y,dir.x)));
@@ -979,7 +981,16 @@ void main(){
  float edge=max(0.,1.-dot(vUv,vUv));
  float alpha=vKind>1.5?edge*edge:vKind>.5?edge:sqrt(edge)*(.72-.25*vUv.y);
  vec3 color=vTint.rgb;
- if(vKind< -3.5){
+ if(vKind< -5.5){
+   // One continuous patch under the chassis and the four tyres.
+   // The projected axle centres are identical across the three tracks.
+   vec2 p=abs(vUv);
+   vec2 w=(p-vec2(.6,(vUv.y<0.?.59:.58)*.75))*vec2(4.56,7.3);
+   float tyre=1.-smoothstep(.0625,1.,dot(w,w));
+   vec2 d=max(p-vec2(.407,.47),0.)*vec2(1.72,1.91);
+   float body=1.-smoothstep(.058,.97,length(d));
+   alpha=.785*body+tyre*(1.-.785*body);
+ }else if(vKind< -3.5){
    ${foamPatch}
  }else if(vKind< -2.5){
    vec2 q=abs(vUv);
@@ -1455,6 +1466,7 @@ export function createRenderer(canvas,buildWorld){
   const strata=stoneAtlas(gl,anisotropy,world.ridgeTexture);
   const cedar=stoneAtlas(gl,anisotropy,world.cedarTexture);
   const contacts=sandContacts(gl,world.watch);
+  const bounce=streetShade(gl,world);
   const drift=stoneAtlas(gl,anisotropy,world.strand?.texture);
   const landscapeReady=Promise.all([strata.ready,cedar.ready,drift.ready,grove?.ready]).then(([rocks])=>rocks);
   let previousEye,previousForward;
@@ -1730,6 +1742,7 @@ export function createRenderer(canvas,buildWorld){
       }
       contiguous=true;
     }
+    if(cityView&&markers)bounce.bind(u,eye);
     districts.draw(shader,starts,counts,visible);
     if(cityView&&shore){
       let runs=0;
@@ -1740,13 +1753,14 @@ export function createRenderer(canvas,buildWorld){
         else{starts[runs]=chunk.first;counts[runs++]=chunk.count}
       }
       if(runs){
-        if(markers){drift.bind(u);contacts.bind(u)}
+        if(markers){bounce.release(u);drift.bind(u);contacts.bind(u)}
         shore.draw(shader,starts,counts,runs);
-        if(markers){portraits.bind(u);gl.activeTexture(gl.TEXTURE0)}
+        if(markers)bounce.bind(u,eye);
       }
     }
     if(cityView&&markers)cedar.bind(u);
     if(cityView)pavement.draw(shader,foliage,chunk=>boxVisible(planes,chunk)&&!obscured(chunk));
+    if(cityView&&markers){bounce.release(u);portraits.bind(u);gl.activeTexture(gl.TEXTURE0)}
     if(!pass.enclosed&&blocks.draw(foliage,planes,eye,f,pass,hidden))bindProgram(shader);
     gl.uniform1i(u.uStatic,0);
     dynamicOrigin();
@@ -1914,8 +1928,7 @@ export function createRenderer(canvas,buildWorld){
       const y=craft?craft.y:pose.height+(v.y||0)+.012;
       if(!sphereVisible(planes,v.x,y+1,v.z,plane?6.5:3.3))continue;
       if(markers&&!plane&&!boat&&Math.abs(v.y||0)<.4&&Math.abs(v.x-eye[0])<42&&Math.abs(v.z-eye[2])<42){
-        const co=Math.cos(v.a||0),si=Math.sin(v.a||0);
-        effect(v.x,y+.069,v.z,1.61*co,-1.61*pose.bank,1.61*si,-3.1*si,-3.1*pose.pitch,3.1*co,shade,.55,2);
+        axleShade(v,pose,wheelFit(v.style),eye,effect);
       }
       gl.uniform2f(u.uSlope,pose.bank,pose.pitch);
       if(!plane&&!boat){
@@ -2304,7 +2317,7 @@ export function createRenderer(canvas,buildWorld){
     }
   }
   function dispose(){
-    districts.dispose();shore?.dispose();contacts.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();ensemble?.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
+    districts.dispose();shore?.dispose();bounce.dispose();contacts.dispose();drift.dispose();cedar.dispose();strata.dispose();portraits.dispose();ensemble?.dispose();paint.dispose();foliage?.dispose();pavement.trim();blocks.dispose();grove?.dispose();steam.dispose();roomMeshes.dispose();animalBatch.dispose();
     canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);
     for(const model of damagedModels.values())releaseModel(model);
     damagedModels.clear();

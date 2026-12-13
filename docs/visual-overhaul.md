@@ -736,6 +736,29 @@ In 32 fixed Chromium views of the new street art, grouping instances and paging 
 
 Run `node --test tests/avenue.mjs tests/scenery-buffer.mjs` for surface overlap, signal phase, bounds and indexed buffer reuse. Run `python scripts/city-visibility.py --desktop` on a desktop with Chromium to compare wall culling with an unculled reference. See the [rebuild instructions](../scripts/blender/README.md#ocean-beach-street-furniture) for the Blender file.
 
+### Ground contact at street level
+
+`street-shade.js` projects a 128 m square of contact shadows onto the
+actual paving, soil and walls. At sunset, look at the bases of the hotel
+columns, benches and palms. A trunk leaves a wider pool under its crown
+and a darker ring at the root. The red and green channels carry the amount
+of lost light and the root tint. The last two bytes store the elevation
+in units of 1/64 m so a building cannot shade a road on a different level.
+The WebGL version shares the portrait sampler during the static passes.
+Canvas uses a smaller one-channel grid for flat ground.
+
+Only newly visible strips of the grid need updating. The 16 m cells wrap
+at the same world coordinates on a return trip. A 1.5 m allowance at the
+boundary avoids updating when the camera sways. A moved street fixture
+invalidates its shadow. The road under a car uses a single soft patch
+fitted to the Blender wheel spacing and the slope under each axle.
+On Canvas it blends over the road markings after opaque geometry has
+established depth.
+
+Run `node --test tests/street-shade.mjs` to check the placement, streaming
+and return trips. Run `python scripts/road-stability.py --desktop` to
+test the six road cameras on both renderers.
+
 ## Lighting a block at night
 
 ![A gelato counter, a record shop, the SURF marquee and the promenade after dark](late-shop.webp)

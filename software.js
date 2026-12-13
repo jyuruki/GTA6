@@ -35,7 +35,8 @@ import {projectSign} from './transit-signs.js';
 import {coachRig,coachOf,coachFill,coachSurface} from './coach-light.js';
 import {projectTransit,serviceDetail} from './transit-art.js';
 import {glassVersion,projectWindow,windowDetail,RIGID_LOAD} from './glazing.js';
-import {assembleMotor,steeringColumn,turnSteeringWheel} from './studio-motor.js';
+import {canvasShade,axleShade,axleMask} from './street-shade.js';
+import {assembleMotor,steeringColumn,turnSteeringWheel,wheelFit} from './studio-motor.js';
 import {roadSpec} from './motor-catalog.js';
 import {visitExplosionParticles,explosionLights,explosionCamera} from './explosion-effects.js';
 import {cornerMesh} from './corner-art.js';
@@ -447,6 +448,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
   }
   ctx.restore();
  }
+ const streetShade=canvasShade(world);
  let previousEye=null,previousLook=null;
  function draw(frame){
   if(disposed||!frame.cam)return false;
@@ -480,6 +482,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
   const fieldStep=previousEye?Math.hypot(cam.x-previousEye[0],cam.z-previousEye[2]):0;
   const meadow=meadowPaint(grassField,shades[atlas.grass],lighting.horizon,haze,
     fieldStep<1.8?Math.min(.74,fieldStep*2.48):0);
+  const groundShade=cam.y<53;
+  if(groundShade)streetShade.update(cam.x,cam.z);
   const localReach=98/Math.sqrt(1+xlim*xlim);
   const spotlights=(frame.airUnits||[]).map(u=>u.beam).filter(b=>b&&Math.hypot(b.x-cam.x,b.z-cam.z)<160);
   const blastLight=explosionLights(frame.sky,camPos);
@@ -504,6 +508,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const ny=(.5-(row+.5)/gh)*ylim*2,ry=forward[1]+up[1]*ny;
    const t=(-.04-cam.y)/Math.min(-.00001,ry),fog=clamp(Math.floor((t-25)/((frame.flight?32+Math.min(1,frame.flight.y/370)*125:32)*(1-.47*rain))),0,11),base=fog*sharp,start=row*gw;
    const current=localAtlas&&t<localReach?localAtlas:atlas;
+   const contactRow=groundShade&&t<52;
    const {indices:ti,types,w:tw,h:th,s:sc,sea,bank}=current,texScale=8/sc;
    const dx=t*right[0]*scalePer*sc,dz=t*right[2]*scalePer*sc;
    let xx=(cam.x-current.x+t*(forward[0]-right[0]*xlim+up[0]*ny))*sc,zz=(cam.z-current.z+t*(forward[2]-right[2]*xlim+up[2]*ny))*sc;
@@ -521,7 +526,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
     }
     if((idx===current.grass||idx===current.forest)&&(!current.edges||!current.edges[key])){
      const x=current.x+xx/sc,z=current.z+zz/sc,color=meadow(x,z,t,footprint/8);
-     packed[start+j]=spotlights.length?litPixel(color,x,z):color;
+     const shaded=contactRow?streetShade.shade(color,x,z,cam):color;
+     packed[start+j]=spotlights.length?litPixel(shaded,x,z):shaded;
      continue;
     }
     let packedColor=shades[base+idx];
@@ -571,6 +577,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
      }
      packedColor=0xff000000|(clamp(b,0,255)<<16)|(clamp(g,0,255)<<8)|clamp(r,0,255);
     }
+    if(contactRow&&mat!==3)packedColor=streetShade.shade(packedColor,current.x+xx/sc,current.z+zz/sc,cam);
     packed[start+j]=spotlights.length?litPixel(packedColor,current.x+xx/sc,current.z+zz/sc):packedColor;
    }
   }
@@ -823,6 +830,18 @@ export function createSoftwareRenderer(canvas,buildWorld){
    const n=unit(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0]))),c=cameraPoint(pts[0]);
    emit(pts,colorIndex(col),n,mat,c[2],2,false,bias);
   }
+  // A ground-level ellipse is covered when the road is reprojected.
+  // Blend once against its finished pixels with normal depth testing.
+  function paintAxles(x,y,z,ux,uy,uz,vx,vy,vz,color,alpha){
+   const corner=(i,j)=>[x+i*ux+j*vx,y+i*uy+j*vy,z+i*uz+j*vz];
+   const p=[corner(-1,-1),corner(-1,1),corner(1,1),corner(1,-1)];
+   const start=glazing.length;
+   emit(p,colorIndex('#070910'),[0,1,0],0,cameraPoint(p[0])[2],1,false,0,alpha);
+   if(start<glazing.length){
+    glazing[start].color=0xff100907;
+    glazing[start].mask=axleMask(roadCamera,x,z,ux,uz,vx,vz);
+   }
+  }
   function shadow(x,z,radX,radZ,a=0,opacity=.30,floor){
    const p=[];for(let i=0;i<12;i++){const ang=TAU*i/12,u=Math.cos(ang)*radX,v=Math.sin(ang)*radZ;const xx=x+Math.cos(a)*u-Math.sin(a)*v,zz=z+Math.sin(a)*u+Math.cos(a)*v;p.push([xx,floor==null?heightAt(xx,zz)+.065:floor+.019,zz])}
    if(floor!=null){
@@ -940,10 +959,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
    carCoverage=clamp((far-pc[2])/(far*.42),0,1);
    const craft=isWatercraft(v.style)?craftPose(v,frame):null;
    if(pc[2]<100&&!craft)riders.push(...seatedActors(v,camPos,pose,wheelPose(v,frame.time||0)[1]/.52,frame.simTime,cam.driverView));
-   if(pc[2]<90&&!craft&&(v.y||0)<2){
-    shadow(v.x-sun[0]*.38,v.z-sun[2]*.38,1.23,2.43,v.a||0,.14+.08*light);
-    shadow(v.x,v.z,1.01,2.16,v.a||0,.28);
-   }
+   if(pc[2]<53&&!craft)axleShade(v,pose,wheelFit(v.style),camPos,paintAxles);
    const distance=Math.hypot(cam.x-v.x,cam.z-v.z);
    const close=craft?v.occupied||distance<(nearWatercraft.has(v)?42:35):distance<(v.occupied||v.boarding?38:25);
    if(craft){if(close)nearWatercraft.add(v);else nearWatercraft.delete(v)}
@@ -1115,7 +1131,8 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(!objectImage||objectImage.width!==w||objectImage.height!==h){
    objects.width=w;objects.height=h;objectImage=objectCtx.createImageData(w,h);zBuffer=new Float32Array(w*h);colorBuffer=new Uint32Array(objectImage.data.buffer);
   }else{colorBuffer.fill(0);zBuffer.fill(0)}
-  function raster(x0,y0,z0,x1,y1,z1,x2,y2,z2,colour,earth,alpha,coverage,polish){
+  function raster(x0,y0,z0,x1,y1,z1,x2,y2,z2,colour,earth,opacity,coverage,polish,mask){
+   let alpha=opacity;
    if(y1<y0){[x0,x1]=[x1,x0];[y0,y1]=[y1,y0];[z0,z1]=[z1,z0]}
    if(y2<y0){[x0,x2]=[x2,x0];[y0,y2]=[y2,y0];[z0,z2]=[z2,z0]}
    if(y2<y1){[x1,x2]=[x2,x1];[y1,y2]=[y2,y1];[z1,z2]=[z2,z1]}
@@ -1132,6 +1149,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
       const red=colour&255,green=colour>>>8&255,blue=colour>>>16&255;
       for(let j=yy*w+xx0;j<stop;j++,dep+=step){
         if(dep<=zBuffer[j]||coverage<1&&((j%w*13+yy*7)&31)+.5>coverage*32)continue;
+        if(mask){alpha=opacity*mask(j-yy*w+.5,y,dep);if(alpha<.004)continue}
         if(alpha===1){zBuffer[j]=dep;colorBuffer[j]=colour;continue}
         const dst=colorBuffer[j],da=(dst>>>24)/255,out=alpha+da*(1-alpha),k=da*(1-alpha);
         colorBuffer[j]=(Math.round(out*255)<<24)|(Math.round((blue*alpha+(dst>>>16&255)*k)/out)<<16)|
@@ -1192,7 +1210,7 @@ export function createSoftwareRenderer(canvas,buildWorld){
     const {xy,iz,color:colour}=poly;
     if(poly.texture&&layer===queue){(poly.foliage?canopy:artwork).push(poly);continue}
     if(poly.texture){for(let i=1;i+1<iz.length;i++)textureTriangle(poly,i,w,h,zBuffer,colorBuffer);continue}
-    for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour,poly.earth,poly.alpha,poly.coverage,poly.polish);
+    for(let i=1;i+1<iz.length;i++)raster(xy[0],xy[1],iz[0],xy[i*2],xy[i*2+1],iz[i],xy[i*2+2],xy[i*2+3],iz[i+1],colour,poly.earth,poly.alpha,poly.coverage,poly.polish,poly.mask);
    }
   }
   objectCtx.putImageData(objectImage,0,0);ctx.drawImage(objects,0,0);

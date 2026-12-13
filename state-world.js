@@ -644,7 +644,7 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     venueReserved:(x,z,r)=>storySites.reserved(x,z,r)||venueSites.reserved(x,z,r)||fieldPlaces.reserved(x,z,r)||recreation.reserved(x,z,r),
     venuePeopleAt:(t,p)=>venueSites.peopleAt(t,p).concat(fieldPlaces.peopleAt(t,p)),hotelFrontages,bounds,interchanges,roads,blocks,solids,places,spawn,terrain:coverAt,surface,ground,heightAt:supportAt,landHeightAt:(x,z)=>lantern?.near(x,z)?Math.max(0,lantern.ground(x,z)):landHeightAt(x,z),
     trails:wilderness.trails,trailAt:wilderness.at,trailProgress:wilderness.progress,peaks,
-    sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,
+    sceneryTileSize:scenery.sceneryTileSize,drawSceneryTile,visitScenerySolids:scenery.visitScenerySolids,visitSceneryRoots:scenery.visitSceneryRoots,
     bridgeSections,runways,landmarks,docks:harbors.docks,onPierPath:harbors.onPierPath,keyLento:harbors.keyLento,oceanHotel,islandLine:waterLine,quays,watch,siteLights:[...(watch?.lights||[]),...(quays?.lights||[]),...storySites.lights,...venueSites.lights,...(harbors.keyLento?.lights||[]),...(oceanHotel?.lights||[])]});
 
   stateWorld.walkHeightAt=(x,z)=>lantern?.near(x,z)&&lantern.elevation(x,z)||paths.height(x,z,stateWorld.heightAt(x,z));

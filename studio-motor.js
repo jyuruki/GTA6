@@ -4,10 +4,14 @@ import collection from './studio-motors.js';
 import {studioMesh,panelShading} from './studio-mesh.js';
 import {tint} from './human-appearance.js';
 
+const tallFit={half:2.47,w:1.07,r:.43},sportFit={half:2.31,w:1.06,r:.375},saloonFit={half:2.365,w:1,r:.375};
+export function wheelFit(style){
+  return style==='suv'||style==='van'?tallFit:style==='sport'||style==='coupe'?sportFit:saloonFit;
+}
+
 export function assembleMotor(g,spec,paint,compact=false,driver=false){
   const shell=collection[spec.shell],{belt,roof,mid}=shell.meta;
-  const tall=spec.style==='suv'||spec.style==='van',sport=spec.style==='sport'||spec.style==='coupe';
-  const half=tall?2.47:sport?2.31:2.365,w=tall?1.07:sport?1.06:1,r=tall?.43:.375;
+  const {half,w,r}=wheelFit(spec.style);
   paint=spec.paint||paint||shell.palette.paint;
   const colors={...shell.palette,paint,shade:tint(paint,.80),light:tint(paint,1.12)};
   if(spec.rim==='Turbine')colors.alloy='#8b99a6';

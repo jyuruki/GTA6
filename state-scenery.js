@@ -156,12 +156,23 @@ export function createStateScenery({terrain,landHeightAt,clearSite,scaleX,scaleZ
         }
     return false;
   }
+  // Use the same deterministic forest tiles for ground cover, including
+  // the smaller beds that a person can walk through.
+  function visitSceneryRoots(x0,z0,x1,z1,visit){
+    for(let i=Math.floor((x0-7)/size);i<=Math.floor((x1+7)/size);i++)
+      for(let j=Math.floor((z0-7)/size);j<=Math.floor((z1+7)/size);j++){
+        const {trees,plants}=forestTile(i,j);
+        for(const set of [trees,plants])for(const p of set){
+          if(p.x>=x0&&p.x<=x1&&p.z>=z0&&p.z<=z1)visit(p);
+        }
+      }
+  }
   function drawSceneryTile(g,tx,tz,lod){
     const {trees,plants}=forestTile(tx,tz);
     for(const tree of trees)crown(g,tree,lod);
     for(const plant of plants)vegetationDetail(g,plant,lod);
   }
-  return {sceneryTileSize:size,drawSceneryTile,visitScenerySolids,habitat,crown};
+  return {sceneryTileSize:size,drawSceneryTile,visitScenerySolids,visitSceneryRoots,habitat,crown};
 }
 
 // GPU/Canvas caches build nearest tiles first. A teleport disposes the old
