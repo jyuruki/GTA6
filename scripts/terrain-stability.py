@@ -29,7 +29,13 @@ VIEW = """async ([count,gpu,wood,talus,beach,bank,meadow,foliage])=>{
   const results=[];
   // Walk across rather than toward each branch. Both captures use
   // identical geometry, lighting, masks and depth settings.
-  const views=foliage==='dunes'?[
+  const landing=wood==='landing';
+  const views=landing?[
+      ['wet treads',0,5860.112,496.63,[-5.7,-6.12,.78,-.758,32],.037],
+      ['shelter',0,5856.386,493.703,[-4.81,-.784,1.51,-.33,36],.037],
+      ['pier approach',0,5841.731,488.571,[5.05,.31,1.62,-.48,37],.037],
+      ['upper pier',0,5873.31,488.494,[3.62,-.17,2.315,-.03,41],.037]]:
+      foliage==='dunes'?[
       ['sea grape',0,5705.07489,126.63251,[-3.39081,-1.8294,2.3327,2.00434,47],.037],
       ['railroad vine',0,5701.16739,645.39052,[-1.57131,-1.35373,2.24062,1.26101,47],.021],
       ['blanketflower',0,5669.71594,744.50571,[-.85817,1.90215,1.92685,1.69581,47],.024],
@@ -99,15 +105,16 @@ VIEW = """async ([count,gpu,wood,talus,beach,bank,meadow,foliage])=>{
         cam.x=dx+f;cam.y=y+1.47;cam.z=dz+1.34;
         cam.tx=dx+f;cam.ty=y-.58;cam.tz=dz-.31;cam.fov=53;
       }
-      if(foliage){
+      if(foliage||landing){
         const [tx,tz,y,ty,fov]=alongX;
         const travel=alongZ*(step-.5*count)/Math.hypot(tx,tz);
-        cam.x=dx+tz*travel;cam.z=dz-tx*travel;cam.y=y;
+        const along=landing&&id!=='wet treads';
+        cam.x=dx+(along?tx:tz)*travel;cam.z=dz+(along?tz:-tx)*travel;cam.y=y;
         cam.tx=cam.x+tx;cam.tz=cam.z+tz;cam.ty=ty;cam.fov=fov;
       }
       window.point=point;
       stamp+=33;
-      engine.draw({cam,time:7,simTime:point?35:7,day:.467,cars:[],people:[],reducedMotion:true,forceRender:true});
+      engine.draw({cam,time:7,simTime:point?35:7,day:landing?.398:.467,cars:[],people:[],reducedMotion:true,forceRender:true});
     }
     function pixels(){
       if(!gpu)return context.getImageData(0,0,c.width,c.height).data;
@@ -174,7 +181,20 @@ def check(browser,root,port,gpu,wood,talus,beach,bank,meadow,foliage,legacy):
     mineral?1+((point(x*19.1,z*23.1,0)-128)*0.00191+(point(x*4.24,z*6.39,1)-128)*0.00231)*Math.min(1,Math.max(0,(140-d)/65)):
     1+(point(x*7,z*7,0)-128)*.0011*Math.max(0,1-d/100)+(point(x*.9,z*.9,1)-128)*.0008:
     reliefTone(x,z,d,span)};"""
-    if gpu and foliage:
+    if gpu and wood=='landing':
+        # Keep identical cedar, lighting and cameras. Disable motion
+        # filtering and restore the hard shadow cut for the control.
+        file='render.js'
+        source=(root/file).read_text()
+        probe='shadow(geometric,dock||bank||'
+        control='shadow(geometric,(dock&&uSignalTime<18.)||bank||'
+        cedar=(root/'cedar-light.js').read_text()
+        target='float width=min(.162,abs(dot(move,along)))'
+        if cedar.count(target)!=1:
+            raise SystemExit('Update the dock control')
+        page.route('**/cedar-light.js',lambda r:r.fulfill(content_type='application/javascript',
+            body=cedar.replace(target,'if(uSignalTime>18.)move=vec3(0.);'+target)))
+    elif gpu and foliage:
         file='grove-render.js'
         source=(root/file).read_text()
         probe='gl.uniform2f(u.uPixels,gl.drawingBufferWidth*.5,gl.drawingBufferHeight*.5);'
@@ -189,7 +209,7 @@ def check(browser,root,port,gpu,wood,talus,beach,bank,meadow,foliage,legacy):
         source=(root/file).read_text()
         # Restore the previous normal-based shadow test as well as
         # disabling the ground motion filter in the control frames.
-        test='shadow(geometric,bank||(vMat<-.5&&vMat> -31.5),vMat>35.5&&vMat<37.5)'
+        test='shadow(geometric,dock||bank||(vMat<-.5&&vMat> -31.5),vMat>35.5&&vMat<37.5)'
         if source.count(test)!=1:
             raise SystemExit('Update the hillside shadow probe')
         source=source.replace(test,test.replace(',vMat>35.5',',uSignalTime<18.&&vMat>35.5'))
@@ -209,7 +229,11 @@ def check(browser,root,port,gpu,wood,talus,beach,bank,meadow,foliage,legacy):
         file='strand-light.js' if beach else 'cedar-light.js' if wood else 'talus-light.js' if talus else 'strata-light.js'
         source=(root/file).read_text()
         probe='vec3 move=uTread.xyz+dist*uSweep;'
-        control=probe+'if(uSignalTime>18.)move=vec3(0.);'
+        if wood:
+            probe+='\n float pitch=dot(move,along);'
+            control=probe.replace('float pitch=', 'if(uSignalTime>18.)move=vec3(0.);float pitch=')
+        else:
+            control=probe+'if(uSignalTime>18.)move=vec3(0.);'
     elif beach:
         file='canvas-strand.js'
         source=(root/file).read_text()
@@ -265,6 +289,7 @@ def main():
     route.add_argument('--bank',action='store_true',help='Track along exposed shore and canal banks')
     route.add_argument('--beach',action='store_true',help='Cross dry and wet sand at Ocean Beach')
     route.add_argument('--talus',action='store_true',help='Pass four individual boulders up close')
+    route.add_argument('--landing',action='store_true',help='Walk over the Palm Court stairs and pier')
     route.add_argument('--boardwalk',action='store_true',help='Track forward over four cedar spans')
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
@@ -275,7 +300,10 @@ def main():
             with sync_playwright() as pw:
                 flags=['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl'] if args.desktop else ['--enable-unsafe-swiftshader']
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=not args.desktop,args=flags)
-                check(browser,root,server.server_port,args.webgl,args.boardwalk,args.talus,args.beach,args.bank,args.meadow,'dunes' if args.dunes else args.foliage,args.no_derivatives)
+                wood='landing' if args.landing else args.boardwalk
+                foliage='dunes' if args.dunes else args.foliage
+                check(browser,root,server.server_port,args.webgl,wood,args.talus,args.beach,
+                      args.bank,args.meadow,foliage,args.no_derivatives)
                 browser.close()
         finally:
             server.shutdown()

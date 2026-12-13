@@ -1,7 +1,10 @@
+import library from './studio-quays.js';
 import {portPoint} from './island-line.js';
 
 const pi=Math.PI;
 export const archStation=6.42;
+const deckRadius=2.499;
+const apron=library.BathingSteps.meta;
 // Profile shared with the two rail runs of each Blender ramp. The dry
 // end of a pontoon meets a level timber path at nine centimetres.
 export function quayHeight(p,u){
@@ -85,6 +88,14 @@ export function buildQuays(line,g,blocks,solids){
       shelter(length+9.65,4.33,1);
       port.shelter=q(inland-26,-4.33);
     }
+    if(port===palm){
+      piece('BathingSteps',length,0,.09);
+      const [x,z]=apron.rail;
+      for(const s of [-1,1]){
+        block(length-.576,s*z,2.239,.089,1.13);
+        block(length+x,s*(apron.width+.576),.089,2.239,1.13);
+      }
+    }
     if(port===pelican){
       const hall=inland+15+27.3;
       piece('IslandHall',hall,16,0,pi);
@@ -105,15 +116,44 @@ export function buildQuays(line,g,blocks,solids){
   function support(x,z){
     if(x<x0||x>x1||z<z0||z>z1)return 0;
     for(const p of line.ports){
-      if(Math.abs(z-p.edge.z)>2.499)continue;
+      if(Math.abs(z-p.edge.z)>deckRadius)continue;
       const u=(x-p.edge.x)*p.dx;
       if(u>=-1e-7&&u<=p.inland+1e-7)return quayHeight(p,u);
     }
     return 0;
   }
+  // The two wings share the deck's origin, 33 metres inland from
+  // the ferry. Measure signed distance from their mitred top edges.
+  const hinge=palm.edge.x+palm.dx*palm.length;
+  const tidal=apron.run*(.71/apron.rise-.5);
+  function treadDistance(x,z){
+    const u=(x-hinge)*palm.dx;
+    if(u>apron.length||u< -4.3)return Infinity;
+    const v=Math.abs(z-palm.edge.z);
+    if(v<=deckRadius||v>apron.width+4.3)return Infinity;
+    return Math.max(v-apron.width,-u);
+  }
+  function steps(x,z){
+    const d=treadDistance(x,z);
+    if(d<=tidal)return .09-apron.rise*Math.max(0,.5+d/apron.run);
+  }
+  // The long sides have continuous rails. The open gate at the end
+  // of a floating pontoon is the only approach from the water there.
+  function bank(x,z,reach){
+    if(x+reach<x0||x-reach>x1||z+reach<z0||z-reach>z1)return;
+    for(const p of line.ports){
+      const side=Math.max(0,Math.abs(z-p.edge.z)-.675);
+      if(side>=reach)continue;
+      const span=Math.hypot(side,x-p.edge.x);
+      if(span<reach)return {span,y:quayHeight(p,0)};
+    }
+  }
+  function shore(x,z){
+    return treadDistance(x,z)-tidal;
+  }
   function reserved(x,z,r=0){
     if(x+r<palm.road.x+12||x-r>palm.edge.x+3)return false;
     return Math.abs(z-palm.edge.z)<r+7.1;
   }
-  return {sites,groups,lights,support,reserved,x0,x1,z0,z1};
+  return {sites,groups,lights,support,bank,steps,shore,reserved,x0,x1,z0,z1};
 }

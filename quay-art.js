@@ -8,11 +8,34 @@ const material={metal:1,wire:1,brass:1,brasswork:1,main:1,gold:1,
   copper:1,oxidized:1,sand:10,flax:10,coquina:10,sage:9,lime:9,grass:9,brush:9};
 const display={
   LanternKey:[103,1941],BeaconHouse:[26,1869],FirstOrder:[3,741],KeepersCottage:[10.47,938],LensStand:[2.04,168],
-  IslandHall:[17,553],DuneShelter:[4.8,256],TimberWalk:[6.9,349],
+  IslandHall:[17,553],DuneShelter:[4.8,256],TimberWalk:[6.9,349],BathingSteps:[16,223],
   QuayClock:[4.7,336],RingStation:[1.71,135],DeckChair:[1.63,112],
   TicketMachine:[2.31,169],PierBridge:[1.23,117],SeaLamp:[4.37,247]
 };
 const bay=[9.79,454];
+const prepared=new WeakMap();
+const boardTags={TimberWalk:204,BathingSteps:204,QuayHead:207,QuayBay:207,QuaySlope:208,QuayLong:209};
+const planks=new Set(['cedar','pine','oak','bleached','plank']);
+const {run,width}=library.BathingSteps.meta;
+function boardTag(name,slot,part,ids){
+  if(!planks.has(slot))return slot==='safety'||slot==='caulk'||slot==='wood'||slot==='wet'?210:material[slot]||0;
+  if(name!=='BathingSteps')return boardTags[name];
+  const h=part.vertices[ids[0]][1];
+  if(h>-.01)return 204;
+  // Each mitre has one edge on the diagonal. Classify it by the
+  // opposite point which is unique to that side of the corner.
+  for(const id of ids){
+    const [u,,v]=part.vertices[id],d=Math.abs(v)-width+u;
+    if(Math.abs(d)>.001)return d>0?205:206;
+  }
+  return 210;
+}
+export function boardUV([x,h,z],tag){
+  if(tag===205)return [x/3.2,(Math.abs(z)-width)/(24*run)];
+  if(tag===206)return [z/3.2,-x/(24*run)];
+  const pitch=tag===207?6/26:tag===208?7/30:tag===209?8/34:.25;
+  return [z/3.2,x/(48*pitch)];
+}
 
 export function visitQuays(world,frame,eye,visible,draw,mode='colour'){
   const quays=world.quays;
@@ -58,6 +81,19 @@ export function visitQuays(world,frame,eye,visible,draw,mode='colour'){
 export function lampRotation(frame){
   return frame.reducedMotion?0:(frame.simTime??frame.time??0)*Math.PI*2/lantern.FirstOrder.meta.period;
 }
+// The software renderer visits this geometry every frame. Retain the
+// per-corner plank UVs in local space across placements and camera cuts.
+function surfaces(part,name){
+  let faces=prepared.get(part);
+  if(!faces){
+    faces=part.faces.map(({slot,ids})=>{
+      const tag=boardTags[name]?boardTag(name,slot,part,ids):material[slot]||0;
+      return {ids,slot,tag};
+    });
+    prepared.set(part,faces);
+  }
+  return faces;
+}
 export function quayMesh(g,name,level,transform=null){
   const model=library[name]||lantern[name];
   if(level===0&&name==='TimberWalk'){
@@ -67,17 +103,23 @@ export function quayMesh(g,name,level,transform=null){
   for(const part of studioMesh(model)){
     if(part.bone>level)continue;
     const vs=transform?part.vertices.map(transform):part.vertices;
-    for(const {slot,ids} of part.faces){
-      const color=model.palette[slot],tag=material[slot]||0;
+    for(const face of surfaces(part,name)){
+      const {slot,ids,tag}=face,color=model.palette[slot];
+      if(transform&&tag>=204&&tag<210&&g.timber){
+        const uv=face.uv??=ids.map(i=>boardUV(part.vertices[i],tag));
+        g.timber(ids.map(i=>vs[i]),color,tag,uv);
+        continue;
+      }
       if(ids.length===4)g.quad(vs[ids[0]],vs[ids[1]],vs[ids[2]],vs[ids[3]],color,tag);
       else g.tri(vs[ids[0]],vs[ids[1]],vs[ids[2]],color,tag);
     }
   }
   return g;
 }
-export function projectQuays(world,frame,eye,visible,draw){
-  const g={tri:(a,b,c,col,t)=>draw([a,b,c],col,t),quad:(a,b,c,d,col,t)=>draw([a,b,c,d],col,t)};
-  visitQuays(world,frame,eye,visible,(name,level,x,y,z,a)=>{
+export function projectQuays(world,frame,eye,visible,draw,timber){
+  const g={timber,tri:(a,b,c,col,t)=>draw([a,b,c],col,t),quad:(a,b,c,d,col,t)=>draw([a,b,c,d],col,t)};
+  visitQuays(world,frame,eye,visible,(name,level,x,y,z,a,d2)=>{
+    g.timber=d2<115**2?timber:null;
     const c=Math.cos(a),s=Math.sin(a);
     quayMesh(g,name,level,([u,h,v])=>[x+c*u-s*v,y+h,z+s*u+c*v]);
   },'canvas');

@@ -903,7 +903,11 @@ export function createSoftwareRenderer(canvas,buildWorld){
   if(!enclosed&&world.quays)projectQuays(world,frame,camPos,(x,y,z,r)=>{
     const [u,v,d]=cameraPoint([x,y,z]);
     return d>=-r&&d<far+r&&Math.abs(u)<Math.max(0,d)*xlim+r*1.72&&Math.abs(v)<Math.max(0,d)*ylim+r*1.41;
-  },dynamic);
+  },dynamic,cedar.sample?(pts,col,mat,uv)=>{
+    const n=unit(cross(minus(pts[1],pts[0]),minus(pts[2],pts[0]))),c=cameraPoint(pts[0]);
+    const grain=c[2]<104&&timberFrame(pts,uv);
+    emit(pts,colorIndex(col),n,mat,c[2],2,false,0,1,null,null,null,false,grain);
+  }:null);
   for(const sign of frame.departures||[])projectSign(sign,dynamic);
   for(const v of frame.ferries||[]){
    const pc=cameraPoint([v.x,2.5,v.z]);

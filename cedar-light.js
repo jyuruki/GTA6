@@ -7,9 +7,35 @@ export const cedarVertex=`
    float yaw=aColor.b*6.2831853;
    vBind.xy=vec2(cos(yaw),sin(yaw));
  }
+ if(!uStatic&&aMat>203.5&&aMat<209.5){
+   // The shore wings meet in a mitre. Keep the grain aligned with
+   // each tread on its own side. UVs are local to the instanced kit.
+   float stride=aMat<206.5?.25:aMat<207.5?6./26.:aMat<208.5?7./30.:8./34.;
+   vBind.xy=aMat==205.?vec2(aPos.x/3.2,(abs(aPos.z)-6.125)/(12.*.368)):
+            aMat==206.?vec2(aPos.z/3.2,-aPos.x/(12.*.368)):
+                        vec2(aPos.z/3.2,aPos.x/(24.*stride));
+ }
 `;
 
 export const cedarShader=`
+vec3 quayLight(inout vec3 n,float dist){
+ vec3 along=vMat<205.5&&vMat>204.5?vec3(0.,0.,1.):vec3(1.,0.,0.);
+ vec3 move=uTread.xyz+dist*uSweep;
+ float width=min(.162,abs(dot(move,along)))/max(.002,dist*uTread.w);
+ float bias=.43+min(3.39,.52*log2(1.+width*width*1.42));
+ vec3 paint=texture2D(uArtwork,vBind.xy,bias).rgb;
+ if(width>.22&&dist<41.){
+   vec2 travel=vec2(0.,min(.034,abs(dot(move,along))*.202));
+   vec3 lo=texture2D(uArtwork,vBind.xy-travel,bias).rgb;
+   vec3 hi=texture2D(uArtwork,vBind.xy+travel,bias).rgb;
+   paint+=(lo+hi-2.*paint)*(.316*smoothstep(.22,1.,width)*(1.-smoothstep(29.,41.,dist)));
+ }
+ float close=1.-smoothstep(39.,96.,dist);
+ float fibre=(paint.g-.5)*(1.-smoothstep(9.,53.,dist));
+ n=normalize(n+along*fibre*.47);
+ vec3 stock=mix(vec3(.608,.531,.453),vec3(.741,.46,.28),paint.b);
+ return mix(vCoat,mix(vCoat,stock,.53+.233*smoothstep(.56,4.,width))*(.134+1.698*paint.r),close)*(1.-.21*uWeather.z);
+}
 vec3 timberLight(inout vec3 n,float dist){
  vec3 along=vec3(vBind.x,0.,vBind.y);
  along=normalize(along-n*dot(n,along));

@@ -227,11 +227,11 @@ export function buildStateWorld(geometry,{survey=false}={}) {
     }
     return top;
   }
-  const ground=(x,z)=>shoreline(x,z)!=='water'||nearbyRoad(x,z)||wilderness?.support(x,z)>-Infinity||harbors.support(x,z)>0||quays?.support(x,z)>0?'land':'water';
+  const ground=(x,z)=>shoreline(x,z)!=='water'||nearbyRoad(x,z)||wilderness?.support(x,z)>-Infinity||harbors.support(x,z)>0||quays?.support(x,z)>0||quays?.steps(x,z)!=null?'land':'water';
   let circles=[];
   function surface(x,z){
     if(lantern?.near(x,z)&&lantern.elevation(x,z)>0)return 'paved';
-    if(nearbyRoad(x,z)||storySites?.reserved(x,z)||airstripAt(x,z,0)||oceanHotel?.pavement(x,z)||quays?.support(x,z)>0||venueSites?.reserved(x,z))return 'paved';
+    if(nearbyRoad(x,z)||storySites?.reserved(x,z)||airstripAt(x,z,0)||oceanHotel?.pavement(x,z)||quays?.support(x,z)>0||quays?.steps(x,z)!=null||venueSites?.reserved(x,z))return 'paved';
     for(const p of circles)if((x-p.x)**2+(z-p.z)**2<apronRadius**2)return 'paved';
     if(wilderness?.near(x,z)||harbors.onPierPath(x,z))return 'dirt';
     const cover=shoreline(x,z);
@@ -627,6 +627,8 @@ export function buildStateWorld(geometry,{survey=false}={}) {
   const coastMask={shoreline,data:groundRaster,width:mapWidth,height:mapHeight};
   if(waterLine)lantern=buildKey(waterLine.ports[1],{...g,plant},quays,blocks,solids,coastMask,bounds);
   function supportAt(x,z){
+    const step=quays?.steps(x,z);
+    if(step!=null)return Math.max(step,shoreHeight(x,z)??-.62);
     const base=heightAt(x,z),pier=quays?.support(x,z);
     if(base<0)return pier>0?pier:base;
     return Math.max(base,wilderness.support(x,z),harbors.support(x,z),pier||0);

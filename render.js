@@ -521,6 +521,8 @@ void main(){
  vec3 geometric=n;
  ${talusLight}
  if(abs(vMat-199.)<.1)vColor=timberLight(n,dist);
+ bool dock=vMat>203.5&&vMat<210.5;
+ if(dock&&vMat<209.5)vColor=quayLight(n,dist);
  if(poured)vColor=shellColor(normalize(vCoat-vec3(0.,0.,2.)),dist,vMat-192.);
  bool water=vMat>2.5&&vMat<3.5;
  bool onBeach=abs(vMat-202.)<.1;
@@ -535,7 +537,7 @@ void main(){
    wash=c;
  }
  if(!water){
-   float vis=dist<95.?mix(shadow(geometric,bank||(vMat<-.5&&vMat> -31.5),vMat>35.5&&vMat<37.5),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
+   float vis=dist<95.?mix(shadow(geometric,dock||bank||(vMat<-.5&&vMat> -31.5),vMat>35.5&&vMat<37.5),1.,uWeather.x*.91):1.,diff=max(dot(n,uSun),0.)*(1.-uWeather.x*.87);
    vec3 sunColor=mix(vec3(1.0,.976,.905),vec3(1.,.785,.63),uDusk);
    vec3 ambience=mix(vec3(.66,.765,.90),vec3(.77,.68,.81),uDusk);
    float hemi=.79+.21*n.y;
@@ -1817,6 +1819,7 @@ export function createRenderer(canvas,buildWorld){
     }
     if(cityView&&world.quays){
       illuminate(null);
+      if(markers)cedar.bind(u);
       quays.submit(shader,f,eye,(x,y,z,r)=>sphereVisible(planes,x,y,z,r),markers?'colour':'sun');
     }
     if(markers)for(const p of f.departures||[]){

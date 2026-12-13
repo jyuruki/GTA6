@@ -38,16 +38,24 @@ def pier_bay(name,length,drop=0,head=False):
     def plank(x,z,w,h,depth,mat,cy,part=b):
         path=rect(x,z,w,depth)
         part.loft([[(i,level(i)+cy+v,k) for i,k in path] for v in (-h,0)],mat)
-    # Each slat owns its contact face. The inset caulking sits below
-    # the top, so a glancing camera never sees two coincident layers.
-    plank(length/2,0,length-.018,.168,4.94,'caulk',-.041)
+    # Adjacent boards meet at shared vertices. Filter the inset
+    # joints with the cedar grain. No subpixel slits to open and close
+    # when the camera moves, and no pairs of hidden internal faces.
+    for side in [-1,1]:
+        z=side*2.482
+        b.face([(u,level(u)+y,z) for u,y in ((0,0),(length,0),(length,-.214),(0,-.214))],
+               'wood',(0,0,side))
+        u=.004 if side<0 else length-.004
+        b.face([(u,level(u)+y,k) for k,y in ((-2.482,0),(2.482,0),(2.482,-.214),(-2.482,-.214))],
+               'caulk',(side,0,0))
+    b.face([(u,level(u)-.214,z) for u,z in rect(length*.5,0,length,4.964)],'caulk',(0,-1,0))
     count=round(length/.235)
     pitch=length/count
     for i in range(count):
         x=pitch*(i+.5)
         stripe=head and i in (2,3,10)
         col='safety' if stripe else timber[(i*7+3)%len(timber)]
-        plank(x,0,pitch-.005,.049,4.964,col,0)
+        b.face([(u,level(u),v) for u,v in rect(x,0,pitch,4.964)],col,(0,1,0))
         if stripe:
             for k in range(-8,9):
                 if k in (-8,8) and i!=10:continue
@@ -239,6 +247,71 @@ def walk():
     return m.finish()
 
 
+def bathing_steps():
+    """Boardwalk wings, 368 mm runs with caulked mitres and return rails."""
+    m=kit('BathingSteps')
+    b,t,d=m.layers
+    length,width,inner=13.5,6.125,2.445
+    run,rise,n=.368,.151,5
+    rail_x,rail_z=3.892,3.116
+    def top(path,y,mat):
+        b.face([(x,y,z) for x,z in path],mat,(0,1,0))
+    for s in [-1,1]:
+        # Saw cuts aligned with the main walk. The dark gaps, edge
+        # paint and the two bands of planking all share edges.
+        for i in range(54):
+            x=i*.25
+            for a,c,mat in ((inner,inner+.057,'caulk'),(inner+.057,width-.176,timber[(i*7+i//3)%len(timber)]),
+                            (width-.176,width-.072,'wood'),(width-.072,width,'safety')):
+                top([(x,s*a),(x+.25,s*a),(x+.25,s*c),(x,s*c)],0,mat)
+        for k in range(n):
+            h=-k*rise
+            lo=k*run
+            side=s*(width+lo)
+            # Facing boards run below the deck. Mitre both the tread
+            # and its wear strip so the long noses meet only at an edge.
+            b.face([(-lo,h,side),(length,h,side),(length,h-rise,side),(-lo,h-rise,side)],
+                   'wood' if k<3 else 'wet',(0,0,s))
+            b.face([(-lo,h,s*inner),(-lo,h,side),(-lo,h-rise,side),(-lo,h-rise,s*inner)],
+                   'caulk' if k<3 else 'wet',(-1,0,0))
+            for start,end,mat in [(0,.024,'caulk'),(.024,.168,timber[(k*5+4)%11]),
+                                  (.168,.175,'wood'),(.175,run-.037,timber[(k*5+1)%11]),
+                                  (run-.037,run,'safety' if k<3 else 'oak')]:
+                a,c=lo+start,lo+end
+                top([(-a,s*(width+a)),(length,s*(width+a)),(length,s*(width+c)),(-c,s*(width+c))],h-rise,mat)
+                top([(-a,s*inner),(-c,s*inner),(-c,s*(width+c)),(-a,s*(width+a))],h-rise,mat)
+            # Close the ends of the individual risers at the channel
+            # and landward edge. A slanted cap would leave triangular gaps.
+            b.face([(-lo,h-rise,s*inner),(-lo-run,h-rise,s*inner),(-lo-run,-.893,s*inner),(-lo,-.893,s*inner)],
+                   'piling',(0,0,-s))
+            end=s*(width+lo+run)
+            b.face([(length,h-rise,side),(length,h-rise,end),(length,-.893,end),(length,-.893,side)],
+                   'piling',(1,0,0))
+            for i in range(9):
+                u=-lo+.41+(length+lo-.82)*i/8
+                v=s*(width+lo+.118)
+                d.face([(u+.015*cos(j*pi/2),h-rise+.004,v+.015*sin(j*pi/2)) for j in range(4)],'gunmetal',(0,1,0))
+
+        # Sloping handrails return into the deck at either end. Bronze
+        # shoes sit on the centre of a tread, never on the stringer.
+        for end in [False,True]:
+            def pt(u,y):
+                return (-u,y,s*rail_z) if end else (rail_x,y,s*(width+u))
+            line=[(-.504,.036),(-.504,.803),(-.489,.847),(-.439,.884),(-.36,.89),
+                  (-.158,.89),(1.594,.167),(1.637,.133),(1.656,.087),(1.656,-.736)]
+            b.pipe([pt(u,y) for u,y in line],.038,'metal',9)
+            t.pipe([pt(.552,-.298),pt(.552,.576)],.029,'green',8)
+            for u,h in [(-.504,0),(.552,-2*rise),(1.656,-5*rise)]:
+                x,_,z=pt(u,h)
+                pilaster(t,x,z,[(h+.002,.108,'bronze'),(h+.03,.108,'main'),
+                                (h+.053,.065,'green'),(h+.106,.056,'brass'),(h+.13,.054,'brass')],10)
+            for u,h in [(-.207,.89),(.911,.451)]:
+                du=.064
+                t.pipe([pt(u-du,h+du*.412 if u>0 else h),pt(u+du,h-du*.412 if u>0 else h)],.043,'gold',8)
+    m.meta.update(length=length,width=width,inside=inner,run=run,rise=rise,count=n,rail=[rail_x,rail_z])
+    return m.finish()
+
+
 def payphone():
     m=kit('TicketMachine')
     b,t,d=m.layers
@@ -372,7 +445,9 @@ def install(models):
     deploy('RingStation',16.61,.66,2.144,pi)
     deploy('SeaLamp',9.611,.66,-2.121)
     deploy('SeaLamp',17.549,.66,-2.121)
-    deploy('TimberWalk',31,.089,0)
+    deploy('TimberWalk',31,.09,0)
+    deploy('TimberWalk',43,.09,0)
+    deploy('BathingSteps',25,.09,0)
     deploy('IslandHall',56.1,0,1.715,pi)
     deploy('DuneShelter',33.43,.088,4.614,pi)
     deploy('TicketMachine',8.654,.66,-1.9)
@@ -415,7 +490,7 @@ def install(models):
 def build():
     clear()
     pieces=[pier_bay('QuayHead',6,0,True),pier_bay('QuayBay',6),pier_bay('QuayLong',8),
-            pier_bay('QuaySlope',7,.57),arch(),bridge(),bell(),rescue(),seat(),walk(),payphone(),hall(),canopy()]
+            pier_bay('QuaySlope',7,.57),arch(),bridge(),bell(),rescue(),seat(),walk(),payphone(),hall(),canopy(),bathing_steps()]
     export(pieces,'studio-quays.js')
     install({m.key:m for m in pieces})
     out=Path(os.getenv('BLENDER_OUT','/tmp'))

@@ -737,6 +737,16 @@ Daybreak uses the orange livery and Ward’s vessel stays at the captain’s ber
 
 [Bayline Quays](../../art/Bayline-quays.blend) contains the ticket hall, signed platforms, timber ramp sections, lighting, seating and moving plate. [Lantern Key](../../art/Bayline-lantern.blend) contains the island, cottage, telescope, rotating lens and two tower resolutions. The runtime walkable surface comes from the island triangles. The stair dimensions and the lens axis are exported as metadata. The same island and pier parts feed the daylight, shadow, reflection and software passes.
 
+The [Palm Court comparison](../../docs/palm-court-landing.webp) shows the ferry approach, shallow water, deck and shelter at night. The `BathingSteps` mesh in `Bayline-quays.blend` carries the rise, run, rail offsets and footprint of the two wings. `island-sites.js` measures the distance from the same mitres for walking and uses the sand where a tread is buried. The shelter on the water side of the long walk rests on the new deck.
+
+The four pontoon spans share board edges. Removing their enclosed faces saved 584 polygons across the four source meshes. The 24-row cedar material follows each span's board pitch. The sides of each corner meet diagonally and share a camera-motion filter. The landing check compares identical viewpoints and clocks. On WebGL the control disables the dock motion filter and restores hard shadow comparisons. On Canvas the control switches to point sampling and disables the travel filter.
+
+```bash
+node --test tests/landing.mjs tests/island-line.mjs
+python scripts/terrain-stability.py --landing
+python scripts/terrain-stability.py --landing --webgl --desktop
+```
+
 The telescope has 1,868 triangles at a distance and 7,878 up close. The brass rings and paired lenses share one optical axis. Entering the viewer moves the camera onto that axis and removes the stand from view. Each bearing comes from a placed object. Zoom increases the reach and detail of the pier and hotel so a small distant subject stays readable.
 
 The WebGL renderer groups visible pier parts by model and detail level. It updates moving plates and lamps before grouping. Run `python scripts/quay-stability.py` in a desktop session or add `--swiftshader` for software Vulkan. It renders the same 17 views with and without grouping, compares SHA-256 digests of RGBA pixels, checks triangle totals and reports draw counts.
