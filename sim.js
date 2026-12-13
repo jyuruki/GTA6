@@ -5,6 +5,7 @@ import {onDeck} from './harbor-motion.js';
 import {displayName} from './crew-names.js';
 import {createCorners} from './corners.js';
 import {createNeighborhood} from './neighborhood.js';
+import {createBeachLife} from './beach-life.js';
 import {createSwimClub} from './swim-club.js';
 import {createKeeper} from './keeper.js';
 import {createHiking} from './hiking.js';
@@ -490,7 +491,7 @@ export function createGame(world, callbacks={}) {
     get interior(){return building},get storyRoom(){return currentStep()?.room||null},get roomTask(){return step()?.room?step().label:null},
     get cookingAtHome(){return currentStep()?.mode==='supper'},
     get storyTrail(){const id=step()?.trail;return id&&world.trails?.find(t=>t.id===id)},syncInterior,leaveInterior,
-    get swimClub(){return swimClub},
+    get swimClub(){return swimClub},get beachLife(){return beachLife},
     get swim(){return !activeCar&&!building&&!boardingCar?footPerson?.swim:null},
     get footstep(){
       return lastStep&&!activeCar&&!boardingCar&&!footPerson?.swim&&s.time>=lastStep.time&&s.time-lastStep.time<.153?
@@ -502,7 +503,8 @@ export function createGame(world, callbacks={}) {
     rentalCost(name){return callbacks.freePlay?0:motorCatalog.find(m=>m.name===name)?.fee},
     outfit(lead=crew){return wardrobe[lead]},
     wear(id){
-      if(swimClub.active||outfitFor(id).id!==id||!['play','pause'].includes(s.status)||boardingCar)return false;
+      const look=outfitFor(id);
+      if(swimClub.active||look.id!==id||look.club&&!swimClub.member||!['play','pause'].includes(s.status)||boardingCar)return false;
       wardrobe[crew]=id;
       refreshPeople();save();return true;
     },
@@ -623,7 +625,7 @@ export function createGame(world, callbacks={}) {
   function canFight(){return !(encounters.live&&encounters.visible)&&!swimClub.active&&!sports.active&&!airline.active&&!transit.active&&s.status==='play'&&!recreation.active&&!footPerson?.duel?.rig&&!s.surrendering&&!boardingCar&&!activeCar&&(building||!isWater(player))&&!valet.handling}
   function canShoot(){return canFight()||!!(s.status==='play'&&!s.surrendering&&!building&&!boardingCar&&isRoadVehicle(activeCar))}
   function streetActors(){
-    const people=s.people.concat(streetCast.nearby(),encounters.actors());
+    const people=s.people.concat(streetCast.nearby(),encounters.actors(),beachLife.actors());
     const actor=keeper.actor();
     if(actor)people.push(actor);
     return people;
@@ -764,6 +766,7 @@ export function createGame(world, callbacks={}) {
     leave(){player.speed=0;refreshPeople();refreshContext();signal('swim-exit')},
     finished(){player.speed=0;refreshPeople();refreshContext();signal('swim-result')}
   });
+  const beachLife=createBeachLife(world,s,swimClub,spatial.hit);
   const hiking=createHiking(world,s,{
     save,notify,sound:signal,shuttle:transit.here,
     available:()=>!activeCar&&!building&&!boardingCar&&!missionOn&&!side&&!recreation.active&&!sports.active&&!airline.active&&!transit.active&&
@@ -1814,7 +1817,7 @@ export function createGame(world, callbacks={}) {
       const speed=driving?pace*Math.min(1,magnitude):0;
       const glide=wet&&swimGlide(player,wet,dt,a,speed);
       const q=glide?forward(player,glide.travel,glide.speed*dt):forward(player,a,speed*dt);
-      const walkable=k=>safe(k,.36)&&!insideVehicle(k,.31);
+      const walkable=k=>safe(k,.36)&&!insideVehicle(k,.31)&&!beachLife.occupied(k);
       const alreadyInside=insideVehicle(player,.31);
       const sx={x:q.x,z:player.z};if(walkable(sx)||alreadyInside&&safe(sx,.36))player.x=sx.x;
       const sz={x:player.x,z:q.z};if(walkable(sz)||alreadyInside&&safe(sz,.36))player.z=sz.z;
@@ -2118,6 +2121,7 @@ export function createGame(world, callbacks={}) {
     if(world.roadProps?.update(dt,player,recordImpact))signal('bump');
     weather.update(dt);
     s.time+=dt;s.elapsedSeconds+=dt;s.day=(s.day+dt/1060)%1;
+    beachLife.step(dt);
     if(!crewTogether&&!standby?.vehicleRef&&standby?.actor?.swim)advanceSwim(standby.actor,world,dt,0);
     crimeDelay=Math.max(0,crimeDelay-dt);contactDelay=Math.max(0,contactDelay-dt);shotDelay=Math.max(0,shotDelay-dt);hornTimer=Math.max(0,hornTimer-dt);
     messageTimer-=dt;if(messageTimer<=0)eventMessage='';
@@ -2812,7 +2816,11 @@ export function createGame(world, callbacks={}) {
     chooseTarget();timer=step()?.mode==='timed'||step()?.timed?Math.max(4,data.timer||timedLeg(step())):0;
     heatMeter=clamp(Math.ceil(data.heat||0),0,5);police.restore(data.police,heatMeter,player);municipal.restore(data.municipal,[activeCar,parkedCar,boardingCar,standby?.vehicleRef,standby?.parkedRef]);s.status='play';refreshContext();
     keeper.restore(data.keeper);sports.restore(data.sports);transit.restore(data.transit);airline.restore(data.airline);sports.resume();
-    swimClub.restore(data.swimClub);swimClub.resume();refreshContext();
+    swimClub.restore(data.swimClub);
+    for(const lead of Object.keys(wardrobe)){
+      if(outfitFor(wardrobe[lead]).club&&!swimClub.qualified(lead))wardrobe[lead]='coast';
+    }
+    swimClub.resume();refreshContext();
     const scene=data.storyScene,ep=scene&&campaigns[scene.index];
     if(ep&&Number.isInteger(scene.atStage)&&ep.steps[scene.atStage]&&(
       scene.beat==='outro'&&!missionOn&&scene.index+1===story||
@@ -2843,7 +2851,7 @@ export function createGame(world, callbacks={}) {
     streetCombat.reset();cancelBoarding();
     fieldJobs.restore();courier.restore();city.restore();weather.restore();incidents.clear();
     try{globalThis.localStorage?.removeItem(progressSaveKey);}catch{}
-    keeper.restore(null);swimClub.restore(null);hiking.restore(null);airline.restore(null);sports.restore(null);coaches=[];spatial.setCoaches(coaches);transit.restore(null);recreation.restore(null);transientLife.reset();residentLife.reset();injuredResidents.clear();streetCast.restore(null);building=null;indoorContact=null;delete player.worldY;saved=null;missionPlane=null;packageDrop=null;fishingComplete=false;encounterActors=[];found.clear();fleet.length=0;pedTraffic.length=0;fx.length=0;films.length=0;missionVan=null;activeCar=parkedCar=null;
+    beachLife.reset();keeper.restore(null);swimClub.restore(null);hiking.restore(null);airline.restore(null);sports.restore(null);coaches=[];spatial.setCoaches(coaches);transit.restore(null);recreation.restore(null);transientLife.reset();residentLife.reset();injuredResidents.clear();streetCast.restore(null);building=null;indoorContact=null;delete player.worldY;saved=null;missionPlane=null;packageDrop=null;fishingComplete=false;encounterActors=[];found.clear();fleet.length=0;pedTraffic.length=0;fx.length=0;films.length=0;missionVan=null;activeCar=parkedCar=null;
     story=0;stage=0;side=null;missionOn=false;checkpoint=null;shelved=null;heatMeter=0;police.end();crew='Lucia';cargo=100;
     storyChoices={};table=firstEdition=recordTime=radioDial=cueBoard=lastStoryResult=savedScene=sceneDirection=null;afterScene=()=>{};stopAutoDrive();
     lines=[];preScene=null;timer=0;completedSide=0;contactDelay=0;autoSaveTimer=0;eventMessage='';messageTimer=0;

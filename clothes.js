@@ -1,3 +1,5 @@
+import {loadShoreTeam} from './shore-team.js';
+
 // Stable short IDs are also used by existing two-lead saves.
 const classics=[
   {id:'coast',name:'Harbour jacket',layer:'jacket',colors:{}},
@@ -50,7 +52,9 @@ const definitions=[
   ['tide','Morning tide','Rash','Citrus rash vest','133443 121f32 17868b ff963f ffe7bc',
     'Dive','Lagoon leggings','142839 18586a 101f2e f59853','Reef','Coral reef boots','176871 16283c 1c2830 ff7433 fff6ce','none'],
   ['breaker','Breakwater','Rash','Vermilion rash vest','942f3d 261e30 e64a35 ffd055 fff1db',
-    'Dive','Reef leggings','262335 572639 1a1c2a ffaf3e','Reef','Sunset reef boots','922638 282438 1b1c25 ffb342 fff3bf','none']
+    'Dive','Reef leggings','262335 572639 1a1c2a ffaf3e','Reef','Sunset reef boots','922638 282438 1b1c25 ffb342 fff3bf','none'],
+  ['relay','First Shift','Relay','Club gold','f6a32a 153743 ef6c31 ffd671 ffead1',
+    'Board','Signal trunks','1f3450 2d6477 9a4531 f4ac2f','Reef','Relay reef boots','294250 d16a36 1c2632 f7af3e ffdeb9','none']
 ];
 
 const tint=(keys,list)=>{
@@ -71,7 +75,7 @@ const items=[
 const pieces=new Map(items.map(p=>[p.id,p]));
 const current=new Map();
 const same=(top,bottom,shoes,eyes)=>top===bottom&&bottom===shoes&&top.frames===eyes;
-const volume=cut=>!cut?0:cut==='Rash'||cut==='Dive'||cut==='Reef'?2:1;
+const volume=cut=>!cut?0:cut==='Relay'||cut==='Board'?4:cut==='Rash'||cut==='Dive'||cut==='Reef'?2:1;
 function assemble(top,bottom,shoes,eyes){
   const matching=same(top,bottom,shoes,eyes);
   const id=matching?top.id:[top.id,bottom.id,shoes.id,eyes].join('~');
@@ -79,7 +83,7 @@ function assemble(top,bottom,shoes,eyes){
   const layer=top.top.cut;
   const custom=layer!=='jacket'&&layer!=='tee';
   const parts={top:top.id,bottom:bottom.id,shoes:shoes.id,eyes};
-  const result={id,parts,name:matching?top.name:'Custom outfit',layer,
+  const result={id,parts,club:Object.values(parts).includes('relay'),name:matching?top.name:'Custom outfit',layer,
     top:custom?layer:null,bottom:bottom.bottom.cut,shoe:shoes.shoes.cut,eyes:eyes==='none'?null:eyes,
     colors:top.top.colors,trousers:bottom.bottom.colors,footwear:shoes.shoes.colors,
     patterns:!!(custom||bottom.bottom.cut||shoes.shoes.cut||eyes!=='none')};
@@ -111,7 +115,7 @@ export function changeItem(id,slot,value){
 }
 
 // Saves request just the patterns being worn. The fitting room can
-// browse both collections, even if one download needs a retry.
+// browse the regular collections without fetching the club models.
 export let patternLibrary=null;
 const books=[
   {mask:1,path:'./studio-patterns.js',open:()=>import('./studio-patterns.js')},
@@ -130,6 +134,10 @@ async function collection(book){
 }
 function request(mask){
   const jobs=[];
+  if(mask&4&&!(loaded&4)){
+    tried|=4;
+    jobs.push(loadShoreTeam().then(ok=>{if(ok)loaded|=4;return ok}));
+  }
   for(const book of books){
     if(!(mask&book.mask)||loaded&book.mask)continue;
     if(!book.pending){
@@ -158,4 +166,4 @@ export function drawingOutfit(id){
   // Fallback and finished meshes are distinct GPU cache entries.
   return outfits[0];
 }
-if(typeof document==='undefined'&&!await fitPatterns())throw new Error('Missing clothing collection');
+if(typeof document==='undefined'&&!await request(7))throw new Error('Missing clothing collection');

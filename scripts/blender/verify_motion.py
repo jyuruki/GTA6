@@ -85,6 +85,9 @@ def verify():
         'hardcourt': (30, 270, [1, 57, 102, 140, 182, 211]),
         'keys': (24, 312, [1, 58, 142, 205]),
     }
+    if kind == 'team':
+        assert (scene.render.fps, scene.frame_end) == (24, 84)
+        frames = range(1, 85)
     if kind in shoots:
         fps, count, cuts = shoots[kind]
         assert (scene.render.fps, scene.frame_end) == (fps, count)

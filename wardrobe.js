@@ -228,7 +228,7 @@ export function showWardrobe(row,game,button,back){
     list.replaceChildren();
     list.setAttribute('role','group');list.setAttribute('aria-label',categories[slot]);
     list.classList.toggle('optician',slot==='eyes');
-    const items=choices[slot];
+    const items=choices[slot].filter(item=>item.id!=='relay'||game.swimClub?.member);
     options=items.map(item=>{
       const b=button(list,item.name,()=>{
         person.outfit=slot==='looks'?item.id:changeItem(person.outfit,slot,item.id).id;
@@ -264,7 +264,8 @@ export function showWardrobe(row,game,button,back){
 
   async function load(){
     retry.hidden=true;
-    failed=!await fitPatterns();
+    const ready=await Promise.all([fitPatterns(),game.swimClub?.member?fitPatterns('relay'):true]);
+    failed=ready.includes(false);
     if(!preview.isConnected)return;
     if(failed||slot==='eyes'||options.some(b=>b.disabled))populate();
     else{select();request()}
@@ -277,5 +278,5 @@ export function showWardrobe(row,game,button,back){
     }).observe(canvas);
   }
   populate();
-  if(!patternsReady())void load();
+  if(!patternsReady()||game.swimClub?.member&&!patternsReady(outfitFor('relay')))void load();
 }

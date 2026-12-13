@@ -2,6 +2,7 @@ import {rigidTag} from './actor-light.js';
 import {animateFace} from './facial-motion.js';
 import {expression,shapeMouth} from './expressions.js';
 import {attachPhone,phoneFit} from './handset.js';
+import {recline} from './beach-rest.js';
 import {swimPose} from './swim-motion.js';
 import {swimmerHeight} from './swimming.js';
 import {handFrames,animateHands} from './hand-motion.js';
@@ -264,6 +265,7 @@ export function actorMovement(p,time,mesh=actorGeometry(p,false),surface=null){
   }
   state.lastFallen=Math.max(0,p.fallen||0);
   const m=state.matrices,j=mesh.pivots;
+  if(p.recliner)return finishImpactPose(p,mesh,recline(p,mesh,state,time,joint),time);
   const authored=combatPoseNames.has(pose)&&pose!=='collapse';
   const clip=authored?combatRotations(pose,t,state.clip||(state.clip=new Float32Array(combatChannelCount))):null;
   if(clip){

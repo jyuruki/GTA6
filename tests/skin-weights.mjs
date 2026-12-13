@@ -66,12 +66,13 @@ test('a bent limb preserves the radius around its pivot at every weight and take
 test('each knee and elbow has one closed loop shared by the two halves of the garment',()=>{
   const people=[
     ...['Lucia','Jason'].flatMap(lead=>outfits.map(({id:outfit})=>({lead,outfit}))),
+    ...['tess','omar','beck','lani'].map(shoreKit=>({shoreKit})),
     ...guests.map(portrait=>({portrait})),
     ...Object.keys(companyCast).map(company=>({company}))
   ];
   for(const p of people){
     assert.equal(actorGeometry(p,false).skinned,false);
-    for(const level of p.lead?[true]:[true,'mid']){
+    for(const level of p.lead||p.shoreKit?[true]:[true,'mid']){
       const mesh=actorGeometry(p,level);
       assert.equal(mesh.skinned,true);
       const edges=new Map(),rings=new Map();
@@ -98,7 +99,9 @@ test('each knee and elbow has one closed loop shared by the two halves of the ga
         }
       }
       for(const [child,ids] of rings){
-        const expected=p.lead?12:level==='mid'?(child<16?7:6):child<16?10:12;
+        // The club kit has a denser knee loop where the shin is exposed.
+        const expected=p.shoreKit||p.outfit==='relay'?(child<16?16:12):
+          p.lead?12:level==='mid'?(child<16?7:6):child<16?10:12;
         assert.equal(ids.size,expected,mesh.key);
         const seen=new Set(),queue=[ids.values().next().value];
         while(queue.length){

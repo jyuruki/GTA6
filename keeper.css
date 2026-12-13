@@ -189,3 +189,16 @@
   .keeperHeading span {font-size:15px}
   .keeperReplies {gap:5px}
 }
+
+#keepersBook.beachTalk .keeperHeading small {white-space:nowrap;letter-spacing:.034em}
+.beachTalk .keeperReplies {display:flex;flex-wrap:wrap}
+#keepersBook.beachTalk .keeperReplies button {padding-inline:12px;flex:1 0 auto}
+@media (max-width:520px) {
+  .beachTalk .keeperReplies {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #keepersBook.beachTalk .keeperReplies button {padding-inline:5px}
+  .beachTalk .keeperReplies button:nth-child(4) {grid-column:span 2}
+  .beachTalk .keeperReplies button:only-child {grid-column:1 / -1}
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #keepersBook.beachTalk .keeperReplies button {padding-inline:7px}
+}

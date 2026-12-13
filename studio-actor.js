@@ -1,3 +1,4 @@
+import {shoreModels} from './shore-team.js';
 import {earWidth} from './handset.js';
 import {actorFinish} from './actor-light.js';
 import {skinTag,fitBlend,parents,jointIndex} from './actor-skin.js';
@@ -49,7 +50,7 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
   change[37]=change[38]=change[47]=change[48]=change[49]=change[32];
   // Use the full portrait for the pivot at every distance. A change of
   // detail should never change the axes of the underlying motion.
-  const portrait=key?cast[key]:company[costume.face]||residents[costume.face];
+  const portrait=key?cast[key]:company[costume.face]||residents[costume.face]||shoreModels?.[costume.face];
   let ear;
   if(pose==='phone'){
     const cut=costume&&residents[costume.cut];
@@ -96,15 +97,20 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     const transform=bends[child]??(bends[child]=fitBlend(change[parent],change[child]));
     return [...transform(source,t/128),id,tag];
   }
-  function apply(model,fit=null,hand=false,extra=false){
-    const top={...model.palette,...look.colors};
-    const bottom=key?{...model.palette,...look.trousers}:top;
+  function apply(model,fit=null,hand=false,extra=false,zone=null){
+    // The club uniform comes from a full figure. Use the lead’s own
+    // palette on exposed skin and keep their articulated hands.
+    const tone=zone?{skin:cast[key].palette.skin,shade:cast[key].palette.shade}:null;
+    const top={...model.palette,...tone,...look.colors};
+    const bottom=key?{...model.palette,...tone,...look.trousers}:top;
+    if(zone)bottom.inset=bottom.wash;
     const shoes=key?{...model.palette,...look.footwear}:top;
     for(const part of studioMesh(model)){
       const {bone,variants:style}=part;
       if(key&&detail===true&&!extra&&!hand&&bone===32)continue;
       const leg=bone===0||bone===10||bone===11||bone===14||bone===15;
       const foot=bone===34||bone===35;
+      if(zone&&(style!=='all'||foot||bone>=39||leg!==(zone==='Board')))continue;
       if(key&&!extra&&!hand){
         if(leg&&look.bottom||foot&&look.shoe||bone===33&&look.top)continue;
         if(look.top&&bone>=12&&bone<=17&&!leg){
@@ -114,7 +120,8 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
           if((bone===12||bone===13)&&style==='all'&&look.top!=='Camp')continue;
           // The surf cuff owns the complete run from the elbow to
           // the shared palm loop. Do not pull bare skin through it.
-          if(look.top==='Rash'&&style==='all'&&part.faces[0].slot==='skin'&&
+          if(look.top==='Relay'&&!detail&&(bone===16||bone===17))continue;
+          if((look.top==='Rash'||look.top==='Relay')&&style==='all'&&part.faces[0].slot==='skin'&&
               (detail||part.vertices.some(v=>v[1]>1)))continue;
           const short=look.top==='Hoops'||look.top==='Camp';
           if(!short&&part.faces[0].slot==='watch')continue;
@@ -148,24 +155,26 @@ export function appendCast({p,key,costume,detail,pose,base,depth,pivots,hands,ve
     }
   }
   const suffix=detail==='mid'?'Md':detail?'':'Lo';
-  apply(key?cast[key+(detail?'':'Lo')]:residents[costume.body+suffix]);
+  apply(key?cast[key+(detail?'':'Lo')]:residents[costume.body+suffix]||shoreModels?.[costume.body+suffix]);
   if(key&&detail===true)apply(closeups[key],null,false,true);
   if(wheel)apply(grips[narrow?'Mara':'Ellis'],null,true);
   if(key){
     if(look.patterns){
       for(const cut of [look.top,look.bottom,look.shoe,detail&&look.eyes]){
-        if(cut)apply(patternLibrary[key+cut+(detail?'':'Lo')],null,false,true);
+        if(cut==='Relay'||cut==='Board'){
+          apply(shoreModels['Relay'+(narrow?'Slim':'Wide')+(detail?'':'Lo')],null,false,true,cut);
+        }else if(cut)apply(patternLibrary[key+cut+(detail?'':'Lo')],null,false,true);
       }
     }
     return ear;
   }
-  const head=company[costume.face+suffix]||residents[costume.face+suffix];
+  const head=company[costume.face+suffix]||residents[costume.face+suffix]||shoreModels?.[costume.face+suffix];
   apply(head);
   // Fit every cut and spectacle frame to the corresponding sculpt. All
   // take the head transform, including when the rider is leaning forward.
   const {width,height}=head.meta;
   const fit=([x,y,z])=>[x*width,1.518+(y-1.518)*height,z];
-  apply(residents[costume.cut+suffix],fit);
+  apply(residents[costume.cut+suffix]||shoreModels?.[costume.cut+suffix],fit);
   if(detail&&costume.frame)apply(residents[costume.frame+suffix],fit);
   return ear;
 }

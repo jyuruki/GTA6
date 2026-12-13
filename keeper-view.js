@@ -1,3 +1,4 @@
+import {dialogueBox,sceneOverlay} from './scene-overlay.js';
 import {eyeContact} from './facial-motion.js';
 import {directPerformance} from './dialogue-performance.js';
 import {createOptics,name,powers} from './keeper.js';
@@ -38,18 +39,12 @@ export function exchange(game){
 
 function talk(game,shell,ui){
   const book=game.keeper,lead=displayName(game.protagonist);
-  let lines=exchange(game),at=0,current,selected=0,began=0,scene;
+  let lines=exchange(game),at=0,current,began=0,scene;
   const person=book.actor(),door=book.door;
   const stage={x:door.x+.48,z:door.z+1.467};
   const toward=Math.atan2(stage.x-door.x,door.z-stage.z);
   const levels=[door,stage].map(p=>ui.height(p.x,p.z));
-  shell.className='keeperTalk';
-  shell.innerHTML=`<section class="keeperBubble">
-    <div class="keeperHeading"><span></span><small>Lantern Key</small></div>
-    <p aria-live="polite"></p><div class="keeperReplies"></div>
-    </section><button class="keeperLeave" aria-label="Leave conversation">×</button>`;
-  const one=s=>shell.querySelector(s);
-  one('.keeperLeave').onclick=ui.close;
+  const box=dialogueBox(shell,ui,respond);
   function respond(id){
     if(id==='leave'){ui.close();return}
     if(id==='more'){at++;show();return}
@@ -68,44 +63,14 @@ function talk(game,shell,ui){
     show();
   }
   function show(){
-    current=lines[at];selected=0;
+    current=lines[at];
     began=performance.now();
     const script=current.speaker===lead?answers[lead]:pearl;
     const line=Object.keys(script).find(id=>script[id]===current.text);
     scene={...current,title,index:at,direction:{beat:'porch',line}};
     ui.play(current.speaker,current.text);
-    one('.keeperHeading span').textContent=current.speaker;
-    one('.keeperHeading small').textContent=current.reward?'+$75   /   Record unlocked':title;
-    one('p').textContent=current.text;
     const choices=current.buttons||[[at+1===lines.length?'Goodbye':'Continue',at+1===lines.length?'leave':'more']];
-    const replies=one('.keeperReplies');replies.replaceChildren();
-    for(const [label,id] of choices){
-      const b=document.createElement('button');
-      b.textContent=label;b.onclick=()=>respond(id);replies.append(b);
-    }
-    setFocus(0);
-  }
-  function setFocus(step){
-    const buttons=one('.keeperReplies').children;
-    selected=(selected+buttons.length+step)%buttons.length;
-    for(const [i,b] of Array.from(buttons).entries())b.classList.toggle('replyCurrent',i===selected);
-    if(step)buttons[selected].focus({preventScroll:true});
-  }
-  function choose(){
-    const replies=one('.keeperReplies');
-    if(replies.contains(document.activeElement))document.activeElement.click();
-    else replies.children[selected].click();
-  }
-  function key(k){
-    if(['arrowright','arrowdown','d','s'].includes(k))setFocus(1);
-    if(['arrowleft','arrowup','a','w'].includes(k))setFocus(-1);
-    if([' ','e','enter'].includes(k))choose();
-  }
-  function pad(input){
-    if(input.pressed('east')||input.pressed('menu'))return ui.close();
-    if(input.pressed('south'))return choose();
-    if(input.pressed('down')||input.pressed('right'))setFocus(1);
-    if(input.pressed('up')||input.pressed('left'))setFocus(-1);
+    box.update(current,current.reward?'+$75   /   Record unlocked':title,choices);
   }
   function camera(){
     // The player stands on the outside of the path. Shoot past each
@@ -138,7 +103,7 @@ function talk(game,shell,ui){
     }
   }
   show();
-  return {key,pad,camera,dress};
+  return {key:box.key,pad:box.pad,camera,dress};
 }
 
 function reticle(){
@@ -302,42 +267,7 @@ function glass(game,shell,ui){
 export function openKeeper(game,world,audio,close){
   const zone=game.keeper.where();
   if(!zone)return null;
-  const shell=document.createElement('div');
-  shell.id='keepersBook';
-  shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');
-  shell.setAttribute('aria-label',zone==='porch'?'Talk to Pearl':'Lighthouse telescope');
-  document.getElementById('app').append(shell);
-  const ui={height:world.walkHeightAt,floor:world.heightAt,audio,close,
-    play(speaker,text){
-      const line=lineTake(speaker,text);
-      audio.stopVoice();if(line)audio.speak(line.clip,line.take);
-    }
-  };
   const live=zone==='gallery';
-  const view=(live?glass:talk)(game,shell,ui);
-  if(view.resize)window.addEventListener('resize',view.resize);
-  if(view.blur)window.addEventListener('blur',view.blur);
-  function dispose(){
-    audio.stopVoice();
-    if(view.resize)window.removeEventListener('resize',view.resize);
-    if(view.blur)window.removeEventListener('blur',view.blur);
-    shell.remove();
-  }
-  return {live,dispose,camera:view.camera,controller:view.pad,
-    key(event,k,down=true){
-      if(k==='Tab'||k==='tab')return;
-      event.preventDefault();
-      if(event.repeat)return;
-      if(k==='escape'){if(down)close();return}
-      if(down&&event.target?.tagName==='BUTTON'&&['enter',' '].includes(k)&&
-        document.activeElement?.matches(':focus-visible')&&shell.contains(event.target)){
-        event.target.click();return;
-      }
-      if(down||live)view.key(k,down);
-    },
-    dress(frame){
-      frame.target=null;frame.items=[];frame.fx=[];frame.airUnits=[];
-      view.dress(frame);
-    }
-  };
+  return sceneOverlay(game,world,audio,close,live?'Lighthouse telescope':'Talk to Pearl',
+    live,live?glass:talk,lineTake);
 }

@@ -144,11 +144,12 @@ function splits(root,m){
 
 export function swimPages(game,ui){
   const club=game.swimClub,{page,button,refresh,back,closeAll,route}=ui;
-  let suit=game.outfit()==='breaker'?1:0,assist=true;
+  let suit=game.outfit()==='breaker'?1:game.outfit()==='relay'&&club.member?2:0,assist=true;
   const leave=()=>{club.leave();closeAll()};
   function guide(){
     const row=page('Ocean Beach','Swim club   /   '+displayName(game.protagonist),back);
     el(row,'p','playInstructions','Park by a beach crossing. Follow the sand path and sign up at the station or the start flags. Time trials and head-to-head races are free.');
+    el(row,'p','swimRecord',club.stamps+' / 3    ·    '+(club.member?'First Shift unlocked in Wardrobe':'Finish all three to earn the First Shift kit'));
     for(const s of club.stations){
       const best=club.stats(s).best;
       const b=button(row,s.name+'  ·  '+metres(s)+(best?'  ·  '+raceTime(best):''),()=>route(s));
@@ -161,12 +162,15 @@ export function swimPages(game,ui){
     if(!station){closeAll();return}
     const row=page(station.name,badge(station),closeAll);
     const ready=fitPatterns('tide');
+    const relay=club.member&&fitPatterns('relay');
     const instructions=el(row,'p','playInstructions',
       'Cross the flags, swim between each pair of buoys and turn at red. Ease off sprint before your energy runs out. Keep moving to recover.');
-    const options=[['tide','Morning tide'],['breaker','Breakwater'],[null,'My outfit']];
+    const options=[['tide','Morning tide'],['breaker','Breakwater']];
+    if(club.member)options.push(['relay','First Shift']);
+    options.push([null,'My outfit']);
     const run=async duel=>{
       const kit=options[suit][0];
-      const loaded=await ready;
+      const loaded=kit==='relay'?await relay:await ready;
       if(!wardrobe.isConnected||game.status!=='pause')return;
       if(!loaded&&(duel||kit)){
         instructions.textContent='Couldn’t load the club kit. Reopen the club to retry, or select My outfit for a time trial.';
@@ -196,6 +200,7 @@ export function swimPages(game,ui){
       result?station.name+'   /   '+metres(station):'Swim club   /   '+raceTime(m.elapsed),result?leave:closeAll);
     if(result){
       const comments=[];
+      if(result.joined)el(row,'p','swimOutcome','All three swims! First Shift unlocked in Wardrobe.');
       if(m.rival){
         const opponent=displayName(m.rival.actor.lead);
         if(result.won)comments.push('You beat '+opponent);

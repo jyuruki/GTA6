@@ -168,3 +168,19 @@ python scripts/speech/audit.py scripts/speech/breeze.mjs breeze-takes.js
 npm run release:assets
 node --test tests/breeze.mjs
 ```
+
+## Ocean Watch
+
+Five speech banks cover the conversations on the three station decks.
+Each instructor has greetings for the hour, rain, returning swimmers and
+club members. Mara and Ellis ask about the route, pacing, the early years
+of First Shift and the club kit. The 48 cues share their text with the
+captions. Each speaker's clip loads on first use.
+
+```sh
+python scripts/speech/render.py scripts/speech/shore.mjs shore-takes.js \
+  --models /tmp/ld-weights --cache /tmp/ld-lines --threads 2
+python scripts/speech/audit.py scripts/speech/shore.mjs shore-takes.js
+npm run release:assets
+node --test tests/beach-life.mjs
+```

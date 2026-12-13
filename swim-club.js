@@ -11,7 +11,10 @@ export function createSwimClub(world,state,io){
   const stations=world.watch?.stations||[];
   const player=state.player,walk=beachDirections(world);
   let active=null,record={},resume=null;
-  const statKey=station=>station.id+'-'+state.protagonist;
+  const statKey=(station,lead=state.protagonist)=>station.id+'-'+lead;
+  const stamps=(lead=state.protagonist)=>stations.filter(s=>record[statKey(s,lead)]?.swims).length;
+  const qualified=lead=>stations.length===3&&stamps(lead)===3;
+  const validKit=suit=>[null,'tide','breaker'].includes(suit)||suit==='relay'&&qualified();
   const stats=station=>record[statKey(station)]||empty();
   const stationAt=id=>stations.find(s=>s.id===id);
   function where(){
@@ -50,7 +53,7 @@ export function createSwimClub(world,state,io){
   function start(id,versus=false,suit=null,assist=false){
     const station=where();
     if(!station||id!==station.id||!['play','pause'].includes(state.status))return false;
-    if(suit!==null&&!['tide','breaker'].includes(suit))return false;
+    if(!validKit(suit))return false;
     if(!clearStart(station,versus))return false;
     return begin(station,!!versus,suit,!!assist,null);
   }
@@ -70,10 +73,11 @@ export function createSwimClub(world,state,io){
     const previous=stats.best,now=m.times.at(-1),best=previous===null||previous>now;
     const place=medal(m.station,now),won=!!m.rival&&(m.rival.finish==null||m.rival.finish>now);
     m.elapsed=now;
+    const first=!stats.swims;
     stats.swims++;
     if(won)stats.wins++;
     if(best){stats.best=now;stats.splits=m.times.slice()}
-    m.result={time:now,place,medal:medalNames[place],previous,best,won,
+    m.result={time:now,place,medal:medalNames[place],previous,best,won,joined:first&&qualified(),
       challenger:m.rival?.finish??null};
     io.sound('swim-finish');
     io.save();
@@ -143,7 +147,7 @@ export function createSwimClub(world,state,io){
     if(!s||!Number.isFinite(cp.elapsed)||cp.elapsed<0||cp.elapsed>s.distance*4||
        !validSplits(cp.times,cp.elapsed)||cp.times.length>=s.gates.length||
        typeof cp.versus!=='boolean'||typeof cp.assist!=='boolean'||typeof cp.wind!=='boolean'||
-       typeof cp.recover!=='boolean'||!Number.isFinite(cp.kick)||cp.kick<0||cp.kick>1||![null,'tide','breaker'].includes(cp.suit)||
+       typeof cp.recover!=='boolean'||!Number.isFinite(cp.kick)||cp.kick<0||cp.kick>1||!validKit(cp.suit)||
        !Number.isFinite(cp.x)||!Number.isFinite(cp.z)||cp.lead!==state.protagonist)return;
     if(cp.times.some((v,i)=>v<s.gates[i].distance/8))return;
     const n=cp.times.length,last=s.gates[n-1]||s.apron;
@@ -166,8 +170,10 @@ export function createSwimClub(world,state,io){
       gate.kind==='beach'?(m.next?'Finish at the flags':'Through the flags'):'Between the orange buoys')+
       ' · '+Math.ceil(reach)+' m';
   }
-  return {stations,stats,where,start,retry,step,leave,restore,resume:resumeRace,snapshot,standards,
+  return {stations,stats,qualified,where,start,retry,step,leave,restore,resume:resumeRace,snapshot,standards,
     routeTo:(id,road)=>walk(player,road,id),
+    get counter(){const s=where();return s&&range(s.counter,player)<1.64?s:null},
+    get member(){return qualified()},get stamps(){return stamps()},
     get active(){return !!active},get current(){return active},
     get objective(){return active?objective():''},
     get label(){return active?'Swim options':where()?'Swim club':''}};

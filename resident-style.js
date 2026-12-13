@@ -1,3 +1,4 @@
+import {clubLook} from './shore-team.js';
 import {companyCast} from './company-cast.js';
 import {appearanceVariant,tint} from './human-appearance.js';
 
@@ -36,6 +37,7 @@ const mix=(a,b,t)=>{
   return '#'+c(16)+c(8)+c(0);
 };
 export function residentIdentity(p){
+  if(p.shoreKit&&clubLook(p))return 'coast/'+p.shoreKit;
   if(p.company&&Object.hasOwn(companyCast,p.company))return 'stage/'+p.company;
   const role=p.officer?'officer':p.role||'guest';
   return [role,p.swat?1:0,p.color||'#ca8074',appearanceVariant(p),p.portrait||''].join('/');
@@ -45,7 +47,8 @@ export function residentStyle(p){
   const key=residentIdentity(p);
   let look=costumes.get(key);
   if(look)return look;
-  const cast=p.company&&Object.hasOwn(companyCast,p.company)?companyCast[p.company]:null;
+  const beach=clubLook(p);
+  const cast=beach||(p.company&&Object.hasOwn(companyCast,p.company)?companyCast[p.company]:null);
   const role=cast?'company':p.officer?'officer':p.role||'guest',profile=cast?0:appearanceVariant(p);
   const color=cast?cast.coat:/^#[a-f\d]{6}$/i.test(p.color)?p.color:'#ca8074';
   const seed=Math.imul(parseInt(color.slice(1),16),0x45d9f3b)>>>0;
@@ -84,7 +87,8 @@ export function residentStyle(p){
     apron:mix('#173638',coat,.38),cap:hem,cuff:shorts?stripe:tint(pants,.94),
     sleeve:long?coat:skin,knee:shorts?skin:pants,sock:shorts?'#efe1ca':pants,
     frame:frame==='Sun'?'#c69458':'#493634',shoe:spec&&role!=='athlete'?'#453732':soles[(seed+profile)%soles.length]};
-  look={face:cast?.face||cuts[face],build:cast?.build||builds[face],body:slim?'Slim':'Classic',slim,cut,frame,layers,colors};
+  if(beach)Object.assign(colors,beach.colors);
+  look={face:cast?.face||cuts[face],build:cast?.build||builds[face],body:beach?.body||(slim?'Slim':'Classic'),slim,cut,frame,layers,colors};
   if(costumes.size>=160)costumes.delete(costumes.keys().next().value);
   costumes.set(key,look);
   return look;

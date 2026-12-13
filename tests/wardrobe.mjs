@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {outfitFor,outfits,glasses,clothesBySlot,changeItem,patternLibrary} from '../clothes.js';
+import {shoreModels} from '../shore-team.js';
 import {skinTag} from '../actor-skin.js';
 import {studioMesh} from '../studio-mesh.js';
 import {actorGeometry,actorKey,actorMovement,articulatePoint} from '../actor-model.js';
@@ -11,7 +12,7 @@ import {buildWorld} from '../world.js';
 import {seatedActors} from '../vehicle-cabin.js';
 
 test('each combination has one stable save value, including all classic preset IDs',()=>{
-  assert.equal(outfits.length,18);
+  assert.equal(outfits.length,19);
   const ids=new Set();
   for(const {id:top} of clothesBySlot.top)
     for(const {id:bottom} of clothesBySlot.bottom)
@@ -22,14 +23,14 @@ test('each combination has one stable save value, including all classic preset I
           assert.equal(outfitFor(result.id).id,result.id);
           ids.add(result.id);
         }
-  assert.equal(ids.size,23328);
+  assert.equal(ids.size,27436);
   for(const look of outfits){
     assert(ids.has(look.id));
     let pick='coast';
     for(const [slot,item] of Object.entries(look.parts))pick=changeItem(pick,slot,item).id;
     assert.equal(pick,look.id);
   }
-  assert.equal([...ids].filter(id=>!id.includes('~')).length,18);
+  assert.equal([...ids].filter(id=>!id.includes('~')).length,19);
   for(const bad of ['coast~court~pilot','home~away~home~unknown','home~~~none','__proto__','','~'.repeat(1024),true,{},null])
     assert.equal(outfitFor(bad).id,'coast');
 });
@@ -40,7 +41,10 @@ test('the optional collection is compact and has no repeated or collapsed triang
   assert(file.length<500000&&gzipSync(file).length<165000);
   const water=readFileSync(new URL('../studio-swimwear.js',import.meta.url));
   assert(water.length<105000&&gzipSync(water).length<43000);
-  for(const [key,model] of Object.entries(patternLibrary)){
+  assert.equal(Object.keys(shoreModels).length,18);
+  const beach=readFileSync(new URL('../studio-shore-team.js',import.meta.url));
+  assert(beach.length<285000&&gzipSync(beach).length<111000);
+  for(const [key,model] of Object.entries({...patternLibrary,...shoreModels})){
     const seen=new Set();
     for(const {vertices,faces,weights} of studioMesh(model)){
       assert(vertices.length>0&&faces.length>0,key);
@@ -94,7 +98,9 @@ test('each piece has its own palette and shape on both bodies and does not recol
 test('mixed clothing follows the seated, running, jumping and distant rigs',()=>{
   for(const lead of ['Lucia','Jason']){
     const keys=new Set();
-    for(const outfit of ['away~dock~gala~Round','court~squall~linen~Pilot','gala~home~coast~Shades']){
+    const samples=['relay','gala~relay~relay~Pilot','away~dock~gala~Round',
+      'court~squall~linen~Pilot','gala~home~coast~Shades'];
+    for(const outfit of samples){
       const motions=new Set();
       for(const pose of ['ride','walk','layup','sit']){
         const p={lead,outfit,pose,speed:pose==='walk'?6.3:0,walk:1.3,sitProgress:1,actionT:.62};
@@ -115,7 +121,7 @@ test('mixed clothing follows the seated, running, jumping and distant rigs',()=>
     }
     // The ride, walk and layup animate the same standing rest mesh.
     // The fitted chair gets its own geometry at each detail level.
-    assert.equal(keys.size,3*2*2);
+    assert.equal(keys.size,samples.length*2*2);
   }
 });
 
@@ -140,7 +146,7 @@ test('both custom outfits persist through a switch, car seating, reload and rese
 
 test('surf gauntlets cover each forearm and join the same ten wrist points as the moving palm',()=>{
   for(const lead of ['Lucia','Jason'])for(const detail of [true,'mid']){
-    for(const outfit of ['tide','breaker','tide~away~pine~Pilot']){
+    for(const outfit of ['tide','breaker','relay','relay~squall~gala~Shades','tide~away~pine~Pilot']){
       const mesh=actorGeometry({lead,outfit},detail,false);
       for(let j=0;j<2;j++){
         const fore=16+j,wrist=39+j,tag=skinTag(fore,wrist,64);
@@ -180,5 +186,9 @@ test('a saved suit requests just one bundle and can later mix in other patterns'
   assert(await wardrobe.fitPatterns(look));
   assert(wardrobe.patternsReady());
   assert.equal(wardrobe.drawingOutfit(look).id,look);
+  assert.equal(Object.keys(wardrobe.patternLibrary).length,70);
+  assert(!wardrobe.patternsReady(outfitFor('relay')));
+  assert(await wardrobe.fitPatterns('relay'));
+  assert.equal(wardrobe.drawingOutfit('relay').id,'relay');
   assert.equal(Object.keys(wardrobe.patternLibrary).length,70);
 });

@@ -280,8 +280,9 @@ sole. Boarding steps on transit vehicles have separate authored marks.
 
 Choose **Pause → Wardrobe** for 18 complete looks. The four clothing
 categories offer 18 tops, 18 bottoms, 18 pairs of shoes and four eyewear
-settings. You can mix them into 23,328 combinations per lead. The original
-six IDs still work in existing saves. **Wear outfit** confirms the change.
+settings. You can mix them into 23,328 combinations per lead. The swim
+club unlocks a nineteenth top, bottom and pair of shoes for 27,436
+combinations. The original six IDs still work in existing saves. **Wear outfit** confirms the change.
 **Back** discards it.
 
 **Morning tide** and **Breakwater** include a rash vest, leggings and
@@ -290,13 +291,33 @@ forearm and shares a ten-point ring with the palm. The original sleeve and
 the wet suit follow the same elbow joint. Clothing never changes automatically
 when a swimmer enters or leaves the water.
 
-The fitting room loads two collections. A saved outfit requests only what it
+The fitting room starts with two collections. A saved outfit requests only what it
 needs. The first 58 Blender exports total 495 KB before compression and about
 150 KB with gzip. The 12 swimwear meshes add 98 KB or about 40 KB with gzip.
-A failed request leaves the other set available. **Retry** reloads the missing
+First Shift reuses the coaches’ meshes, already loaded near Ocean Watch.
+The clothing system selects the upper and lower panels independently,
+matches exposed skin to each lead and keeps the original hands.
+A failed request leaves the other sets available. **Retry** reloads the missing
 patterns. The preview keeps one posed model outside the street's
 character cache. The fitting room draws into a 2D canvas on selection,
 rotation and resize. It needs no second WebGL context.
+
+### The Ocean Watch crew
+
+The [Blender study](../art/Bayline-shore-team.blend) includes six editable
+performances. Each instructor has a distinct sculpt, greeting and
+recollection of the club. In conversation the eyes track the other
+speaker. The lips follow the voice clip. The standing poses use hand
+signals from the same motion curves as the Blender scene.
+
+Six runners share a 1.65 km loop. Measuring distance along the bends
+keeps the pace steady where the shore curves. On a survey every 10 cm the
+distance between samples ranged from 9.98 to 10.06 cm. The centre and both
+sidesteps cleared the beach furniture. When visiting a course you may see
+someone practising the turns or resting by the flags. They yield the lane
+when you enter. The quieter visitors fit the sling of an actual beach
+chair. Their posture accounts for leg length, the roll under the head and
+the sag of the canvas.
 
 ### Clothing through a bend
 

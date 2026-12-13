@@ -1028,6 +1028,27 @@ python scripts/terrain-stability.py --watch
 python scripts/terrain-stability.py --watch --webgl --desktop
 ```
 
+### First Shift
+
+[Ocean Watch crew](../../art/Bayline-shore-team.blend) opens on three
+instructors, two swimmers and a runner. Play the 84 frames at 24 fps. Use
+the portrait cameras to inspect Tess, Omar, Noor, Beck, Lani and Dion. The
+opening shot keeps all six performers in frame. The gallery collections
+hold the three detail levels of each head, the cap with goggles and two
+sizes of the club kit. The whistle and pockets are separate parts reserved
+for the instructors. The game requests the 265 KB library, about 99 KB
+compressed, on approach to the beach or when fitting First Shift.
+
+The saved six rigs agree with 912,744 game samples to within 0.082 mm.
+The decoded meshes contain 34,848 triangles across all three levels.
+
+```sh
+BLENDER_OUT="$PWD/art" blender -b -t 2 --factory-startup --python-exit-code 1 -P scripts/blender/shore_team.py
+blender -b art/Bayline-shore-team.blend -t 2 --python-exit-code 1 -P scripts/blender/verify_motion.py
+npm run release:assets
+node --test tests/beach-life.mjs tests/swim-club.mjs tests/wardrobe.mjs
+```
+
 ### Breakwater
 
 [Open the two-swimmer rig study](../../art/Bayline-breakwater.blend) and

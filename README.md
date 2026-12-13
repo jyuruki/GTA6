@@ -157,6 +157,12 @@ Choose **Pause → Journal → Home & recreation → Ocean Beach · Swim club**.
 
 Hold forward to follow the course. Use the stick or movement keys to steer, or turn the guide off in **Swim options**. Pass between the orange buoys and change direction at red. If you miss a pair, come back through it from either side. Hold **Sprint**, **Shift** or **LB / L1** to kick harder. Release sprint before the bar empties to recover while swimming. The clock stops when you cross the flags on shore.
 
+At the station, **Swim club** starts a conversation with Tess, Omar or Noor. Ask about the turns, pacing or how the club got started. Select **Swim here** to enter. Use the flags for a quick start.
+
+Finish all three courses with Mara or Ellis to earn **First Shift** for that lead. Choose the gold top, trunks and reef boots in **Pause → Wardrobe** or select the whole kit on race day. Any medal counts.
+
+![The Ocean Watch coaches, swimmers and other beach visitors in the game](docs/first-shift.webp)
+
 Each lead keeps a separate best time and splits for each course. A reload during a swim gives you a three-second countdown before the clock resumes. Leaving the event returns any borrowed kit.
 
 ## Wilderness and hiking

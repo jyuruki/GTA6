@@ -15,7 +15,7 @@ import {actorGeometry,articulatePoint} from '../../actor-model.js';
 
 const kind=process.argv[2];
 const source={cast:'motion',residents:'lineup',company:'company',tailor:'outfit-poses'}[kind];
-const samples=kind==='breakwater'?breakwater().cast.map(({name,lead,look,frames,expressions,positions})=>({
+const samples=kind==='team'?(await import('./shore_team.mjs')).samples():kind==='breakwater'?breakwater().cast.map(({name,lead,look,frames,expressions,positions})=>({
   person:{lead,outfit:look.id},look:{face:name},frames,expressions,positions
 })):kind==='portraits'?lastLight().cast.map(({name,lead,frames,expressions})=>({
   person:{lead},look:{face:name},frames,expressions

@@ -8,8 +8,8 @@ const surfaces=new Map();
 for(const [group,list] of [
   [1,'skin blush shade freckle lip rose'],
   [2,'hair lock shine fade beard stubble brow lash'],
-  [3,'sclera iris pupil glint lens'],
-  [4,'gold metal button dial']
+  [3,'sclera iris pupil glint lens glass echo'],
+  [4,'gold metal button dial brass']
 ])for(const name of list.split(' '))surfaces.set(name,group);
 export const actorFinish=slot=>surfaces.get(slot)||0;
 // An insert on an arm uses the long form of the plain finish. It follows

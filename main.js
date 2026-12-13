@@ -30,6 +30,7 @@ import {remainingTrail} from './hike-navigation.js';
 import {lookLimit,aimWithPitch,verticalLook,horizontalLook,lookReversed,setLookReversed} from './look-controls.js';
 import {bindDirectory,venueNames} from './venue-directory.js';
 import {photoWalkRoute} from './photo-route.js';
+import {openCoach} from './shore-talk.js';
 import {openKeeper} from './keeper-view.js';
 import {createStormWatch} from './storm-watch.js';
 import {stageCrewConversation} from './crew-conversation.js';
@@ -188,12 +189,12 @@ function setText(id,txt){const v=String(txt??'');if($(id).textContent!==v)$(id).
 function visible(id,on){$(id).hidden=!on}
 function pauseAction(){audio.pauseWeather?.();if(game.status==='play')game.act('pause');clearInput()}
 function unpause(){if(game.status==='pause')game.act('resume')}
-let shortPlayer=null,keeperView=null;
+let shortPlayer=null,activityView=null;
 function stopShort(){shortPlayer?.dispose();shortPlayer=null}
 function playShort(film,back){
  shortPlayer=screenShort(film,{page,button,back,muted:audio.muted,refresh});
 }
-function closeAll(){if(game?.swimClub.current?.result)game.swimClub.leave();keeperView?.dispose();keeperView=null;stopShort();leaveStove();backPage=null;if(overlay==='photo')watch?.cancelView();overlay='';returnTo='';unpause();clearInput();refresh()}
+function closeAll(){if(game?.swimClub.current?.result)game.swimClub.leave();activityView?.dispose();activityView=null;stopShort();leaveStove();backPage=null;if(overlay==='photo')watch?.cancelView();overlay='';returnTo='';unpause();clearInput();refresh()}
 function openMenu(){if(!active||game.status==='scene')return;doorApproach=null;audio.stopVoice();pauseAction();overlay='menu';menu();refresh()}
 function openMap(){if(game?.swimClub.active){openMenu();return}if(!active||game.status==='scene')return;returnTo=overlay==='menu'?'menu':'';if(game.interior)maps.focusPlayer(game.player);
  pauseAction();togglePlaces(false);overlay='atlas';refresh();mapPaint()}
@@ -263,6 +264,15 @@ function gameEvent(name){
  }
  if(name==='open-swim'||name==='swim-result'){
    pauseAction();
+   if(name==='open-swim'&&game.swimClub.counter){
+     audio.unlock();
+     activityView=openCoach(game,world,audio,action=>{
+       if(action!=='race'){closeAll();return}
+       activityView.dispose();activityView=null;
+       swimUI().lobby();
+     });
+     if(activityView){overlay='keeper';refresh();return}
+   }
    if(game.swimClub.active)swimUI().options();else swimUI().lobby();
    return;
  }
@@ -288,10 +298,10 @@ function gameEvent(name){
    cam=null;journalMarker=null;clearWaypoint();audio.effect('checkpoint');return;
  }
  if(name==='open-keeper'){
-   if(keeperView||overlay)return;
+   if(activityView||overlay)return;
    audio.unlock();clearInput();
    const previous=game.keeper.snapshot();
-   keeperView=openKeeper(game,world,audio,()=>{
+   activityView=openKeeper(game,world,audio,()=>{
      const {keeper}=game;
      closeAll();
      if(keeper.complete){
@@ -305,8 +315,8 @@ function gameEvent(name){
        info('Lantern Key · '+keeper.count+'/3 bearings');
      }
    });
-   if(keeperView){
-     if(!keeperView.live)pauseAction();
+   if(activityView){
+     if(!activityView.live)pauseAction();
      overlay='keeper';refresh();
    }
    return;
@@ -1316,7 +1326,7 @@ function goBack(){
  else openMenu();
 }
 window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){titleScreen();return}if(!active||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;
- if(keeperView){keeperView.key(e,k);return}
+ if(activityView){activityView.key(e,k);return}
  if(shortPlayer){if(k==='escape')goBack();else shortPlayer.key(k);return}
  if(overlay==='cutting'){cuttingRoom.key(e,k);return}
  if(overlay==='sub'&&k===' '&&$('menu').dataset.page==='stove'){$('menu').querySelector('[data-cook]')?.click();return}
@@ -1357,7 +1367,7 @@ window.addEventListener('keydown',e=>{if(!active&&overlay&&e.key==='Escape'){tit
    return;
  }
  if(game.status==='play'){if(k==='t')converse();if(k==='h')surrender();if(k==='e')interact();if(k==='f')auxiliary();if(k==='q')combatAction('melee');if(k==='z')changeWeapon();if(/^[1-8]$/.test(k)&&gear.owned[Number(k)-1])changeWeapon(gear.owned[Number(k)-1]);if(k==='g')game.guard(true);if(k==='v')switchCharacter();if(k==='x'&&game.vehicle)combatAction('fire');if(k==='r'){if(game.vehicle){audio.cycle();info(audio.station)}else combatAction('reload')}}});
-window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(keeperView){keeperView.key(e,k,false);return}keys.delete(k);if(game?.sports.active&&!overlay)sportControls.key(k,false);if(k==='g')game?.guard(false)});
+window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(activityView){activityView.key(e,k,false);return}keys.delete(k);if(game?.sports.active&&!overlay)sportControls.key(k,false);if(k==='g')game?.guard(false)});
 document.querySelector('#scene').addEventListener('click',e=>{if(e.target.id==='scene'&&!game.scene?.direction)advance()});
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden)return;
@@ -1406,7 +1416,7 @@ function pollController(now,dt){
    refresh();
  }
  if(!controllerMode)return;
- if(keeperView){keeperView.controller(pad,dt);return}
+ if(activityView){activityView.controller(pad,dt);return}
  if(screen==='weapon'){weaponWheel.controller(pad);return}
  if(controllerUI.update(pad,dt,screen)||screen||!active||game.status!=='play')return;
  if(pad.pressed('menu')){openMenu();return}
@@ -1730,7 +1740,7 @@ function drawFrame(now){
    nextFrame(drawFrame);return;
  }
  if(game&&active&&!document.hidden){
-  const input=game.storyRadio?{moveX:0,moveY:0,throttle:0}:sample();if((overlay==='photo'||keeperView?.live)&&game.status==='play'){game.update(dt,{handbrake:true});if(game.status!=='play')closeAll()}
+  const input=game.storyRadio?{moveX:0,moveY:0,throttle:0}:sample();if((overlay==='photo'||activityView?.live)&&game.status==='play'){game.update(dt,{handbrake:true});if(game.status!=='play')closeAll()}
   if(!overlay&&game.status==='play'){
     const before={x:game.player.x,z:game.player.z};
     if(game.sports.active){
@@ -1768,7 +1778,7 @@ function drawFrame(now){
     }}
     refresh();
   }else if(!overlay){sceneClock+=Math.min(frameSeconds,.75)}
-  if(!overlay||overlay==='photo'||keeperView||hudTime<=0){
+  if(!overlay||overlay==='photo'||activityView||hudTime<=0){
    const people=game.streetActors().concat(gear.people);
    const staff=audio.flightMouth;
    if(staff&&!sc&&(game.interior?.id==='airport'||indoorHUD?.call)){
@@ -1785,7 +1795,7 @@ function drawFrame(now){
        indoorHUD?.shopper?.(people[i]);
      }
    }
-   const goal=meetingGoal()||venueDoorGoal()||pin||hikeGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:keeperView?keeperView.camera(dt):overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
+   const goal=meetingGoal()||venueDoorGoal()||pin||hikeGoal()||photoGoal()||calMeeting()||gear.target||garage&&garagePlace||game.target,frame={cam:activityView?activityView.camera(dt):overlay==='photo'?watch.camera():camera(dt,!!sc),weather:game.weather,reducedMotion:motionPreference.matches,player:game.player,cars:game.cars,people,day:game.day,time:clock,simTime:game.time,target:goal,items:game.items,fx:game.fx};
    frame.airUnits=game.policeAir;frame.sky=game.sky;
    frame.transit=game.transit.nearby(frame.cam);
    frame.ferries=world.islandLine?.nearby(frame.cam,game.transit.now);
@@ -1850,7 +1860,7 @@ function drawFrame(now){
      else frame.people=frame.people.filter(p=>p.lead!==game.protagonist);
      frame.target=null;frame.forceRender=watch.needsFrame;
    }
-   if(keeperView)keeperView.dress(frame);
+   if(activityView)activityView.dress(frame);
    if(frame.cam.walkEye)frame.people=frame.people.filter(p=>p.lead!==game.protagonist);
    updateSight(frame.cam);game.setTrafficView(frame.cam,innerWidth/innerHeight);
    const drawn=fallback?aerial(frame):renderer.draw(frame);

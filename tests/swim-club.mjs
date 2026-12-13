@@ -166,10 +166,21 @@ test('a timed race pauses, resumes out at sea, then finishes once and returns th
   }
 });
 
-test('a clean solo run is possible through every course with steering assistance disabled',()=>{
+test('three unassisted solo finishes earn the First Shift uniform for just one lead, also after reload',t=>{
+  const data=new Map(),old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'localStorage',old);else delete globalThis.localStorage});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)
+  }});
   const g=launch(stations[1]),club=g.swimClub;
+  assert(!club.member);
+  assert.equal(club.counter,stations[1]);
+  assert(!club.start(stations[1].id,false,'relay'));
   for(const s of stations){
+    assert(!g.wear('relay'));
+    assert(!g.wear('dock~tide~relay~Shades'));
     Object.assign(g.player,s.apron);g.update(.01);
+    assert.equal(club.counter,null);
     assert(club.start(s.id));
     const m=club.current;
     for(let i=0;i<1250&&!m.result;i++){
@@ -183,9 +194,35 @@ test('a clean solo run is possible through every course with steering assistance
     assert.equal(m.times.length,s.gates.length);
     assert(m.result.place>=2);
     assert(!m.rival);
+    assert.equal(club.stamps,s.number);
+    assert.equal(m.result.joined,s.number===3);
     club.leave();
   }
-  g.destroy(true);
+  assert(club.member);
+  assert(g.wear('relay'));
+  assert(g.wear('dock~tide~relay~Shades'));
+  assert(club.start(stations[2].id,true,'relay',true));
+  assert.equal(g.people.find(p=>p.lead===g.protagonist).outfit,'relay');
+  g.destroy();
+  const reload=createGame(w,{freePlay:true});reload.start('free');
+  assert(reload.swimClub.member);
+  assert.equal(reload.swimClub.current.suit,'relay');
+  reload.swimClub.leave();
+  assert.equal(reload.outfit(),'dock~tide~relay~Shades');
+  reload.act('switch');
+  assert.equal(reload.swimClub.stamps,0);
+  assert(!reload.swimClub.member);
+  assert(!reload.wear('relay'));
+  reload.act('switch');
+  assert(reload.wear('relay'));
+  reload.destroy();
+  const broken=JSON.parse(data.get(progressSaveKey));
+  broken.swimClub={};
+  data.set(progressSaveKey,JSON.stringify(broken));
+  const other=createGame(w,{freePlay:true});other.start('free');
+  assert(!other.swimClub.member);
+  assert.equal(other.outfit(),'coast');
+  other.destroy(true);
 });
 
 test('all three road arrivals and all six routes between flags clear the scenery underfoot',()=>{
